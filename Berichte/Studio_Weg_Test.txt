@@ -1,0 +1,5 @@
+Studio-Weg-Test 2026-12-16 12:04:41 (0 - 30 s)
+
+== cs_brunhild_03 ==
+Watch Code 0, Studio Code 0; Studio: Skript aus resource: D:\Download\LegeClo Project\com.dmm.johren.ntk.legeclo\files\resource\adv\scenario\cs_brunhild_03.evsc.bytes
+Bilder 900/900 abweichend 0; Ton abweichend 0; Reste legeclo_studio_*: 0 -> GLEICH

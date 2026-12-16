@@ -2463,7 +2463,7 @@ class Main(QMainWindow):
         built_eps, temp_files = set(), []
 
         def build(n, dst):
-            return [sys.executable, "-u", str(core.APP / "story" / "story_build.py"), str(self.story_dir() / (n + ".evsc")), str(dst),
+            return [sys.executable, "-u", str(core.APP / "story" / "story_temp_lauf.py"), str(self.story_dir() / (n + ".evsc")), str(dst),      # 16.12.: wie Watch je Szene frisch aus resource (temporaerer Export)
                     "--root", str(root), "--resource", self.cfg["resource"], "--fps", str(self.cfg.get("story_fps", 60)), "--quality", str(self.cfg.get("quality", "large")), "--size", str(self.cfg.get("video_res", "1920x1080")), "--enc", str(self.cfg.get("video_enc", "schnell")),
                     "--player", self.cfg.get("player_name", "the captain"), "--jobs", str(self.cfg.get("render_jobs", 1)),
                     "--musik-prozent", str(self.cfg.get("ton_musik", 50)), "--stimme-prozent", str(self.cfg.get("ton_stimme", 50)), "--effekt-prozent", str(self.cfg.get("ton_effekte", 50))]
@@ -2676,8 +2676,16 @@ def main():
     except Exception:
         pass
     app.setStyleSheet(QSS)
+    try:      # Voruebergehendes (Teilvideos, Ablaufplaene) auf das Projektlaufwerk statt C:\\...\\Temp
+        import temp_ort; temp_ort.setze()
+    except Exception as _ex:
+        print("Temp-Ort:", _ex)
     w = Main()
     w.show()
+    try:      # Video-Kodierer (NVENC/AMF/QSV/libx264) einmal erkennen und merken (programme\kodierer_erkennung.json)
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "story")); import kodierer; kodierer.starte_erkennung()
+    except Exception as _ex:
+        print("Kodierer-Erkennung:", _ex)
     if "--shot" in sys.argv:                       # Selbsttest: Screenshots speichern und beenden
         out = Path(sys.argv[sys.argv.index("--shot") + 1])
         def snap():

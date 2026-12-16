@@ -140,14 +140,41 @@ class Linien:
     def ende(self):
         return self.dur + self.life
 
-    def draw(self, tt, fr, px_per_unit, cx, cy, seed, ui=None):
-        """Zeichnet in fr (H,W,3 float32): tt = Zeit seit Start, px_per_unit = Pixel je Welt-Einheit (Kamera ortho. Groesse 5 -> Bildhoehe / 10), (cx, cy) = Pixel der Effekt-Mitte."""
-        if tt < 0 or tt >= self.ende(): return fr
+    def particles_looped(self, seed, upto):
+        """Looping emission (game: AdvBehaviourEffectAnimationManager.PlayShurikenEffect 0x2BBFC2C calls EffectController.Play(name, isLoop=true)
+        -> ParticleEffect.SetLoop 0x2ABE518 -> ParticleSystem.main.loop = true, for every Kind-1 effect regardless of the script's loop flag):
+        the emission schedule of one cycle (rateOverTime + bursts over lengthInSec) repeats every cycle; maxNumParticles caps the particles alive at once.
+        Random start values are drawn per particle in birth order from the same seed. Returns arrays for all births up to time `upto`."""
+        key = ('loop', seed)
+        P = self._cache.get(key)
+        if P is not None and P['upto'] >= upto: return P
+        n_c = int(self.rate * self.dur); one = [k / self.rate for k in range(n_c)]
+        for t_, c_ in self.bursts: one += [t_] * int(c_)
+        one = sorted(one); cycles = int(np.floor(upto / self.dur)) + 1 if self.dur > 0 else 1
+        cand = np.array([c * self.dur + b for c in range(cycles) for b in one], np.float64)
+        births = []; alive = []      # cap on simultaneously living particles (Unity: no emission while maxParticles are alive)
+        import heapq
+        for b in cand:
+            while alive and alive[0] <= b: heapq.heappop(alive)
+            if len(alive) >= self.max_particles: continue
+            births.append(b); heapq.heappush(alive, b + self.life)
+        births = np.array(births, np.float64); n = len(births); rs = np.random.RandomState(seed)
+        th = rs.uniform(0.0, 2 * np.pi, n); cx_, cy_ = np.cos(th), np.sin(th)
+        px = self.radius * self.shape_scale[0] * cx_; py = self.radius * self.shape_scale[1] * cy_
+        dn = np.hypot(self.shape_scale[0] * cx_, self.shape_scale[1] * cy_); dirx, diry = self.shape_scale[0] * cx_ / dn, self.shape_scale[1] * cy_ / dn
+        sp = rs.uniform(self.speed[0], self.speed[1], n); sz = rs.uniform(self.size[0], self.size[1], n)
+        P = dict(b=births, p=np.stack([px, py], 1), d=np.stack([dirx, diry], 1), v=sp, s=sz, upto=cycles * self.dur); self._cache[key] = P
+        return P
+
+    def draw(self, tt, fr, px_per_unit, cx, cy, seed, ui=None, loop=False):
+        """Zeichnet in fr (H,W,3 float32): tt = Zeit seit Start, px_per_unit = Pixel je Welt-Einheit (Kamera ortho. Groesse 5 -> Bildhoehe / 10), (cx, cy) = Pixel der Effekt-Mitte.
+        loop=True: looping emission as the game plays it (see particles_looped); runs until the effect is stopped."""
+        if tt < 0 or (not loop and tt >= self.ende()): return fr
         if ui is not None and ui != (self.mode == 'add'): raise NichtUmgesetzt('Effekt-Material (AdvEffectType._isUseUiDefaultMaterial = %s) passt nicht zum Shader-Modus %s' % (ui, self.mode))      # ui: RawImage-Material Add (One/One); sonst RT-Shader (One/SrcAlpha, Alpha = Durchlaessigkeit)
         H, W = fr.shape[:2]
         # Unity (Staff-Code): m_MaxParticleSize begrenzt NUR die halbe Breite (hsize, Anteil der Viewport-Hoehe), nie die Laenge. Unter jeder Auslegung (voll oder halb, Hoehe oder halbe Hoehe) greift es nur, wenn Groesse > Grenze/2 waere -> sonst Abbruch.
         if self.size[1] > self.max_part * (H / px_per_unit) * 0.5: raise NichtUmgesetzt('Groesse %.3f koennte durch m_MaxParticleSize %.3f begrenzt werden (Regel nicht belegt)' % (self.size[1], self.max_part))
-        P = self.teilchen(seed); age = tt - P['b']; ok = (age >= 0) & (age < self.life)
+        P = self.particles_looped(seed, tt) if loop else self.teilchen(seed); age = tt - P['b']; ok = (age >= 0) & (age < self.life)
         if not ok.any(): return fr
         idx = np.nonzero(ok)[0]; ids, ws = [], []
         for i in idx:

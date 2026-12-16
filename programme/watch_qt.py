@@ -4,22 +4,25 @@ Haken AUS = Clip entsteht nur voruebergehend, wird im Player angesehen und danac
 Ab 0.3.0: Ansehen schon waehrend des Renderns (Live-Wiedergabe ueber story_build --live); umgewandelte Dateien, Ablaufplaene und Live-Stuecke liegen je Szene nur in einem
 temporaeren Arbeitsordner und werden danach geloescht. Bleiben darf nur die fertige Szene: gespeichert (Haken AN) oder bis sie angesehen ist.
 Kein Sync, kein Import, kein Bot. Die Engine ist dieselbe wie im Studio (story\\story_build.py)."""
-__version__ = "0.3.0"
+__version__ = "0.5.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
 import os, re, shutil, subprocess, sys, tempfile, threading
+import temp_ort; temp_ort.setze()      # Voruebergehendes auf das Projektlaufwerk (<Projekt>\\_Temp_LegeClo), nicht C:\\...\\Temp
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
 import ui_spiel as ui
+from ui_lang import T, LANGS, lang, set_lang
 
 APP = Path(__file__).resolve().parent
+PROJEKT = APP.parent.parent      # Projektordner (Stumme_Cues.json usw.); umgewandelte Spieldateien liegen je Szene im temporaeren Arbeitsordner (--export)
 GROESSEN = ["1920x1080", "2424x1080", "1280x720", "3840x2160"]
 QUALITAET = ["large", "medium", "small", "lossless"]
-UNTERTITEL = [("sidecar", "Datei daneben (.ass)"), ("burn", "ins Bild einbrennen"), ("embed", "ins Video einbetten"), ("srt", "Datei daneben (.srt)"), ("none", "keine")]
+UNTERTITEL = [("sidecar", "file next to the video (.ass)"), ("burn", "burn into the picture"), ("embed", "embed into the video"), ("srt", "file next to the video (.srt)"), ("none", "none")]
 PROG = re.compile(r"^@@P (\d+)")
 LIVE = re.compile(r"^@@LIVE (.+\.m3u8)\s*$")
 
@@ -50,7 +53,7 @@ def skript_bereitstellen(resource, arbeit, name):
 
 def baue_befehl(cfg, ziel_evsc, out_mp4, arbeit, live=None):
     """Kommandozeile fuer story_build (wie im Studio); cfg = Dict der Einstellungen; live = Ordner fuer die Live-Wiedergabe."""
-    c = [sys.executable, "-u", str(APP / "story" / "story_build.py"), str(ziel_evsc), str(out_mp4), "--root", str(arbeit), "--resource", str(cfg["resource"]),
+    c = [sys.executable, "-u", str(APP / "story" / "story_build.py"), str(ziel_evsc), str(out_mp4), "--root", str(PROJEKT), "--export", str(Path(arbeit) / "Export"), "--resource", str(cfg["resource"]),
          "--fps", str(cfg["fps"]), "--quality", cfg["quality"], "--size", cfg["size"], "--player", cfg["player"], "--subs", cfg["subs"], "--jobs", str(cfg["jobs"]),
          "--musik-prozent", str(cfg["musik"]), "--stimme-prozent", str(cfg["stimme"]), "--effekt-prozent", str(cfg["effekt"])]
     if live:
@@ -90,8 +93,8 @@ class Lauf(QObject):
             (arbeit / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(arbeit / "tmp")      # Ablaufplan und andere Zwischendateien von story_build landen im Arbeitsordner
             tools = [str(APP / "tools")] + [str(p) for p in (APP / "tools").glob("*") if p.is_dir()]
             env["PATH"] = os.pathsep.join(tools) + os.pathsep + env.get("PATH", "")
-            self.zeile.emit("== %s (%d/%d) ==" % (n, i + 1, len(namen)))
-            self.proc = subprocess.Popen(baue_befehl(cfg, evsc, out, arbeit, arbeit / "live"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
+            self.zeile.emit("== %s (%d/%d) ==" % (n, i + 1, len(namen)))      # 16.12. Eric: keine Live-Stuecke mehr (kein --live), stattdessen den Hauptlauf schnell machen
+            self.proc = subprocess.Popen(baue_befehl(cfg, evsc, out, arbeit), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             for l in self.proc.stdout:
                 m = PROG.match(l); ml = LIVE.match(l.strip())
@@ -110,6 +113,70 @@ class Lauf(QObject):
         self.ende.emit()
 
 
+class Vorbereitung(QObject):
+    """Echtzeit-Wiedergabe: je Szene temporaerer Arbeitsordner, story_build --audio-only holt die Spieldateien, prueft die Belege und mischt Ton + Untertitel."""
+    zeile = Signal(str); fertig = Signal(str, object)      # Name, dict(code, wav, arbeit, export, skript)
+
+    def start(self, cfg, name, niedrig=False):
+        threading.Thread(target=self._lauf, args=(dict(cfg), name, niedrig), daemon=True).start()
+
+    @staticmethod
+    def szene_anlegen(cfg, arbeit, evsc, wahl=None):
+        """Szene im Watch-Prozess anlegen + vorwaermen (dieselben Aufrufe wie im Zeichenfaden), sobald story_build die Dateien bereitgestellt hat."""
+        sys.path.insert(0, str(APP / "story"))
+        import story_render as s
+        W, H = [int(x) for x in cfg["size"].lower().split("x")]
+        s.set_root(str(PROJEKT)); s.set_export(str(Path(arbeit) / "Export")); s.set_res(cfg["resource"]); s.set_size(W, H); s.ensure_node(); s.P["SPR_FPS"] = cfg["fps"]
+        sc = s.Scene(str(evsc), "ab_997_black", pruefen=True, wahl=wahl); sc._vorausladen = True; sc.vorwaermen()
+        return sc
+
+    @staticmethod
+    def varianten(evsc):
+        """Wahl-Varianten des Skripts (Auswahlmenues, skript_vm): [[], ] ohne Menue, sonst je Variante die Wahl-Liste."""
+        sys.path.insert(0, str(APP / "story"))
+        try:
+            import story_render as s, skript_vm as V
+            d_, h_, r_, p_ = s.parse(str(evsc))
+            if not V.hat_vm(d_): return [[]]
+            return [w for w, _ in V.varianten(d_, lambda v: s.S(d_, p_, v))] or [[]]
+        except Exception:      # noqa: BLE001  (VM-Fehler meldet story_build selbst mit Grund)
+            return [[]]
+
+    def _lauf(self, cfg, n, niedrig=False):
+        arbeit = Path(tempfile.mkdtemp(prefix="legeclo_echtzeit_")); erg = dict(code=3, arbeit=str(arbeit))
+        try:
+            evsc = skript_bereitstellen(cfg["resource"], arbeit, n); cfg["subs"] = "sidecar"
+            env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (arbeit / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(arbeit / "tmp")
+            tools = [str(APP / "tools")] + [str(p) for p in (APP / "tools").glob("*") if p.is_dir()]; env["PATH"] = os.pathsep.join(tools) + os.pathsep + env.get("PATH", "")
+            self.zeile.emit(T("== %s: preparing real-time playback ==") % n)
+            fl_ = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if niedrig else 0)      # waehrend eine Szene laeuft: naechste mit niedriger Prioritaet (kein Ruckeln)
+            vars_ = Vorbereitung.varianten(evsc)      # 16.12.: Auswahlmenue (BRANCH_DISP) -> je Wahl-Variante Ton + Untertitel; die Wahl trifft der Zuschauer in Echtzeit
+            if len(vars_) > 1: self.zeile.emit(T("%s: choice menu - preparing %d variants") % (n, len(vars_)))
+            liste = []
+            for k_, w_ in enumerate(vars_):
+                wav = arbeit / ((n + ".wav") if not w_ else ("%s__wahl_%s.wav" % (n, "_".join(str(x) for x in w_))))
+                p = subprocess.Popen(baue_befehl(cfg, evsc, wav, arbeit) + ["--audio-only"] + (["--wahl", ",".join(str(x) for x in w_)] if w_ else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, encoding="utf-8", errors="replace", env=env, creationflags=fl_)
+                bau_ = {}
+                for l in p.stdout:
+                    if not l.startswith("@@"): self.zeile.emit(l.rstrip())
+                    if not niedrig and not bau_ and l.startswith("Ablaufplan (voruebergehend)"):      # Dateien liegen bereit: Szene schon jetzt anlegen, waehrend der Ton gemischt wird
+                        def _bau(b_=bau_, w2=w_):
+                            try: b_["szene"] = Vorbereitung.szene_anlegen(cfg, arbeit, evsc, w2 or None)
+                            except Exception as ex_: b_["fehler"] = "%s: %s" % (type(ex_).__name__, ex_)  # noqa: BLE001
+                        bau_["faden"] = threading.Thread(target=_bau, daemon=True); bau_["faden"].start()
+                code_ = p.wait()
+                if bau_.get("faden"): bau_["faden"].join()
+                if code_ == 0 and not wav.is_file(): code_ = 3
+                if code_ != 0: erg["code"] = code_; break
+                liste.append(dict(wahl=list(w_), wav=str(wav), szene=bau_.get("szene")))
+            else:
+                erg.update(code=0, wav=liste[0]["wav"], export=str(arbeit / "Export"), skript=str(evsc), szene=liste[0]["szene"], varianten=liste)
+        except Exception as ex:      # noqa: BLE001
+            self.zeile.emit("%s: %s" % (n, ex))
+        self.fertig.emit(n, erg)
+
+
 class Fenster(QWidget):
     def __init__(self):
         super().__init__()
@@ -121,37 +188,40 @@ class Fenster(QWidget):
         Taste, Haken = (ui.Taste, ui.Haken) if self.skin_ok else (_Schlicht, _SchlichtHaken)
         wurzel = QVBoxLayout(self); wurzel.setContentsMargins(14, 8, 14, 12); wurzel.setSpacing(6)
         if self.skin_ok:
-            wurzel.addWidget(ui.Kopf("LegeClo Watch/Render", "Szene waehlen - rendern - ansehen"))
+            wurzel.addWidget(ui.Kopf("LegeClo Watch/Render", T("Pick a scene - watch - save")))
         L = QHBoxLayout(); wurzel.addLayout(L, 1); L.setSpacing(12)
         links = (ui.Platte if self.skin_ok else QWidget)(); L.addWidget(links, 5)
         lv = QVBoxLayout(links); lv.setContentsMargins(30, 28, 30, 30); lv.setSpacing(10)
-        self.suche = QLineEdit(); self.suche.setPlaceholderText("Szene suchen ...")
+        self.suche = QLineEdit(); self.suche.setPlaceholderText(T("Search scene ..."))
         self.liste = QListWidget(); self.liste.setSelectionMode(QListWidget.ExtendedSelection)
         self.info_n = QLabel(""); lv.addWidget(self.suche); lv.addWidget(self.liste, 1); lv.addWidget(self.info_n)
         rechts = (ui.Platte if self.skin_ok else QWidget)(); L.addWidget(rechts, 7)
         rv = QVBoxLayout(rechts); rv.setContentsMargins(30, 26, 30, 28); rv.setSpacing(8)
         g = QGridLayout(); g.setHorizontalSpacing(10); g.setVerticalSpacing(6); rv.addLayout(g)
-        self.res = self._pfad(g, 0, "Quellpfad (resource)", "res"); self.aus = self._pfad(g, 1, "Ausgabeordner", "aus")
-        self.speichern = Haken("Clips speichern  (aus = nur ansehen, danach loeschen)"); self.speichern.setChecked(self.cfg.value("speichern", "true") == "true"); rv.addWidget(self.speichern)
+        self.res = self._pfad(g, 0, T("Source folder (resource)"), "res"); self.aus = self._pfad(g, 1, T("Output folder"), "aus")
+        self.speichern = Haken(T("Save clips  (off = watch only, delete afterwards)")); self.speichern.setChecked(self.cfg.value("speichern", "true") == "true"); rv.addWidget(self.speichern)
         s = QGridLayout(); s.setHorizontalSpacing(10); s.setVerticalSpacing(4); rv.addLayout(s)
         self.groesse = QComboBox(); self.groesse.addItems(GROESSEN); self.groesse.setEditable(True); self.groesse.setCurrentText(self.cfg.value("groesse", GROESSEN[0]))
         self.fps = QSpinBox(); self.fps.setRange(10, 120); self.fps.setValue(int(self.cfg.value("fps", 60)))
         self.qual = QComboBox(); self.qual.addItems(QUALITAET); self.qual.setCurrentText(self.cfg.value("qual", "large"))
         self.sub = QComboBox()
-        for k, t in UNTERTITEL: self.sub.addItem(t, k)
+        for k, t in UNTERTITEL: self.sub.addItem(T(t), k)
         self.sub.setCurrentIndex(max(0, self.sub.findData(self.cfg.value("sub", "sidecar"))))
         self.name = QLineEdit(self.cfg.value("name", "the captain"))
         self.vm = QSpinBox(); self.vs = QSpinBox(); self.ve = QSpinBox()
         for w, k in ((self.vm, "vm"), (self.vs, "vs"), (self.ve, "ve")): w.setRange(0, 100); w.setValue(int(self.cfg.value(k, 50))); w.setSuffix(" %")
-        felder = [("Groesse", self.groesse), ("Bilder/s", self.fps), ("Qualitaet", self.qual), ("Untertitel", self.sub), ("Spielername", self.name), ("Musik", self.vm), ("Stimme", self.vs), ("Effekte", self.ve)]
+        self.sprache = QComboBox()
+        for k_, t_ in LANGS: self.sprache.addItem(t_, k_)
+        self.sprache.setCurrentIndex(max(0, self.sprache.findData(lang())))
+        felder = [(T("Size"), self.groesse), (T("Frames/s"), self.fps), (T("Quality"), self.qual), (T("Subtitles"), self.sub), (T("Player name"), self.name), (T("Music"), self.vm), (T("Voice"), self.vs), (T("Effects"), self.ve), (T("Language (after restart)"), self.sprache)]
         for i, (t, w) in enumerate(felder):
             s.addWidget(QLabel(t), (i // 2) * 2, i % 2); s.addWidget(w, (i // 2) * 2 + 1, i % 2)
         z = QHBoxLayout(); z.setSpacing(10); rv.addLayout(z)
-        self.b_start = Taste("Starten", "blau"); self.b_stop = Taste("Abbrechen", "rot"); self.b_stop.setEnabled(False); self.b_ansehen = Taste("Ansehen", "beige")
+        self.b_start = Taste(T("Start"), "blau"); self.b_stop = Taste(T("Cancel"), "rot"); self.b_stop.setEnabled(False); self.b_ansehen = Taste(T("Watch"), "beige")
         for b in (self.b_start, self.b_stop, self.b_ansehen): z.addWidget(b)
         self.bar = ui.Balken() if self.skin_ok else _Leiste(); rv.addWidget(self.bar)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMinimumHeight(90); rv.addWidget(self.log, 1)
-        self.info = QLabel("" if self.skin_ok else "Skin-Paket (programme\\skin) fehlt - schlichte Oberflaeche"); rv.addWidget(self.info)
+        self.info = QLabel("" if self.skin_ok else T("Skin package (programme\\skin) missing - plain interface")); rv.addWidget(self.info)
         self.suche.textChanged.connect(self.filtern); self.res.editingFinished.connect(self.laden)
         self.b_start.clicked.connect(self.starten); self.b_stop.clicked.connect(self.lauf.abbrechen); self.b_ansehen.clicked.connect(self.ansehen)
         self.liste.itemDoubleClicked.connect(lambda _i: self.ansehen())
@@ -161,6 +231,8 @@ class Fenster(QWidget):
         self.lauf.zeile.connect(self._protokoll)
         self.lauf.zeile.connect(self.log.appendPlainText); self.lauf.fortschritt.connect(self.bar.setValue); self.lauf.fertig.connect(self.fertig); self.lauf.ende.connect(self.alles_fertig)
         self.lauf.live.connect(self.live_start); self._live = {}      # Name -> offener Live-Player
+        self.vor = Vorbereitung(); self.vor.zeile.connect(self.log.appendPlainText); self.vor.zeile.connect(self._protokoll); self.vor.fertig.connect(self.echtzeit_zeigen); self._warte = []
+        import kodierer; kodierer.starte_erkennung(self.lauf.zeile.emit)      # Video-Kodierer beim ersten Start erkennen (danach gemerkt)
         self.alle = []; self.laden()
 
     def paintEvent(self, _e):
@@ -173,7 +245,7 @@ class Fenster(QWidget):
         grid.setColumnStretch(0, 1); return e
 
     def _waehle(self, e):
-        d = QFileDialog.getExistingDirectory(self, "Ordner waehlen", e.text() or "")
+        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), e.text() or "")
         if d:
             e.setText(d); self.laden()
 
@@ -181,7 +253,7 @@ class Fenster(QWidget):
         self.alle = szenen_in(self.res.text()) if self.res.text() else []
         if not self.skin_ok and self.res.text():
             self.skin_ok = False
-        self.info_n.setText("%d Szenen" % len(self.alle) if self.alle else "Quellpfad zeigt auf keinen resource-Ordner mit adv\\scenario")
+        self.info_n.setText(T("%d scenes") % len(self.alle) if self.alle else T("Source folder is not a resource folder with adv\\scenario"))
         self.filtern()
 
     def filtern(self):
@@ -195,17 +267,53 @@ class Fenster(QWidget):
 
     def merken(self):
         for k, v in (("res", self.res.text()), ("aus", self.aus.text()), ("speichern", "true" if self.speichern.isChecked() else "false"), ("groesse", self.groesse.currentText()), ("fps", self.fps.value()),
-                     ("qual", self.qual.currentText()), ("sub", self.sub.currentData()), ("name", self.name.text()), ("vm", self.vm.value()), ("vs", self.vs.value()), ("ve", self.ve.value())):
+                     ("qual", self.qual.currentText()), ("sub", self.sub.currentData()), ("name", self.name.text()), ("vm", self.vm.value()), ("vs", self.vs.value()), ("ve", self.ve.value()), ("lang", self.sprache.currentData())):
             self.cfg.setValue(k, v)
 
     def starten(self):
         namen = [i.text() for i in self.liste.selectedItems()]
         if not namen or not self.res.text():
-            self.info.setText("Quellpfad eintragen und mindestens eine Szene waehlen"); return
+            self.info.setText(T("Enter the source folder and select at least one scene")); return
         if self.speichern.isChecked() and not self.aus.text():
-            self.info.setText("Zum Speichern bitte einen Ausgabeordner angeben"); return
-        self.merken(); self.log.clear(); self.bar.setValue(0); self.b_start.setEnabled(False); self.b_stop.setEnabled(True)
-        self.lauf.start(self.einstellungen(), namen, self.aus.text(), self.speichern.isChecked())
+            self.info.setText(T("Please set an output folder to save clips")); return
+        self.merken(); self.log.clear(); self.bar.setValue(0)
+        # 16.12.: Ansehen in Echtzeit wie im Spiel (Engine zeichnet direkt ins Fenster); mit Haken "Clips speichern" entsteht das Video parallel im Hintergrund
+        self._warte = list(namen); self._naechste()
+        if self.speichern.isChecked():
+            self.b_start.setEnabled(False); self.b_stop.setEnabled(True)
+            self.lauf.start(self.einstellungen(), namen, self.aus.text(), True)
+
+    def _naechste(self):
+        """Naechste Szene zeigen (schon vorbereitet) oder vorbereiten; waehrend eine Szene laeuft, wird die folgende schon vorbereitet."""
+        if getattr(self, "_offen", False): return
+        if getattr(self, "_bereit", None):
+            n, erg = self._bereit.pop(0); self._zeigen(n, erg); return
+        if self._warte and not getattr(self, "_vor_laeuft", False):
+            n = self._warte.pop(0); self._vor_laeuft = True; self.info.setText(T("%s: preparing ...") % n); self.vor.start(self.einstellungen(), n)
+
+    def _vorab(self):
+        if self._warte and not getattr(self, "_vor_laeuft", False) and not getattr(self, "_bereit", None):
+            n = self._warte.pop(0); self._vor_laeuft = True; self.vor.start(self.einstellungen(), n, niedrig=True)
+
+    def echtzeit_zeigen(self, name, erg):
+        """Vorbereitung fertig: sofort zeigen, wenn gerade keine Szene laeuft, sonst merken bis zum Schliessen."""
+        self._vor_laeuft = False
+        self.__dict__.setdefault("_bereit", []).append((name, erg)); self._naechste()
+
+    def _zeigen(self, name, erg):
+        """Vorbereitung fertig: Echtzeit-Fenster oeffnen; beim Schliessen Arbeitsordner loeschen und die naechste gewaehlte Szene vorbereiten."""
+        if erg.get("code") != 0:
+            self.info.setText(T("%s: cannot play (code %s) - see log") % (name, erg.get("code"))); self._weg(erg.get("arbeit")); self._naechste(); return
+        try:
+            from echtzeit_player import EchtzeitDialog
+        except ImportError as ex:
+            self.lauf.zeile.emit(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._weg(erg.get("arbeit")); return
+        c = self.einstellungen(); W, H = [int(x) for x in c["size"].lower().split("x")]
+        cfg = dict(root=str(PROJEKT), export=erg["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], skript=erg["skript"], szene=erg.get("szene"), varianten=erg.get("varianten"))
+        d = EchtzeitDialog(name, cfg, erg["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
+        self._offen = True
+        d.destroyed.connect(lambda _=None, a=erg["arbeit"]: (setattr(self, "_offen", False), self._weg(a), self._naechste()))
+        d.show(); self.info.setText(T("%s: real time") % name); self._vorab()
 
     def _protokoll(self, z):
         """Jede Zeile auch nach Berichte\\Watch_Protokoll.txt (je Start neu), damit Fehler nachlesbar sind."""
@@ -220,7 +328,7 @@ class Fenster(QWidget):
             from video_player import PlayerDialog
             return PlayerDialog(pfad, self, live=live)
         except ImportError as ex:
-            self.lauf.zeile.emit("Player nicht verfuegbar (%s) - Start_Watch_Render.bat mit PySide6-Addons starten" % ex); return None
+            self.lauf.zeile.emit(T("Player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); return None
 
     def live_start(self, name, m3u8):
         """Erstes Live-Stueck ist da: Player auf der wachsenden Liste oeffnen (spaeter Wechsel auf das fertige Video)."""
@@ -230,17 +338,17 @@ class Fenster(QWidget):
         if d is None:
             return
         d.setAttribute(Qt.WA_DeleteOnClose)
-        d.setWindowTitle("%s (LIVE - wird noch gerechnet)" % name)
+        d.setWindowTitle(T("%s (LIVE - still rendering)") % name)
         self._live[name] = d
         d.destroyed.connect(lambda _=None, n=name: self._live.pop(n, None))
-        d.show(); self.info.setText("%s: Live-Wiedergabe" % name)
+        d.show(); self.info.setText(T("%s: live playback") % name)
 
     def fertig(self, code, name, datei, arbeit):
         """Szene fertig. Temporaer ist alles ausser der fertigen Szene: der Arbeitsordner wird geloescht, sobald ihn kein Live-Player mehr braucht."""
         d = self._live.get(name)
         loeschen = not self.speichern.isChecked()
         if code == 0 and datei:
-            self.info.setText("%s fertig" % name)
+            self.info.setText(T("%s done") % name)
             if d is not None:      # Live-Player laeuft: nahtlos auf das fertige Video wechseln (gleiche Stelle), danach braucht niemand mehr die Live-Stuecke
                 d.wechsel_zu(datei)
                 d.setWindowTitle(name)
@@ -249,9 +357,9 @@ class Fenster(QWidget):
                 self._weg(arbeit)
             else:
                 self._weg(arbeit)
-                self.abspielen(datei, loeschen=loeschen)
+                self.lauf.zeile.emit(T("Saved: %s") % datei)      # angesehen wird in Echtzeit; das Video entsteht nur zum Speichern
         else:
-            self.info.setText("%s: kein Clip (Code %s) - Meldung im Protokoll" % (name, code))
+            self.info.setText(T("%s: no clip (code %s) - see log") % (name, code))
             if d is not None:      # Live-Stuecke werden noch abgespielt: Arbeitsordner erst mit dem Player weg
                 d.destroyed.connect(lambda _=None, a=arbeit: self._weg(a))
             else:
@@ -272,7 +380,7 @@ class Fenster(QWidget):
         if p.is_file():
             self.abspielen(str(p), loeschen=False)
         else:
-            self.info.setText("%s ist nicht gespeichert (Haken 'Clips speichern' + Starten)" % it.text())
+            self.info.setText(T("%s is not saved (check 'Save clips' + Start)") % it.text())
 
     def abspielen(self, datei, loeschen):
         d = self._player(datei)
@@ -306,7 +414,8 @@ class _Leiste(_PB):
 
 
 def main():
-    app = QApplication(sys.argv); w = Fenster(); w.show(); sys.exit(app.exec())
+    app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))      # English by default; other languages via the language selection
+    w = Fenster(); w.show(); sys.exit(app.exec())
 
 
 if __name__ == "__main__":

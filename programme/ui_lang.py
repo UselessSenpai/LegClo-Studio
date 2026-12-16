@@ -1,0 +1,58 @@
+"""UI language for the new apps (Watch, real-time player): English is the default and the source language of every string.
+T("English text") returns the text in the selected language; missing translations fall back to English.
+Language is stored per app in QSettings ("lang"); set_lang() is called once at start-up."""
+__version__ = "1.0.0"
+LANGS = [("en", "English"), ("de", "Deutsch")]
+_lang = "en"
+
+DE = {
+    "Pick a scene - watch - save": "Szene waehlen - ansehen - speichern",
+    "Search scene ...": "Szene suchen ...",
+    "Source folder (resource)": "Quellpfad (resource)",
+    "Output folder": "Ausgabeordner",
+    "Save clips  (off = watch only, delete afterwards)": "Clips speichern  (aus = nur ansehen, danach loeschen)",
+    "Size": "Groesse", "Frames/s": "Bilder/s", "Quality": "Qualitaet", "Subtitles": "Untertitel", "Player name": "Spielername",
+    "Music": "Musik", "Voice": "Stimme", "Effects": "Effekte", "Language (after restart)": "Sprache (nach Neustart)",
+    "Start": "Starten", "Cancel": "Abbrechen", "Watch": "Ansehen",
+    "Skin package (programme\\skin) missing - plain interface": "Skin-Paket (programme\\skin) fehlt - schlichte Oberflaeche",
+    "Choose folder": "Ordner waehlen",
+    "%d scenes": "%d Szenen",
+    "Source folder is not a resource folder with adv\\scenario": "Quellpfad zeigt auf keinen resource-Ordner mit adv\\scenario",
+    "Enter the source folder and select at least one scene": "Quellpfad eintragen und mindestens eine Szene waehlen",
+    "Please set an output folder to save clips": "Zum Speichern bitte einen Ausgabeordner angeben",
+    "%s: preparing ...": "%s: wird vorbereitet ...",
+    "%s: cannot play (code %s) - see log": "%s: kein Abspielen (Code %s) - Meldung im Protokoll",
+    "Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons": "Echtzeit-Player nicht verfuegbar (%s) - Start_Watch_Render.bat mit PySide6-Addons starten",
+    "Player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons": "Player nicht verfuegbar (%s) - Start_Watch_Render.bat mit PySide6-Addons starten",
+    "%s: real time": "%s: Echtzeit",
+    "%s (LIVE - still rendering)": "%s (LIVE - wird noch gerechnet)",
+    "%s: live playback": "%s: Live-Wiedergabe",
+    "%s done": "%s fertig",
+    "Saved: %s": "Gespeichert: %s",
+    "%s: no clip (code %s) - see log": "%s: kein Clip (Code %s) - Meldung im Protokoll",
+    "%s is not saved (check 'Save clips' + Start)": "%s ist nicht gespeichert (Haken 'Clips speichern' + Starten)",
+    "== %s: preparing real-time playback ==": "== %s: Echtzeit vorbereiten ==",
+    "%s: choice menu - preparing %d variants": "%s: Auswahlmenue - %d Varianten werden vorbereitet",
+    "file next to the video (.ass)": "Datei daneben (.ass)", "burn into the picture": "ins Bild einbrennen", "embed into the video": "ins Video einbetten",
+    "file next to the video (.srt)": "Datei daneben (.srt)", "none": "keine",
+    # real-time player
+    "%s (real time)": "%s (Echtzeit)", "Preparing scene ...": "Szene wird vorbereitet ...", "Pause": "Pause", "Play": "Abspielen",
+    "Fullscreen": "Vollbild", "Choice ...": "Auswahl ...", "No picture: ": "Kein Bild: ",
+    "Real time - engine %.1f ms per frame": "Echtzeit - Engine %.1f ms je Bild", "Frame at %.2f s: %s: %s": "Bild bei %.2f s: %s: %s",
+}
+TABLES = {"de": DE}
+
+
+def set_lang(l):
+    global _lang
+    _lang = l if l in dict(LANGS) else "en"
+
+
+def lang():
+    return _lang
+
+
+def T(s):
+    """English source text -> selected language (falls back to English)."""
+    if _lang == "en": return s
+    return TABLES.get(_lang, {}).get(s, s)

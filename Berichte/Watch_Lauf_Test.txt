@@ -1,52 +1,67 @@
-Watch-Lauf-Test cs_brunhild_03  2026-12-15 23:17:34  (0 - 30 s)
-Skript: ok
-Befehl: C:\Users\ericm\AppData\Local\uv\cache\builds-v0\.tmpa4UTDd\Scripts\python.exe -u D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_build.py C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we\Export\Text\adv\scenario\cs_brunhild_03.evsc C:\Users\ericm\AppData\Local\Temp\legeclo_watch_l1pvo8s0\cs_brunhild_03.mp4 --root C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we --resource D:\Download\LegeClo Project\com.dmm.johren.ntk.legeclo\files\resource --fps 30 --quality small --size 1280x720 --player the captain --subs sidecar --jobs 0 --musik-prozent 100 --stimme-prozent 100 --effekt-prozent 100 --live C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we\live --t1 30.0
-Code 1 nach 14.0 s
-Ausgabegroesse: 1280x720
-ffmpeg gefunden: D:\Download\LegeClo Project\Export-Tool\tools\ffmpeg\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe
-  Film (volle Laenge): hs_brunhild_mo_0304
-  Hole Stimmen: cs_brunhild_03
-  Hole Effektton: se_scene_0004_01
-  Hole Effektton: se_scene_0005_01
-  Hole Effektton: se_scene_0007_01
-  Hole Effektton: se_scene_0034_01
-  Hole Effektton: se_scene_0042_01
-  Hole Effektton: se_scene_0049_01
-  Hole Musik: bgm_scene_0020
-  Hole Musik: bgm_scene_0003
-  Hole Musik: bgm_scene_0004
-  Hole Figur: 009800202
-Hinweis: keine Dekorationsdaten fuer 9800202 - Ausruestungs-Slots (AT_*) bleiben verdeckt (Annahme)
-Hinweis: keine Dekorationsdaten fuer 9800202 - Ausruestungs-Slots (AT_*) bleiben verdeckt (Annahme)
-Ablaufplan (voruebergehend): C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we\tmp\LegeClo_Ablaufplaene\cs_brunhild_03_ablaufplan.md
-Parallel-Rendern: 4 Prozesse (Bild identisch zum Einzelprozess)
-[Zeit] ffmpeg-Teile gleichzeitig: 4 (Kerne: 16)
-[Zeit] Vorbereitung (Skript, Ton, Plan) bis zum ersten Abschnitt: 10.6 s
-Traceback (most recent call last):
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 434, in eff_dur
-    return float(out[0].split(':')[1])
-                 ~~~^^^
-IndexError: list index out of range
+Watch-Lauf-Test 2026-12-16 10:48:54  (0 - 30 s je Szene)
 
-During handling of the above exception, another exception occurred:
+== cs_brunhild_03 ==
+Watch-Weg (temporaerer Export): Code 0, 14.9 s
+    Hole Stimmen: cs_brunhild_03
+    Hole Effektton: se_scene_0004_01
+    Hole Effektton: se_scene_0005_01
+    Hole Effektton: se_scene_0007_01
+    Hole Effektton: se_scene_0034_01
+    Hole Effektton: se_scene_0042_01
+    Hole Effektton: se_scene_0049_01
+    Hole Musik: bgm_scene_0020
+    Hole Musik: bgm_scene_0003
+    Hole Musik: bgm_scene_0004
+    Hole Figur: 009800202
+    Hole Effekt: ae_zangeki
+  [Zeit] Vorbereitung (Skript, Ton, Plan) bis zum ersten Abschnitt: 7.9 s
+Vergleich (dauerhafter Export des Projekts): Code 0, 10.7 s
+Bilder 900/900, abweichend 724; Tonpakete 1292/1292, abweichend 0
+  abweichende Bilder: erstes 13, letztes 899 (bei 30 fps)
+  Dateien temporaerer Export gegen Projekt-Export: 66 gleich, 3 anders, 0 nur temporaer
+    ANDERS: Bild\characters\009800202\avatar\standing\export\st_brunhild_material\st_brunhild.png (temporaer 3497340 B, Projekt 3538928 B)
+    ANDERS: Bild\effectspine\adventure\ae_zangeki\ae_zangeki_skeletondata\ae_zangeki.png (temporaer 81283 B, Projekt 80670 B)
+    ANDERS: Video\adv\movie_voll\_laengen.json (temporaer 180 B, Projekt 121457 B)
+ERGEBNIS: ABWEICHUNG
 
-Traceback (most recent call last):
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_build.py", line 576, in <module>
-    main()
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_build.py", line 430, in main
-    b_ = s.Scene.frame8(sc, tk_) if GPU else None
-         ^^^^^^^^^^^^^^^^^^^^^^^
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 1950, in frame8
-    if self._eff_aktiv(t, False): self._effekte_gpu(comp, t, W, H, False)      # vordere Effekte
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 1639, in _effekte_gpu
-    r = self._effekt_gpu(e, t, W, H, hinten)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 1660, in _effekt_gpu
-    sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
-                                       ^^^^^^^^^^^^
-  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 436, in eff_dur
-    raise NichtBelegt('Kein Datenbeleg: Effekt-Animationslaenge von %s nicht lesbar (Skeleton/Animation fehlt) - kein Ersatzwert' % name)
-belege.NichtBelegt: Kein Datenbeleg: Effekt-Animationslaenge von ae_zangeki nicht lesbar (Skeleton/Animation fehlt) - kein Ersatzwert
-Video da: False; live.m3u8 da: False
+== sc_main1_2 ==
+Watch-Weg (temporaerer Export): Code 3, 20.1 s
+  [in#0/usm @ 00000207ad491040] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 00000237c1982540] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 0000029666bcef80] Error during demuxing: Invalid data found when processing input
+    Hole SD-Figur: 000100101
+    Hole SD-Figur: 000200102
+    Hole SD-Figur: 500100401
+    Hole SD-Figur: 500400402
+    Hole Kampfeffekt: ef_slg_status_damage
+    Hole Kampfeffekt: ef_slg_ko_shutugen_blue_slg
+    Hole Kampfeffekt: ef_slg_ko_shoumetsu_slg
+    Hole Stimmen: sc_main1_2
+    Hole Effektton: se_scene_0092_01
+    Hole Effektton: se_scene_0093_01
+    Hole Musik: bgm_scene_0014
+    Hole Musik: bgm_scene_0015
+    Hole Figur: 000100101
+    Hole Figur: 000200102
+    Hole Figur: 900100300
+    Hole Figur: 900200300
+  [in#0/usm @ 000001806b560e40] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 0000023a82d5ef00] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 0000020e7eedf780] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 000001d57709f280] Error during demuxing: Invalid data found when processing input
+    Hole Effektton: se_scene_0092_01
+    Hole Effektton: se_scene_0093_01
+    Hole Musik: bgm_scene_0014
+    Hole Musik: bgm_scene_0015
+    Hole Figur: 000100101
+    Hole Figur: 000200102
+    Hole Figur: 900100300
+    Hole Figur: 900200300
+  [in#0/usm @ 000001806b560e40] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 0000023a82d5ef00] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 0000020e7eedf780] Error during demuxing: Invalid data found when processing input
+  [in#0/usm @ 000001d57709f280] Error during demuxing: Invalid data found when processing input
+  Ablaufplan (voruebergehend): D:\Download\LegeClo Project\_Temp_LegeClo\legeclo_watch_arbeit_ff7_gn2z\tmp\LegeClo_Ablaufplaene\sc_main1_2_ablaufplan.md
+  Abbruch VOR dem Rendern (kein Clip) - Zusammenspiel ohne Beleg:
+     CHARA_MASK + Kampfkarte  (ab 7.00 s)
 ERGEBNIS: FEHLER

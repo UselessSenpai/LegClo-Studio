@@ -15,6 +15,7 @@ BEFEHLE = {
     # --- Stufe 1: Text, Ton, Blenden ---
     'END':                        (B, 1, (), 'Skriptende (Op 21, ohne Argumente)'),
     'NOP':                        (B, 1, (), 'keine Wirkung'),
+    'BRANCH_DISP':                (B, 1, (), 'Auswahlmenue (procCommand_UserInstructionBranchDisp 0x238D4F0, sofort fertig); BRANCH_RESULT (0x238D65C) wartet auf die Spielerwahl; Spruenge/Variablen: skript_vm.py. Wahl noetig (story_build --wahl / Watch in Echtzeit), sonst kein Clip'),
     'READ_MESSAGE':               (B, 1, ('TEXTZEIT', 'VOICE_GAP'), 'wartet bis Text UND Stimme fertig (isEndVoice)'),
     'MESSAGE_WINDOW_DISP_SWITCH': (B, 1, (), 'Fensteranimation WIN_ANIM beim Oeffnen'),
     'WAIT_WORK':                  (B, 1, ('EPISODE_WARTEN',), 'wartet Round(ms*60/1000) Frames (changeMillisecToFrame)'),

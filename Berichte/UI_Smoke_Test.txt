@@ -1,0 +1,69 @@
+== en ==
+  ...
+  1280x720
+  1920x1080
+  2424x1080
+  3443 scenes
+  3840x2160
+  Cancel
+  Deutsch
+  Effects
+  English
+  Frames/s
+  Language (after restart)
+  Music
+  Output folder
+  Player name
+  Quality
+  Save clips  (off = watch only, delete afterwards)
+  Search scene ...
+  Size
+  Source folder (resource)
+  Start
+  Subtitles
+  Voice
+  Watch
+  burn into the picture
+  embed into the video
+  file next to the video (.ass)
+  file next to the video (.srt)
+  large
+  lossless
+  medium
+  none
+  small
+== de ==
+  ...
+  1280x720
+  1920x1080
+  2424x1080
+  3443 Szenen
+  3840x2160
+  Abbrechen
+  Ansehen
+  Ausgabeordner
+  Bilder/s
+  Clips speichern  (aus = nur ansehen, danach loeschen)
+  Datei daneben (.ass)
+  Datei daneben (.srt)
+  Deutsch
+  Effekte
+  English
+  Groesse
+  Musik
+  Qualitaet
+  Quellpfad (resource)
+  Spielername
+  Sprache (nach Neustart)
+  Starten
+  Stimme
+  Szene suchen ...
+  Untertitel
+  ins Bild einbrennen
+  ins Video einbetten
+  keine
+  large
+  lossless
+  medium
+  small
+echtzeit_player import ok (version 1.2.0)
