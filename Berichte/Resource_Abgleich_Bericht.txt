@@ -1,0 +1,57 @@
+Resource_Abgleich 0.1.0  2026-12-11 16:08:52  (TROCKENLAUF, nichts veraendert; MD5)
+resource: D:\Download\LegeClo Project\com.dmm.johren.ntk.legeclo\files\resource
+JP-Ordner: D:\Download\legeclox_cl\legeclox_cl\legeclox_cl_Data
+Global-fileInfo: D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\Daten\Handy_Text\fileInfo_Handy
+JP-Liste 41369  Global-Liste 40878  nur JP 1831  nur Global 1340
+
+JP-Ordner selbst: 0 Dateien der JP-Liste fehlen dort, 0 haben eine andere Groesse als in der Liste
+
+=== Skripte (adv/scenario) ===
+  lokal en: 2960
+  lokal fehlt: 3
+  lokal ja: 480
+  --
+  englisch, Ablauf schon wie JP (nichts zu tun): 2826
+  kein Englisch gefunden (lokal ja): 480
+  mischen: JP-Ablauf + englischer Text in resource schreiben: 133
+  englisches Skript gefunden: ersetzen: 3
+  nicht mischbar (bleibt englisch): 1
+
+=== Dateien nach Ordner: welche Fassung liegt lokal? (fehlt / JP / GLOBAL / GLEICH / ANDERS) ===
+  (Wurzel)         Regel offen   fehlt 0  JP 1  GLOBAL 1  GLEICH 0  ANDERS 0
+  adv              Regel JP      fehlt 0  JP 5587  GLOBAL 0  GLEICH 0  ANDERS 0
+  background       Regel JP      fehlt 0  JP 315  GLOBAL 2341  GLEICH 0  ANDERS 1
+  battle           Regel JP      fehlt 0  JP 371  GLOBAL 615  GLEICH 0  ANDERS 0
+  characters       Regel JP      fehlt 0  JP 643  GLOBAL 9411  GLEICH 0  ANDERS 0
+  effectspine      Regel JP      fehlt 0  JP 1060  GLOBAL 19  GLEICH 0  ANDERS 0
+  font             Regel offen   fehlt 0  JP 31  GLOBAL 118  GLEICH 0  ANDERS 1
+  guildquestex     Regel JP      fehlt 0  JP 1  GLOBAL 1  GLEICH 0  ANDERS 0
+  movie            Regel JP      fehlt 0  JP 0  GLOBAL 3  GLEICH 0  ANDERS 0
+  particleeffect   Regel JP      fehlt 0  JP 2  GLOBAL 76  GLEICH 0  ANDERS 0
+  sound            Regel JP      fehlt 0  JP 630  GLOBAL 3347  GLEICH 0  ANDERS 4
+  ui               Regel GLOBAL  fehlt 242  JP 7837  GLOBAL 6473  GLEICH 0  ANDERS 112
+  worldmap         Regel JP      fehlt 0  JP 7  GLOBAL 16  GLEICH 0  ANDERS 0
+
+=== Was das Studio tun WUERDE (ohne Skripte) ===
+  background:
+      ersetzen durch JP-Fassung: 2342
+  battle:
+      ersetzen durch JP-Fassung: 615
+  characters:
+      ersetzen durch JP-Fassung: 9411
+  effectspine:
+      ersetzen durch JP-Fassung: 19
+  guildquestex:
+      ersetzen durch JP-Fassung: 1
+  movie:
+      ersetzen durch JP-Fassung: 3
+  particleeffect:
+      ersetzen durch JP-Fassung: 76
+  sound:
+      ersetzen durch JP-Fassung: 3351
+  ui:
+      vom Handy/BlueStacks holen (Global-Fassung): 7391
+  worldmap:
+      ersetzen durch JP-Fassung: 16
+
+Einzelliste: Resource_Abgleich.csv

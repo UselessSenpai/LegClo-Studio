@@ -1,0 +1,362 @@
+[
+{
+"name": "爆発",
+"effect": "ae_bakuhatsu",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "爆発（小）",
+"effect": "ae_bakuhatsu_small",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "電撃",
+"effect": "ae_dengeki",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "風塵",
+"effect": "ae_fuujin",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "火炎",
+"effect": "ae_kaen",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法（光）",
+"effect": "ae_mahou_hikari",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法（攻撃）",
+"effect": "ae_mahou_kougeki",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "刺突",
+"effect": "ae_shitotsu",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "刺突（強）",
+"effect": "ae_shitotsu_kyou",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "刺突（連）",
+"effect": "ae_shitotsu_ren",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "凍結",
+"effect": "ae_touketsu",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "出現",
+"effect": "ae_shutsugen",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": true,
+"ui": false
+},
+{
+"name": "消滅",
+"effect": "ae_shoumetsu",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "斬撃",
+"effect": "ae_zangeki",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "斬撃（悪）",
+"effect": "ae_zangeki_aku",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "斬撃（強）",
+"effect": "ae_zangeki_kyou",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "打撃",
+"effect": "ae_dageki",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法発動（赤）",
+"effect": "ae_mahou_hatsudou_red",
+"kind": 0,
+"mahou": true,
+"mat": "ADVMagicRed",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法発動（青）",
+"effect": "ae_mahou_hatsudou_blue",
+"kind": 0,
+"mahou": true,
+"mat": "ADVMagicBlue",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法発動（緑）",
+"effect": "ae_mahou_hatsudou_green",
+"kind": 0,
+"mahou": true,
+"mat": "ADVMagicGreen",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法発動（黒）",
+"effect": "ae_mahou_hatsudou_black",
+"kind": 0,
+"mahou": true,
+"mat": "ADVMagicBlack",
+"back": false,
+"ui": false
+},
+{
+"name": "魔法発動（白）",
+"effect": "ae_mahou_hatsudou_white",
+"kind": 0,
+"mahou": true,
+"mat": "ADVMagicWhite",
+"back": false,
+"ui": false
+},
+{
+"name": "暗黒",
+"effect": "ae_ankoku",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "暗黒（強）",
+"effect": "ae_ankoku_kyou",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "回復",
+"effect": "ae_kaifuku",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "発光",
+"effect": "ae_hakkou",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "日光",
+"effect": "ae_nikkou_all",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "雨",
+"effect": "ae_ame_all",
+"kind": 2,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "炎",
+"effect": "ae_kaji_all",
+"kind": 2,
+"mahou": false,
+"mat": "",
+"back": true,
+"ui": false
+},
+{
+"name": "霧",
+"effect": "ae_kiri_all",
+"kind": 2,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "瓦礫",
+"effect": "ae_gareki_all",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "力場（良）",
+"effect": "ae_rikiba_yoi_all",
+"kind": 2,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "力場（悪）",
+"effect": "ae_rikiba_aku_all",
+"kind": 2,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "雪",
+"effect": "ae_yuki_all",
+"kind": 1,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": true
+},
+{
+"name": "雷",
+"effect": "ae_kaminari_all",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "高波",
+"effect": "ae_takanami_all",
+"kind": 0,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "吹雪",
+"effect": "ae_fubuki_all",
+"kind": 1,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": true
+},
+{
+"name": "集中線（白）",
+"effect": "ae_shuutyuusen_white_all",
+"kind": 1,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": true
+},
+{
+"name": "集中線（黒）",
+"effect": "ae_shuutyuusen_black_all",
+"kind": 1,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": false
+},
+{
+"name": "砂嵐",
+"effect": "ae_sunaarashi_all",
+"kind": 1,
+"mahou": false,
+"mat": "",
+"back": false,
+"ui": true
+}
+]

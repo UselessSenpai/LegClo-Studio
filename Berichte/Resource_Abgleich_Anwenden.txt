@@ -1,0 +1,10 @@
+Resource_Abgleich --anwenden 0.4.0  2026-12-11 16:46:04
+  JP-Fassung kopiert: 15833
+  Skript gemischt: 133
+  englisches Skript uebernommen: 3
+  nach Export umgewandelt: 15969
+  Fehler: 1
+    background/prefabs/eventdata/mo_main01_05/png/mo_main01‗05_bg.png: RuntimeError: Groesse/MD5 der Kopie passt nicht zur JP-fileInfo
+
+Misch-fileInfo: D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\Daten\Misch_fileInfo.json  (15969 Eintraege)
+Global-Dateien (ui) kommen nur vom Handy/BlueStacks: Rundlauf starten.

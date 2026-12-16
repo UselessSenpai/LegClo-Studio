@@ -1,0 +1,9 @@
+Export alt (Sicherung): 9030 Dateien, neu: 9027 Dateien
+
+--- nur ALT (nicht neu erzeugt; liegt weiter in der Sicherung D:\Download\LegeClo Project\Sicherung_adv_20261204_111834) (3) ---
+  Text/scenario/cs_ryofu_2nd_04.evsc
+  Text/scenario/sc_event85_3_2_koma.evsc
+  Text/scenario/sc_main20_8.evsc
+
+--- nur NEU (0) ---
+

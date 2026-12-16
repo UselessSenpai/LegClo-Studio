@@ -1,0 +1,405 @@
+"""Kampfkarten-Szene (ALTER_KOMAGEKI): echte Kampfansicht des Spiels als Hintergrund der Story-Szene.
+
+Alles stammt aus Spieldateien:
+  Karte    resource/battle/simulationmap/<karte>/<karte>.png   (UnityFS, Texture2D, 4096 x 4096)
+  Figuren  Export/Spine/characters/<id>/avatar/sd/export/sd_*.skel|.atlas  +  Export/Bild/characters/<id>/avatar/sd/export/sd_*_material/sd_*.png
+  Effekte  Export/Spine/effectspine/<name>/<name>_skeletondata/<name>.skel|.atlas  +  Export/Bild/effectspine/<name>/<name>_skeletondata/<name>.png
+Befehle (aus dem Skript, je Zeitpunkt): REAL_BATTLE, CAMERA_MOVE x y ms, CHARA_IN id x y chara team, CHARA_DIR id dir, CHARA_ANIME id anim loop,
+CHARA_MOVE id x y ms, CHARA_OUT id, PLAY_EFFECT x y effekt. (x, y = Gitterfeld.)
+"""
+import os, json, math, subprocess, functools
+from pathlib import Path
+import numpy as np, cv2
+
+# --- Belege aus Spielcode/-daten (BattleScene, libil2cpp + Prefabs im APK) ---
+CELL_UNITS = 4.5            # AreaManager.MASS_SIZE: Weltseite eines Feldes
+MAP_QUAD_PX_PER_UNIT = 4096 / 204.8      # SimulationMapQuad (BattleScene3d/3d): Skala 204,8, Textur 4096 px -> 20 px je Einheit
+MAP_QUAD_CENTER = 56.25     # Quad-Mitte lokal (+x, -y); Kartenmitte = Feld 12,5 (AreaManager: Mitte = Kartengroesse/2 = 25/2; Kartengroesse 25 x 25: siehe Beleg KOMAGEKI_KARTE)
+ORG = (CELL_UNITS / 2 + (204.8 / 2 - MAP_QUAD_CENTER)) * MAP_QUAD_PX_PER_UNIT     # Kartenpixel der Feldmitte (0,0): (2,25 + 46,15) * 20 = 968
+CELL = CELL_UNITS * MAP_QUAD_PX_PER_UNIT                       # 90 Kartenpixel je Feld
+EASE_POW = 5.0              # BELEGT: CameraMove -> BattleCameraController.TranslatePosition(Ease 15 = DG.Tweening.Ease.OutQuint; Formel (u-1)^5+1), Dauer GetExecutionTime(ms)/1000 s (ohne Schnellmodus = ms)
+# BELEGT (Spielcode): Kamerabewegung wird auf die Kartenraender begrenzt (BattleCameraController.GetAdjustEdgeCameraPos, bei CameraMove ist [0x98]=1):
+#   lokal x in [0, 112,5], y in [-112,5, 0]; Feld->lokal: x = (cx-12,5)*4,5+58,5 ; y = -58,5-(cy-12,5)*4,5  (AreaManager.GetLocalPositionFromSignedMassData, Mitte 12,5 = 56,25/4,5)
+#   => Kamerafeld cx, cy je in [-0,5 ; 24,5]
+CAM_MIN, CAM_MAX = -0.5, 24.5
+# BELEGT (Spielcode): CHARA_MOVE = Common.TranslateGameObject.TranslatePosition mit Ease 1 (= DG.Tweening.Ease.Linear), Dauer GetExecutionTime(ms)/1000 s
+# BELEGT (Spielcode/Prefabs): Figur = UnitView (Wurzel Skala 1, Position = Feldmitte) -> SD-Avatar mit lokaler Position (0, -1,4, 0) (UnitView.SetDirection: x = 0 ohne Support-Avatar;
+#   _mainAvatarPosY = MainAvatarPosYDefault -1,4 bei Groesse < 2 ohne Reittier) und Skala UnitView.SimulationMainAvatarScale = 0,9 (x _scale = 1,0 aus AddKomagekiUnitView) x SkeletonDataAsset.scale
+AVATAR_SCALE = 0.9
+AVATAR_DY = 1.4
+# BELEGT (Spielcode): EffectController.Play(Name, Farbe weiss, Schleife, Weltposition der Feldmitte, Animation, Rotation 0, Skala 1,0, Richtung, Tempo 1,0) -> AnimationEffect: Tempo = timeScale 1,0; kein Versatz/Verzug
+FX_SCALE = 1.0
+FX_SPEED = 1.0
+# BELEGT (Spielcode): CHARA_IN: AnimationAvatar.Start -> ChangeMaterialPropertyColor ueber max(ChangeMSecToFrame(arg7), 1) Frames (arg7 = 0 -> 1 Frame = ohne Einblenden); CHARA_OUT: gleiche Funktion, Frames max(.,1) (arg 0 -> 1 Frame), danach SetActive(false)
+# Ladezeit der Figur (asynchron) = Geraete-Ladezeit (LADEZEIT) -> 0
+UNIT_DELAY = 0.0
+# BELEGT (Spielcode libil2cpp, 14.12.): Ein-/Ausblenden der Figur = AnimationAvatar.ChangeMaterialPropertyColor (0x26908b4) auf die MaterialPropertyBlock-Eigenschaft '_Color' (Zeichenkette per Relokation 0x512cfc8 -> 0x53ac070 aufgeloest)
+#   Frames = ChangeMSecToFrame(GetExecutionTime(ms)) = trunc(ms/1000f x Application.targetFrameRate) (float32, 0x25a3858); targetFrameRate = 60 (CommonSetting.SetQualitySettings 0x2bc76d0: set_targetFrameRate(0x3c) fest, nowFrameRate = 60 -> FPS_RATE = 1)
+#   Frames == 1: Farbe sofort; sonst Coroutine (MoveNext 0x2697444): changeFrame = int(Frames / FPS_RATE / timeScale) = Frames Schritte, je Spielbild ein Schritt (erster Schritt im Bild des Aufrufs), Schritt = (Ziel - Start) / changeFrame auf ALLEN vier Kanaelen, Ende: Endaktion im Bild des letzten Schritts
+#   CHARA_IN: AnimationAvatar.Start setzt _Color (0,0,0,0) und blendet dann auf _currentColor (1,1,1,1) ueber max(_firstFadeFrame,1) Frames; CHARA_OUT: _Color -> (0,0,0,0) ueber max(Frames,1), Endaktion entfernt die Figur
+#   Shader der SD-Figuren = 'Spine/Skeleton Tint' (aus dem Material-Bundle gelesen; Blend One / OneMinusSrcAlpha; DXBC-Vertexprogramm: vertexColor = v.color x float4(_Color.rgb x _Color.a, _Color.a); Pixelprogramm: rgb = tex.rgb x vertexColor.rgb, a = tex.a x vertexColor.a, _Black = 0 ohne Wirkung)
+#   => bei _Color = (f,f,f,f): Farbe x f^2, Alpha x f (je Netz/Slot einzeln gezeichnet, nicht als fertiges Sprite) - das entspricht col x f in DRAW (rgb x col.rgb x col.a, alpha x col.a)
+FPS_UPDATE = 60.0
+MAPS = {'sc_main1_2': 'forest_2', 'sc_main1_3': 'forest_2'}
+# BELEGT (Spielcode libil2cpp, 14.12.): AlterKomagekiCommand..cctor (0x25a65e4) fuellt AnimationEffectNameDictionary (Dictionary<EffectType,string>, Aufruf Dictionary<Int32Enum,object>.Add 0x3ad14f8);
+#   PlayEffect (0x25a485c): Name = GetEffectNameByEffectType(arg3) (0x25a4cf4, reiner Dictionary-Zugriff), Ort = AreaManager.GetWorldPositionFromSignedMassData(arg1, arg2), Animationsnummer = AnimationEffectNoDictionary[arg3] sonst 0,
+#   isLoop = (arg5 == 1), EffectController.Play(Name, weiss, isLoop, Ort, Animationsnummer, Rotation 0, Skala 1, Richtung 1, Tempo 1) ; arg4 = Unternummer fuer StopEffect. Animationsnummer -> Name ueber SpineAnimationDerived.GetAnimationItemNameArray (Reihenfolge der Skelettdaten, kein Sort im Code)
+EFFECTS = {
+    1: 'ef_slg_ko_zangeki_slg', 2: 'ef_slg_defeat', 3: 'ef_slg_skill_heal_common', 4: 'ef_slg_status_damage', 5: 'ef_ba_charge_common',
+    8: 'ef_slg_skill_exaggeration', 9: 'ef_slg_skill_defense_formation', 10: 'ef_slg_skill_justice_heart', 11: 'ef_slg_skill_roar',
+    12: 'ef_slg_skill_thirst', 13: 'ef_slg_skill_broken_blade', 14: 'ef_slg_heal', 15: 'ef_slg_ko_shutugen_blue_slg', 16: 'ef_slg_ko_shoumetsu_slg',
+    17: 'ef_slg_ko_dageki_slg', 18: 'ef_slg_ko_hono_slg', 19: 'ef_slg_ko_hono_slg', 20: 'ef_slg_ko_hono_slg', 21: 'ef_slg_ko_mahou_slg',
+    3001: 'ef_slg_buff_attack_up', 3002: 'ef_slg_debuff_attack_down', 3003: 'ef_slg_buff_defense_up', 3004: 'ef_slg_debuff_defense_down',
+    3005: 'ef_slg_buff_critical_up', 3006: 'ef_slg_debuff_critical_down', 3007: 'ef_slg_buff_no_down', 4001: 'ef_kouka_attack_thunder_cloud',
+    4002: 'ef_kouka_unique_mary_antoinette_02', 4003: 'ef_kouka_unique_mary_antoinette_03_a', 4004: 'ef_kouka_unique_mary_antoinette_03_b',
+    4005: 'ef_kouka_unique_asklepios_07', 4006: 'ef_kouka_attack_bloody_curse', 4007: 'ef_kouka_attack_acidrain', 4008: 'ef_kouka_unique_jeanne_02',
+    4009: 'ef_kouka_team_enhance_nadia_icon', 4010: 'ef_kouka_team_enhance_blue', 4011: 'ef_slg_filter_blue_30f', 4012: 'ef_kouka_normal_buff_01_s',
+    4013: 'ef_kouka_re_aciton_01', 4014: 'ef_kouka_attack_sword_dance', 4015: 'ef_kouka_normal_guard_01_m', 4016: 'ef_kouka_team_enhance_nadia_icon',
+    4017: 'ef_kouka_team_enhance_blue', 4018: 'ef_slg_filter_blue_30f', 4019: 'ef_kouka_normal_guard_01_m', 4020: 'ef_kouka_team_enhance_zenith_icon',
+    4021: 'ef_kouka_team_enhance_red', 4022: 'ef_slg_filter_red_30f', 4023: 'ef_kouka_unique_cu_chulainn_08', 4024: 'ef_kouka_attack_flameburst',
+    4025: 'ef_slg_filter_red_30f', 4026: 'ef_kouka_normal_buff_01_s', 4027: 'ef_kouka_re_aciton_01', 4028: 'ef_kouka_team_enhance_zenith_icon',
+    4029: 'ef_kouka_team_enhance_red', 4030: 'ef_slg_filter_red_30f', 4031: 'ef_kouka_unique_yamatotakeru_02',
+    4032: 'ef_kouka_team_enhance_origin_icon', 4033: 'ef_kouka_team_enhance_green', 4034: 'ef_slg_filter_green_30f',
+    4035: 'ef_kouka_normal_heal_01_s', 4036: 'ef_kouka_normal_buff_01_s', 4037: 'ef_kouka_normal_buff_01_m', 4038: 'ef_kouka_normal_heal_01_l',
+    4039: 'ef_kouka_normal_buff_01_m', 4040: 'ef_kouka_attack_thunder_storm', 4041: 'ef__', 4042: 'ef_kouka_normal_debuff_01_m',
+    4043: 'ef_kouka_attack_shadow_flare', 4044: 'ef_kouka_unique_napoleon_02', 4045: 'ef_kouka_normal_heal_01_s', 4046: 'ef_kouka_attack_senpuu',
+    4047: 'ef_kouka_normal_guard_01_l', 4048: 'ef_kouka_unique_benkei_09', 4049: 'ef_kouka_normal_guard_01_m', 4050: 'ef_kouka_normal_buff_01_s',
+    4051: 'ef_kouka_normal_heal_01_s', 4052: 'ef_kouka_unique_unique_richard_i_03', 4053: 'ef_kouka_normal_heal_01_l',
+    4054: 'ef_kouka_normal_buff_01_l', 4055: 'ef_kouka_attack_magic_fear', 4056: 'ef_kouka_attack_under_seal', 4057: 'ef_kouka_attack_bloody_curse',
+    4058: 'ef__', 4059: 'ef_kouka_attack_clash_harricane', 4060: 'ef_kouka_normal_buff_01_s', 4061: 'ef_kouka_re_aciton_01',
+    4062: 'ef_kouka_normal_buff_01_s', 4063: 'ef__', 4064: 'ef_kouka_unique_tristan_02', 4065: 'ef_kouka_team_enhance_origin_icon',
+    4066: 'ef_kouka_team_enhance_green', 4067: 'ef_slg_filter_green_30f', 4068: 'ef_kouka_normal_buff_01_s', 4069: 'ef_kouka_re_aciton_01',
+    4070: 'ef_kouka_normal_buff_01_s', 4071: 'ef_kouka_re_aciton_01', 4072: 'ef__', 4073: 'ef_kouka_attack_vanflame', 4074: 'ef_slg_filter_red_30f',
+    4075: 'ef_kouka_attack_pain', 4076: 'ef_kouka_', 4077: 'ef_kouka_attack_light_road', 4078: 'ef__', 4079: 'ef_kouka_unique_okita_souji_01_01',
+    4080: 'ef_kouka_unique_okita_souji_01_02', 4081: 'ef_kouka_team_enhance_zenith_icon', 4082: 'ef_kouka_team_enhance_red',
+    4083: 'ef_slg_filter_red_30f', 4084: 'ef_kouka_team_enhance_nadia_icon', 4085: 'ef_kouka_team_enhance_blue', 4086: 'ef_slg_filter_blue_30f',
+    4087: 'ef_kouka_attack_hookshot', 4088: 'ef_kouka_team_enhance_zenith_icon', 4089: 'ef_kouka_team_enhance_red', 4090: 'ef_slg_filter_red_30f',
+    4091: 'ef_kouka_team_enhance_origin_icon', 4092: 'ef_kouka_team_enhance_green', 4093: 'ef_slg_filter_green_30f', 4094: 'ef__',
+    4095: 'ef_kouka_unique_enemy_nug_and_yeb_01_01', 4096: 'ef_kouka_unique_enemy_nug_and_yeb_01_02', 4097: 'ef_kouka_unique_enemy_hastur_01_01',
+    4098: 'ef_kouka_unique_enemy_hastur_01_02', 4099: 'ef_kouka_unique_enemy_hastur_02', 4100: 'ef_kouka_attack_ariel_shot',
+    4101: 'ef_kouka_unique_sup_anubis_01_01', 4102: 'ef_kouka_unique_sup_anubis_01_02', 4103: 'ef_kouka_unique_sup_poseidon_01',
+    4104: 'ef_kouka_unique_sup_susanoo_01_01', 4105: 'ef_kouka_unique_sup_susanoo_01_02', 4106: 'ef_kouka_unique_sup_michael_01',
+    4107: 'ef_kouka_unique_sup_apollon_01', 4108: 'ef_kouka_unique_sup_thor_01_01', 4109: 'ef_kouka_unique_sup_thor_01_02',
+    4110: 'ef_kouka_unique_sup_loki_01', 4111: 'ef_kouka_unique_sup_nymue_01', 4112: 'ef_kouka_unique_sup_idaten_01',
+    4113: 'ef_kouka_unique_sup_joka_01', 4114: 'ef_kouka_unique_sup_nyarlathote_01_01', 4115: 'ef_kouka_unique_sup_nyarlathote_01_02',
+    4116: 'ef_kouka_unique_sup_byakko_01', 4117: 'ef_kouka_unique_sup_shiva_01_01', 4118: 'ef_kouka_unique_sup_shiva_01_02',
+    4119: 'ef_kouka_unique_sup_shiva_01_03', 4120: 'ef_kouka_unique_enemy_dagon_01_01', 4121: 'ef_kouka_unique_enemy_dagon_01_02',
+    4122: 'ef_kouka_unique_enemy_cthugha_03_01', 4123: 'ef_kouka_unique_enemy_cthugha_03_02', 4124: 'ef_kouka_unique_enemy_dagon_02_01',
+    4125: 'ef_kouka_unique_enemy_dagon_02_02', 4126: 'ef_kouka_unique_sup_gembu_01_01', 4127: 'ef_kouka_unique_sup_gembu_01_02',
+    4128: 'ef_kouka_unique_sup_odin_01_01', 4129: 'ef_kouka_unique_sup_odin_01_02', 4130: 'ef_kouka_unique_sup_odin_01_03',
+    4131: 'ef_kouka_unique_sup_artemis_01', 4132: 'ef_kouka_unique_enemy_cthugha_02', 4133: 'ef_kouka_unique_enemy_dagon_03_01',
+    4134: 'ef_kouka_unique_enemy_dagon_03_02', 4135: 'ef_kouka_unique_sup_kyuuten_gennyo_01_01', 4136: 'ef_kouka_unique_sup_kyuuten_gennyo_01_02',
+    4137: 'ef_kouka_unique_sup_kyuuten_gennyo_01_02', 4138: 'ef_kouka_unique_sup_uriel_01_02', 4139: 'ef_kouka_unique_sup_amaterasu_01_01',
+    4140: 'ef_kouka_unique_sup_amaterasu_01_02', 4141: 'ef_kouka_unique_sup_ganesha_01', 4142: 'ef_kouka_unique_sup_ganesha_01',
+    4143: 'ef_kouka_unique_sup_rusalka_01_02', 4144: 'ef_kouka_unique_sup_quetzalcoatl_01_01', 4145: 'ef_kouka_unique_sup_quetzalcoatl_01_02',
+    4146: 'ef_kouka_unique_sup_cupido_01', 4147: 'ef_kouka_unique_sup_kikimora_01', 4148: 'ef_kouka_unique_sup_mermaid_01',
+    4149: 'ef_kouka_unique_sup_koropokkuru_01', 4150: 'ef_kouka_unique_sup_cait_sith_01', 4151: 'ef_kouka_unique_sup_salamander_01',
+    4152: 'ef_kouka_unique_sup_seiryu_01_01', 4153: 'ef_kouka_unique_sup_seiryu_01_02', 4154: 'ef_kouka_unique_enemy_gilles_de_rais_makaku_01',
+    4155: 'ef_kouka_unique_enemy_ammon_01', 4156: 'ef_kouka_unique_enemy_belial_01', 4157: 'ef_kouka_unique_enemy_satanachia_01',
+    4158: 'ef_kouka_unique_enemy_ziz_01', 4159: 'ef_kouka_unique_enemy_dantalion_02', 4160: 'ef_kouka_unique_enemy_dantalion_01',
+    4161: 'ef_kouka_unique_enemy_astaroth_01',
+}   # EffectType (= PLAY_EFFECT-arg3) -> Effektname (effectspine); 6 und 7 stehen im ParticleEffectNameDictionary (Partikel, nicht umgesetzt): {6: 'ef_ba_charge_common_shuriken', 7: 'ef_slg_trigger_skill'}
+EFFECT_NO = {18: 0, 19: 1, 20: 2}      # AnimationEffectNoDictionary (cctor 0x25a8c00..0x25a8c40); alle anderen Typen: Animation 0
+FLAT = os.environ.get('KOMAGEKI_FLAT')       # nur fuer Tests: flacher Ordner mit sd/ und fx/
+
+
+USER_QUEST_DAT = 'Domains.User.Quest.Infra.UserQuestCommonLocalRepository.dat'
+AES_KEY = b'@j98*Xg4VAnFkrfzfZADCVXjrNFPqLTa'      # AesCryptoHelper.Key (dump.cs)
+AES_IV = b'7zV2KP_pJ8LA2Hnj'                       # UserDataHelper.Iv (dump.cs)
+
+
+def _imread(path, flags=cv2.IMREAD_COLOR):
+    """cv2.imread, aber auch mit Pfaden, die die Windows-ANSI-Codepage nicht kennt (z. B. Vollbreite-Zeichen wie '＆' in sd_andromeda＆cassiopeia.png): Bytes lesen und dekodieren."""
+    try:
+        return cv2.imdecode(np.fromfile(str(path), np.uint8), flags)
+    except Exception:
+        return None
+
+def _nb(sr, msg):
+    raise sr.LayoutNichtBelegt(msg)
+
+
+def ortho_size(sr):
+    """Orthografische Kamerasize der Kampfkarte = Kontoeinstellung UserQuestCommon.battleCameraOrthographicSize (BattleCameraController.Setup setzt sie, wenn > 1).
+    Quelle: user_data/<Datei> (base64, AES-256-CBC, PKCS7; Schluessel/IV aus dem Spielcode). Fehlt sie oder ist <= 1: kein Beleg -> Abbruch (Standard = Prefab, hier nicht eingelesen)."""
+    import base64
+    f = sr._res().parent / 'user_data' / USER_QUEST_DAT
+    if not f.exists(): _nb(sr, 'Kamera-Einstellung (user_data/%s) nicht gefunden' % USER_QUEST_DAT)
+    raw = base64.b64decode(f.read_bytes().decode().strip())
+    try:
+        from Crypto.Cipher import AES
+        p = AES.new(AES_KEY, AES.MODE_CBC, AES_IV).decrypt(raw)
+    except ImportError:
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        d = Cipher(algorithms.AES(AES_KEY), modes.CBC(AES_IV)).decryptor(); p = d.update(raw) + d.finalize()
+    j = json.loads(p[:-p[-1]].decode('utf-8'))
+    v = float(j['items'][0]['battleCameraOrthographicSize'])
+    if v <= 1.0: _nb(sr, 'Kamera-Orthogroesse der Kampfkarte = Standard (Prefab) - nicht eingelesen')
+    return v
+
+
+def skeleton_asset(sr, asset_path):
+    """(scale, defaultMix) des SkeletonDataAsset (Spine-Unity) aus <name>_skeletondata.asset (UnityFS).
+    defaultMix = Ueberblendzeit von SkeletonAnimation.AnimationState.SetAnimation (AnimationStateData.DefaultMix des Assets)."""
+    import UnityPy
+    if not Path(asset_path).exists(): _nb(sr, 'Skeletdaten fehlen: %s' % asset_path)
+    for o in UnityPy.load(str(asset_path)).objects:
+        if o.type.name == 'MonoBehaviour':
+            t = o.read_typetree()
+            if 'skeletonJSON' in t and 'scale' in t:
+                if 'defaultMix' not in t: _nb(sr, 'SkeletonDataAsset ohne defaultMix: %s' % asset_path)
+                return float(t['scale']), float(t['defaultMix'])
+    _nb(sr, 'SkeletonDataAsset ohne scale: %s' % asset_path)
+
+
+def skeleton_scale(sr, asset_path):
+    return skeleton_asset(sr, asset_path)[0]
+
+
+def fade_frames(ms):
+    """max(ChangeMSecToFrame(GetExecutionTime(ms)), 1): trunc(float32(ms) / 1000f x 60f) - float32 wie im Spielcode (fdiv, fmul, fcvtzs); GetExecutionTime = ms (nur im Schnellmodus halbiert, Story-Videos laufen nie im Schnellmodus)."""
+    f = np.float32(np.float32(ms) / np.float32(1000.0)) * np.float32(FPS_UPDATE)
+    return max(int(f), 1)
+
+
+def fade_faktor(u, t):
+    """Wert f der Eigenschaft _Color (alle vier Kanaele = f) der Figur zur Zeit t, oder None = Figur nicht vorhanden. Schritt k (0,1,..) liegt im k-ten Bild ab dem Aufruf."""
+    if t < u['t_in'] + UNIT_DELAY - 1e-9: return None
+    k = int(math.floor((t - u['t_in'] - UNIT_DELAY) * FPS_UPDATE + 1e-6))
+    f = min(1.0, (k + 1) / float(u['n_in']))
+    if u['t_out'] is not None and t >= u['t_out'] - 1e-9:
+        ko = int(math.floor((t - u['t_out']) * FPS_UPDATE + 1e-6)); n = u['n_out']
+        if n <= 1 or ko >= n - 1: return None        # letzter Schritt = Endaktion entfernt die Figur im selben Bild
+        f = 1.0 - (ko + 1) / float(n)
+    return f
+
+
+def out_quint(u):
+    u = min(1.0, max(0.0, u)); return 1.0 - (1.0 - u) ** EASE_POW
+
+
+class Komageki:
+    def __init__(self, sr, script_stem, kg_events):
+        """sr: Modul story_render (Pfade, Zeichnen, Node); kg_events: [dict(t, cmd, a)] in Skriptreihenfolge."""
+        self.sr = sr; self.stem = script_stem; self.map_name = MAPS.get(script_stem, 'forest_2')
+        self.cache = {}; self.res = {}; self._map = None; self._ortho = None
+        self.start = None; self.cam = []; self.units = {}; self.fx = []
+        pos = (0.0, 0.0)
+        for e in kg_events:
+            t, c, a = e['t'], e['cmd'], e['a']
+            if c == 'REAL_BATTLE': self.start = t
+            elif c == 'CAMERA_MOVE':
+                cur = self._cam_at(t) if self.cam else self._clamp(float(a[0]), float(a[1]))
+                self.cam.append(dict(t=t, ms=a[2], src=cur, dst=self._clamp(float(a[0]), float(a[1]))))
+            elif c == 'CHARA_IN':
+                if a[4] != 0: _nb(self.sr, 'CHARA_IN mit Support-Figur ist nicht belegt: %s' % (a,))
+                self.units[a[0]] = dict(chara=a[3], cell=(float(a[1]), float(a[2])), t_in=t, dir=0, anim=[(t + UNIT_DELAY, 0, 1)], mv=[], t_out=None, team=a[4], n_in=fade_frames(a[6]), n_out=1)
+            elif c == 'CHARA_DIR' and a[0] in self.units: self.units[a[0]]['dir'] = a[1]
+            elif c == 'CHARA_ANIME' and a[0] in self.units: self.units[a[0]]['anim'].append((t, a[1], a[2]))
+            elif c == 'CHARA_MOVE' and a[0] in self.units:
+                u = self.units[a[0]]; src = self._unit_cell(u, t)
+                u['mv'].append(dict(t=t, ms=a[3], src=src, dst=(float(a[1]), float(a[2]))))
+            elif c == 'CHARA_OUT' and a[0] in self.units:
+                if any(a[2:]): _nb(self.sr, 'CHARA_OUT mit weiteren Argumenten ist nicht belegt: %s' % (a,))
+                u_ = self.units[a[0]]
+                if u_['t_out'] is not None: _nb(self.sr, 'CHARA_OUT zweimal fuer dieselbe Figur ist nicht belegt: %s' % (a,))
+                u_['n_out'] = fade_frames(a[1])
+                if u_['n_out'] > 1 and u_['n_in'] > 1 and t < u_['t_in'] + u_['n_in'] / FPS_UPDATE - 1e-6:
+                    _nb(self.sr, 'CHARA_OUT waehrend des Einblendens (Reihenfolge der Farbschritte nicht belegt): %s' % (a,))
+                u_['t_out'] = t
+            elif c == 'PLAY_EFFECT':
+                ax = list(a) + [0] * 7
+                if ax[4] == 1: _nb(self.sr, 'PLAY_EFFECT mit Schleife (arg5 = 1, Ende nur durch STOP_EFFECT) ist nicht umgesetzt: %s' % (a,))
+                self.fx.append(dict(t=t, cell=(float(a[0]), float(a[1])), eid=a[2], sub=ax[3]))
+            elif c == 'STOP_EFFECT':
+                if any(f_['t'] <= t < f_['t'] + self._fxdur(f_['eid']) for f_ in self.fx): _nb(self.sr, 'STOP_EFFECT waehrend ein Effekt laeuft ist nicht umgesetzt: %s' % (a,))
+
+    @staticmethod
+    def _clamp(x, y):
+        return (min(CAM_MAX, max(CAM_MIN, x)), min(CAM_MAX, max(CAM_MIN, y)))
+
+    # ------------------------------------------------------------------ Zeitleiste
+    def _cam_at(self, t):
+        cur = None
+        for s in self.cam:
+            if s['t'] > t: break
+            u = 1.0 if s['ms'] <= 0 else (t - s['t']) / (s['ms'] / 1000.0)
+            f = out_quint(u) if s['ms'] > 0 else 1.0
+            cur = (s['src'][0] + (s['dst'][0] - s['src'][0]) * f, s['src'][1] + (s['dst'][1] - s['src'][1]) * f)
+        return cur if cur is not None else (self.cam[0]['dst'] if self.cam else (0.0, 0.0))
+
+    def _unit_cell(self, u, t):
+        cur = u['cell']
+        for m in u['mv']:
+            if m['t'] > t: break
+            f = 1.0 if m['ms'] <= 0 else min(1.0, (t - m['t']) / (m['ms'] / 1000.0))      # Linear = DOTween Ease 1 (belegt)
+            cur = (m['src'][0] + (m['dst'][0] - m['src'][0]) * f, m['src'][1] + (m['dst'][1] - m['src'][1]) * f)
+        return cur
+
+    def vorpruefung(self):
+        """Loest alle Datenbelege vorab auf (Kamera-Einstellung, Skelettskalen, Dateien); fehlt eines -> LayoutNichtBelegt (kein Clip)."""
+        self._ppu(1080)
+        for u in self.units.values(): self._sd(u['chara'])
+        for e in self.fx: self._fxr(e['eid'])
+        self._map_img()
+
+    def active(self, t):
+        return self.start is not None and t >= self.start
+
+    # ------------------------------------------------------------------ Dateien
+    def _map_img(self):
+        if self._map is None:
+            sr = self.sr
+            cache = Path(os.environ.get('KOMAGEKI_CACHE', '')) if os.environ.get('KOMAGEKI_CACHE') else None
+            png = None
+            for q in (cache / f'map_{self.map_name}.png' if cache else None, Path('/tmp/cc') / f'map_{self.map_name}.png'):
+                if q and q.exists(): png = q; break
+            if png is not None:
+                im = _imread(str(png))
+            else:
+                import UnityPy
+                f = sr._res() / 'battle/simulationmap' / self.map_name / (self.map_name + '.png')
+                im = None
+                for o in UnityPy.load(str(f)).objects:
+                    if o.type.name == 'Texture2D':
+                        im = cv2.cvtColor(np.array(o.read().image.convert('RGB')), cv2.COLOR_RGB2BGR); break
+                if im is None: raise RuntimeError('Kartentextur fehlt: ' + str(f))
+            self._map = im
+        return self._map
+
+    def _sd(self, chara):
+        k = ('sd', chara)
+        if k not in self.res:
+            sr = self.sr; sub = f'{chara:09d}'; d = stem = png = None
+            if FLAT:
+                g = next(iter(sorted((Path(FLAT) / 'sd').glob(sub + '_sd_*.atlas'))), None)
+                if g: d = str(Path(FLAT) / 'sd'); stem = g.stem; png = Path(FLAT) / 'sd' / (stem + '.png')
+            else:
+                dd = sr.ROOT / 'Spine/characters' / sub / 'avatar/sd'
+                al = sorted(dd.rglob('sd_*.atlas')) or sorted(dd.rglob('*.atlas'))      # Skelett heisst meist sd_<name>, manche SD-Figuren anders (902900300 = tresurebox)
+                if len({a.stem for a in al}) > 1 and not any(a.stem.startswith('sd_') for a in al):
+                    _nb(sr, 'SD-Figur %s: mehrere Skelette (%s), welches gilt, ist nicht belegt' % (chara, ', '.join(sorted({a.stem for a in al}))))
+                    al = []
+                g = al[0] if al else None
+                if g:
+                    d = str(g.parent); stem = g.stem
+                    png = next(iter(sorted((sr.ROOT / 'Bild/characters' / sub / 'avatar/sd').rglob(stem + '.png'))), None)
+            if not stem or png is None or not Path(png).exists():
+                _nb(sr, 'SD-Figur %s fehlt (Skelett/Atlas/Textur)' % chara)
+            else:
+                tex = cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA)
+                names = [a.split(':')[0] for a in subprocess.run([sr.NODE, sr.SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()]
+                sc_, mix_ = skeleton_asset(sr, sr._res() / 'characters' / sub / 'avatar/sd/export' / (stem + '_skeletondata.asset'))
+                self.res[k] = dict(dir=d, stem=stem, tex=tex, names=names, scale=sc_, mix=mix_)
+        return self.res[k]
+
+    def _fxres(self, name):
+        k = ('fx', name)
+        if k not in self.res:
+            sr = self.sr
+            if FLAT:
+                d = Path(FLAT) / 'fx'; png = d / (name + '.png')
+            else:
+                d = sr.ROOT / 'Spine/effectspine' / name / (name + '_skeletondata'); png = sr.ROOT / 'Bild/effectspine' / name / (name + '_skeletondata') / (name + '.png')
+            if not (d / (name + '.skel')).exists() or not png.exists():
+                _nb(sr, 'Effekt %s fehlt (Skelett/Textur)' % name)
+            else:
+                out = subprocess.run([sr.NODE, sr.SPINE, 'anims', str(d), name], capture_output=True, text=True).stdout.split()
+                an = [(a.split(':')[0], float(a.split(':')[1])) for a in out]
+                self.res[k] = dict(dir=str(d), stem=name, an=an[0][0], dur=an[0][1], ans=an, scale=skeleton_scale(sr, sr._res() / 'effectspine' / name / (name + '_skeletondata.asset')), tex=cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA))
+        return self.res[k]
+
+    def _fxr(self, eid):
+        if eid not in EFFECTS: _nb(self.sr, 'Kampfkarten-Effekt %s: Partikel-Effekt (ParticleEffectNameDictionary) bzw. nicht in AnimationEffectNameDictionary - nicht umgesetzt' % eid)
+        return self._fxres(EFFECTS[eid])
+
+    def _fxan(self, eid):
+        """(Animationsname, Dauer) der Effekt-Animation Nr. EFFECT_NO[eid] (sonst 0)."""
+        r = self._fxr(eid); n = EFFECT_NO.get(eid, 0)
+        if n >= len(r['ans']): _nb(self.sr, 'Effekt %s hat keine Animation Nr. %d (%d vorhanden)' % (r['stem'], n, len(r['ans'])))
+        return r['ans'][n]
+
+    def _fxdur(self, eid):
+        return self._fxan(eid)[1] / FX_SPEED
+
+    def effect_dur(self, eid):
+        return self._fxdur(eid)
+
+    # ------------------------------------------------------------------ Posen
+    def _pose(self, r, anim, tt, loop=1, prev=None):
+        """Pose zur Animationszeit tt. prev = (vorherige Animation, Schleife, deren Laufzeit): SetAnimation ueberblendet ueber SkeletonDataAsset.defaultMix (AnimationState, Spine-Unity)."""
+        fps = float(self.sr.P['SPR_FPS']); fi = int(max(tt, 0.0) * fps + 1e-6)
+        pv = '|'.join([prev[0], '1' if prev[1] else '0', '%.5f' % prev[2], '%.5f' % r['mix'], '1' if loop else '0']) if prev else ''
+        key = (r['stem'], anim, pv, fi)
+        if key not in self.cache:
+            n_ = 24
+            p = subprocess.run([self.sr.NODE, self.sr.SPINE, 'pose', r['dir'], r['stem'], anim, ','.join('%.5f' % ((fi + j) / fps) for j in range(n_))],
+                               capture_output=True, text=True, check=True, env=dict(os.environ, STORY_PREV=pv))
+            for j, d in enumerate(json.loads(p.stdout)): self.cache[(r['stem'], anim, pv, fi + j)] = d
+        return self.cache[key]
+
+    @staticmethod
+    def _flip(d):
+        e2 = []
+        for e in d['draw']:
+            v = np.array(e['verts'], np.float32); v[0::2] *= -1
+            e2.append({**e, 'verts': v.tolist()})
+        return {**d, 'draw': e2}
+
+    # ------------------------------------------------------------------ Bild
+    def _ppu(self, H):
+        """Bildpixel je Welteinheit: orthografische Kamera zeigt 2 x Orthogroesse Einheiten ueber die Bildhoehe."""
+        if self._ortho is None: self._ortho = ortho_size(self.sr)
+        return H / (2.0 * self._ortho)
+
+    def _z(self, H):
+        return self._ppu(H) / MAP_QUAD_PX_PER_UNIT      # Bildpixel je Kartenpixel
+
+    def _screen(self, cell, cam, W, H):
+        z = self._z(H)
+        mx = ORG + CELL * cell[0]; my = ORG + CELL * cell[1]
+        return W / 2 + (mx - (ORG + CELL * cam[0])) * z, H / 2 + (my - (ORG + CELL * cam[1])) * z
+
+    def frame(self, t):
+        """Kartenansicht zur Skriptzeit t (RGB float 0..1, H x W x 3)."""
+        sr = self.sr; W, H = sr.P['W'], sr.P['H']; z = self._z(H); ppu = self._ppu(H)
+        cam = self._cam_at(t); cx = ORG + CELL * cam[0]; cy = ORG + CELL * cam[1]
+        M = np.float32([[z, 0, W / 2 - z * cx], [0, z, H / 2 - z * cy]])
+        fr = cv2.warpAffine(self._map_img(), M, (W, H), flags=cv2.INTER_AREA if z < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        fr = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        order = []
+        for uid, u in self.units.items():
+            if fade_faktor(u, t) is None: continue
+            order.append((self._unit_cell(u, t)[1], uid))
+        for _, uid in sorted(order):
+            u = self.units[uid]; r = self._sd(u['chara'])
+            if not r: continue
+            idx = max(i for i, a in enumerate(u['anim']) if a[0] <= t); ai = u['anim'][idx]; names = r['names']
+            nm = lambda x: names[x] if 0 <= x < len(names) else names[0]
+            an = nm(ai[1]); tt = t - ai[0]
+            prev = None
+            if idx > 0 and tt < r['mix']:      # Ueberblendung von der vorherigen Animation (defaultMix des SkeletonDataAsset)
+                pa = u['anim'][idx - 1]; prev = (nm(pa[1]), pa[2], ai[0] - pa[0])
+            if not ai[2]:
+                dur = self._anim_len(r, an); tt = min(tt, max(dur - 1e-3, 0.0))
+            d = self._pose(r, an, tt, ai[2], prev)
+            if u['dir'] == 1: d = self._flip(d)
+            sx, sy = self._screen(self._unit_cell(u, t), cam, W, H); sc = AVATAR_SCALE * r['scale'] * ppu
+            f_ = fade_faktor(u, t)
+            if f_ < 1.0: d = {**d, 'draw': [{**e, 'col': [c * f_ for c in e['col']]} for e in d['draw']]}      # _Color = (f,f,f,f): je Slot rgb x f^2, alpha x f (Beleg oben)
+            sp = sr.DRAW(d, r['tex'], H, W, sc, sx, sy + AVATAR_DY * ppu)
+            fr = fr * (1 - sp[..., 3:4]) + sp[..., :3]
+        for e in self.fx:
+            r = self._fxr(e['eid'])
+            if not r or not (e['t'] <= t < e['t'] + self._fxdur(e['eid'])): continue
+            d = self._pose(r, self._fxan(e['eid'])[0], (t - e['t']) * FX_SPEED); sx, sy = self._screen(e['cell'], cam, W, H)
+            sp = sr.DRAW(d, r['tex'], H, W, FX_SCALE * r['scale'] * ppu, sx, sy)
+            fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
+        return fr
+
+    def _anim_len(self, r, an):
+        k = ('len', r['stem'])
+        if k not in self.res:
+            out = subprocess.run([self.sr.NODE, self.sr.SPINE, 'anims', r['dir'], r['stem']], capture_output=True, text=True).stdout.split()
+            self.res[k] = {a.split(':')[0]: float(a.split(':')[1]) for a in out}
+        return self.res[k].get(an, 1.0)

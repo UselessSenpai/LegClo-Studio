@@ -1,0 +1,34 @@
+Clip_Zuordnung 0.1.0: 5152 Clips in der fileInfo, 3443 Skripte, 857 davon nennen Clips
+
+A) Clips ohne Skript: 35 in 7 Gruppen
+  hs_cait_sith: 2 Clips
+  hs_fuuma_kotarou: 4 Clips
+  hs_inuyamatamaki: 4 Clips
+  hs_lancelot: 7 Clips
+  hs_mordred: 6 Clips
+  hs_richard_i1: 8 Clips   <-- Suchwort
+      hs_richard_i1_mo_0201
+      hs_richard_i1_mo_0202
+      hs_richard_i1_mo_0203
+      hs_richard_i1_mo_0204
+      hs_richard_i1_mo_0301
+      hs_richard_i1_mo_0302
+      hs_richard_i1_mo_0303
+      hs_richard_i1_mo_0304
+  hs_shirayukimishiro: 4 Clips
+
+B) Skripte, die Clips nennen, die es nicht gibt: 0
+
+C) Skripte mit 'richard' im Namen und ihre Clips
+  cs_richard_i_02: hs_richard_i_mo_0201, hs_richard_i_mo_0202, hs_richard_i_mo_0203, hs_richard_i_mo_0204, hs_richard_i_st_0201, hs_richard_i_st_0202
+  cs_richard_i_03: hs_richard_i_mo_0301, hs_richard_i_mo_0302, hs_richard_i_mo_0303, hs_richard_i_mo_0304, hs_richard_i_st_0301, hs_richard_i_st_0302
+  cs_richard_i_mizugi_02: hs_richard_i_mizugi_mo_0201, hs_richard_i_mizugi_mo_0202, hs_richard_i_mizugi_mo_0203, hs_richard_i_mizugi_mo_0204, hs_richard_i_mizugi_st_0201, hs_richard_i_mizugi_st_0202
+  cs_richard_i_mizugi_03: hs_richard_i_mizugi_mo_0301, hs_richard_i_mizugi_mo_0302, hs_richard_i_mizugi_mo_0303, hs_richard_i_mizugi_mo_0304, hs_richard_i_mizugi_st_0301, hs_richard_i_mizugi_st_0302
+  cs_richard_i_onehalf_02: hs_richard_i_onehalf_mo_0201, hs_richard_i_onehalf_mo_0202, hs_richard_i_onehalf_mo_0203, hs_richard_i_onehalf_mo_0204, hs_richard_i_onehalf_st_0201, hs_richard_i_onehalf_st_0202
+  cs_richard_i_onehalf_03: hs_richard_i_onehalf_mo_0301, hs_richard_i_onehalf_mo_0302, hs_richard_i_onehalf_mo_0303, hs_richard_i_onehalf_mo_0304, hs_richard_i_onehalf_st_0301, hs_richard_i_onehalf_st_0302
+  cs_richard_i_01: (nennt keine Clips)
+  cs_richard_i_mizugi_01: (nennt keine Clips)
+  cs_richard_i_onehalf_01: (nennt keine Clips)
+
+D) Naechste Verwandte der Gruppen ohne Skript (Namensaehnlichkeit mit Skripten, die Clips nennen, die fehlen)
+  hs_richard_i1: 

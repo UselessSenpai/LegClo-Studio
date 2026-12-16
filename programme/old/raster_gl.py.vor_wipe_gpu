@@ -1,0 +1,188 @@
+"""GPU-Variante von raster.draw (OpenGL via moderngl). Gleiche Schnittstelle: draw(data, tex, H, W, scale, ox, oy, ss=2) -> premultiplied RGBA float32 (H,W,4)."""
+import numpy as np, cv2, moderngl
+_ctx = None; _prog = None; _tex = {}
+VS = """#version 330
+in vec2 p; in vec2 uv; uniform vec2 sz; uniform vec2 tsz; out vec2 t;
+void main(){ gl_Position = vec4(p.x/sz.x*2.0-1.0, 1.0-p.y/sz.y*2.0, 0.0, 1.0); t = uv/tsz; }"""
+FS = """#version 330
+in vec2 t; uniform sampler2D tx; uniform vec4 col; out vec4 o;
+uniform float hon; uniform vec3 hr0; uniform vec3 hr1; uniform vec3 hr2; uniform float ha; uniform float hb; uniform float hs;
+void main(){ vec4 c = texture(tx, t); vec3 r = c.rgb*col.rgb*col.a;
+  if (hon > 0.5) {      // Zauber-Effekte: Techcross/Effect/ColorConvert (HSV), s. mahou_farbe.py
+    vec3 h = vec3(dot(hr0, r), dot(hr1, r), dot(hr2, r)); vec3 x = ha*h + vec3(hb); float L = dot(x, vec3(0.39, 0.59, 0.11));
+    r = clamp(vec3(L) + hs*(x - vec3(L)), 0.0, 1.0); }
+  o = vec4(r, c.a*col.a); }"""
+def _init():
+    global _ctx, _prog
+    if _ctx is None:
+        try: _ctx = moderngl.create_standalone_context()
+        except Exception: _ctx = moderngl.create_standalone_context(backend='egl')
+        _prog = _ctx.program(vertex_shader=VS, fragment_shader=FS)
+def _texture(tex):
+    k = id(tex)
+    if k not in _tex:
+        h, w = tex.shape[:2]
+        t = _ctx.texture((w, h), 4, np.ascontiguousarray(tex).tobytes()); t.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        t.repeat_x = t.repeat_y = False
+        _tex[k] = (t, (w, h), tex)     # tex halten, damit id stabil bleibt
+    return _tex[k]
+def draw(data, tex, H, W, scale, ox, oy, ss=2):
+    _init()
+    if not data['draw']: return np.zeros((H, W, 4), np.float32)
+    allv = np.concatenate([np.array(e['verts'], np.float32).reshape(-1, 2) for e in data['draw']])
+    px = ox + allv[:, 0] * scale; py = oy + allv[:, 1] * scale
+    bx0 = int(max(np.floor(px.min()) - 2, 0)); by0 = int(max(np.floor(py.min()) - 2, 0)); bx1 = int(min(np.ceil(px.max()) + 2, W)); by1 = int(min(np.ceil(py.max()) + 2, H))
+    if bx1 <= bx0 or by1 <= by0: return np.zeros((H, W, 4), np.float32)
+    bw, bh = bx1 - bx0, by1 - by0; fw, fh = bw * ss, bh * ss
+    t, tsz, _ = _texture(tex)
+    ct = _ctx.texture((fw, fh), 4, dtype='f4'); fbo = _ctx.framebuffer(ct); fbo.use(); fbo.clear(0, 0, 0, 0)
+    _ctx.enable(moderngl.BLEND); t.use(0)
+    fp = data.get('farbe')
+    if fp:
+        _prog['hon'].value = 1.0; M_ = fp['M']
+        _prog['hr0'].value = tuple(float(x) for x in M_[0]); _prog['hr1'].value = tuple(float(x) for x in M_[1]); _prog['hr2'].value = tuple(float(x) for x in M_[2])
+        _prog['ha'].value = float(fp['a']); _prog['hb'].value = float(fp['b']); _prog['hs'].value = float(fp['s'])
+    else: _prog['hon'].value = 0.0
+    _prog['sz'].value = (fw, fh); _prog['tsz'].value = tsz; _prog['tx'].value = 0
+    for e in data['draw']:
+        v = np.array(e['verts'], np.float32).reshape(-1, 2); uv = np.array(e['uvs'], np.float32).reshape(-1, 2)
+        dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
+        vb = _ctx.buffer(np.hstack([dst, uv]).astype(np.float32).tobytes()); ib = _ctx.buffer(np.array(e['tris'], np.uint32).tobytes())
+        vao = _ctx.vertex_array(_prog, [(vb, '2f 2f', 'p', 'uv')], ib)
+        if e['blend'] == 1: _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)
+        else: _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+        _prog['col'].value = tuple(float(x) for x in e['col'])
+        vao.render(); vao.release(); vb.release(); ib.release()
+    raw = fbo.read(components=4, dtype='f4'); ct.release(); fbo.release()
+    img = np.frombuffer(raw, np.float32).reshape(fh, fw, 4)[::-1]
+    out = cv2.resize(np.ascontiguousarray(img), (bw, bh), interpolation=cv2.INTER_AREA)
+    full = np.zeros((H, W, 4), np.float32); full[by0:by1, bx0:bx1] = out
+    return np.clip(full, 0, 1)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# GPU-Zusammensetzen (Handy-Leistungsklasse): Hintergrund, Figuren (2x Supersampling, auf der GPU heruntergerechnet), Blende und Umwandlung nach
+# 8 Bit passieren komplett auf der Grafikkarte; zur CPU geht nur das fertige 8-Bit-Bild (ein Auslesen je Bild). Gleiche Formeln wie Scene.frame:
+#   Hintergrund -> je Figur (nach z): fr = fr*(1 - A*a) + RGB*Ton*A*a  (A/RGB = auf 1x heruntergerechnetes, auf [0,1] begrenztes Sprite) -> Blende: fr*(1-a) + Farbe*a
+# Nur der einfache Fall (kein Film/Effekt/Abdunklung/Grau/Kamera/Schuetteln ...), sonst entscheidet Scene.frame8 -> None -> CPU-Weg.
+_QVS = """#version 330
+in vec2 p; in vec2 uv; out vec2 t; void main(){ gl_Position = vec4(p, 0.0, 1.0); t = uv; }"""
+_FS_COPY = """#version 330
+in vec2 t; uniform sampler2D tx; out vec4 o; void main(){ o = vec4(texture(tx, t).rgb, 1.0); }"""
+_FS_SPR = """#version 330
+in vec2 t; uniform sampler2D tx; uniform float k; uniform float tone; out vec4 o;
+void main(){ vec4 c = clamp(texture(tx, t), 0.0, 1.0); o = vec4(c.rgb*tone*c.a*k, c.a*k); }"""
+_FS_SOLID = """#version 330
+in vec2 t; uniform vec4 col; out vec4 o; void main(){ o = col; }"""
+_FS_FIN = """#version 330
+in vec2 t; uniform sampler2D tx; out vec4 o; void main(){ o = vec4(clamp(texture(tx, t).rgb, 0.0, 1.0), 1.0); }"""
+_FS_ZOOM = """#version 330
+in vec2 t; uniform sampler2D tx; uniform vec2 sz; uniform float zk; uniform vec2 c; out vec4 o;
+void main(){ vec2 d = t*sz; vec2 s = (d - 0.5 - 0.5*sz)/zk + c + 0.5;      // wie cv2.warpAffine(INTER_LINEAR): Ziel-Pixel d -> Quell-Pixel (d - W/2)/zk + Mitte, Texel-Mitten bei +0,5
+  o = vec4(texture(tx, vec2(s.x/sz.x, 1.0 - s.y/sz.y)).rgb, 1.0); }"""
+_COMP = {}
+
+
+class Compositor:
+    def __init__(self, W, H, ss=2):
+        _init(); c = _ctx; self.W, self.H, self.ss = W, H, ss
+        self.out_t = c.texture((W, H), 4, dtype='f2'); self.out_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.out = c.framebuffer(self.out_t)
+        self.fin_t = c.texture((W, H), 4, dtype='f1'); self.fin = c.framebuffer(self.fin_t)
+        self.ss_t = c.texture((W * ss, H * ss), 4, dtype='f2'); self.ss_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.ss_t.repeat_x = self.ss_t.repeat_y = False; self.ssf = c.framebuffer(self.ss_t)
+        self.p_copy = c.program(vertex_shader=_QVS, fragment_shader=_FS_COPY); self.p_spr = c.program(vertex_shader=_QVS, fragment_shader=_FS_SPR)
+        self.p_sol = c.program(vertex_shader=_QVS, fragment_shader=_FS_SOLID); self.p_fin = c.program(vertex_shader=_QVS, fragment_shader=_FS_FIN)
+        self.p_zoom = c.program(vertex_shader=_QVS, fragment_shader=_FS_ZOOM)
+        self.zm_t = c.texture((W, H), 4, dtype='f2'); self.zm_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.zm = c.framebuffer(self.zm_t)
+        self.out_t.repeat_x = self.out_t.repeat_y = False; self.zm_t.repeat_x = self.zm_t.repeat_y = False      # am Rand festhalten (wie BORDER_REPLICATE)
+        self.qb = c.buffer(reserve=4 * 4 * 4)       # 4 Ecken x (x, y, u, v) x float32
+        self.vao = {n: c.vertex_array(pr, [(self.qb, '2f 2f', 'p', 'uv')], skip_errors=True) for n, pr in (('copy', self.p_copy), ('spr', self.p_spr), ('sol', self.p_sol), ('fin', self.p_fin), ('zoom', self.p_zoom))}
+        self.bgt = {}
+
+    def _quad(self, name, x0, y0, x1, y1, u0, v0, u1, v1):
+        # Ecken in Dreiecksstreifen-Reihenfolge: links oben, rechts oben, links unten, rechts unten (Clip-Koordinaten, y oben = +1)
+        self.qb.write(np.array([x0, y0, u0, v0, x1, y0, u1, v0, x0, y1, u0, v1, x1, y1, u1, v1], np.float32).tobytes())
+        self.vao[name].render(moderngl.TRIANGLE_STRIP)
+
+    def _bgtex(self, name, arr):
+        if name not in self.bgt:
+            u8 = np.ascontiguousarray((np.clip(arr, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
+            t = _ctx.texture((self.W, self.H), 3, u8.tobytes()); t.filter = (moderngl.NEAREST, moderngl.NEAREST); t.repeat_x = t.repeat_y = False
+            self.bgt[name] = t
+        return self.bgt[name]
+
+    def begin(self, bgname, bgarr):
+        _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
+        self._bgtex(bgname, bgarr).use(0); self.p_copy['tx'].value = 0
+        self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)       # Bild-Zeile 0 oben: Textur-Zeile 0 = oben
+
+    def begin_u8(self, key, u8):
+        """Vollbild-Grundbild (Standbild/Filmbild) als 8-Bit-RGB H x W x 3. key = Name -> Textur wird gemerkt (Standbild); key None -> eine wiederverwendete Textur, jedes Bild neu beschrieben (Film)."""
+        _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
+        if key is None:
+            if getattr(self, '_dyn', None) is None:
+                self._dyn = _ctx.texture((self.W, self.H), 3, None); self._dyn.filter = (moderngl.NEAREST, moderngl.NEAREST); self._dyn.repeat_x = self._dyn.repeat_y = False
+            self._dyn.write(memoryview(np.ascontiguousarray(u8))); tx = self._dyn
+        else:
+            if key not in self.bgt:
+                tx = _ctx.texture((self.W, self.H), 3, np.ascontiguousarray(u8).tobytes()); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False
+                self.bgt[key] = tx
+            tx = self.bgt[key]
+        tx.use(0); self.p_copy['tx'].value = 0
+        self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)
+
+    def sprite(self, data, tex, scale, ox, oy, a, tone):
+        W, H, ss = self.W, self.H, self.ss
+        if not data['draw'] or a <= 0: return
+        allv = np.concatenate([np.array(e['verts'], np.float32).reshape(-1, 2) for e in data['draw']])
+        px = ox + allv[:, 0] * scale; py = oy + allv[:, 1] * scale
+        bx0 = int(max(np.floor(px.min()) - 2, 0)); by0 = int(max(np.floor(py.min()) - 2, 0)); bx1 = int(min(np.ceil(px.max()) + 2, W)); by1 = int(min(np.ceil(py.max()) + 2, H))
+        if bx1 <= bx0 or by1 <= by0: return
+        bw, bh = bx1 - bx0, by1 - by0; fw, fh = bw * ss, bh * ss
+        t, tsz, _ = _texture(tex)
+        self.ssf.use(); self.ssf.viewport = (0, 0, fw, fh); self.ssf.clear(0, 0, 0, 0, viewport=(0, 0, fw, fh))
+        _ctx.enable(moderngl.BLEND); t.use(0)
+        fp = data.get('farbe')
+        if fp: raise RuntimeError('Zauber-Farbe im GPU-Zusammensetzen nicht vorgesehen')
+        _prog['hon'].value = 0.0; _prog['sz'].value = (fw, fh); _prog['tsz'].value = tsz; _prog['tx'].value = 0
+        for e in data['draw']:
+            v = np.array(e['verts'], np.float32).reshape(-1, 2); uv = np.array(e['uvs'], np.float32).reshape(-1, 2)
+            dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
+            vb = _ctx.buffer(np.hstack([dst, uv]).astype(np.float32).tobytes()); ib = _ctx.buffer(np.array(e['tris'], np.uint32).tobytes())
+            vao = _ctx.vertex_array(_prog, [(vb, '2f 2f', 'p', 'uv')], ib)
+            if e['blend'] == 1: _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)
+            else: _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+            _prog['col'].value = tuple(float(x) for x in e['col'])
+            vao.render(); vao.release(); vb.release(); ib.release()
+        # herunterrechnen (2x2-Mittel durch lineares Abtasten genau zwischen den Texeln) und mit Deckkraft a und Helligkeit tone in das Bild mischen
+        self.out.use(); self.out.viewport = (0, 0, W, H)
+        _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+        self.ss_t.use(0); self.p_spr['tx'].value = 0; self.p_spr['k'].value = float(a); self.p_spr['tone'].value = float(tone)
+        TW, TH = W * ss, H * ss
+        self._quad('spr', bx0 / W * 2 - 1, 1 - by0 / H * 2, bx1 / W * 2 - 1, 1 - by1 / H * 2, 0.0, fh / TH, fw / TW, 0.0)
+
+    def zoom(self, zk, cx, cy):
+        """Kamera-Zoom auf das fertige Buehnenbild (vor der Blende): Ziel-Pixel d <- Quell-Pixel (d - W/2)/zk + (cx, cy), bilineare Abtastung wie cv2.warpAffine(M = [[zk,0,W/2-zk*cx],[0,zk,H/2-zk*cy]], INTER_LINEAR)."""
+        _ctx.disable(moderngl.BLEND); self.zm.use(); self.zm.viewport = (0, 0, self.W, self.H)
+        self.out_t.use(0); self.p_zoom['tx'].value = 0; self.p_zoom['sz'].value = (float(self.W), float(self.H)); self.p_zoom['zk'].value = float(zk); self.p_zoom['c'].value = (float(cx), float(cy))
+        self._quad('zoom', -1, 1, 1, -1, 0, 0, 1, 1)
+        self.out, self.zm = self.zm, self.out; self.out_t, self.zm_t = self.zm_t, self.out_t      # Ergebnis wird zum Arbeitsbild
+
+    def cover(self, col, a):
+        if a <= 0: return
+        self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
+        _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+        c = np.broadcast_to(np.asarray(col, np.float32), (3,)); self.p_sol['col'].value = (float(c[0]) * a, float(c[1]) * a, float(c[2]) * a, float(a))
+        self._quad('sol', -1, 1, 1, -1, 0, 0, 1, 1)
+
+    def finish(self):
+        """fertiges Bild: 8 Bit RGB als bytes, erste Zeile = oberste Bildzeile (gerundet, nicht abgeschnitten)"""
+        _ctx.disable(moderngl.BLEND); self.fin.use(); self.fin.viewport = (0, 0, self.W, self.H)
+        self.out_t.use(0); self.p_fin['tx'].value = 0
+        self._quad('fin', -1, -1, 1, 1, 0, 1, 1, 0)       # y gespiegelt: Auslesen liefert die unterste Zeile zuerst -> oberste Bildzeile zuerst
+        return self.fin.read(components=3, dtype='f1')
+
+
+def get_comp(W, H):
+    k = (W, H)
+    if k not in _COMP: _COMP[k] = Compositor(W, H)
+    return _COMP[k]

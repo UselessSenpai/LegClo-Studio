@@ -1,0 +1,218 @@
+{
+ "btn_blau": {
+  "w": 131,
+  "h": 56,
+  "l": 66,
+  "t": 0,
+  "r": 63,
+  "b": 0,
+  "sprite": "CommonButtonAM"
+ },
+ "btn_beige": {
+  "w": 140,
+  "h": 56,
+  "l": 68,
+  "t": 0,
+  "r": 68,
+  "b": 0,
+  "sprite": "CommonButtonBM"
+ },
+ "btn_orange": {
+  "w": 130,
+  "h": 56,
+  "l": 63,
+  "t": 0,
+  "r": 63,
+  "b": 0,
+  "sprite": "CommonButtonCM"
+ },
+ "btn_rot": {
+  "w": 152,
+  "h": 58,
+  "l": 71,
+  "t": 0,
+  "r": 68,
+  "b": 0,
+  "sprite": "CommonButtonDM"
+ },
+ "btn_aus": {
+  "w": 106,
+  "h": 56,
+  "l": 51,
+  "t": 0,
+  "r": 54,
+  "b": 0,
+  "sprite": "CommonButtonBMN"
+ },
+ "panel": {
+  "w": 48,
+  "h": 48,
+  "l": 23,
+  "t": 23,
+  "r": 23,
+  "b": 23,
+  "sprite": "CommonMainPlateB"
+ },
+ "panel_a": {
+  "w": 76,
+  "h": 74,
+  "l": 37,
+  "t": 36,
+  "r": 37,
+  "b": 36,
+  "sprite": "CommonMainPlateA"
+ },
+ "liste": {
+  "w": 48,
+  "h": 48,
+  "l": 20,
+  "t": 20,
+  "r": 20,
+  "b": 20,
+  "sprite": "CommonSubPlateA"
+ },
+ "feld": {
+  "w": 48,
+  "h": 38,
+  "l": 23,
+  "t": 0,
+  "r": 23,
+  "b": 0,
+  "sprite": "CommonSubPlateF"
+ },
+ "tab_an": {
+  "w": 126,
+  "h": 52,
+  "l": 60,
+  "t": 0,
+  "r": 60,
+  "b": 0,
+  "sprite": "CommonTabOnA"
+ },
+ "tab_aus": {
+  "w": 126,
+  "h": 52,
+  "l": 60,
+  "t": 0,
+  "r": 60,
+  "b": 0,
+  "sprite": "CommonTabOffA"
+ },
+ "haken_rahmen": {
+  "w": 37,
+  "h": 37,
+  "l": 17,
+  "t": 17,
+  "r": 18,
+  "b": 18,
+  "sprite": "CommonSubPlateE"
+ },
+ "haken": {
+  "w": 53,
+  "h": 44,
+  "l": 0,
+  "t": 0,
+  "r": 0,
+  "b": 0,
+  "sprite": "CommonIconCheckC"
+ },
+ "balken_rahmen": {
+  "w": 24,
+  "h": 20,
+  "l": 11,
+  "t": 0,
+  "r": 11,
+  "b": 0,
+  "sprite": "CommonGaugeFrameMA"
+ },
+ "balken_fuell": {
+  "w": 22,
+  "h": 16,
+  "l": 10,
+  "t": 0,
+  "r": 10,
+  "b": 0,
+  "sprite": "CommonGaugeAL"
+ },
+ "balken_fuell2": {
+  "w": 20,
+  "h": 16,
+  "l": 9,
+  "t": 0,
+  "r": 9,
+  "b": 0,
+  "sprite": "CommonGaugeCL"
+ },
+ "spur": {
+  "w": 4,
+  "h": 18,
+  "l": 0,
+  "t": 8,
+  "r": 0,
+  "b": 8,
+  "sprite": "CommonScrollBarPlateL"
+ },
+ "griff": {
+  "w": 10,
+  "h": 24,
+  "l": 0,
+  "t": 10,
+  "r": 0,
+  "b": 10,
+  "sprite": "CommonScrollBarL"
+ },
+ "regler": {
+  "w": 24,
+  "h": 24,
+  "l": 0,
+  "t": 0,
+  "r": 0,
+  "b": 0,
+  "sprite": "CommonSliderButton"
+ },
+ "kopf_linie": {
+  "w": 86,
+  "h": 34,
+  "l": 52,
+  "t": 0,
+  "r": 31,
+  "b": 0,
+  "sprite": "CommonHeaderTitleLine"
+ },
+ "kopf_kreis": {
+  "w": 109,
+  "h": 70,
+  "l": 0,
+  "t": 0,
+  "r": 0,
+  "b": 0,
+  "sprite": "CommonHeaderCircle"
+ },
+ "schliessen": {
+  "w": 54,
+  "h": 52,
+  "l": 0,
+  "t": 0,
+  "r": 0,
+  "b": 0,
+  "sprite": "CommonButtonClose"
+ },
+ "pfeil_ab": {
+  "w": 14,
+  "h": 14,
+  "l": 0,
+  "t": 0,
+  "r": 0,
+  "b": 0,
+  "sprite": ""
+ },
+ "pfeil_auf": {
+  "w": 14,
+  "h": 14,
+  "l": 0,
+  "t": 0,
+  "r": 0,
+  "b": 0,
+  "sprite": ""
+ }
+}

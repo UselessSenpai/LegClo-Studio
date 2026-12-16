@@ -1,0 +1,33 @@
+Registry: HKLM\SOFTWARE\BlueStacksInstaller
+Registry: HKLM\SOFTWARE\BlueStacksInstaller_polar
+Registry: HKLM\SOFTWARE\BlueStacks_nxt
+    LogDir = D:\Programme\BlueStacks_nxt\Logs\
+    DataDir = D:\Programme\BlueStacks_nxt\Engine\
+    InstallDir = C:\Program Files\BlueStacks_nxt\
+    UserDefinedDir = D:\Programme\BlueStacks_nxt
+Registry: HKLM\SOFTWARE\BlueStacks_polar
+    InstallDir = C:\Program Files\BlueStacks_polar\
+    UserDefinedDir = D:\Programme\BlueStacks_polar
+    DataDir = D:\Programme\BlueStacks_polar\Engine\
+    LogDir = D:\Programme\BlueStacks_polar\Logs\
+Ordner: C:\Program Files\BlueStacks_nxt
+Ordner: C:\Program Files\BlueStacks_polar
+Ordner: C:\Program Files\BlueStacks_polar_updater
+Suche in D:\ (Tiefe 3) ...
+Fund: D:\Download\LegeClo Project\scoped_dir2600_1100558381\BlueStacksInstaller_16.0.2.17_native_7b5cc28b64979369f5e30ec469bbcffb_MDs1.exe
+Fund: D:\Programme\BlueStacks_nxt
+Fund: D:\Programme\BlueStacks_polar
+Fund: D:\Programme\BlueStacks_nxt\Logs\BlueStacksUsers.log
+Fund: D:\Programme\BlueStacks_polar\bluestacks.conf
+Fund: D:\Videos\BlueStacks-Pie64
+Suche in C:\Users (Tiefe 5) ...
+Fund: C:\Users\ericm\AppData\Local\Bluestacks
+Fund: C:\Users\ericm\AppData\Local\bluestacks-services-updater
+Fund: C:\Users\ericm\AppData\Local\BlueStacks_polar
+Fund: C:\Users\ericm\AppData\Local\Bluestacks\BlueStacks-Installer_5.22.296.1002.log
+Fund: C:\Users\ericm\AppData\Local\Bluestacks\BlueStacksMicroInstaller_5.22.296.1002.log
+Fund: C:\Users\Public\Desktop\BlueStacks Desktop.lnk
+
+bluestacks.conf: D:\Programme\BlueStacks_polar\bluestacks.conf  (2153 Byte)
+   bst.version_machine_id="c2509bb0-4754-46e9-ad8c-b7a98f30bb66"
+   bst.feature.rooting="0"

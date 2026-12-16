@@ -1,0 +1,266 @@
+6.4.0-test (Testversion)
+[6.4.23-test / studio_qt 6.4.23-test / studio_core 6.3.77 / scene_audio 6.0.2 / story_build] Neuer Regler 'Lautstaerke Stimmen' (Voice) in den Produktions-Einstellungen neben Musik (BGM) und Effekttoenen (SE), wie die drei Sound-Einstellungen des Spiels (bgmVolume/voiceVolume/soundEffectVolume). 0-100 %, Voreinstellung 100 % = bisherige Stimmen-Lautstaerke (Faktor 1,0); story_build --stimme-prozent, scene_audio.mix_voices(voice_gain). Noch NICHT auf dem PC getestet.
+[6.4.22-test / studio_core 6.3.76 / studio_qt 6.4.22-test] H-Szenen werden nur noch mit der Engine (story_build) gebaut, ein Lauf ohne Clip-Verarbeitung und ohne Zusammenfuegen: 'Von Anfang an' = ganzes Skript, 'Nur Reward' = --from-reward (ab Einblenden der Belohnungsszene). Frueher: Schnipsel (--until-reward) + Belohnung aus climax_videos + join_beginning. Nur Szenen OHNE Skript (fallback) laufen weiter aus Clips. Noch NICHT auf dem PC getestet.
+[6.4.21-test / studio_qt 6.4.21-test / studio_core 6.3.75 / story_build] Schnelle Engine ist jetzt der einzige Render-Weg: Schneller Weg (Standbild/Film per ffmpeg auch nach fertigen Blenden) und GPU-Zusammensetzen sind ab Werk an (LEGECLO_SCHNELL/LEGECLO_GPU nur noch zum Abschalten mit =0); Einstellung 'Szenen-Render' (Hybrid/OpenGL/Nur CPU) entfernt, --render akzeptiert nur noch hybrid; Studio uebergibt kein --render mehr. Multi-Render (--jobs) und die Lautstaerke-Regler Musik/Effekte (--musik-prozent/--effekt-prozent) gelten unveraendert. Was der schnelle Weg nicht belegt (Abdunklung, Rahmen, Grau, Kamera, Effekte), bleibt auf dem OpenGL-Weg bzw. bricht wie bisher ab. Noch NICHT auf dem PC getestet.
+[story_bot 6.2.1-test] Pfeil zum naechsten Charakter wird jetzt geprueft: nach dem Tippen muss sich Name (OCR) oder Bild des Charakters aendern (Bildrauschen/Animationen von BlueStacks werden herausgerechnet). Trifft der Pfeil nicht, probiert der Bot weitere Positionen (Vorlage, feste Position, +-20/40 px) und speichert debug\\*_pfeil.png mit rotem Kreis an der angetippten Stelle; erst nach allen Versuchen endet der Durchlauf. Vorher wurde ein unveraenderter Charakter wegen Animationsrauschen als 'neu' gezaehlt.
+[studio_qt 6.4.5-test / i18n 6.3.8] Fehlende Uebersetzungen ergaenzt (en/fr/ja): Bot-Modus-Auswahl (Main + Support / Main / Support / Aktuelle Ansicht statt both/main/...), Bot-/Live-Sync-Start-Knoepfe, ADB-Gerät, Auswahl neu pruefen, Tooltips, Einstellungs-Abschnitte (bleiben beim Sprachwechsel uebersetzt), Meldungs- und Abfragefenster (Export, Merker, Import, Konvertieren, Beenden, Hinweise), Kontextmenue. Sprachwechsel baut jetzt auch Kopf-Zaehler, Produktion-Reiter und Story-Tabellen/Zaehler neu auf. Geprueft per Offscreen-Start der Oberflaeche (alle Seiten, en/fr/ja): keine deutschen Resttexte ausser Eigennamen/Versionen.
+[story_bot 6.2.0-test] Gesperrte SECRET-Zeilen ('Affection Lv. N ...'): der Bot wechselt per Texterkennung (OCR, ohne Vorlagen) zum Reiter Gift, drueckt Max und Send, schliesst das Pop-up 'Affection Lv Up!' mit OK, wechselt zurueck zum Reiter Episode und spielt die Szene dann ab. Je Charakter nur ein Versuch (kein Endlosschleifen); verbraucht Kuchen. Ohne OCR oder wenn Reiter/Knoepfe nicht gefunden werden: Hinweis im Log (debug\gift_fehlt.png) und weiter wie bisher. Getestet nur an 4 Fotos (Erkennung von Gift/Episode/Max/Send/OK und gesperrter Zeile), noch nicht am Handy.
+[story_bot 6.1.1-test] erkennt das Belohnungsfenster (z. B. 'Obtained reward' mit Edelsteinen: einzelner blauer OK-Button mittig in cremefarbenem Fenster, Farb-/Formerkennung ohne Vorlage) und druckt OK, bevor er weitermacht (in jeder Abfrage des Bots sowie 0,8 s nach jeder Szene, bevor zum naechsten SECRET/Charakter gewechselt wird). Zwei-Knopf-Fenster (z. B. Spiel beenden: Abbrechen | OK) und der Titelbildschirm werden bewusst nicht ausgeloest. Die ersten 3 Treffer werden als debug\*_gem.png zur Kontrolle gespeichert; --watch zeigt den Zustand GEM, ohne zu klicken.
+[6.4.4-test] (1) Teilvideos der Charakter-Story nur noch voruebergehend (Temp-Ordner LegeClo_Teile, nach dem Zusammenfuegen per @rm geloescht). (2) Fertige H-Szenen/Story-Videos flach in Export\Video_Szene_Voll (keine Unterordner mehr, kein adv\movie; alte Dateien werden beim naechsten Scan automatisch nach oben verschoben, climax_videos --flat). (3) Import externer Ordner: keine doppelten gleichnamigen Unterordner mehr (norm_rel/dir_index, vorhandener Ordner = nur Inhalte kopieren, vorhandene Dateien bleiben); Pfade, die laut fileInfo wirklich worldmap\worldmap heissen, bleiben unveraendert. (4) Import konvertiert selbst (game_extract nach dem Kopieren), kein Sync noetig. (5) Einstellung 'ADB-Geraet (BlueStacks)' (127.0.0.1:5555 u. a.): Bot, Sync, Push nutzen adb -s und verbinden automatisch. (6) Story-Renderer: Kampfkarte Platz 6/8 teilweise belegt (Beleg KAMPFKARTE_PLATZ), Szene bleibt bis zur Klaerung der Alpha-Maske gesperrt.
+[6.4.3-test] Von Anfang an: (1) Ablaufplaene nur noch voruebergehend (Temp-Ordner, nach erfolgreichem Bau geloescht, bei Abbruch zur Diagnose behalten; kein Ordner 'Ablaufplaene' mehr). (2) Fertige H-Videos des Story-Tabs landen im selben Pfad wie die reine H-Szenen-Produktion (Video_Szene_Voll/adv/movie); Teilvideos fuer 'Episode + Szene' in _Belohnung_Zwischenablage/_teile. (3) Untertitel der H-Szene im verbundenen Video: die .ass der Belohnung wird beim Verbinden auf die PlayRes des Schnipsels (2424x1080) neu gesetzt (gleiche Groesse/Position wie im Schnipsel). (4) Effekttoene: Dauerschleife nur noch, wenn die ACB-Wellenform eine Schleife ist (WaveformTable.LoopFlag 2); se_scene_0007_01 (LoopFlag 1, 0,5 s Schlag) spielt einmal statt bis zum Ende zu loopen (acbcues 6.0.1, scene_audio 6.0.1).
+[6.4.2-test] Studio: Menue links hat feste Breite (aus dem breitesten Namen + 4-stelligem Zaehler berechnet), kein Scrollen/Ziehen; Zaehler (Charakter-Story, Produktion) stehen rechts im Menuepunkt und passen bis 9999 immer hinein.
+- Story-Renderer: Kapitelkarte wird NICHT mehr gerendert: sie gehoert zur Quest-Intro-Seite vor der Szene, ihr Titeltext ist Serverdatum und steht in keiner Spieldatei (kein Web/Aufnahme-Text). Szene beginnt mit StartAdv; OPEN_EPISODE-Blende aus dem Code (Film sc_main1_1 bei 1,33 s).
+- Story-Renderer: Kapitelkarte jetzt nach dem Spielcode (QuestIntroAdv): erst die Karte (Clip-Laenge 6,0 s) mit Ton se_jingle_0001, DANACH das Abenteuer; OPEN_EPISODE wartet ms*60/1000 Frames (Flag 0). Die frueheren Messwerte (2,9 / 1,9 / 2,4 s) entfallen. Der Kartentitel (z.B. 'Legend') steht nicht in den Dateien (Serverdaten) -> Beleg KAPITELTITEL offen, Szenen mit Karte werden nur als *_NAEHERUNG erzeugt.
+- Story-Renderer: Effekt-Platz (CHARA_EFFECT_ANIMATION) jetzt belegt = GetPosition(Platz) wie bei Figuren, Massstab K; Effekte hinter den Figuren (ae_shutsugen) und unbekannte Plaetze brechen ab (kein Clip). Wisch-Blende (COLOR_*_H): Sprite/Lauf aus dem Code gefunden, Breite der Eltern-Ebene noch offen -> weiterhin kein Clip mit Wischer.
+- Story-Renderer: Effekt-Wartezeit (CHARA_EFFECT_ANIMATION) jetzt belegt = Laenge der Spine-Effektanimation (Spiel: Spine-Complete-Rueckruf); fehlt die Skeleton-Datei, wird kein Clip erzeugt (vorher Ersatzwert 0,5 s / 1,0 s). Skel_Scale.bat liest den Skeleton-Scale aller Figuren (alle 0,01).
+- Bot: neue Auswahl, welche Zeilen je Charakter abgespielt werden: Episode (gelbe Zeile, startet ohne Dialog), Szene 1, Szene 2 (Bot 6.1.0-test, --parts). Neue Vorlage templates\episode_episode.png in den Studio-Ordner kopieren.
+- Bot: Option 'From Beginning' (Button links neben 'From Reward Scene', --from beginning) fuer SECRET1/2.
+- Story-Video: Text bleibt stehen und der naechste Abschnitt beginnt erst 0,2 s nach Stimmende (nie Ueberlappung). Zeilen warten, bis die Stimme zu Ende ist (vorher ueberlappten Stimmen: Stimmlaenge wurde nur aus einem festen Spiel-Ordner gelesen, nicht aus dem eingestellten resource-Ordner; Ersatz: Laenge der umgewandelten WAV).
+- Story-Video: Figuren-Stimmen (chc_<figur>_NNNN, kurze Reaktionslaute von Thor, Hattori Hanzou, Hokusai, Hauptfigur) werden aus sound/native/chc geholt, dekodiert und eingemischt. Dialogzeilen ohne Cue im Skript bleiben stumm (im Spiel gibt es dafuer keine Stimme).
+- Story-Video: Ablaufplan VOR jeder Produktion (programme/story/story_plan.py): Hintergruende, Musik, Effekttoene, Figuren (Skelett/Textur), jede Stimme mit Datei und Laenge, Mimik, Position, Ausruestung, wer spricht/abgedunkelt, Pausen, Ueberblendungen, Zeilenzeiten. Wird nach Ablaufplaene\<szene>_ablaufplan.md geschrieben; fehlt eine Pflicht-Datei, wird nicht produziert (Meldung 'Ablaufplan unvollstaendig').
+- Story-Video: Effekttoene (se_scene_*, SE_START/SE_STOP mit Ausblenden) werden geholt und eingemischt.
+- Story-Video: Sprechdauer = gemessenes Ende der Sprache in der WAV (Dateien haben ~0,5 s Stille am Ende), danach 0,2 s Pause. Ablaufplan Tabelle 3 zeigt Datei, Dateilaenge, Sprechdauer.
+- Bibliothek: Episoden stehen immer in der Liste (markiert mit "▶ Episode"), mit nur einem Balken (Anteil vorhandener Dateien); Details listen jede Datei einzeln (scrollbar). Neuer Schalter "Episoden ausblenden". Einstellung "Episode davor einbeziehen" entfernt.
+- Story-Video: Untertitel nach Einstellung (Standard .ass daneben; .srt, eingebettet, eingebrannt oder keine) statt immer eingebrannt.
+- Story-Video: Stimme wird ueber den Cue-NAMEN im ACB der Szene zugeordnet (vorher Nummer -> in Szenen mit mehreren Sprechern falsche Stimmen, z. B. sc_main1_4).
+- Story-Video: unvollstaendige Stimmen-Umwandlung (weniger WAVs als Stimmen im Skript) wird erkannt und neu umgewandelt; cues.json allein gilt nicht mehr als 'vorhanden'.
+- Story-Video: CHARA_ACTION_JUMP (Sprung) und CHARA_MOVE (Versatz) werden dargestellt. CAMERA_ZOOM [x, y, Faktor, ms] und CAMERA_ZOOM_RESET [ms] werden dargestellt (Zoom auf Blickpunkt).
+- Ablaufplan: Tabelle Ausruestung (ID -> Muster, ausgeblendete Slots), Mimiken und Plaetze je Figur.
+- Untertitel: Standard ist jetzt 'Datei .ass daneben'.
+- "Von Anfang an" neu aufgebaut: Schnipsel (Skript vom Anfang bis zum Uebergang, endet schwarz nach BLACK_OUT) per OpenGL + Belohnungsszene aus der normalen Produktion (Zwischenablage Export\_Belohnung_Zwischenablage) -> join_beginning.py fuegt beides zusammen (Belohnungsszene 0,5 s aus Schwarz eingeblendet wie BLACK_IN 500), Untertitel zusammengefuehrt (.ass / .srt / eingebettet). Episode bleibt eigene Zeile und eigenes Video.
+- Szenennamen: Spieltitel liegen nicht in den lokalen Spieldaten. Anzeige jetzt "Episode" / "Szene 1" / "Szene 2" (Detail: "<Figur> · Szene 1"); eigene Titel in szenen_namen.txt (wird beim ersten Laden der Bibliothek mit allen Szenen angelegt: Schluessel = Titel).
+- Offen in dieser Testversion: Story-Tab mit Selbstextraktion.
+
+6.3.9 (24.11.2026)
+- Neu: programme/story/ = schneller Story-Renderer (Szene -> MP4): GPU-Zeichnen per OpenGL (moderngl, faellt ohne GPU auf CPU zurueck), gestapelte Spine-Posen mit gebuendelter JS-Datei (spine_pose.bundle.js; Node.js wird bei Bedarf portabel nach programme/tools/node geladen), Text als .ass, Stimmen + Musik. Aufruf: python programme/story/story_build.py <szene.evsc> <ausgabe.mp4> --root <LegeClo Project> --vo <Stimmenordner>. Messung Cloud (Software-OpenGL): ca. 0,2-0,3 s je Bild (vorher 20 s). Filme (MOVIE_PLAY, Loop + Ton) und Standbilder (STILL) werden eingesetzt, fehlende Figuren-Texturen werden uebersprungen. Noch nicht in der Oberflaeche.
+- Start_Studio.bat: moderngl/glcontext zu den Paketen
+
+6.3.8 (24.11.2026)
+- Einstellungen: Videoqualitaet waehlbar (Unkomprimiert, Gross, Mittel, Klein) mit Groessenschaetzung (ca. pro Minute / 10 Minuten); wird als --quality an die Video-Erzeugung uebergeben
+
+6.3.7 (24.11.2026)
+- Fertige Szenen bekommen keine Balken mehr (nur Text '100 % / komplett'), Balken nur fuer unfertige und nur fuer sichtbare Zeilen
+
+6.3.6 (24.11.2026)
+- Bibliothek: Balken werden nur fuer die sichtbaren Zeilen erzeugt und beim Scrollen nachgeladen (statt alle 822 auf einmal)
+
+6.3.5 (24.11.2026)
+- Bibliothek mit allen 822 Szenen baut deutlich schneller auf (leichte Fortschrittsbalken ohne Stylesheet, kein Neuzeichnen waehrend des Aufbaus); vorher hing das Fenster bei Filter 'Alle'
+
+6.3.4 (24.11.2026)
+- Protokoll gedrosselt: Umwandlung/Import meldeten tausende Zeilen pro Sekunde, das machte die Oberflaeche traege (max. 25 Zeilen/s je Aufgabe, Hinweise 'nicht exportiert' ausgeblendet)
+
+6.3.3 (24.11.2026)
+- Uebersetzung: Handy-Status, Laufende Aufgaben, Warteschlange und Sync-/Bot-Statuszeilen werden jetzt bei Sprachumstellung uebersetzt
+
+6.3.2 (24.11.2026)
+- Bibliothek: Export-Spalte entfernt (Status zeigt nur noch einen Text), Vorschau ist jetzt ein einzelnes Bild (Klick = Ansehen) statt Start-/Abschlussbild
+
+6.3.1 (24.11.2026)
+- Zusaetzliche Quelle: Pfad wird jetzt schon beim Tippen/Einfuegen gespeichert (vorher erst nach Verlassen des Feldes) und der Import startet danach automatisch; Import schreibt immer eine Zeile ins Protokoll
+
+6.3.0 (24.11.2026)
+- Bibliothek wie im Entwurf: Status-Pillen, Automatik-Box mit Pause, Zaehler in der Navigation, Charakter- und Sortier-Auswahl, Avatare, klickbare Filter-Chips
+- Auswahlleiste bei mehreren Szenen, Vorschau mit Dateigroesse, Laenge und Verlauf
+- alle neuen Texte uebersetzt
+
+LegeClo Studio - Aenderungsprotokoll
+Regel: Bei JEDER Aenderung die __version__ der geaenderten Datei erhoehen, die Gesamtversion in
+programme\version.py anheben und hier eintragen. Aktuelle Versionen: Fenstertitel / Protokoll beim Start.
+
+6.2.3  (2026-11-24)  Bibliothek-Filter
+  - Neuer Standardfilter "Handlungsbedarf" (Fehler, unvollstaendig, bereit, nicht exportiert) statt aller begonnenen Szenen; Detailbereich schmaler, Status-Spalte breiter.
+
+6.2.2  (2026-11-24)  Live-Fortschritt
+  - Prozentanzeige live: Produktion (Video bauen/Ton/Fertig), Sync (Uebertragung), Umwandlung - in Pipeline-Leiste, Bibliothek (Status) und Produktion-Reiter.
+  - Bibliothek: 6 Mini-Balken je Szene (Clips, Bilder, Skript, Stimme, Video, Export), Tooltip mit Prozenten.
+  - Programme geben Fortschritt als "@@P <Prozent> <Text>" aus; Fortschrittszeilen kommen nicht mehr in Fehlerauszuege.
+
+6.2.1  (2026-11-24)  Zusaetzliche Quelle wird bei jedem Start einmal automatisch abgeglichen.
+
+6.2.0  (2026-11-24)  Bibliothek + automatischer Import
+  - Bibliothek: Fortschrittsbalken je Szene (gruen fertig, blau bereit, gelb unvollstaendig, rot Fehler), sortierbar.
+  - Detailbereich: Checkliste (Clips, Standbilder, Skript/Stimme, Video, Export) statt Textzeile.
+  - Zusaetzliche Quelle: Ordner eintragen startet den Import automatisch (ohne Knopf); groessere Datei ersetzt kleinere.
+
+6.1.1  (2026-11-24)  Uebersetzung
+  - Alle neuen Texte (Pipeline-Leiste, Produktion, Einstellungen, Assistent, Pruefmeldungen) in en/fr/ja.
+  - Sprachwechsel aktualisiert auch Reiter, Pipeline-Leiste und Ordnerpruefung sofort.
+
+6.1.0  (2026-11-24)  Neue Oberflaeche
+  - Pipeline-Leiste oben: Handy > Sync > Umwandlung > Produktion > Export mit Live-Stand.
+  - Neuer Reiter Produktion: Warteschlange sowie "Vollstaendigkeit & Probleme" (rote Zahl, aufklappbare Details je Szene).
+  - Fenster-Bereiche per Maus verschiebbar (Seitenleiste, Vorschau/Details); Details-Text ein-/ausklappbar.
+  - Einstellungen: Ordner werden sofort geprueft (gruen/gelb/rot), alles wird automatisch gespeichert.
+  - Einrichtungsassistent (Einstellungen > Einrichtungsassistent): prueft Module, ffmpeg/vgmstream/adb, Ordner, Handy.
+  - Option "Live-Sync automatisch starten, sobald Handy verbunden".
+  - Neue Datei programme\studio_views.py.
+
+6.0.0  (2026-11-24)  Ordner-Neuordnung
+  - Alle Programme liegen jetzt in  programme\  (Start weiter ueber Start_Studio.bat im Hauptordner).
+  - Daten (config.json, studio_state.json, Protokolle, Vorlagen) bleiben im Hauptordner.
+  - programme\aufraeumen.py verschiebt ueberholte/doppelte Programme nach programme\old\ (Praefix old_), loescht nichts.
+  - Versionsnummer in jedem Programm (__version__) + programme\version.py.
+  - Sync: bei unterschiedlicher Dateigroesse ersetzt die groessere Datei die kleinere.
+  - Cue-Zuordnung (cues.json) wird automatisch vor der Produktion geprueft; fehlende Cues = stumm.
+  - Export-Ordner wird automatisch korrigiert, wenn auf einen Unterordner gesetzt.
+
+6.4.0-test (Story)
+- Vorschaubild in der Bibliothek waechst/schrumpft mit dem Platz.
+- Neuer Tab "Story": ganze Szenen (Episode, Szene 1/2, sc_*) hybrid rendern (OpenGL + ffmpeg), Selbstextraktion fehlender Dateien (story_assets.py), Standard 30 fps.
+- import_source 6.0.1: Pfade werden an den resource-Aufbau angeglichen (keine doppelten Ordner mehr); bereits doppelt verschachtelte Ordner (X/X) werden beim naechsten Import automatisch an die richtige Stelle einsortiert.
+- Story-Render: Spine-Effekte (CHARA_EFFECT_ANIMATION, z. B. ae_zangeki) werden gezeichnet, sofern Skeleton + Textur vorhanden.
+- Tabs getrennt: 'Story' = nur Hauptstory (sc_*), 'H-Szenen' = cs_* (Episode _01, Szene 1 _02, Szene 2 _03), optional Episode als Vorspann vor die Szene (ein Video, Ausgabe Video_H_Szenen).
+- import_source 6.0.2: --dry (Pruefbericht import_pruefung.txt, nichts wird veraendert); Import_Pruefen.bat startet die Pruefung.
+- Einstellungen: 'H-Szenen: Umfang' (Nur Reward / Von Anfang an) und 'Episode einbeziehen' (nur H-Szenen, nicht Hauptstory). Gilt fuer Bot (From Beginning, Episode-Zeile), Bibliothek (zusaetzlich benoetigte Dateien: Skript, Sprache, Musik, Figuren, Hintergruende, Standbilder werden als fehlend angezeigt) und Produktion (Szene per Story-Render, Episode davor).
+
+- Story- und H-Szenen-Tab im Stil der Charakter-Story (Tabelle, Vorschau, Details, Knöpfe); "Bibliothek" heißt jetzt "Charakter-Story".
+- Import 6.1.0: fileInfo-Manifest bestimmt den Zielordner; falsch einsortierte Dateien werden verschoben, Duplikate nach import_duplikate.
+
+- Charakter-Story, Modus "Von Anfang an": je Charakter drei Einträge (Episode, Szene 1, Szene 2), jeder mit eigener Fehlt-Anzeige. Die Episode wird als eigenes Video (hs_<name>_episode.mp4) gebaut.
+- Teile, die im Spielordner liegen (Figuren, Hintergründe, Musik, Stimmen, Filme), zählen nicht als fehlend; sie werden beim Rendern automatisch umgewandelt. Effekte blockieren nicht.
+- Fehlt ein Skript, steht "Von Anfang an nicht möglich: …" vorab in der Liste; keine stille Reward-Notlösung mehr.
+- Einstellungen: Szenen-Render (Hybrid / OpenGL / Nur CPU), Auto-Produktion; "Merker zurücksetzen" (Auswahl oder alle), "Fertig umschalten", Rechtsklick-Menü.
+- Übersetzungen (en/fr/ja) für alle neuen Optionen, Story-Tab, Charakter-Story, Checkliste ergänzt.
+- Von Anfang an: nur im Spielordner liegende Teile (Anfang nie ausgepackt) werden erkannt: Status 'Anfang noch nicht ausgepackt (N Teile)', gelber Chip, Detailliste zeigt Clips + alle Teile mit Pfeil.
+- Szenen mit noch nicht ausgepacktem Anfang gelten nicht mehr als 'bereit' (Episode/Szene), sind aber manuell produzierbar; Auto-Produktion nimmt sie nicht.
+- Von Anfang an: vorhandene Videos aus dem Reward-Modus zaehlen nicht mehr als fertig (Merker 'mode'); Status 'Video nur Reward - Anfangsteil fehlt, neu produzieren'. Von Hand gesetzte Merker (Fertig umschalten) gelten immer.
+- Detailansicht: Checkliste kompakt (eine Zeile je Gruppe) in scrollbarem Bereich, ueberlappt das Bild nicht mehr.
+- Von Anfang an: Skript-Suche wie bisher (claudette_legend -> cs_claudette_02, khatia_legend -> cs_khatia_legend_mizugi_02 ...) fuer Pruefung, Checkliste und Produktion; Platzhalter-Figur ...999 wird ignoriert.
+- Scrollbalken: feste Stile (auch horizontal), Liste zeigt den senkrechten Balken immer an.
+- Zaehler zeigt waehrend der Pruefung 'Prüfung läuft' statt 0 im Katalog.
+- Bibliothekspruefung zweistufig: Liste sofort, Skript-/Datenpruefung (Von Anfang an) im Hintergrund mit 'Prüfung läuft'.
+- Von Anfang an: erste Stufe der Pruefung liest keine Skripte mehr (schnell), Protokoll meldet geladene Eintraege.
+- Von Anfang an: Skriptname direkt aus Dateinamen (kein Durchsuchen aller Skripte); nur Sonderfaelle (legend/mizugi...) werden ueber wenige Kandidaten geprueft.
+- Pruefung: Ordner-Namensindex statt Ordner je Teil durchsuchen (viel schneller); mehrere gleichzeitige Pruefungen werden verworfen (nur die neueste zaehlt); 'begonnen' im Modus Von Anfang an = es fehlt/liegt noch etwas (nicht bereit).
+- Bibliothek: Scrollposition bleibt bei Pruefung/Aktualisierung erhalten.
+- Zaehler: 'begonnen' = wird gerade produziert (laeuft/Warteschlange); 'Handlungsbedarf' = Fehler, unvollstaendig oder noch zu exportieren (ohne bereite Szenen).
+- Episode als eigener Eintrag auch im Modus 'Nur Reward' (Häkchen 'Episode einbeziehen' genügt); Episode wird immer per Story-Render gebaut.
+- Story-Render: fehlendes Node.js (Spine-Posen) wird beim ersten Rendern automatisch als portable Kopie nach programme/tools/node geladen (kein Admin noetig).
+
+
+[25.11.] Figuren-Auftritt (Typ 12/13): gemessen im Gesamtvideo (4 Auftritte): Alpha linear ca. 0,2 s + Anflug um X=50 (Referenz 1920 Breite), abbremsend (quadratisch). Typ 12 kommt von links, Typ 13 von rechts. story_render.py (gilt automatisch auch im Studio).
+
+[25.11. abends] Auftritt korrigiert: linear, 3,2 % der Breite (gemessen an 4 Auftritten). Abdunkeln: ohne TALK_BRIGHTNESS leuchtet der Sprecher (Name/Stimme), nicht der vorige. Ablaufplan: fehlende Effekttoene als 'NICHT GEFUNDEN' statt 'nie heruntergeladen' (se_scene_0007/0057 sind im Spielordner vorhanden).
+
+story_build.py: Signatur der Teile ohne Zeitstempel von story_build.py selbst (Aenderung am Skript verwarf sonst alle fertigen Teile); Meldung 'NEU-RENDERN Teil n' wenn ein Teil neu gerechnet wird.
+
+acbcues.py: name_map nimmt die echte Kette CueTable -> Sequence -> Track -> Synth -> Waveform (MemoryAwbId+1) statt CueIndex+1, aber nur wenn die Cue-Laengen passen. Ursache falscher Stimmen in sc_main1_1 (ab Cue 44: Katia/Alte Frau/Junger Mann/Morris/Dorfbewohner vertauscht). Geprueft an allen 48 Sprach-/Figuren-ACBs: nur sc_main1_1 (und SE tutoanime) betroffen; sc_main1_2-4 unveraendert und laengengeprueft.
+
+story_render.py/story_assets.py: MOVIE_PLAY (Modus 2, mo_main*) wartet bis zum Filmende (Original-Laenge aus resource, Export/Video/adv/movie_voll/<name>.mp4, ohne 30-s-Schleife); Modus 1 laeuft als Hintergrundschleife. Kapitelkarte (OPEN_EPISODE) aus Export/Bild/adv/back/ab_ep_<id>/ab_ep_<id>.png (833 = Ch. 1 Legend, Ersatz aus Nutzer-Aufnahme). Offen: ALTER_KOMAGEKI (Kampfkarte in sc_main1_2/3) wird noch nicht gezeichnet.
+
+[Studio] Pruefung deutlich seltener (studio_qt.py, studio_core.py)
+- slow_tick (alle 30 s) liest die Bibliothek nicht mehr neu. Stattdessen billiger Fingerabdruck core.files_stamp (Anzahl + Aenderungszeit von resource/fileInfo, adv, adv/movie, sound/native/adv, Export Text/adv/scenario, Video/adv/movie). Nur bei Aenderung ("Neue Dateien erkannt") laeuft die volle Pruefung. Waehrend Produktion oder laufender Pruefung wird nicht geprueft.
+- Volle Pruefung (Liste + Skriptpruefung): beim Start, per Knopf (restart_check), bei neuen Dateien, bei Aenderung von Pfaden/Modus in den Einstellungen.
+- refresh_library(fast=True): nur Videos/Merker neu lesen, Ergebnisse der Skriptpruefung bleiben erhalten; nach Produktion, bei Status-Knoepfen (Wiederholen, Haken zuruecksetzen, Merker loeschen/setzen) und beim Speichern ohne Pfadaenderung. Bricht eine laufende Pruefung nicht ab.
+
+[Studio] Auswahl und "Produzieren" (studio_qt.py)
+- Listen (Szenen + Story-Listen): Auswahl aufheben per Klick auf leere Flaeche, erneuter Klick auf den einzig markierten Eintrag oder Esc (make_deselectable).
+- Produzieren: eingereiht wird jetzt, was can_produce ist (wie in der Statuszeile "wird beim Produzieren geholt"), nicht nur "complete". Vorher meldete das Studio bei Szenen mit noch nicht ausgepacktem Anfangsteil "Nichts zu produzieren". "Bereit"-Zaehler/-Filter nutzen dasselbe.
+- Meldung "Nichts zu produzieren" nennt jetzt den Grund je Szene (Platz, Live-Sync, laeuft schon, fertig, unvollstaendig).
+
+[Studio] "Bereit"-Liste (studio_core.py, studio_qt.py)
+- Episoden/Szenen (Von Anfang an) galten in der ersten Stufe der Pruefung schon als bereit, bevor ihr Skript geprueft war -> erschienen mit fehlenden Dateien in "Bereit". Jetzt Scene.deep_ok: bis zur Skript-Pruefung "wird geprueft ...", nicht bereit, nicht einreihbar.
+- "Bereit"-Zaehler/-Filter und "Alle produzieren" nur fuer komplette Szenen. Nur das manuelle "Produzieren" (markierte Szenen) darf zusaetzlich Szenen, deren Anfangsteil beim Rendern aus dem Spielordner geholt wird (can_produce).
+- Neue Dateien erkannt -> restart_check (Zwischenspeicher leeren), damit neu hinzugekommene/verschwundene Dateien wirklich neu bewertet werden.
+
+[Studio] Episoden: Checkliste = Bereit-Pruefung (studio_core.py apply_need)
+- Alles, was die Episoden-Checkliste als "fehlt" zeigt (u. a. Effekttoene, die story_need.missing() bisher nicht pruefte), zaehlt jetzt als fehlend -> Episode nicht mehr "bereit", Status "unvollstaendig: ...".
+
+[Aera-Video / Von Anfang an]
+- join_beginning.py: Belohnungsclip fuellt das ganze Bild (Zuschnitt statt schwarzer Balken), Ausgabe mindestens 60 fps (vorher Rate des Schnipsels = 30), Schnipsel-Untertitel werden auf die Schnipsel-Dauer begrenzt (vorher liefen sie ueber die Belohnung und erschienen doppelt).
+- climax_videos.py: Musik der H-Szene kommt aus dem Skript (letztes BGM_START vor dem ersten Clip, z. B. bgm_scene_0004 bei cs_aera_02) statt fest bgm_scene_0016 (Ursache des Klackens). Rueckfall auf bgm_scene_0016, falls das Skript keine nennt.
+- studio_core.py: "Von Anfang an"-Video wird auch ohne Eintrag im Status erkannt (Stil R_ in der .ass), kein "Video nur Reward" mehr bei fertigen Videos.
+- utf8fix.py (neu), in alle Programme eingebunden: Unterprozess-Ausgaben werden als UTF-8 gelesen, ungueltige Bytes ersetzt (behebt UnicodeDecodeError cp1252/_readerthread beim Start).
+
+[6.4.1-test] Studio: Knopf und Rechtsklick 'Auswahl neu pruefen' - prueft nur die markierten Eintraege neu (Skript/Dateien), die uebrige Liste bleibt.
+story_render.py + chapter_card.py (neu) + story/kapitelkarte/ (neu): Kapitelkarte (OPEN_EPISODE) wird aus dem Prefab UIQuestIntroTitleCall der Spieldateien gezeichnet (Ringe, Linien, Pfeile, Text, Funkeln, Ausblenden) statt aus dem Ersatzbild ab_ep_*; Kapitel aus dem Skriptnamen, Titel aus eingebauter Tabelle. [noch nicht auf dem PC - erst mit dem fertigen Hauptstory-Video]
+story_build.py/story_render.py/studio_core.py/studio_qt.py: Story-Videos (Episoden, Von-Anfang-an-Schnipsel) laufen standardmaessig mit 60 Bildern/s (vorher 30) und die Figuren-Animation (Spine) wird in jedem Bild neu berechnet (SPR_FPS = Bildrate; vorher fest 12/s = ruckelig, Effekte 24/s). Kapitelkarte nur fuer sc_main*-Skripte.
+
+[Story] Hauptstory Kapitel 1 Folge 1 - Kampfkarte, Blenden, Zittern (story_render.py, komageki.py neu, story_need.py, spine_pose.bundle.js)
+- komageki.py (neu): ALTER_KOMAGEKI (Szenen sc_main1_2 und _3) wird aus den Spieldateien gezeichnet: Karte (resource/battle/simulationmap/forest_2, UnityPy), Kamerafahrt (OutQuint), SD-Figuren (Spine, Export/Spine+Bild/characters/<id>/avatar/sd), Effekte ef_slg_* (Auftritt id 15, Treffer id 4, Verschwinden id 16). Masse an der Aufnahme gemessen (Karte, Kamera, Figuren-/Effektgroesse, Effekt-Tempo; Abweichung < 0,1 s / wenige Pixel).
+- story_render.py: ab_999_clear ist durchsichtig (Kampfkarte bleibt sichtbar); CHARA_MOVE (Kampfkarte) und CHARA_OUT warten wie im Spiel (Bewegungsdauer bzw. 0,87 s); WAIT_WORK nach Kampfkarten-Befehlen wird nicht mehr uebersprungen.
+- story_render.py: BLACK_/WHITE_ OUT/IN sind gleichmaessige lineare Blenden (vorher alle als Wischer); nur COLOR_OUT_H/_IN_H sind Wischer.
+- story_render.py: CHARA_SLIDE [id, A, Z, N] = waagerechtes Zittern der Figur (Dreieckswelle +-A, Viertelperiode Z*2/3 ms, N-1 Viertel), Skript wartet bis zum Ende (an 3 Stellen der Aufnahme gemessen).
+- story_need.py: Pruefung "fehlt" auch fuer SD-Figuren, Kampfeffekte und Kampfkarte der Szene.
+- spine_pose.bundle.js: gedrehte Atlas-Regionen (Region-Attachment) tauschen Breite/Hoehe nicht mehr (der Atlas gibt die ungedrehte Groesse an); behebt den senkrechten Schatten des Treants; kleine Aenderung am Claudette-Korb-Griff (AT_basket).
+- Kapitelkarte (chapter_card.py, story/kapitelkarte/) kommt jetzt mit auf den PC.
+
+
+[Story] Bildgenaues Zusammenfuegen und Ton-Ausschnitte (26.11.)
+story_build.py: Die Teilstuecke werden jetzt ueber MPEG-TS zusammengefuegt. Vorher verlor der concat-Demuxer mit MP4-Teilen an einzelnen Teilgrenzen Bilder (gemessen: 1 bis 4 Bilder je 45 s), dadurch lief das Bild dem Ton davon. Neu: Bildzahl-Pruefung am Ende ("Bildzahl: x (erwartet y)"), Option --audio-only (nur Tonspur).
+scene_audio.py (mix_voices): Ausschnitte mit --t0 > 0 hatten Musik zeitlich verschoben und eine Zeile genau am Ausschnittsanfang fehlte. Musik laeuft jetzt im Stueck weiter, Stimmen die vor dem Ausschnitt begannen, werden ab der Schnittstelle gemischt.
+Hinweis: Bereits fertige Videos (z. B. hs_alexander_episode.mp4, 30 Bilder/s) werden vom Studio als vorhanden uebersprungen - zum Neu-Rendern Video (.mp4) und Untertitel (.ass) vorher loeschen.
+
+[Story] Sprecher-Helligkeit nach Skript statt nach Namensraten (26.11.)
+story_render.py: Das Spiel kennt in READ_MESSAGE keine Figuren-ID; gehellt wird nur per TALK_BRIGHTNESS. Gemessen an der Aufnahme (Kapitel 1 Folge 1): eine neu erschienene Figur ist hell und die uebrigen werden gedimmt, auch ohne TALK_BRIGHTNESS (Young Man dimmt den Villager, Abyss-Monster hell bei Erstauftritt und beim Schlusssatz des Captains). Neu: Neuerscheinung hellt die neue Figur (kein Namensraten mehr); nur wenn der Stimmname eindeutig zu einer SICHTBAREN Figur passt, leuchtet diese. Stimmname-Treffer zaehlen jetzt nach Zeichenanzahl (vorher gewann 'mizugi' die erste Figur: in der Sariel-Episode war Sariel bei 10 Zeilen abgedunkelt, Morris/Littley beim Erstauftritt ebenfalls). '???' wird nie einer Figur zugeordnet.
+Pruefung: 3299 Zeilen aller sc_main-/cs_-Skripte vorher/nachher verglichen: Kapitel 1 Folge 1 Szene 2-4 unveraendert, insgesamt 29 Zeilen geaendert (alle: Sprecher war vorher faelschlich dunkel).
+
+[Story] Nur Datenbelege - Korrektur Sprecher-Helligkeit, Kampfkarten-Plaetze (26.11. abends)
+- Sprecher-Helligkeit: ersetzt den Block "Sprecher-Helligkeit nach Skript statt Namensraten". Jetzt rein nach Skript: neue Figur hell, sobald ein TALK_BRIGHTNESS vorkam; TALK_BRIGHTNESS legt die hellen Figuren fest; kein Raten ueber Namen oder Stimmen. Gegen die Aufnahme geprueft: Szene 1 und 4 ohne Abweichung.
+- Szenen 2 und 3 (Kampfkarte): Die Figurenplaetze 6 und 8 sind noch NICHT aus Spieldaten belegt (vorher wurden sie falsch wie in Szene 1/4 gesetzt). Der Renderer bricht dort jetzt mit "LayoutNichtBelegt" ab - es entsteht kein Clip. Das Gesamtvideo der Hauptstory laesst sich deshalb vorerst nicht rendern.
+- Grundsatz: Messwerte aus Aufnahmen sind nur Naeherung/Pruefung; in der Produktion zaehlen nur Datenaufrufe. Fehlt ein Beleg: Abbruch statt Schaetzung. Offen: Audit aller Zahlen in P (K, Y0, SLOT, DIM, Zeiten) auf Datenquellen.
+
+[Bibliothek] Pruefung nur fuer Unvollstaendige, Zeilen-Reset, Auswahl aufheben (27.11. nachts)
+- Neue Dateien erkannt: nur noch UNVOLLSTAENDIGE Eintraege werden neu geprueft; komplette Eintraege und alle Pruefzaehler (z. B. "Pruefung 1/3") bleiben unveraendert. Der Knopf "Pruefung neu beginnen" setzt weiterhin alles zurueck.
+- "Auswahl neu pruefen" (Knopf, Auswahl-Leiste, Rechtsklick "Check dieser Zeile zuruecksetzen") setzt den Check nur der markierten Zeilen zurueck (Pruefzaehler + neu einlesen).
+- Markierung wird aufgehoben, wenn ausserhalb geklickt wird (Menue links, obere Leiste, leere Flaechen). Liste, Vorschau/Detailbereich, Auswahl-Leiste und die Bibliotheks-Knoepfe behalten die Markierung.
+- Story-Renderer: Slot-Abstand aus Spieldaten (300 Einheiten x Canvas-Faktor 1,5 = 450 px statt geschaetzter 480 px).
+
+[Story] Datenbeleg-Register: kein Clip ohne Beleg (27.11. nachts)
+- Neu story/belege.py: Liste aller Werte des Renderers mit Status B (belegt, Quelle) oder O (offen = nur gemessen/geschaetzt). Anzeige: python belege.py
+- Eine Szene, die einen offenen Wert braucht, wird NICHT gerendert; die Fehlermeldung nennt alle fehlenden Belege. Pruefung vorab beim Laden des Skripts.
+- Belegt neu: Abdunklung 0,7921 (AdvCharacter.darken), Platzabstand 450 px (Canvas-Faktor 1,5).
+- Nur zum Annaehern/Vergleichen mit Aufnahmen: Umgebungsvariable LEGECLO_NAEHERUNG=1 - Ausgabe heisst *_NAEHERUNG.mp4 und zaehlt nie als produziert.
+
+[Bibliothek] Knopf "Aktualisieren" laedt nur noch die unvollstaendigen Eintraege neu (wie bei neuen Daten); komplette Eintraege und Pruefzaehler bleiben. "Pruefung neu beginnen" setzt weiterhin alles zurueck.
+
+[Story] Blenden (BLACK/WHITE): Frames gerundet und Warte-Flag aus dem Spielcode; BLENDE bleibt wegen Ebenenreihenfolge und COLOR_*_H offen.
+
+[Story] BLACK/WHITE-Blenden als belegt gefuehrt; COLOR_*_H nutzt jetzt die Farbnummer (1 = schwarz, sonst weiss) statt immer schwarz; Wischer (BLENDE_WIPE) bleibt offen, weil das Wisch-Sprite in den Exportdaten fehlt.
+
+[Hintergrund-Groesse belegt]
+- BGZ ist jetzt aus dem Spielcode abgeleitet: Hintergrund 1500x845 Einheiten (Code-Konstanten), Faktor max(1, W/1280, H/720) = 1,89375 (CommonSetting.SetupRenderTextureSize), zentriert. Gegenprobe an der Aufnahme: 1,8926 (0,07 % Abweichung). Kein fester Messwert mehr.
+
+[SHAKE belegt]
+SHAKE jetzt exakt nach AdvShakeControl (Frame-Modell, float32): Breite/Frames/Frequenz/Richtung/Flag aus dem Skript, Ziel MaskViewRoot, Einheiten x 1,5 px; wartet nur bei Flag 0 und Platz 0. Textfenster-Schuetteln (Platz 1) betrifft nicht das Bild. belege.py: SHAKE = B.
+
+[Figur-Bewegung belegt]
+CHARA_MOVE (absolute Position in Canvas-Einheiten, linear je Frame, float32) und CHARA_SLIDE (Dreieckswelle um den Start, Umkehr bei +-Breite/2, Zaehler am Startwert) exakt nach AdvAnimationController; Platzpositionen 0-8 aus AdvCharacterPositionUtility (inkl. Hoehe); Wartezeit = tatsaechliche Frames der Animation (Flag 0). Neuer offener Punkt: FIGUR_SPRUNG (CHARA_ACTION_JUMP). belege.py: FIGUR_BEWEGUNG = B.
+Blende (Wisch): Neuberechnung - Weg 3060 px/20 Frames und Ende in Bildmitte durch Code belegt; Bildbreite haengt am Seiten-Prefab (UI-Bundle fehlt lokal) -> weiter nicht belegt (kein Clip). Notizen in Kapitel1_Folge1_Klaerung.md.
+
+Belege: BLENDE_WIPE-Text aktualisiert (Seiten-Prefab in resources.assets; Eltern-Kette 5934 px vs. gemessen 6100-6400 -> weiter O, kein Clip).
+Blende (Wisch): jetzt aus Code/Prefab berechnet (AdjustScale, Eltern-Kette, Sprite-Alpha aus resources.assets) -> story_render.blende_alpha, blende_alpha.json; BLENDE_WIPE = B.
+K = 1,08 und Y0 = 307,5 (Code-Kette, in normaler Szene gegen Aufnahme bestaetigt; frueheres 1,07/330 stammte aus Komageki-Szene sc_main1_2); belege K, Y0 = B.
+27.11. 15:50 story_render.py/belege.py: FIGUR_SPRUNG (Dreieckskurve, jump_sim) und KAMERA_ZOOM (frameweise zoom_sim, p'=s*(p-(x,y)) um Bildmitte, x1,5 px) aus dem Spielcode belegt (B); Zoom/Sprung-Wartezeit nach Flag; Sonderfaelle -> LayoutNichtBelegt.
+27.11. 16:20 story_render.py: Stimmen-Cue-Suche zusaetzlich in der ACB, die der Cue-Name nennt (cs_<figur>_0<N>); ACB-Dateinamen ohne Beachtung der Gross-/Kleinschreibung.
+27.11. 17:05 belege.py: KOMAGEKI_KARTE Text um bewiesene Teile ergaenzt (Karte, Raster, Ease 15, Ortho aus user_data per AES), Rest offen.
+27.11. 17:40 story_render.py: SE_STOP wartet NICHT (Handler libil2cpp 0x238cf70 gibt sofort 1 zurueck) - Wartezeit entfernt; Zeitachse sc_main1_1 jetzt 347,31 s.
+27.11. 17:40 NEU befehle.py: Befehlsregister (B/O, Stufe 1-4, noetige Belege). Scene() sperrt jede Szene mit nicht umgesetztem Befehl (nicht mehr stilles Ignorieren). FILE_LOAD/FILE_PRELOAD = B (Ladezeit des Geraets -> Modell 0).
+27.11. 17:40 NEU pruefung.py: universelle Pruefung fuer jede Szene / jeden "Von Anfang An"-Schnipsel (Befehle, Belege, Dateien, Zeitachse, optional Abgleich Aufnahme<->Zeitachse ueber Stimmzeilen; nur Kontrolle). Aufruf: python pruefung.py <szene|alle> [--aufnahme video.mp4] [--bericht ordner]
+27.11. 17:40 belege.py: neuer Beleg LADEZEIT (B, Geraetelaufzeit, Modell 0).
+27.11. 18:10 studio_qt.py: Einstellungen - einklappbare Abschnitte (nur Ordner offen), Seite scrollt in sich (kein Hochskalieren des Fensters), Pfadfelder 34 px hoch/420 px breit, Auswahlfelder verbreitern die Seite nicht mehr.
+27.11. 19:00 Befehle belegt + eingebaut: GRAY_SCALE (Shader Adventure/AdvUIImageAlphaMaskShader aus resources.assets: Formel, Dunkel 0,04, Staerke 0,05/0,12; BG/Standbild = Bild-Formel, Figuren = Render-Textur-Formel), DARK_EFFECT_ON/OFF (Texture2D dark_effect -> story/dark_effect.json; Ebene ueber BG, unter Standbild/Figuren; linear), STILL_DELETE (sofort), VOICE_START/VOICE_STOP (Stimme ohne Text; Flag 0 wartet; Ton-Mischung + Dateipruefung). Noch O: EFFECT_ANIMATION_STOP (Schleife/Stopp, Common.AdvBehaviourEffectAnimationManager), CHARA_FACE_PATTERN.
+
+27.11. 22:10 EFFEKT-ANIMATIONEN belegt (Spielcode) + KORREKTUR: CHARA_EFFECT_ANIMATION wartet NIE auf das Effektende. AdvBehaviourCommandDelegate.PlayAnimation startet den Effekt und ruft den Skript-Rueckruf direkt danach auf (Zustand 2) - auch bei Warte-Flag 0; die Skripte setzen WAIT_WORK selbst, SE_START steht gleichzeitig mit dem Schlag. Der alte Beleg EFF_BLOCK (Wartezeit = Effektlaenge) war falsch und ist ersetzt durch EFF_ABLAUF. Schleife = Arg 4 (PlayAnimationParams.isLoop): bei Schleife kehrt der Ende-Rueckruf sofort zurueck, der Effekt laeuft bis EFFECT_ANIMATION_STOP (AnimationEffect.Stop = SetActive(false), sofort, kein Warten) oder bis ein neuer Effekt mit gleicher uniqueId startet. Art/Ebene je Effekt aus AdvEffectTypeList (story/effect_types.json, aus resources.assets): Spine vorn umgesetzt; Shuriken/Prefab (ae_ame_all, ae_kiri_all, Schnee ...), Zauber-Material und hinten (ae_shutsugen, ae_kaji_all) sperren die Szene. Dateipruefung: Effekt-Skeleton+Textur (story_need). Folge: Szenen mit Effekten (cs_astaroth_03 u. a.) muessen neu gerendert werden, wenn sie vorher mit dem alten Wartemodell entstanden sind.
+
+27.11. 22:40 CHARA_FACE_PATTERN belegt + eingebaut: Befehl merkt sich je Figur die Muster-Nr (Standard 0), wirksam beim naechsten CHARA_DISP_REGISTRATION (CharacterDispRegistration liest GetCharacterFacePatternIdValue -> AnimationAvatar.PlayAnimation(facePattern, faceType)). Animationsnamen werden nach Schluessel vor '/' gruppiert (face_pattern_01/_02 ..., Reihenfolge des ersten Auftretens), Platz = st_NN_; Muster n = n-te Gruppe. Figuren mit mehreren Mustern (z. B. st_lancelot) nutzen jetzt auch ohne Befehl Muster 0 statt der alten flachen Namensliste. Nicht vorhandenes Muster/Ausdruck = kein Clip. Alle Befehle des Registers sind jetzt B. cs_lancelot_03 bleibt wegen fehlender Stimmen-ACB gesperrt.
+
+
+27.11. 17:55  Kampfkarte (sc_main1_2/_3) - Belege aus dem Spielcode statt Messung
+  - REFLECT/PLAY_BATTLE warten (procCommand_UserInstructionKomageki: Befehlsnamen REFLECT und PLAY_BATTLE aus den Relokationen 0x512e5c0/0x512e5c8) bis alle Eintraege von AlterKomagekiCommand._isEndCommandList true sind.
+    Offene Eintraege legen nur CharaLoad (LADEZEIT = 0) und CharaMove an (true beim Tween-Ende, Dauer GetExecutionTime(ms)/1000). CameraMove, PlayEffect, CharaOut, CharaIn, CharaAnimation, CharaDir legen keine an -> kein Warten.
+  - story_render.compile_script: kg_pend; CHARA_MOVE wartet nicht mehr sofort, sondern erst beim naechsten REFLECT; KG_OUT_WAIT (0,87 s gemessen) entfernt; PLAY_BATTLE -> LayoutNichtBelegt.
+  - Kamerafahrt: TranslatePosition mit Ease 15 = OutQuint (belegt), Randklemmung GetAdjustEdgeCameraPos (Feld -0,5..24,5). CHARA_MOVE: Ease 1 = Linear (belegt).
+  - Ort der Zeichenfolgen: Relokationstabelle (.rela.dyn) der libil2cpp.so, nicht die Rohdaten.
+  - Offen (weiter gemessen in komageki.py): SD-Figurenmassstab/-Versatz, Effektmassstab/-Tempo, Einblendzeit CHARA_IN, Ausblendung CHARA_OUT.
+
+27.11. Abend - Kampfkarte (komageki.py / spine_pose.bundle.js / belege.py)
+ - SD-Figur: Skala 0,9 x SkeletonDataAsset.scale, Versatz (0,-1,4) aus Spielcode/Asset; Effekte: Skala 1,0 x asset.scale, Tempo 1,0.
+ - Ein-/Ausblenden (CHARA_IN/OUT) und Ladezeit: sofort/0 (Spielcode). Kein gemessener Wert mehr.
+ - NEU: Animationswechsel (CHARA_ANIME) ueberblenden ueber SkeletonDataAsset.defaultMix (Pose-Werkzeug: Umgebungsvariable STORY_PREV, AnimationState wie Spine-Unity). Fehlt das Asset/defaultMix -> kein Clip.
+ - Offen (blockiert Kampfkarten-Szenen): Kartengroesse/-mitte forest_2 aus Stammdaten.
+
+1.12. KOMAGEKI_KARTE = B (belege.py): Kartengroesse 25 x 25 aus dem Spielcode (Weltbereich 112,5 / 4,5 je Feld). Gegenprobe nur zur Kontrolle: Aufnahme gegen forest_2.png abgeglichen, Kameramitte bei Zielfeldern (5|2), (8|3), (2|4) = Kartenpixel (1418,3|1148,0), (1688,6|1237,6), (1148,0|1328,7) gegen Vorhersage 968 + 90 x Feld (Abweichung < 0,7 px). Offen bleibt in diesem Block nur KAMPFKARTE_PLATZ (Plaetze 6/8: Hoehe, BATTLE_ADV_DIFF, Alpha-Maske Typ 99).
+
+1.13. Effektton-Schleife (Aera 'Von Anfang an', letzte Minute): cs_aera_02 startet se_scene_0007_01 bei 44,35 s ohne SE_STOP (Skriptende hat nur den Abschluss-SE_STOP). Das Studio hat jeden SE_START ohne Stopp bis zum Szenenende gekachelt. Beleg aus den Spieldateien: WaveformTable.LoopFlag der ACB - Musik (bgm_*) = 2, Stimmen/Einzeltoene = 1, se_scene_0007_01 = 1 (0,504 s, HCA ohne Schleifen-Chunk) -> einmaliger Schlag; Dauertoene wie se_scene_0070_01/0074_01/0002_01 = 2. Spielcode: SE wird nur durch SE_STOP (AdvBehaviourSoundDelegate.StopSe) oder Ueberspringen beendet, es gibt keinen Stopp bei Bildwechsel/Film. Kann die ACB nicht gelesen werden, bricht der Bau ab (kein Schaetzen).

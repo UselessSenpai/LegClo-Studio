@@ -1,0 +1,157 @@
+PRUEFBERICHT (Skripte: 1295)
+
+Summe je Gruppe/Zustand:
+   ('Effekt', 'fehlt'): 6
+   ('Effekt', 'ok'): 218
+   ('Effekt-Prefab', 'ok'): 40
+   ('Effektton', 'fehlt'): 2
+   ('Effektton', 'ok'): 2595
+   ('Figur', 'fehlt'): 5
+   ('Figur', 'hol'): 9
+   ('Figur', 'ok'): 2424
+   ('Film', 'ok'): 3236
+   ('Hintergrund', 'fehlt'): 4
+   ('Hintergrund', 'ok'): 2061
+   ('Musik', 'ok'): 3423
+   ('Skript', 'fehlt'): 15
+   ('Skript', 'ok'): 1280
+   ('Standbild', 'ok'): 1694
+   ('Stimme', 'fehlt'): 18
+   ('Stimme', 'ok'): 2807
+
+VERDAECHTIG (Studio meldet hol/fehlt, im Export gibt es aber einen passenden Namen):
+cs_amaterasu_shogatsu_01: Stimme cs_amaterasu_shogatsu_01 (fehlt) - im Export gefunden: cs_amaterasu_shogatsu_01.cues.json
+cs_cleopatra_link_01: Figur 002202103 (hol) - im Export gefunden: 002202103
+cs_furfur_mizugi_01: Stimme cs_furfur_mizugi_01 (fehlt) - im Export gefunden: cs_furfur_mizugi_01.cues.json
+cs_huyou_kaede_01: Figur 005102201 (hol) - im Export gefunden: 005102201
+cs_izanami_01: Stimme cs_izanami_01 (fehlt) - im Export gefunden: cs_izanami_01.cues.json
+cs_katsushika_hokusai_mizugi_01: Stimme cs_katsushika_hokusai_mizugi_01 (fehlt) - im Export gefunden: cs_katsushika_hokusai_mizugi_01.cues.json
+cs_nyarlathotep_gakuen_02: Figur 005102201 (hol) - im Export gefunden: 005102201
+cs_nyarlathotep_gakuen_03: Figur 005102201 (hol) - im Export gefunden: 005102201
+cs_poseidon_03: Stimme cs_poseidon_03 (fehlt) - im Export gefunden: cs_poseidon_03.cues.json
+cs_sariel_mizugi_03: Stimme cs_sariel_mizugi_03 (fehlt) - im Export gefunden: cs_sariel_mizugi_03.cues.json
+cs_snegurochka_01: Stimme cs_snegurochka_01 (fehlt) - im Export gefunden: cs_snegurochka_01.cues.json
+cs_tutankhamun_link_01: Figur 002202103 (hol) - im Export gefunden: 002202103
+cs_tutankhamun_link_02: Figur 002202103 (hol) - im Export gefunden: 002202103
+cs_yamatotakeru_half_01: Figur 000802103 (hol) - im Export gefunden: 000802103
+cs_yamatotakeru_half_02: Figur 000802103 (hol) - im Export gefunden: 000802103
+cs_yamatotakeru_half_03: Figur 000802103 (hol) - im Export gefunden: 000802103
+
+DETAILS (nur nicht-OK-Teile):
+cs_amaterasu_link_01:
+   fehlt Stimme chc_shujinkou0005  | Export enthaelt 0 passende Namen
+cs_amaterasu_shogatsu_01:
+   fehlt Stimme cs_amaterasu_shogatsu_01  | Export enthaelt 19 passende Namen: cs_amaterasu_shogatsu_01.cues.json, cs_amaterasu_shogatsu_01_1.wav, cs_amaterasu_shogatsu_01_10.wav ...
+cs_arthur_christmas_01:
+   fehlt Skript cs_arthur_christmas_01
+cs_benkei_2nd_02:
+   fehlt Effektton bgm_scene_0004  | Export enthaelt 0 passende Namen
+cs_claudette_01:
+   fehlt Stimme cs_claudette_01  | Export enthaelt 0 passende Namen
+cs_claudette_02:
+   fehlt Stimme cs_claudette_02  | Export enthaelt 0 passende Namen
+cs_claudette_03:
+   fehlt Stimme cs_claudette_03  | Export enthaelt 0 passende Namen
+cs_cleopatra_link_01:
+   hol   Figur 002202103  | Export enthaelt 2 passende Namen: 002202103, 002202103
+cs_cu_chulainn_halloween_01:
+   fehlt Hintergrund ハロウィンイベント背景_昼  | Export enthaelt 0 passende Namen
+cs_cupido_wolf_02:
+   fehlt Effektton se_scene_0009_01   | Export enthaelt 0 passende Namen
+cs_donquixote_01:
+   fehlt Stimme chc_shujinkou_00015  | Export enthaelt 0 passende Namen
+cs_furfur_mizugi_01:
+   fehlt Stimme cs_furfur_mizugi_01  | Export enthaelt 30 passende Namen: cs_furfur_mizugi_01.cues.json, cs_furfur_mizugi_01_1.wav, cs_furfur_mizugi_01_10.wav ...
+cs_gabriel_halloween_01:
+   fehlt Skript cs_gabriel_halloween_01
+cs_gabriel_halloween_02:
+   fehlt Effekt ae_mahou_hatsudou_green
+cs_hades_comiket_01:
+   fehlt Effekt ae_mahou_hatsudou_white
+cs_hades_taisouhuku_01:
+   fehlt Hintergrund 汎用_校庭_昼  | Export enthaelt 0 passende Namen
+cs_hohenheim_origin_01:
+   fehlt Hintergrund ホーエンハイム（真）  | Export enthaelt 0 passende Namen
+cs_huyou_kaede_01:
+   hol   Figur 005102201  | Export enthaelt 2 passende Namen: 005102201, 005102201
+cs_izanami_01:
+   fehlt Stimme cs_izanami_01  | Export enthaelt 20 passende Namen: cs_izanami_01.cues.json, cs_izanami_01_1.wav, cs_izanami_01_10.wav ...
+cs_jeanne_shogatsu_01:
+   fehlt Skript cs_jeanne_shogatsu_01
+cs_katsushika_hokusai_01:
+   fehlt Figur 000000888  | Export enthaelt 0 passende Namen
+cs_katsushika_hokusai_mizugi_01:
+   fehlt Stimme cs_katsushika_hokusai_mizugi_01  | Export enthaelt 36 passende Namen: cs_katsushika_hokusai_mizugi_01.cues.json, cs_katsushika_hokusai_mizugi_01_1.wav, cs_katsushika_hokusai_mizugi_01_10.wav ...
+cs_khatia_01:
+   fehlt Stimme cs_khatia_01  | Export enthaelt 0 passende Namen
+cs_khatia_02:
+   fehlt Stimme cs_khatia_02  | Export enthaelt 0 passende Namen
+cs_khatia_03:
+   fehlt Stimme cs_khatia_03  | Export enthaelt 0 passende Namen
+cs_koumei_01:
+   fehlt Figur 000000777  | Export enthaelt 0 passende Namen
+cs_lapse_01:
+   fehlt Hintergrund ab_085_resort_hiru_kumori  | Export enthaelt 0 passende Namen
+cs_masteraerial_01:
+   fehlt Skript cs_masteraerial_01
+cs_mastersaint_shogatsu_01:
+   fehlt Skript cs_mastersaint_shogatsu_01
+cs_michael_01:
+   fehlt Skript cs_michael_01
+cs_mordred_03:
+   fehlt Skript cs_mordred_03
+cs_morrigan_angel_01:
+   fehlt Effekt ae_mahou_hatsudou_white
+cs_nightingale_01:
+   fehlt Skript cs_nightingale_01
+cs_nise_dimitri_01:
+   fehlt Skript cs_nise_dimitri_01
+cs_nyarlathotep_gakuen_01:
+   fehlt Skript cs_nyarlathotep_gakuen_01
+cs_nyarlathotep_gakuen_02:
+   hol   Figur 005102201  | Export enthaelt 2 passende Namen: 005102201, 005102201
+cs_nyarlathotep_gakuen_03:
+   hol   Figur 005102201  | Export enthaelt 2 passende Namen: 005102201, 005102201
+cs_overload_03:
+   fehlt Effekt ae_mahou_hatsudou_white
+cs_poseidon_03:
+   fehlt Stimme cs_poseidon_03  | Export enthaelt 32 passende Namen: cs_poseidon_03.cues.json, cs_poseidon_03_1.wav, cs_poseidon_03_10.wav ...
+cs_rllu_01:
+   fehlt Skript cs_rllu_01
+cs_ryofu_2nd_04:
+   fehlt Stimme cs_ryofu_2nd_04  | Export enthaelt 0 passende Namen
+cs_saji_01:
+   fehlt Effekt ae_mahou_hatsudou_red
+cs_salamander_01:
+   fehlt Skript cs_salamander_01
+cs_sariel_mizugi_03:
+   fehlt Stimme cs_sariel_mizugi_03  | Export enthaelt 37 passende Namen: cs_sariel_mizugi_03.cues.json, cs_sariel_mizugi_03_1.wav, cs_sariel_mizugi_03_10.wav ...
+cs_scathach_01:
+   fehlt Figur 000000888  | Export enthaelt 0 passende Namen
+   fehlt Figur 000000998  | Export enthaelt 0 passende Namen
+cs_siegfried_01:
+   fehlt Skript cs_siegfried_01
+cs_siegfried_wedding_01:
+   fehlt Stimme chc_parvathi  | Export enthaelt 0 passende Namen
+cs_snegurochka_01:
+   fehlt Stimme cs_snegurochka_01  | Export enthaelt 30 passende Namen: cs_snegurochka_01.cues.json, cs_snegurochka_01_1.wav, cs_snegurochka_01_10.wav ...
+cs_solomon_comiket_01:
+   fehlt Effekt ae_mahou_hatsudou_white
+cs_solomon_link_01:
+   fehlt Skript cs_solomon_link_01
+cs_taikobo_01:
+   fehlt Stimme chc_gennyo  | Export enthaelt 0 passende Namen
+cs_tsukuyomi_01:
+   fehlt Skript cs_tsukuyomi_01
+cs_tutankhamun_link_01:
+   hol   Figur 002202103  | Export enthaelt 2 passende Namen: 002202103, 002202103
+cs_tutankhamun_link_02:
+   hol   Figur 002202103  | Export enthaelt 2 passende Namen: 002202103, 002202103
+cs_valkyrie_01:
+   fehlt Figur 000000888  | Export enthaelt 0 passende Namen
+cs_yamatotakeru_half_01:
+   hol   Figur 000802103  | Export enthaelt 2 passende Namen: 000802103, 000802103
+cs_yamatotakeru_half_02:
+   hol   Figur 000802103  | Export enthaelt 2 passende Namen: 000802103, 000802103
+cs_yamatotakeru_half_03:
+   hol   Figur 000802103  | Export enthaelt 2 passende Namen: 000802103, 000802103

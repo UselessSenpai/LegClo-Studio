@@ -1,0 +1,52 @@
+Watch-Lauf-Test cs_brunhild_03  2026-12-15 23:17:34  (0 - 30 s)
+Skript: ok
+Befehl: C:\Users\ericm\AppData\Local\uv\cache\builds-v0\.tmpa4UTDd\Scripts\python.exe -u D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_build.py C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we\Export\Text\adv\scenario\cs_brunhild_03.evsc C:\Users\ericm\AppData\Local\Temp\legeclo_watch_l1pvo8s0\cs_brunhild_03.mp4 --root C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we --resource D:\Download\LegeClo Project\com.dmm.johren.ntk.legeclo\files\resource --fps 30 --quality small --size 1280x720 --player the captain --subs sidecar --jobs 0 --musik-prozent 100 --stimme-prozent 100 --effekt-prozent 100 --live C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we\live --t1 30.0
+Code 1 nach 14.0 s
+Ausgabegroesse: 1280x720
+ffmpeg gefunden: D:\Download\LegeClo Project\Export-Tool\tools\ffmpeg\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe
+  Film (volle Laenge): hs_brunhild_mo_0304
+  Hole Stimmen: cs_brunhild_03
+  Hole Effektton: se_scene_0004_01
+  Hole Effektton: se_scene_0005_01
+  Hole Effektton: se_scene_0007_01
+  Hole Effektton: se_scene_0034_01
+  Hole Effektton: se_scene_0042_01
+  Hole Effektton: se_scene_0049_01
+  Hole Musik: bgm_scene_0020
+  Hole Musik: bgm_scene_0003
+  Hole Musik: bgm_scene_0004
+  Hole Figur: 009800202
+Hinweis: keine Dekorationsdaten fuer 9800202 - Ausruestungs-Slots (AT_*) bleiben verdeckt (Annahme)
+Hinweis: keine Dekorationsdaten fuer 9800202 - Ausruestungs-Slots (AT_*) bleiben verdeckt (Annahme)
+Ablaufplan (voruebergehend): C:\Users\ericm\AppData\Local\Temp\legeclo_watch_arbeit_ywhlx1we\tmp\LegeClo_Ablaufplaene\cs_brunhild_03_ablaufplan.md
+Parallel-Rendern: 4 Prozesse (Bild identisch zum Einzelprozess)
+[Zeit] ffmpeg-Teile gleichzeitig: 4 (Kerne: 16)
+[Zeit] Vorbereitung (Skript, Ton, Plan) bis zum ersten Abschnitt: 10.6 s
+Traceback (most recent call last):
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 434, in eff_dur
+    return float(out[0].split(':')[1])
+                 ~~~^^^
+IndexError: list index out of range
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_build.py", line 576, in <module>
+    main()
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_build.py", line 430, in main
+    b_ = s.Scene.frame8(sc, tk_) if GPU else None
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 1950, in frame8
+    if self._eff_aktiv(t, False): self._effekte_gpu(comp, t, W, H, False)      # vordere Effekte
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 1639, in _effekte_gpu
+    r = self._effekt_gpu(e, t, W, H, hinten)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 1660, in _effekt_gpu
+    sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
+                                       ^^^^^^^^^^^^
+  File "D:\Download\LegeClo Project\LegeClo-Studio-6.4.0-test\programme\story\story_render.py", line 436, in eff_dur
+    raise NichtBelegt('Kein Datenbeleg: Effekt-Animationslaenge von %s nicht lesbar (Skeleton/Animation fehlt) - kein Ersatzwert' % name)
+belege.NichtBelegt: Kein Datenbeleg: Effekt-Animationslaenge von ae_zangeki nicht lesbar (Skeleton/Animation fehlt) - kein Ersatzwert
+Video da: False; live.m3u8 da: False
+ERGEBNIS: FEHLER

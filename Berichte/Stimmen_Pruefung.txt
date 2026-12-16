@@ -1,0 +1,199 @@
+Stimmen_Pruefung 0.1.0  resource=D:\Download\LegeClo Project\com.dmm.johren.ntk.legeclo\files\resource  export=D:\Download\LegeClo Project\Export
+== chb: 550 ACB in der fileInfo, 7647 WAV-Dateien erwartet, 7647 im Export
+   vollstaendig exportiert: 547
+   ACB fehlt lokal: 0   Groesse weicht ab: 0   nicht lesbar: 0
+   mit WAV-Luecken: 3   WAV im Export ohne ACB-Zuordnung: 56
+   -- WAV-Luecken (3):
+      chb_brunhild_china: 13 von 13 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+      chb_claudette_china: 20 von 20 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+      chb_hijikatatoshizo_china: 23 von 23 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+   -- WAV ohne Zuordnung (56):
+      chb_brunhild_China_1.wav
+      chb_brunhild_China_10.wav
+      chb_brunhild_China_11.wav
+      chb_brunhild_China_12.wav
+      chb_brunhild_China_13.wav
+      chb_brunhild_China_2.wav
+      chb_brunhild_China_3.wav
+      chb_brunhild_China_4.wav
+      chb_brunhild_China_5.wav
+      chb_brunhild_China_6.wav
+      chb_brunhild_China_7.wav
+      chb_brunhild_China_8.wav
+      chb_brunhild_China_9.wav
+      chb_claudette_China_1.wav
+      chb_claudette_China_10.wav
+      chb_claudette_China_11.wav
+      chb_claudette_China_12.wav
+      chb_claudette_China_13.wav
+      chb_claudette_China_14.wav
+      chb_claudette_China_15.wav
+      chb_claudette_China_16.wav
+      chb_claudette_China_17.wav
+      chb_claudette_China_18.wav
+      chb_claudette_China_19.wav
+      chb_claudette_China_2.wav
+      chb_claudette_China_20.wav
+      chb_claudette_China_3.wav
+      chb_claudette_China_4.wav
+      chb_claudette_China_5.wav
+      chb_claudette_China_6.wav
+      chb_claudette_China_7.wav
+      chb_claudette_China_8.wav
+      chb_claudette_China_9.wav
+      chb_hijikatatoshizo_China_1.wav
+      chb_hijikatatoshizo_China_10.wav
+      chb_hijikatatoshizo_China_11.wav
+      chb_hijikatatoshizo_China_12.wav
+      chb_hijikatatoshizo_China_13.wav
+      chb_hijikatatoshizo_China_14.wav
+      chb_hijikatatoshizo_China_15.wav
+      chb_hijikatatoshizo_China_16.wav
+      chb_hijikatatoshizo_China_17.wav
+      chb_hijikatatoshizo_China_18.wav
+      chb_hijikatatoshizo_China_19.wav
+      chb_hijikatatoshizo_China_2.wav
+      chb_hijikatatoshizo_China_20.wav
+      chb_hijikatatoshizo_China_21.wav
+      chb_hijikatatoshizo_China_22.wav
+      chb_hijikatatoshizo_China_23.wav
+      chb_hijikatatoshizo_China_3.wav
+      chb_hijikatatoshizo_China_4.wav
+      chb_hijikatatoshizo_China_5.wav
+      chb_hijikatatoshizo_China_6.wav
+      chb_hijikatatoshizo_China_7.wav
+      chb_hijikatatoshizo_China_8.wav
+      chb_hijikatatoshizo_China_9.wav
+== chc: 461 ACB in der fileInfo, 9006 WAV-Dateien erwartet, 9006 im Export
+   vollstaendig exportiert: 458
+   ACB fehlt lokal: 0   Groesse weicht ab: 0   nicht lesbar: 0
+   mit WAV-Luecken: 3   WAV im Export ohne ACB-Zuordnung: 58
+   -- WAV-Luecken (3):
+      chc_brunhild_china: 20 von 20 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+      chc_claudette_china: 19 von 19 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+      chc_hijikatatoshizo_china: 19 von 19 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+   -- WAV ohne Zuordnung (58):
+      chc_brunhild_China_1.wav
+      chc_brunhild_China_10.wav
+      chc_brunhild_China_11.wav
+      chc_brunhild_China_12.wav
+      chc_brunhild_China_13.wav
+      chc_brunhild_China_14.wav
+      chc_brunhild_China_15.wav
+      chc_brunhild_China_16.wav
+      chc_brunhild_China_17.wav
+      chc_brunhild_China_18.wav
+      chc_brunhild_China_19.wav
+      chc_brunhild_China_2.wav
+      chc_brunhild_China_20.wav
+      chc_brunhild_China_3.wav
+      chc_brunhild_China_4.wav
+      chc_brunhild_China_5.wav
+      chc_brunhild_China_6.wav
+      chc_brunhild_China_7.wav
+      chc_brunhild_China_8.wav
+      chc_brunhild_China_9.wav
+      chc_claudette_China_1.wav
+      chc_claudette_China_10.wav
+      chc_claudette_China_11.wav
+      chc_claudette_China_12.wav
+      chc_claudette_China_13.wav
+      chc_claudette_China_14.wav
+      chc_claudette_China_15.wav
+      chc_claudette_China_16.wav
+      chc_claudette_China_17.wav
+      chc_claudette_China_18.wav
+      chc_claudette_China_19.wav
+      chc_claudette_China_2.wav
+      chc_claudette_China_3.wav
+      chc_claudette_China_4.wav
+      chc_claudette_China_5.wav
+      chc_claudette_China_6.wav
+      chc_claudette_China_7.wav
+      chc_claudette_China_8.wav
+      chc_claudette_China_9.wav
+      chc_hijikatatoshizo_China_1.wav
+      chc_hijikatatoshizo_China_10.wav
+      chc_hijikatatoshizo_China_11.wav
+      chc_hijikatatoshizo_China_12.wav
+      chc_hijikatatoshizo_China_13.wav
+      chc_hijikatatoshizo_China_14.wav
+      chc_hijikatatoshizo_China_15.wav
+      chc_hijikatatoshizo_China_16.wav
+      chc_hijikatatoshizo_China_17.wav
+      chc_hijikatatoshizo_China_18.wav
+      chc_hijikatatoshizo_China_19.wav
+      chc_hijikatatoshizo_China_2.wav
+      chc_hijikatatoshizo_China_3.wav
+      chc_hijikatatoshizo_China_4.wav
+      chc_hijikatatoshizo_China_5.wav
+      chc_hijikatatoshizo_China_6.wav
+      chc_hijikatatoshizo_China_7.wav
+      chc_hijikatatoshizo_China_8.wav
+      chc_hijikatatoshizo_China_9.wav
+== chs: 440 ACB in der fileInfo, 8525 WAV-Dateien erwartet, 8525 im Export
+   vollstaendig exportiert: 437
+   ACB fehlt lokal: 0   Groesse weicht ab: 0   nicht lesbar: 0
+   mit WAV-Luecken: 3   WAV im Export ohne ACB-Zuordnung: 57
+   -- WAV-Luecken (3):
+      chs_brunhild_china: 17 von 17 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+      chs_claudette_china: 20 von 20 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+      chs_hijikatatoshizo_china: 20 von 20 fehlen/leer (Nr. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)
+   -- WAV ohne Zuordnung (57):
+      chs_brunhild_China_1.wav
+      chs_brunhild_China_10.wav
+      chs_brunhild_China_11.wav
+      chs_brunhild_China_12.wav
+      chs_brunhild_China_13.wav
+      chs_brunhild_China_14.wav
+      chs_brunhild_China_15.wav
+      chs_brunhild_China_16.wav
+      chs_brunhild_China_17.wav
+      chs_brunhild_China_2.wav
+      chs_brunhild_China_3.wav
+      chs_brunhild_China_4.wav
+      chs_brunhild_China_5.wav
+      chs_brunhild_China_6.wav
+      chs_brunhild_China_7.wav
+      chs_brunhild_China_8.wav
+      chs_brunhild_China_9.wav
+      chs_claudette_China_1.wav
+      chs_claudette_China_10.wav
+      chs_claudette_China_11.wav
+      chs_claudette_China_12.wav
+      chs_claudette_China_13.wav
+      chs_claudette_China_14.wav
+      chs_claudette_China_15.wav
+      chs_claudette_China_16.wav
+      chs_claudette_China_17.wav
+      chs_claudette_China_18.wav
+      chs_claudette_China_19.wav
+      chs_claudette_China_2.wav
+      chs_claudette_China_20.wav
+      chs_claudette_China_3.wav
+      chs_claudette_China_4.wav
+      chs_claudette_China_5.wav
+      chs_claudette_China_6.wav
+      chs_claudette_China_7.wav
+      chs_claudette_China_8.wav
+      chs_claudette_China_9.wav
+      chs_hijikatatoshizo_China_1.wav
+      chs_hijikatatoshizo_China_10.wav
+      chs_hijikatatoshizo_China_11.wav
+      chs_hijikatatoshizo_China_12.wav
+      chs_hijikatatoshizo_China_13.wav
+      chs_hijikatatoshizo_China_14.wav
+      chs_hijikatatoshizo_China_15.wav
+      chs_hijikatatoshizo_China_16.wav
+      chs_hijikatatoshizo_China_17.wav
+      chs_hijikatatoshizo_China_18.wav
+      chs_hijikatatoshizo_China_19.wav
+      chs_hijikatatoshizo_China_2.wav
+      chs_hijikatatoshizo_China_20.wav
+      chs_hijikatatoshizo_China_3.wav
+      chs_hijikatatoshizo_China_4.wav
+      chs_hijikatatoshizo_China_5.wav
+      chs_hijikatatoshizo_China_6.wav
+      chs_hijikatatoshizo_China_7.wav
+      chs_hijikatatoshizo_China_8.wav
+      chs_hijikatatoshizo_China_9.wav

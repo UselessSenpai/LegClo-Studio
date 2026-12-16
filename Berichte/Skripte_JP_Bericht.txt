@@ -1,0 +1,145 @@
+Skripte_JP 1.0.0  2026-12-04 17:29:57
+Speicher: D:\Download\LegeClo Project\Skripte_JP
+
+Neu gesichert: 0
+Schon vorhanden: 10320
+Nicht japanisch (uebersprungen): 3
+Fehler: 0
+
+Englisch + japanisch verbindbar: 2928
+  Befehle identisch: 2828
+  Befehle anders (Anzahl abweichender Zahlenwerte): 100
+  NICHT zuordenbar (kein Clip): 24
+  Export nur japanisch (nichts zu verbinden): 488
+
+--- BEFEHLE ANDERS (100) ---
+cs_benkei_02: Aufbau verschieden
+cs_benkei_03: Aufbau verschieden
+cs_benkei_2nd_02: Aufbau verschieden
+cs_benkei_2nd_03: Aufbau verschieden
+cs_benkei_taisouhuku_02: Aufbau verschieden
+cs_benkei_taisouhuku_03: Aufbau verschieden
+cs_cleopatra_half_02: Aufbau verschieden
+cs_cleopatra_half_03: Aufbau verschieden
+cs_cleopatra_link_02: Aufbau verschieden
+cs_cleopatra_link_03: Aufbau verschieden
+cs_clreopatra_02: Aufbau verschieden
+cs_clreopatra_03: Aufbau verschieden
+cs_hijikatatoshizo_little_02: Aufbau verschieden
+cs_hijikatatoshizo_little_03: Aufbau verschieden
+cs_hohenheim_little_02: Aufbau verschieden
+cs_hohenheim_little_03: Aufbau verschieden
+cs_loki_02: Aufbau verschieden
+cs_loki_03: Aufbau verschieden
+cs_nightingale_02: Aufbau verschieden
+cs_nightingale_03: Aufbau verschieden
+cs_nightingale_christmas_02: Aufbau verschieden
+cs_nightingale_christmas_03: Aufbau verschieden
+cs_nightingale_gakuen_02: Aufbau verschieden
+cs_nightingale_gakuen_03: Aufbau verschieden
+cs_nightingale_link_02: Aufbau verschieden
+cs_nightingale_link_03: Aufbau verschieden
+cs_nymue_02: Aufbau verschieden
+cs_nymue_valentine_02: Aufbau verschieden
+cs_nymue_valentine_03: Aufbau verschieden
+cs_rusalka_02: 1
+cs_rusalka_christmas_02: Aufbau verschieden
+cs_rusalka_christmas_03: Aufbau verschieden
+cs_thor_02: Aufbau verschieden
+cs_thor_03: Aufbau verschieden
+cs_thor_halloween_02: Aufbau verschieden
+cs_thor_halloween_03: Aufbau verschieden
+cs_thor_mizugi_02: Aufbau verschieden
+cs_thor_mizugi_03: Aufbau verschieden
+cs_thor_racequeen_02: Aufbau verschieden
+cs_thor_racequeen_03: Aufbau verschieden
+cs_tsukuyomi_02: Aufbau verschieden
+cs_tsukuyomi_03: Aufbau verschieden
+cs_tsukuyomi_link_02: Aufbau verschieden
+cs_tsukuyomi_link_03: Aufbau verschieden
+cs_tsukuyomi_wedding_02: Aufbau verschieden
+cs_tsukuyomi_wedding_03: Aufbau verschieden
+cs_yamatotakeru_shogatsu_03: Aufbau verschieden
+sc_event11_3_2_koma: Aufbau verschieden
+sc_event2_3_2_1_koma: Aufbau verschieden
+sc_event2_3_2_koma: Aufbau verschieden
+sc_event3_2_1_koma: 2
+sc_event44_2_3: 23
+sc_event44_3_3: 16
+sc_event50_1_3: Aufbau verschieden
+sc_event74_3_3: 2
+sc_event80_0_1: 7
+sc_event80_1_1: 6
+sc_event80_1_3: Aufbau verschieden
+sc_event80_2_1: Aufbau verschieden
+sc_event80_2_3: Aufbau verschieden
+sc_event80_3_1: Aufbau verschieden
+sc_event80_3_3: Aufbau verschieden
+sc_event80_4_1: Aufbau verschieden
+sc_event_equip001_1: Aufbau verschieden
+sc_main110_1: 23
+sc_main116_3: 29
+sc_main11_2_koma: 2
+sc_main120_3: 13
+sc_main121_1: 4
+sc_main122_1: 115
+sc_main123_1: 40
+sc_main124_1: 24
+sc_main124_2_koma: 9
+sc_main124_3: 24
+sc_main125_1: 16
+sc_main125_3: 3
+sc_main126_1: 18
+sc_main127_1: 44
+sc_main127_2_koma: 14
+sc_main130_1: 47
+sc_main135_1: 2
+sc_main136_1: 40
+sc_main136_3: 84
+sc_main137_1: 34
+sc_main138_1: 68
+sc_main138_2_koma: 25
+sc_main138_3: 23
+sc_main139_1: 59
+sc_main139_2_koma: 11
+sc_main139_3: 55
+sc_main13_2_koma: 2
+sc_main140_1: 92
+sc_main24_2_koma: 1
+sc_main25_2_koma: Aufbau verschieden
+sc_main29_1: Aufbau verschieden
+sc_main33_2_koma: 1
+sc_sub10_3_3: 2
+sc_sub3_2_2: 2
+sc_sub5_1_3: Aufbau verschieden
+sc_sub6_4_2: 2
+
+--- NICHT ZUORDENBAR (24) ---
+cs_koropokkuru_01: Zeile 152: andere Stimme (voice_s1_koropokkuru_0001_01 / voice_s1_Korpokkur_0001_01)
+cs_mastersoldier_shogatsu_01: Zeile 91: andere Stimme (chc_shujinkou_0013 / chc_shujinkou_0015)
+cs_pandora_valentine_02: andere Zeilenzahl: japanisch 59, englisch 60
+sc_event17_2_3: Zeile 321: andere Stimme (chc_ mastersoldier_0007 / chc_mastersoldier_0007)
+sc_event67_1_3: Zeile 384: andere Stimme (chc_hohenheim_0001 / chc_Hohenheim_0001)
+sc_event67_2_1: Zeile 77: andere Stimme (chc_hohenheim_origin_0017 / chc_Hohenheim_origin_0017)
+sc_event67_2_3: Zeile 442: andere Stimme (chc_hohenheim_racequeen_0002 / chc_Hohenheim_racequeen_0002)
+sc_event67_3_1: Zeile 499: andere Stimme (chc_hohenheim_racequeen_0003 / chc_Hohenheim_racequeen_0003)
+sc_event67_3_3: Zeile 448: andere Stimme (chc_hohenheim_0006 / chc_Hohenheim_0006)
+sc_event67_4_1: Zeile 182: andere Stimme (chc_hohenheim_0008 / chc_Hohenheim_0008)
+sc_event69_0_1: Zeile 177: andere Stimme (chc_okita_souji_0005 / chc_okita_Soji_0005)
+sc_event69_1_1: Zeile 75: andere Stimme (chc_okita_souji_0005 / chc_okita_Soji_0005)
+sc_event69_2_1: Zeile 135: andere Stimme (chc_okita_souji_shogatsu_0016 / chc_okita_Soji_shogatsu_0016)
+sc_event69_3_1: Zeile 155: andere Stimme (chc_okita_souji_0007 / chc_okita_Soji_0007)
+sc_event69_4_1: Zeile 39: andere Stimme (chc_okita_souji_shogatsu_0001 / chc_okita_Soji_shogatsu_0001)
+sc_main192_1: Zeile 207: andere Stimme (chc_sildra_0015 / chc_Syldra_0015)
+sc_main194_3: Zeile 106: andere Stimme (chc_sildra_0015 / chc_Syldra_0015)
+sc_main195_1: Zeile 516: andere Stimme (chc_okita_souji_0005 / chc_okita_Soji_0005)
+sc_main196_1: Zeile 19: andere Stimme (chc_okita_souji_shogatsu_0004 / chc_okita_Soji_shogatsu_0004)
+sc_main197_1: Zeile 626: andere Stimme (chc_sildra_0006 / chc_Syldra_0006)
+sc_main198_3: Zeile 297: andere Stimme (chc_okita_souji_0007 / chc_okita_Soji_0007)
+sc_main200_1: Zeile 344: andere Stimme (chc_okita_souji_0015 / chc_okita_Soji_0015)
+sc_main210_3: andere Zeilenzahl: japanisch 115, englisch 116
+sc_tuto10_1_koma: andere Zeilenzahl: japanisch 1, englisch 2
+
+--- FEHLER (0) ---
+
+

@@ -1,0 +1,167 @@
+Fehlende_Suche 2026-12-04 18:24  Begriffe: ab_085_resort_hiru_kumori, 汎用_校庭_昼, ハロウィンイベント背景_昼, ホーエンハイム（真）
+
+======================================================================
+Begriff: ab_085_resort_hiru_kumori
+  in 2 Skript-Dateien
+    Skripte_JP\cs_lapse_01.evsc  (2x)
+        Zeile 7 Befehl 38: 1:1 | 3:ab_085_resort_hiru_kumori
+        Zeile 247 Befehl 54: 3:ab_085_resort_hiru_kumori
+    Skripte_Video\cs_lapse_01.evsc  (2x)
+        Zeile 7 Befehl 38: 1:1 | 3:ab_085_resort_hiru_kumori
+        Zeile 247 Befehl 54: 3:ab_085_resort_hiru_kumori
+  Export exakt: nichts
+  Export enthaelt/enthalten in: ['D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_085_resort_hiru']
+  Export aehnlich: ['D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_085_resort_kumori', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_085_resort_hiru', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_085_resort_yoru_ari', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_087_race_arena_hiru_kumori', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_088_onsen_hiru_kumori', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_082_keidai_hiru_kumori', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_085_resort_yoru_nasi', 'D:\\Download\\LegeClo Project\\Export\\Bild\\adv\\back\\ab_092_hanpool_hiru_kumori']
+
+======================================================================
+Begriff: 汎用_校庭_昼
+  in 2 Skript-Dateien
+    Skripte_JP\cs_hades_taisouhuku_01.evsc  (2x)
+        Zeile 6 Befehl 38: 1:1 | 3:汎用_校庭_昼
+        Zeile 344 Befehl 54: 3:汎用_校庭_昼
+    Skripte_Video\cs_hades_taisouhuku_01.evsc  (2x)
+        Zeile 6 Befehl 38: 1:1 | 3:汎用_校庭_昼
+        Zeile 344 Befehl 54: 3:汎用_校庭_昼
+  Export exakt: nichts
+  Export enthaelt/enthalten in: nichts
+  Export aehnlich: nichts
+
+======================================================================
+Begriff: ハロウィンイベント背景_昼
+  in 2 Skript-Dateien
+    Skripte_JP\cs_cu_chulainn_halloween_01.evsc  (1x)
+        Zeile 342 Befehl 54: 3:ハロウィンイベント背景_昼
+    Skripte_Video\cs_cu_chulainn_halloween_01.evsc  (1x)
+        Zeile 342 Befehl 54: 3:ハロウィンイベント背景_昼
+  Export exakt: nichts
+  Export enthaelt/enthalten in: nichts
+  Export aehnlich: nichts
+
+======================================================================
+Begriff: ホーエンハイム（真）
+  in 2 Skript-Dateien
+    Skripte_JP\cs_hohenheim_origin_01.evsc  (1x)
+        Zeile 173 Befehl 54: 3:ホーエンハイム（真）
+    Skripte_Video\cs_hohenheim_origin_01.evsc  (1x)
+        Zeile 173 Befehl 54: 3:ホーエンハイム（真）
+  Export exakt: nichts
+  Export enthaelt/enthalten in: nichts
+  Export aehnlich: nichts
+
+======================================================================
+Hintergruende im Export, die KEIN Skript nennt (115 von 410):
+  ab_002_hanmori_mayu_yoru
+  ab_006_hanmati_mayu_yoru
+  ab_006_hanmati_yoru_kumori
+  ab_017_situgen_numati
+  ab_017_situgen_numati_yoru
+  ab_019_sakaba_insyoku_yoru_nasi
+  ab_020_syoutengai_kumori
+  ab_034_hannamiki_kareki
+  ab_034_hannamiki_kareki_mayu_yoru
+  ab_034_hannamiki_kouyou
+  ab_034_hannamiki_kouyou_yoru
+  ab_037_daito_yoru_kumori
+  ab_039_rantsu_syogyo_mayu
+  ab_039_rantsu_syogyo_mayu_yoru
+  ab_042_hanhunenoue_yoru_kumori
+  ab_044_sakaba_insyoku_hw_yoru_nasi
+  ab_046_hanmati_xm_kumori
+  ab_047_sakaba_insyoku_xm_yoru_nasi
+  ab_048_hantsuki_hokora_hatsudo
+  ab_048_hantsuki_hokora_hatsudo_yoru
+  ab_048_hantsuki_hokora_hatsudo_yoru_kumori
+  ab_048_hantsuki_hokora_hatsudo_yoru_kumori_kuari
+  ab_048_hantsuki_hokora_hatsudo_yoru_kunasi
+  ab_048_hantsuki_hokora_kumori_kuari
+  ab_048_hantsuki_hokora_kumori_kunasi
+  ab_048_hantsuki_hokora_yoru_kumori_kuari
+  ab_048_hantsuki_hokora_yuki_kunasi
+  ab_049_hanwaheya_kai_yoru_nasi
+  ab_049_hanwaheya_kai_yoru_yuki_nasi
+  ab_051_hanteien_yoru_tsubomi
+  ab_051_hanteien_yoru_yuki
+  ab_051_hanteien_yuki
+  ab_052_hansabiretamura_yoru
+  ab_052_hansabiretamura_yoru_yuki
+  ab_052_hansabiretamura_yuki
+  ab_053_hanarina
+  ab_053_hanarina_yoru_ari
+  ab_053_hanarina_yoru_nasi
+  ab_057_hansiden_soto_mayu
+  ab_057_hansiden_soto_yoru_mayu
+  ab_058_hohenheim_yakata_soto_yoru_ari
+  ab_060_abyss_kouya_kumori
+  ab_060_abyss_kouya_kumori_suna
+  ab_060_abyss_mati_kumori
+  ab_061_hohenheim_yakata_naka
+  ab_061_hohenheim_yakata_naka_yoru_ari
+  ab_063_hanmati_shogatsu_kumori
+  ab_063_hanmati_shogatsu_yoru_nasi
+  ab_064_hangakuen_soto_kumori
+  ab_064_hangakuen_soto_sakura_kumori
+  ab_068_hanwaheya_hinamatsuri_hei
+  ab_068_hanwaheya_hinamatsuri_hei_yoru_ari
+  ab_068_hanwaheya_hinamatsuri_hei_yoru_nasi
+  ab_070_oasisutosi_kodomonohi_yoru
+  ab_071_hutuunoie_living_kumori
+  ab_071_hutuunoie_living_yoru_nasi
+  ab_072_hutuunoie_living_wedding_kumori
+  ab_073_wafunomachi_yoru_nasi
+  ab_074_wafunomachi_tanabata_kumori
+  ab_074_wafunomachi_tanabata_yoru_nasi
+  ab_075_hanbeach_parasol_kumori
+  ab_075_hanbeach_parasol_yoru_kumori
+  ab_076_hanmirai_mati_hiru_kumori
+  ab_077_hangakuen_koutei_kumori
+  ab_078_hangakuen_koutei_taiikusai_kumori
+  ab_078_hangakuen_koutei_taiikusai_yoru_nasi
+  ab_081_hangakuen_kyoushitsu_hiru_kumori
+  ab_083_sakaba_insyoku_valentine_yoru_nasi
+  ab_084_gouka_tsuki_mati_hiru_kumori
+  ab_084_gouka_tsuki_mati_yoru_nasi
+  ab_087_race_arena_hiru_kumori
+  ab_087_race_arena_yoru_nasi
+  ab_088_onsen_hiru_kumori
+  ab_088_onsen_yoru_nasi
+  ab_089_abyss_maze
+  ab_090_hanhushiginomori_yoru
+  ab_092_hanpool_hiru_kumori
+  ab_092_hanpool_yoru_ari
+  ab_092_hanpool_yoru_nasi
+  ab_093_koukyu_na_fune_hiru_kumori
+  ab_094_wafunomachi_shogatsu_kumori
+  ab_094_wafunomachi_shogatsu_yoru_ari
+  ab_094_wafunomachi_shogatsu_yoru_nasi
+  ab_501_gilles_to_jeanne_1
+  ab_503_kesshi_no_jeanne_1
+  ab_506_master_class_no_mezame
+  ab_507_futari_no_jeanne_1
+  ab_507_futari_no_jeanne_2
+  ab_508_tachiagaru_jeanne
+  ab_509_mordred_to_rusalka
+  ab_510_sannin_no_kyoutou_01
+  ab_510_sannin_no_kyoutou_02
+  ab_601_halloween_1st
+  ab_602_xmas_1st_01
+  ab_602_xmas_1st_02
+  ab_603_valentine_1st_01
+  ab_603_valentine_1st_02
+  ab_604_half_1st_1
+  ab_604_half_1st_2
+  ab_605_yukata_1st
+  ab_606_collabo_inuyama_01
+  ab_606_collabo_inuyama_02
+  ab_607_mizugi_1st
+  bg_gachapage_pic_1001
+  bg_gachapage_pic_2001
+  bg_gachapage_pic_3001
+  bg_gachapage_pic_4001
+  bg_gachapage_pic_5001
+  bg_gachapage_pic_6001
+  bg_gachapage_pic_7001
+  bg_gachapage_pic_8001
+  bg_gachapage_pic_9001
+  bg_gachapage_pic_9002
+  bg_gachapage_pic_9003
+  bg_masterquest
