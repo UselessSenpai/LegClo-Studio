@@ -3,7 +3,7 @@
 Abspielzeit direkt ins Fenster, der Ton (fertig gemischte Szenen-Tonspur von story_build --audio-only) laeuft dazu. Gleiche Engine und gleiche Daten
 wie beim Rendern; ist ein Bild nicht rechtzeitig fertig, wird es uebersprungen (Ton und Bild bleiben gleichzeitig, wie im Spiel).
 Bedienung: Leertaste Pause | Links/Rechts 5 s | F Vollbild | S Untertitel | Esc Vollbild beenden."""
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 import sys, threading, time
 from pathlib import Path
 
@@ -100,6 +100,8 @@ class Zeichner(QThread):
 
 
 class EchtzeitDialog(QDialog):
+    ende = Signal()      # scene played to the end (once)
+
     def __init__(self, name, cfg, wav, parent=None):
         super().__init__(parent)
         from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -140,7 +142,9 @@ class EchtzeitDialog(QDialog):
         self.t_now.setText(fmt_zeit(t * 1000))
         if self.subs and self.cbsub.isChecked(): self.sub.setText(untertitel_bei(self.subs, t))
         if self.z.n % 60 == 0: self.info.setText(T("Real time - engine %.1f ms per frame") % (self.z.ms / max(self.z.n, 1)))
-        if t >= self.total - 0.05 and self.total > 0: self.uhr.setze(self.total, False); self.btn.setText(T("Play"))
+        if t >= self.total - 0.05 and self.total > 0:
+            self.uhr.setze(self.total, False); self.btn.setText(T("Play"))
+            if not getattr(self, "_ende_gemeldet", False): self._ende_gemeldet = True; self.ende.emit()
 
     def _menue(self, texte, t):
         """Auswahlmenue (BRANCH_DISP): Ton und Uhr halten, Wahl-Knoepfe ueber dem Bild (Bedienelement des Players, keine Spielgrafik)."""

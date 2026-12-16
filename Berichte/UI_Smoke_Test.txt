@@ -5,6 +5,7 @@
   2424x1080
   3443 scenes
   3840x2160
+  Auto play  (after the selected scene, continue with the next scenes of this tab)
   Cancel
   Deutsch
   Effects
@@ -32,6 +33,12 @@
   medium
   none
   small
+  tabs: Character Story (1295), Main Story (747), Sub Story (182), Event (1174), Other (45)
+  tab character: 1295 scenes, first ['cs_aera_01', 'cs_aera_02', 'cs_aera_03', 'cs_agnes_boulanger_01'] ... last ['cs_zenith_02', 'cs_zenith_03']
+  tab main: 747 scenes, first ['sc_main1_1', 'sc_main1_2', 'sc_main1_3', 'sc_main1_4'] ... last ['sc_main304_1', 'sc_main305_1']
+  tab sub: 182 scenes, first ['sc_sub1_1_1', 'sc_sub1_1_2', 'sc_sub1_1_3', 'sc_sub1_2_1'] ... last ['sc_sub12_5_2_koma', 'sc_sub12_5_3']
+  tab event: 1174 scenes, first ['sc_event1_1_1', 'sc_event1_1_2_koma', 'sc_event1_1_3', 'sc_event1_2_1'] ... last ['sc_event_yondaiyakushin001_1', 'sc_event_yondaiyakushin002_1']
+  tab other: 45 scenes, first ['sc_oracle_1_1', 'sc_tuto01_1_koma', 'sc_tuto1_1_koma', 'sc_tuto1_2_koma'] ... last ['sc_tuto11_1_koma', 'sc_tuto11_2_koma']
 == de ==
   ...
   1280x720
@@ -42,6 +49,7 @@
   Abbrechen
   Ansehen
   Ausgabeordner
+  Automatisch weiter  (nach der gewaehlten Szene die naechsten Szenen dieses Tabs)
   Bilder/s
   Clips speichern  (aus = nur ansehen, danach loeschen)
   Datei daneben (.ass)
@@ -66,4 +74,10 @@
   lossless
   medium
   small
-echtzeit_player import ok (version 1.2.0)
+  tabs: Charakter-Story (1295), Hauptstory (747), Nebenstory (182), Event (1174), Sonstige (45)
+  tab character: 1295 scenes, first ['cs_aera_01', 'cs_aera_02', 'cs_aera_03', 'cs_agnes_boulanger_01'] ... last ['cs_zenith_02', 'cs_zenith_03']
+  tab main: 747 scenes, first ['sc_main1_1', 'sc_main1_2', 'sc_main1_3', 'sc_main1_4'] ... last ['sc_main304_1', 'sc_main305_1']
+  tab sub: 182 scenes, first ['sc_sub1_1_1', 'sc_sub1_1_2', 'sc_sub1_1_3', 'sc_sub1_2_1'] ... last ['sc_sub12_5_2_koma', 'sc_sub12_5_3']
+  tab event: 1174 scenes, first ['sc_event1_1_1', 'sc_event1_1_2_koma', 'sc_event1_1_3', 'sc_event1_2_1'] ... last ['sc_event_yondaiyakushin001_1', 'sc_event_yondaiyakushin002_1']
+  tab other: 45 scenes, first ['sc_oracle_1_1', 'sc_tuto01_1_koma', 'sc_tuto1_1_koma', 'sc_tuto1_2_koma'] ... last ['sc_tuto11_1_koma', 'sc_tuto11_2_koma']
+echtzeit_player import ok (version 1.3.0)

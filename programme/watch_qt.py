@@ -4,7 +4,7 @@ Haken AUS = Clip entsteht nur voruebergehend, wird im Player angesehen und danac
 Ab 0.3.0: Ansehen schon waehrend des Renderns (Live-Wiedergabe ueber story_build --live); umgewandelte Dateien, Ablaufplaene und Live-Stuecke liegen je Szene nur in einem
 temporaeren Arbeitsordner und werden danach geloescht. Bleiben darf nur die fertige Szene: gespeichert (Haken AN) oder bis sie angesehen ist.
 Kein Sync, kein Import, kein Bot. Die Engine ist dieselbe wie im Studio (story\\story_build.py)."""
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -12,9 +12,9 @@ import os, re, shutil, subprocess, sys, tempfile, threading
 import temp_ort; temp_ort.setze()      # Voruebergehendes auf das Projektlaufwerk (<Projekt>\\_Temp_LegeClo), nicht C:\\...\\Temp
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSettings, Qt, Signal
+from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSpinBox, QTabBar, QVBoxLayout, QWidget)
 import ui_spiel as ui
 from ui_lang import T, LANGS, lang, set_lang
 
@@ -23,6 +23,21 @@ PROJEKT = APP.parent.parent      # Projektordner (Stumme_Cues.json usw.); umgewa
 GROESSEN = ["1920x1080", "2424x1080", "1280x720", "3840x2160"]
 QUALITAET = ["large", "medium", "small", "lossless"]
 UNTERTITEL = [("sidecar", "file next to the video (.ass)"), ("burn", "burn into the picture"), ("embed", "embed into the video"), ("srt", "file next to the video (.srt)"), ("none", "none")]
+# Scene tabs (16 Dec): category by script name prefix (cs_ = character story, sc_main = main story, sc_sub = sub story, sc_event = event story)
+CATEGORIES = [("character", "Character Story", ("cs_",)), ("main", "Main Story", ("sc_main",)), ("sub", "Sub Story", ("sc_sub",)), ("event", "Event", ("sc_event",))]
+
+
+def category(name):
+    for k, _t, pre in CATEGORIES:
+        if name.startswith(pre): return k
+    return "other"
+
+
+def natural_key(name):
+    """sc_main2_10 after sc_main2_9 (numbers compared as numbers)."""
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", name)]
+
+
 PROG = re.compile(r"^@@P (\d+)")
 LIVE = re.compile(r"^@@LIVE (.+\.m3u8)\s*$")
 
@@ -192,6 +207,9 @@ class Fenster(QWidget):
         L = QHBoxLayout(); wurzel.addLayout(L, 1); L.setSpacing(12)
         links = (ui.Platte if self.skin_ok else QWidget)(); L.addWidget(links, 5)
         lv = QVBoxLayout(links); lv.setContentsMargins(30, 28, 30, 30); lv.setSpacing(10)
+        self.tabs = QTabBar(); self.tabs.setExpanding(False); self._tab_keys = []
+        for k_, t_, _p in CATEGORIES + [("other", "Other", ())]: self.tabs.addTab(T(t_)); self._tab_keys.append(k_)
+        lv.addWidget(self.tabs)
         self.suche = QLineEdit(); self.suche.setPlaceholderText(T("Search scene ..."))
         self.liste = QListWidget(); self.liste.setSelectionMode(QListWidget.ExtendedSelection)
         self.info_n = QLabel(""); lv.addWidget(self.suche); lv.addWidget(self.liste, 1); lv.addWidget(self.info_n)
@@ -200,6 +218,7 @@ class Fenster(QWidget):
         g = QGridLayout(); g.setHorizontalSpacing(10); g.setVerticalSpacing(6); rv.addLayout(g)
         self.res = self._pfad(g, 0, T("Source folder (resource)"), "res"); self.aus = self._pfad(g, 1, T("Output folder"), "aus")
         self.speichern = Haken(T("Save clips  (off = watch only, delete afterwards)")); self.speichern.setChecked(self.cfg.value("speichern", "true") == "true"); rv.addWidget(self.speichern)
+        self.autoplay = Haken(T("Auto play  (after the selected scene, continue with the next scenes of this tab)")); self.autoplay.setChecked(self.cfg.value("autoplay", "false") == "true"); rv.addWidget(self.autoplay)
         s = QGridLayout(); s.setHorizontalSpacing(10); s.setVerticalSpacing(4); rv.addLayout(s)
         self.groesse = QComboBox(); self.groesse.addItems(GROESSEN); self.groesse.setEditable(True); self.groesse.setCurrentText(self.cfg.value("groesse", GROESSEN[0]))
         self.fps = QSpinBox(); self.fps.setRange(10, 120); self.fps.setValue(int(self.cfg.value("fps", 60)))
@@ -222,7 +241,7 @@ class Fenster(QWidget):
         self.bar = ui.Balken() if self.skin_ok else _Leiste(); rv.addWidget(self.bar)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMinimumHeight(90); rv.addWidget(self.log, 1)
         self.info = QLabel("" if self.skin_ok else T("Skin package (programme\\skin) missing - plain interface")); rv.addWidget(self.info)
-        self.suche.textChanged.connect(self.filtern); self.res.editingFinished.connect(self.laden)
+        self.suche.textChanged.connect(self.filtern); self.res.editingFinished.connect(self.laden); self.tabs.currentChanged.connect(lambda _i: self.filtern())
         self.b_start.clicked.connect(self.starten); self.b_stop.clicked.connect(self.lauf.abbrechen); self.b_ansehen.clicked.connect(self.ansehen)
         self.liste.itemDoubleClicked.connect(lambda _i: self.ansehen())
         self._prot = APP.parent / "Berichte" / "Watch_Protokoll.txt"
@@ -256,9 +275,17 @@ class Fenster(QWidget):
         self.info_n.setText(T("%d scenes") % len(self.alle) if self.alle else T("Source folder is not a resource folder with adv\\scenario"))
         self.filtern()
 
+    def tab_scenes(self):
+        """Scenes of the current tab in story order (natural sort)."""
+        k = self._tab_keys[self.tabs.currentIndex()] if self._tab_keys else None
+        return sorted((n for n in self.alle if category(n) == k), key=natural_key)
+
     def filtern(self):
         q = self.suche.text().lower(); self.liste.clear()
-        for n in self.alle:
+        for i_, k_ in enumerate(self._tab_keys):      # tab label with count
+            base_ = T(dict((a, b) for a, b, _p in CATEGORIES + [("other", "Other", ())])[k_]); n_ = sum(1 for n in self.alle if category(n) == k_)
+            self.tabs.setTabText(i_, "%s (%d)" % (base_, n_)); self.tabs.setTabVisible(i_, k_ != "other" or n_ > 0)
+        for n in self.tab_scenes():
             if q in n.lower(): self.liste.addItem(QListWidgetItem(n))
 
     def einstellungen(self):
@@ -267,7 +294,7 @@ class Fenster(QWidget):
 
     def merken(self):
         for k, v in (("res", self.res.text()), ("aus", self.aus.text()), ("speichern", "true" if self.speichern.isChecked() else "false"), ("groesse", self.groesse.currentText()), ("fps", self.fps.value()),
-                     ("qual", self.qual.currentText()), ("sub", self.sub.currentData()), ("name", self.name.text()), ("vm", self.vm.value()), ("vs", self.vs.value()), ("ve", self.ve.value()), ("lang", self.sprache.currentData())):
+                     ("qual", self.qual.currentText()), ("sub", self.sub.currentData()), ("name", self.name.text()), ("vm", self.vm.value()), ("vs", self.vs.value()), ("ve", self.ve.value()), ("lang", self.sprache.currentData()), ("autoplay", "true" if self.autoplay.isChecked() else "false")):
             self.cfg.setValue(k, v)
 
     def starten(self):
@@ -278,7 +305,11 @@ class Fenster(QWidget):
             self.info.setText(T("Please set an output folder to save clips")); return
         self.merken(); self.log.clear(); self.bar.setValue(0)
         # 16.12.: Ansehen in Echtzeit wie im Spiel (Engine zeichnet direkt ins Fenster); mit Haken "Clips speichern" entsteht das Video parallel im Hintergrund
-        self._warte = list(namen); self._naechste()
+        self._warte = list(namen)
+        if self.autoplay.isChecked():      # auto play: after the last selected scene, the following scenes of this tab in story order (watch only; saving stays limited to the selection)
+            reihe_ = self.tab_scenes(); last_ = max((reihe_.index(n) for n in namen if n in reihe_), default=-1)
+            self._warte += [n for n in reihe_[last_ + 1:] if n not in namen]
+        self._naechste()
         if self.speichern.isChecked():
             self.b_start.setEnabled(False); self.b_stop.setEnabled(True)
             self.lauf.start(self.einstellungen(), namen, self.aus.text(), True)
@@ -313,6 +344,7 @@ class Fenster(QWidget):
         d = EchtzeitDialog(name, cfg, erg["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
         self._offen = True
         d.destroyed.connect(lambda _=None, a=erg["arbeit"]: (setattr(self, "_offen", False), self._weg(a), self._naechste()))
+        d.ende.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.autoplay.isChecked() and (self._warte or getattr(self, "_bereit", None) or getattr(self, "_vor_laeuft", False)) else None)      # auto play: close at the end, the next scene starts
         d.show(); self.info.setText(T("%s: real time") % name); self._vorab()
 
     def _protokoll(self, z):
