@@ -25801,8 +25801,13 @@ var require_render_multi = __commonJS({
     var fs = require("fs");
     var R = require_lib16();
     var B = require_lib15();
-    var [dir, name, anim, tstr] = process.argv.slice(2, 6);
+    // 16.12.: als Funktion, damit ein dauerhafter Prozess (Modus "server") viele Anfragen rechnen kann. Je Anfrage wird wie bisher ein frisches Skeleton angelegt
+    // (gleicher Aufwaermlauf, gleiche Reihenfolge); nur das Einlesen von Atlas/Skelettdaten (unveraenderlich) wird je Datei gemerkt.
+    var CACHE_ = {};
+    function rm(dir, name, anim, tstr) {
     var TS = tstr.split(",").map(parseFloat);
+    var key_ = dir + "|" + name;
+    if (!CACHE_[key_]) {
     var atxt = fs.readFileSync(`${dir}/${name}.atlas`, "utf8");
     var L = atxt.split(/\r?\n/);
     var pageW = 0;
@@ -25839,6 +25844,9 @@ var require_render_multi = __commonJS({
     });
     var sb = new R.SkeletonBinary(new R.AtlasAttachmentLoader(atlas));
     var data = sb.readSkeletonData(new Uint8Array(fs.readFileSync(`${dir}/${name}.skel`)));
+    CACHE_[key_] = { pageW, pageH, reg, data };
+    }
+    var { pageW, pageH, reg, data } = CACHE_[key_];
     var sk = new R.Skeleton(data);
     sk.setToSetupPose();
     var an = data.findAnimation(anim);
@@ -25863,8 +25871,10 @@ var require_render_multi = __commonJS({
         var si_ = sk.findSlotIndex(sn_);
         if (si_ >= 0 && keyed_.some(function (a_) { return a_.timelines.some(function (tl_) { return tl_.attachmentNames !== void 0 && tl_.slotIndex === si_; }); })) return;
         if (!sk.findSlot(sn_)) { console.error('Hinweis: Dekorations-Slot nicht im Skeleton (nichts zu zeigen): ' + sn_); return; }      // das Dekorationsasset ist fuer mehrere Figuren gemeinsam: ein Slot, den dieses Skeleton nicht hat, kann nichts zeichnen
-        if (!sk.getAttachmentByName(sn_, an_)) throw new Error('Dekoration: Attachment fehlt im Skeleton: ' + sn_ + '=' + an_);
-        sk.setAttachment(sn_, an_);
+        // Spiel (libil2cpp 0x2698ae4 SpineAnimationDerived.ChangeAttachmentInSlot): slot.Attachment = Skeleton.GetAttachment(slot, name) - fehlt das Attachment, ist das null -> Slot leer (16.12.)
+        var at_ = sk.getAttachmentByName(sn_, an_);
+        if (!at_) console.error('Hinweis: Dekorations-Attachment nicht im Skeleton -> Slot leer wie im Spiel: ' + sn_ + '=' + an_);
+        sk.findSlot(sn_).setAttachment(at_ || null);
       });
       sk.updateWorldTransform();
       function mapUV(rg, u, v) {
@@ -25930,7 +25940,51 @@ var require_render_multi = __commonJS({
     // Ohne diesen Lauf wich jeweils der erste Frame jedes Pose-Stapels ab (Haar-Zucken alle 48 Frames).
     if (TS.length) pose(TS[0]);
     var res = TS.map(pose);
-    console.log(JSON.stringify(res));
+    return res;
+    }
+    // Binaer (16.12.): verts/uvs als Float64 (genau die Zahlen, die JSON sonst traegt), tris als Int32; alles andere bleibt JSON (Kopfzeile)
+    function packen(res) {
+      var nf = 0, ni = 0;
+      res.forEach(function (fr) { fr.draw.forEach(function (e) { nf += e.verts.length + e.uvs.length; ni += e.tris.length; }); });
+      var F = new Float64Array(nf), I = new Int32Array(ni), of = 0, oi = 0;
+      var meta = res.map(function (fr) {
+        var m = {}; for (var k in fr) if (k !== "draw") m[k] = fr[k];
+        m.draw = fr.draw.map(function (e) {
+          var d = {}; for (var k2 in e) if (k2 !== "verts" && k2 !== "uvs" && k2 !== "tris") d[k2] = e[k2];
+          d.n = [e.verts.length, e.uvs.length, e.tris.length];
+          F.set(e.verts, of); of += e.verts.length; F.set(e.uvs, of); of += e.uvs.length; I.set(e.tris, oi); oi += e.tris.length;
+          return d;
+        });
+        return m;
+      });
+      return { meta: meta, F: Buffer.from(F.buffer), I: Buffer.from(I.buffer) };
+    }
+    if (typeof mode !== "undefined" && mode === "server") {
+      // Zeilenweise Anfragen {"a":[dir,name,anim,zeiten],"env":{STORY_PREV,STORY_SHOW,STORY_HIDE}}; Antwort: Kopfzeile {"ok":1,"notes":[...]} und danach die Ergebniszeile
+      // (genau der Text, den der Einzelaufruf ausgibt), bei Fehler {"ok":0,"err":"...","notes":[...]}.
+      var rl_ = require("readline").createInterface({ input: process.stdin });
+      var notes_ = [], ce_ = console.error;
+      console.error = function () { notes_.push(Array.prototype.slice.call(arguments).join(" ")); };
+      rl_.on("line", function (ln) {
+        if (!ln.trim()) return;
+        notes_ = [];
+        try {
+          var q = JSON.parse(ln);
+          ["STORY_PREV", "STORY_SHOW", "STORY_HIDE"].forEach(function (k) { if (q.env && q.env[k] !== undefined) process.env[k] = q.env[k]; else delete process.env[k]; });
+          var res_ = rm(q.a[0], q.a[1], q.a[2], q.a[3]);
+          if (q.bin) {
+            var pk = packen(res_);
+            process.stdout.write(JSON.stringify({ ok: 1, notes: notes_, bin: [pk.F.length, pk.I.length], meta: pk.meta }) + "\n");
+            process.stdout.write(pk.F); process.stdout.write(pk.I);
+          } else process.stdout.write(JSON.stringify({ ok: 1, notes: notes_ }) + "\n" + JSON.stringify(res_) + "\n");
+        } catch (e) {
+          process.stdout.write(JSON.stringify({ ok: 0, err: String(e && e.stack || e), notes: notes_ }) + "\n");
+        }
+      });
+    } else {
+      var [dir, name, anim, tstr] = process.argv.slice(2, 6);
+      console.log(JSON.stringify(rm(dir, name, anim, tstr)));
+    }
   }
 });
 

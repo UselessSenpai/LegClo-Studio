@@ -4,6 +4,7 @@ Aufruf: python live_test.py --root <LegeClo Project> --resource <resource> [--sz
 import os, sys, argparse, subprocess, tempfile, time, shutil, re
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent)); import temp_ort; temp_ort.setze()
 
 
 def frames(p, sel):

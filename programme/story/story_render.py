@@ -3,7 +3,7 @@ Aufnahmen des Originalvideos dienen nur der Kontrolle, nie als Produktionswert. 
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
 import utf8fix  # noqa
-import sys, json, subprocess, math, functools, re, struct, time
+import sys, json, subprocess, math, functools, re, struct, time, threading
 from pathlib import Path
 import numpy as np, cv2
 HERE = Path(__file__).resolve().parent
@@ -79,10 +79,50 @@ def ensure_node():
 SPINE = str(HERE / 'spine_pose.bundle.js')
 
 _POSE_NOTES = set()
+_POSE_ALT = os.environ.get('LEGECLO_POSE_ALT') == '1'
+_OFF_LOCK = threading.Lock()
+_PS = [None]; _PS_LOCK = threading.Lock()
+def _pose_server(args, env, binaer=False):
+    """Dauerhafter Node-Prozess (spine_pose.bundle.js server): gleiche Rechnung wie der Einzelaufruf (frisches Skeleton je Stapel, gleicher Aufwaermlauf),
+    nur ohne Neustart von Node und ohne erneutes Einlesen der Skelettdatei je Stapel. Gleichheit mit dem Einzelaufruf: Werkzeuge\\Engine_Gleich_Test.bat.
+    binaer=True: Rueckgabe gleich die Liste der Posen (verts/uvs als float64-, tris als int32-Felder mit genau den Zahlen des JSON-Wegs), sonst wie subprocess.run.
+    None = Fehler/abgeschaltet (dann Einzelaufruf)."""
+    if os.environ.get('LEGECLO_POSE_SERVER', '1') == '0': return None      # am PC belegt (Engine_Gleich_Test 16.12.); =0 nur fuer den Gleichheitstest
+    q = {k: v for k, v in (env if env is not None else os.environ).items() if k in ('STORY_PREV', 'STORY_SHOW', 'STORY_HIDE')}
+    with _PS_LOCK:
+        try:
+            if _PS[0] is None or _PS[0].poll() is not None:
+                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            p = _PS[0]; p.stdin.write((json.dumps({'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
+            h = json.loads(p.stdout.readline().decode('utf-8'))
+            if not h.get('ok'): return None      # Fehler: der Einzelaufruf ermittelt die genaue Meldung und Zeit
+            if binaer:
+                nf, ni = h['bin']; F = np.frombuffer(p.stdout.read(nf), np.float64); I = np.frombuffer(p.stdout.read(ni), np.int32)
+                of = oi = 0; out = h['meta']
+                for fr in out:
+                    for e in fr['draw']:
+                        a_, b_, c_ = e.pop('n'); e['verts'] = F[of:of + a_]; of += a_; e['uvs'] = F[of:of + b_]; of += b_; e['tris'] = I[oi:oi + c_]; oi += c_
+                for ln in h.get('notes') or []:
+                    if ln.strip() and ln not in _POSE_NOTES: _POSE_NOTES.add(ln); print(ln, flush=True)
+                return out
+            out = p.stdout.readline().decode('utf-8')
+        except Exception:  # noqa: BLE001
+            try: _PS[0].kill()
+            except Exception: pass  # noqa: BLE001
+            _PS[0] = None; return None
+    return subprocess.CompletedProcess([NODE, SPINE, 'pose'] + list(args), 0, out, '\n'.join(h.get('notes') or []))
+
+def pose_daten(args, env=None):
+    """Posen eines Stapels als Liste: binaer ueber den Pose-Server (LEGECLO_POSE_BINAER=0 schaltet ab), sonst JSON wie bisher."""
+    if os.environ.get('LEGECLO_POSE_BINAER', '1') != '0':      # am PC belegt (Engine_Gleich_Binaer 16.12.: 3 Szenen x 1800 Bilder + Ton gleich)
+        d = _pose_server(args, env, True)
+        if d is not None: return d
+    return json.loads(run_pose(args, env).stdout)
+
 def run_pose(args, env=None):
     """Spine-Pose (node). Meldungen des Skripts (stderr) werden immer ausgegeben; bei Fehler wird ein Stapel (48 Zeiten) nicht verworfen,
     sondern Zeit fuer Zeit erneut gerechnet, bis die schuldige Zeit feststeht - dann Abbruch mit der echten Meldung (kein Ersatzwert)."""
-    r = subprocess.run([NODE, SPINE, 'pose'] + args, capture_output=True, text=True, env=env)
+    r = _pose_server(args, env) or subprocess.run([NODE, SPINE, 'pose'] + args, capture_output=True, text=True, env=env)
     if r.returncode == 0:
         for ln in sorted(set(r.stderr.splitlines())):
             if ln.strip() and ln not in _POSE_NOTES: _POSE_NOTES.add(ln); print(ln, flush=True)      # jede Meldung nur einmal je Prozess (nicht je 48-Zeiten-Stapel)
@@ -106,6 +146,10 @@ def set_size(w, h):
 def set_root(p):
     global U, ROOT
     U = Path(p); ROOT = U / "Export"
+def set_export(p):
+    """Nur den Export-Ordner (umgewandelte Spieldateien) umstellen, Projektordner U bleibt (Stumme_Cues.json, Effekt_Test, Spine_Test). Watch: temporaerer Export je Szene."""
+    global ROOT
+    ROOT = Path(p)
 P = dict(W=2424, H=1080, K=1.08, Y0=307.5, SLOT=300 * min(2424 / 1280.0, 1080 / 720.0), BGZ=max(1.0, 2424 / 1280.0, 1080 / 720.0), BGW=1500.0, BGH=845.0, DIM=0.7921, ENTER=0.25, SPR_FPS=12)
 OPN = json.load(open(HERE / 'opnames.json'))
 
@@ -831,10 +875,40 @@ def shake_offsets(width, frame, freq):
     return out
 
 
-def compile_script(path, lengths=True):
-    """Alle Ops nach Namen; Komageki (Kampfkarte) uebersprungen inkl. angrenzender WAIT_WORK; Filme = weisser Platzhalter."""
+WAHL = {}      # Spielerwahl je Szene (Skriptname -> [Index je Auswahlmenue]); story_build --wahl, Watch je Variante
+# Video ohne Spielerwahl (Festlegung Eric 16.12., KEIN Spielwert): Menue wie im Spiel einblenden (auswahl_bild), MENUE_VIDEO_S Sekunden stehen lassen,
+# dann Wahl MENUE_VIDEO_WAHL (erste Option) - die Wartezeit kommt im Spiel vom Spieler, die Geschichte laeuft danach in beiden Zweigen wieder zusammen.
+MENUE_VIDEO_S = 3.0
+MENUE_VIDEO_WAHL = 0
+
+
+def skript_ablauf(path, wahl=None):
+    """Ausgefuehrte Datensaetze (Indizes in parse()-Reihenfolge) + Auswahlmenues, laut Skript-VM (skript_vm.py, Belege dort); None = Skript ohne VM-Befehle."""
+    import skript_vm as V
+    d, h, r, p = parse(path)
+    if not V.hat_vm(d): return None
+    auto = wahl is None; w_ = [] if auto else list(wahl)
+    while True:
+        try: aus, men, R = V.ablauf(d, w_, lambda v: S(d, p, v)); break
+        except V.WahlFehlt as ex:
+            if not auto: raise LayoutNichtBelegt('%s - Wahl fehlt' % ex)
+            w_.append(MENUE_VIDEO_WAHL)      # Video: feste Wahl (s. MENUE_VIDEO_WAHL)
+        except V.VMFehler as ex: raise LayoutNichtBelegt('Skript-VM: %s - es wird kein Clip erzeugt' % ex)
+    for m_ in men: m_['auto'] = auto
+    if len(R) != len(r) or any(R[i][1] == 0 and R[i][2] != r[i][0] for i in range(len(r))):
+        raise LayoutNichtBelegt('Skript-VM: Datensaetze passen nicht zum Skript-Leser - es wird kein Clip erzeugt')
+    return aus, men
+
+
+def compile_script(path, lengths=True, wahl=None):
+    """Alle Ops nach Namen; Komageki (Kampfkarte) uebersprungen inkl. angrenzender WAIT_WORK; Filme = weisser Platzhalter.
+    Skripte mit Systembefehlen (Spruenge/Auswahlmenue): nur die laut Skript-VM ausgefuehrten Befehle, Spielerwahl aus wahl bzw. WAHL[Skriptname]."""
     d, h, r, p = parse(path)
     recs = [(OPN[op - 29] if 0 <= op - 29 < len(OPN) else str(op), [S(d, p, v) if t == 3 else v for t, v in a]) for op, a in r]
+    _vm = skript_ablauf(path, wahl if wahl is not None else WAHL.get(Path(path).stem))
+    if _vm is not None:
+        _men = {m_['index']: m_ for m_ in _vm[1]}
+        recs = [(recs[i][0], list(recs[i][1]) + ([_men[i]['auto'], _men[i]['wahl'], _men[i]['texte']] if i in _men else [])) for i in _vm[0]]
     if __import__("os").environ.get("DUMP"): [print(i, n, str(v)[:90]) for i,(n,v) in enumerate(recs[:400])]
     fv_last = [None]; last_end = 0.0; vext = 0.0; ev = []; t = 0.0; pend = {}; pst = {}; prev = ''; CL = cue_len(Path(path).stem) if lengths else _NoLen()
     pbg = None; mk_plan = {}; mk_act = set(); fpat = {}; eff_open = {}; kg_pend = 0.0; shake_end = 0.0; jump_end = {}; gray_c = {}; zs = ZoomSim(ev); cpos = {}; spk_map = {}; tbp = None; seen = set(); tb_seen = False; newfig = []; vis = set(); litset = set(); PURE = True; GENERIC = ('???', '？？？', '')      # Sprechername -> Figur-ID (aus TALK_BRIGHTNESS gelernt), TB seit der letzten Zeile, gezeigte Figuren
@@ -1016,6 +1090,9 @@ def compile_script(path, lengths=True):
             if v[0] in pend: raise LayoutNichtBelegt('CHARA_DELETE einer nur registrierten (noch nicht angezeigten) Figur %s: Wirkung auf die Registrierung nicht belegt - es wird kein Clip erzeugt' % v[0])
             if v[0] in vis:
                 mk_act.discard(v[0]); vis.discard(v[0]); ev.append(dict(t=t, k='hide', id=v[0], anim=0, dur=0.0, dist=0.0))
+        elif nm == 'BRANCH_DISP':      # Watch (Wahl gegeben): Zeitleiste ohne Wartezeit, der Player haelt hier bis zur Wahl; Video (keine Wahl): Menue MENUE_VIDEO_S sichtbar, dann feste Wahl
+            du_ = MENUE_VIDEO_S if v[-3] else 0.0
+            ev.append(dict(t=t, k='branch', texte=v[-1], wahl=v[-2], dur=du_)); t += du_      # Auswahlmenue (skript_vm: BranchDisp sofort fertig, BRANCH_RESULT wartet auf die Wahl): Zeitleiste der gewaehlten Variante laeuft hier weiter, die Wartezeit kommt vom Spieler
         elif nm == 'EFFECT_ANIMATION_DELETE': pass      # (uniqueId): handler ruft AdvCommandDelegate.DeleteAnimation(uniqueId) und gibt 1 zurueck; die Standard-Aktion ist leer (0x2713004: ret) und set_DeleteAnimation (0x2712d60) wird nirgends aufgerufen -> keine Wirkung, kein Warten
         elif nm in ('CHARA_EFFECT_ANIMATION', 'EFFECT_ANIMATION_COORDINATE'):      # (uniqueId, Effekt, Pose, Platz, Schleife, zOrder, Flag) bzw. COORDINATE (uniqueId, Effekt, Pose, x, y, Schleife, zOrder, Flag): animationPosition = (x, y) statt GetPosition(Platz) (0x238fba0 vs 0x238e060), sonst gleicher Ablauf:
             if nm == 'EFFECT_ANIMATION_COORDINATE': v = [v[0], v[1], v[2], (float(v[3]), float(v[4])), v[5], v[6], v[7] if len(v) > 7 else 0]      # AdvBehaviourCommandDelegate.PlayAnimation startet den Effekt und ruft den Skript-Rueckruf SOFORT danach auf -> das Skript wartet nie auf das Effektende (Flag egal)
@@ -1089,6 +1166,7 @@ def benoetigte_belege(ev, kg_on):
         elif e['k'] == 'cover' and e.get('wipe'): n.add('BLENDE_WIPE')
         elif e['k'] == 'effect': n |= ({'EFFEKT_PREFAB', 'EFF_ABLAUF'} if _kind2(str(e['args'][1])) else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_SHURIKEN'} if str(e['args'][1]) in _SHURIKEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_LINIEN'} if str(e['args'][1]) in _LINIEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K', 'MAHOU_FARBE'} if _mahou(str(e['args'][1])) else {'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K'}))))
         elif e['k'] == 'card': n.add('KAPITELKARTE')
+        elif e['k'] == 'branch': n.add('AUSWAHL_MENUE')
         elif e['k'] == 'text': n |= {'TEXTZEIT', 'VOICE_GAP'}
         elif e['k'] == 'czoom': n.add('KAMERA_ZOOM')
         elif e['k'] == 'kg':
@@ -1210,8 +1288,8 @@ def gray_premult(p, c, typ, fill):
 
 
 class Scene:
-    def __init__(self, path, bg0='ab_997_black', pruefen=False):
-        self.name = Path(path).stem; self.bg0 = bg0; self.ev, self.total = compile_script(path); self.chars = {}; self.cache = {}; self.bgc = {}
+    def __init__(self, path, bg0='ab_997_black', pruefen=False, wahl=None):
+        self.name = Path(path).stem; self.bg0 = bg0; self.wahl = wahl; self.ev, self.total = compile_script(path, wahl=wahl); self.chars = {}; self.cache = {}; self.bgc = {}; self._voraus = {}; self._stapel_ab = {}
         kg = [e for e in self.ev if e['k'] == 'kg']; self.kg = None
         self.battle = any(e.get('cmd') == 'REAL_BATTLE' for e in kg)
         if kg:
@@ -1219,7 +1297,8 @@ class Scene:
             self.kg = komageki.Komageki(sys.modules[__name__], Path(path).stem, kg); self.kg.vorpruefung()
         import belege, befehle
         d_, h_, r_, p_ = parse(path)
-        self.befehle = sorted({befehle.befehlsname(op_, OPN) for op_, _ in r_})
+        _vm = skript_ablauf(path, wahl if wahl is not None else WAHL.get(self.name))
+        self.befehle = sorted({befehle.befehlsname(r_[i_][0], OPN) for i_ in (_vm[0] if _vm is not None else range(len(r_)))} | ({'END'} if _vm is not None else set()))      # mit Skript-VM: nur ausgefuehrte Benutzerbefehle (Systembefehle/Werte rechnet skript_vm)
         self.nicht_behandelt, self.stufe, bel_ = befehle.pruefe_befehle(self.befehle)      # Befehlsregister: unbekannter/nicht umgesetzter Befehl sperrt die Szene (nie still ueberspringen)
         self.offen = sorted(belege.offen_liste(benoetigte_belege(self.ev, bool(kg)) | bel_))
         for e_ in self.ev:      # Effekt-Art/-Ebene aus AdvEffectTypeList: nicht umgesetzte Arten sperren die Szene schon bei der Pruefung
@@ -1230,6 +1309,55 @@ class Scene:
             if self.nicht_behandelt and not belege.NAEHERUNG:
                 raise belege.NichtBelegt('Befehl(e) nicht umgesetzt: ' + ', '.join(self.nicht_behandelt))
             belege.braucht(*self.offen)        # Regel: ohne Datenbeleg kein Clip (LEGECLO_NAEHERUNG=1 nur zum Annaehern)
+    def vorwaermen(self, faeden=6):
+        """Echtzeit (Watch): was beim ersten Auftreten Zeit kostet, vorab laden - Figuren-Texturen, Hintergruende (auch ganz, fuer Versatz/Uebergaenge), Standbilder.
+        Dieselben Lade-Funktionen wie beim Zeichnen, nur frueher; Fehler werden hier nicht gemeldet (sie kommen beim Zeichnen wie bisher)."""
+        from concurrent.futures import ThreadPoolExecutor
+        jobs = []
+        for e in self.ev:
+            if e['k'] == 'show': jobs.append((self.char, e.get('model', e.get('id'))))
+            elif e['k'] == 'bg' and e.get('name'): jobs += [(self.bg, e['name']), (self.bg_full, e['name'])]
+            elif e['k'] == 'still' and e.get('name'): jobs.append((self.still8, e['name']))
+            elif e['k'] == 'effect' and len(e['args']) > 1:
+                try:
+                    if effekt_typ(str(e['args'][1]))['kind'] == 0: jobs.append((self._effekt_laden, effekt_skelett(str(e['args'][1]))))
+                except Exception: pass  # noqa: BLE001
+        jobs = list(dict.fromkeys(jobs))
+        def _eins(j):
+            try: j[0](j[1])
+            except Exception: pass  # noqa: BLE001
+        with ThreadPoolExecutor(max_workers=faeden) as ex_: list(ex_.map(_eins, jobs))
+        return len(jobs)
+    def gpu_vorwaermen(self):
+        """Echtzeit: geladene Figuren- und Effekt-Texturen schon auf die Grafikkarte legen (im Zeichenfaden aufrufen; dieselben Texturen wie beim ersten Zeichnen)."""
+        try:
+            import raster_gl as RG
+            RG._init()
+            for c in list(self.chars.values()):
+                if isinstance(c, dict):
+                    for k_ in ('tex_img', 'tex'):
+                        if isinstance(c.get(k_), np.ndarray): RG._texture(c[k_])
+            RG.get_comp(P['W'], P['H']).vorwaermen()      # alle Zeichenprogramme einmal (Treiber uebersetzt sie sonst beim ersten Gebrauch, z. B. Grau/Maske mitten in der Szene)
+        except Exception: pass  # noqa: BLE001
+        seen_ = set(); dt_ = 1.0 / max(1.0, float(P['SPR_FPS'])); probe_ = []      # Probebilder: je Spine-Effekt zu seinem Beginn und je erstmals auftretender Figur/Pose-Variante (Modell, Kleidung, Animation) - alles, was beim ersten Zeichnen einmalig anfaellt (Puffer, Texturen), ist dann erledigt
+        for e in self.ev:
+            te_ = e['t'] + dt_
+            if e['k'] == 'effect' and len(e['args']) > 1 and ('eff', str(e['args'][1])) not in seen_:
+                seen_.add(('eff', str(e['args'][1]))); probe_.append(te_); continue
+            try:
+                st_ = self.state(te_); neu_ = False
+                for cid_, s_ in list(st_['ch'].items()):
+                    mid_ = s_.get('model', cid_); att_ = st_['att'].get(cid_, 0)
+                    try: an_ = self.anim_name(mid_, s_['expr'], s_.get('fpat', 0))
+                    except Exception: an_ = None  # noqa: BLE001
+                    if (mid_, att_, an_) not in seen_: seen_.add((mid_, att_, an_)); neu_ = True
+                if neu_: probe_.append(te_)
+            except Exception: pass  # noqa: BLE001
+        self._probe_n = len(probe_); t_p0 = time.perf_counter()
+        for te_ in probe_[:200]:
+            try: Scene.frame8(self, te_)
+            except Exception: pass  # noqa: BLE001
+        self._probe_s = time.perf_counter() - t_p0; self._ruhe = (None, None)
     def char(self, i):
         if i not in self.chars:
             c = find_char(i)
@@ -1278,6 +1406,14 @@ class Scene:
         elif typ == 9: out = n_.copy(); put(out, o_, 0, int(round(p * sh)), 0, sw, 0, int(round((1 - p) * sh)))
         else: raise LayoutNichtBelegt('Hintergrund-Uebergang Typ %d nicht belegt' % typ)
         return out[y0:y0 + H, x0:x0 + W]
+    def menue_bild(self, e):
+        """Auswahlmenue (vormultipliziertes RGBA, gemerkt je Texte/Groesse)."""
+        k = (tuple(e['texte']), P['W'], P['H']); c = self.__dict__.setdefault('_menue_c', {})
+        if k not in c:
+            import auswahl_bild as AB
+            c[k] = np.ascontiguousarray(AB.bild(list(e['texte']), P['W'], P['H']), np.float32)
+            if AB.fehlende_zeichen(): print('Hinweis Auswahlmenue: Zeichen ohne Glyphe in der Spielschrift ausgelassen: %s' % ' '.join('U+%04X' % ord(x) for x in AB.fehlende_zeichen()), flush=True)
+        return c[k]
     def card_frame(self, e, an):
         import chapter_card as CC
         if getattr(self, '_card', None) is None:
@@ -1454,17 +1590,93 @@ class Scene:
         c = self.char(cid); hide = self.hidden_slots(cid, att + 1); show = self.shown_attachments(cid, att + 1)    # Spiel: Muster = gespeicherte ID + 1 (AdvPattern01 = Standard)
         an = self.anim_name(cid, expr, fpat)
         fi = int(tt * P['SPR_FPS'] + 1e-6); key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
-        if key not in self.cache:
+        if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_ALT=1)
             n_ = 48; fps_ = float(P['SPR_FPS'])
-            r_ = run_pose([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))
-            for j, d_ in enumerate(json.loads(r_.stdout)): self.cache[(cid, an, fi + j, att)] = d_
+            for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
+        if key not in self.cache:
+            b_ = (fi // 48) * 48 if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen 48er-Grenzen, damit Vorausrechnen und Abruf denselben Stapel meinen
+            th_ = self._voraus.pop((cid, an, b_, att), None)
+            if th_ is not None: th_.join()      # genau dieser Stapel wird schon im Voraus gerechnet
+            if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
+        if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
+            st_ = self._stapel_ab.get((cid, an, att)); nk_ = (cid, an, (st_ or 0) + 48, att)
+            if st_ is not None and fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
+                th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, st_ + 48, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
         return self.cache[key]
+    def _pose_stapel(self, c, cid, an, att, fi, hide, show):
+        """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
+        n_ = 48; fps_ = float(P['SPR_FPS'])
+        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
+        if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
+        self._stapel_ab[(cid, an, att)] = fi
+    def vorausschauen(self, t):
+        """Echtzeit (Watch): Posen, die zur spaeteren Zeit t gebraucht werden (Figuren, Spine-Effekte), schon jetzt im Hintergrund rechnen - gleiche Rechnung, nur frueher."""
+        try: st = self.state(t)
+        except Exception: return  # noqa: BLE001
+        for cid, s in list(st['ch'].items()):
+            try:
+                mid = s.get('model', cid); c = self.char(mid)
+                if not c: continue
+                att = st['att'].get(cid, 0); hide = self.hidden_slots(mid, att + 1); show = self.shown_attachments(mid, att + 1); an = self.anim_name(mid, s['expr'], s.get('fpat', 0))
+                fi = int((s['ao'] + (t - s['a0'])) * P['SPR_FPS'] + 1e-6); b_ = (fi // 48) * 48; k = (mid, an, b_, att)
+                if (mid, an, b_, att) not in self.cache and k not in self._voraus:
+                    th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
+            except Exception: pass  # noqa: BLE001
+        try:      # verschobener Hintergrund (Schuetteln/Zoom-Rand) fuer die spaetere Zeit
+            if not st['ov'] and not st['bgx']:
+                V = self._versatz(st, t, P['W'], P['H'])
+                if V['om']:
+                    ob = V['ob']; ok_ = (st['bg'], float(ob[0]), float(ob[1])); oc_ = self.__dict__.setdefault('_off_cache', {}); vk_ = ('off',) + ok_
+                    if ok_ not in oc_ and vk_ not in self._voraus:
+                        def _job(ok_=ok_, ob=ob, oc_=oc_):
+                            u8_ = self._bg_off8(ok_[0], ob)
+                            with _OFF_LOCK: oc_[ok_] = u8_
+                        th_ = threading.Thread(target=_job, daemon=True); self._voraus[vk_] = th_; th_.start()
+        except Exception: pass  # noqa: BLE001
+        for e in self.ev:
+            if e['k'] != 'effect' or len(e['args']) <= 3 or not (e['t'] <= t < e.get('stop', 1e9)): continue
+            try:
+                sk_ = effekt_skelett(str(e['args'][1])); c = self._effekt_laden(sk_)
+                if not c: continue
+                fps_ = max(24.0, float(P['SPR_FPS'])); fi = int((t - e['t']) * fps_ + 1e-6); b_ = (fi // 12) * 12; k = ('eff', sk_, b_)
+                if k not in self.cache and k not in self._voraus:
+                    th_ = threading.Thread(target=self._effekt_stapel, args=(c, sk_, b_), daemon=True); self._voraus[k] = th_; th_.start()
+            except Exception: pass  # noqa: BLE001
+    def vorausschauen_hinten(self, t):
+        """Echtzeit: vorausschauen(t) in einem eigenen Faden (hoechstens einer gleichzeitig) - der Zeichenfaden wartet nie darauf."""
+        self._vs_ziel = t      # 16.12.: ein dauerhafter Faden statt je Bild einen neuen zu starten (Thread.start wartete unter Last bis 43 ms)
+        ev_ = getattr(self, '_vs_ev', None)
+        if ev_ is None:
+            ev_ = self._vs_ev = threading.Event()
+            def _lauf():
+                while True:
+                    ev_.wait(); ev_.clear()
+                    try: self.vorausschauen(self._vs_ziel)
+                    except Exception: pass  # noqa: BLE001
+            threading.Thread(target=_lauf, daemon=True).start()
+        ev_.set()
+    def _effekt_stapel(self, c, name, fi):
+        n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
+        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = d_
+    def _effekt_laden(self, name):
+        """Skelett + Textur eines Spine-Effekts laden (gemerkt); Abbruch, wenn etwas fehlt."""
+        k = ('eff', name)
+        if k not in self.chars:
+            d = ROOT / 'Spine/effectspine/adventure' / name / (name + '_skeletondata'); png = None
+            for q in (d / (name + '.png'), ROOT / 'Bild/effectspine/adventure' / name / (name + '_skeletondata') / (name + '.png'), U / 'Effekt_Test' / (name + '.png')):      # 16.12.: Textur aus der Umwandlung (Bild/) VOR Effekt_Test - Effekt_Test enthaelt falsch dekodierte BC7-Texturen (ae_zangeki bis 155 Stufen daneben)
+                if q.exists(): png = q; break
+            if png is None and ROOT.exists(): png = next(iter(ROOT.rglob(name + '.png')), None)
+            if not d.exists() or png is None:
+                raise LayoutNichtBelegt('Effekt %s: Skeleton oder Textur nicht gefunden - der Effekt waere im Video unsichtbar, es wird kein Clip erzeugt' % name)
+            else:
+                self.chars[k] = dict(dir=str(d), stem=name, an=(anim_names(str(d), name) or ['animation'])[0], tex=cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA))
+        return self.chars[k]
     def effect(self, name, tt):
         """Spine-Effekt (Export/Spine/effectspine/adventure/<name>): Pose zur Zeit tt oder None, wenn Daten/Textur fehlen."""
         k = ('eff', name)
         if k not in self.chars:
             d = ROOT / 'Spine/effectspine/adventure' / name / (name + '_skeletondata'); png = None
-            for q in (d / (name + '.png'), U / 'Effekt_Test' / (name + '.png')):
+            for q in (d / (name + '.png'), ROOT / 'Bild/effectspine/adventure' / name / (name + '_skeletondata') / (name + '.png'), U / 'Effekt_Test' / (name + '.png')):      # 16.12.: Textur aus der Umwandlung (Bild/) VOR Effekt_Test - Effekt_Test enthaelt falsch dekodierte BC7-Texturen (ae_zangeki bis 155 Stufen daneben)
                 if q.exists(): png = q; break
             if png is None and ROOT.exists(): png = next(iter(ROOT.rglob(name + '.png')), None)
             if not d.exists() or png is None:
@@ -1474,10 +1686,13 @@ class Scene:
         c = self.chars[k]
         if not c: return None
         fi = int(tt * max(24.0, P['SPR_FPS']) + 1e-6); key = ('eff', name, fi)      # Effekte im Raster der Bildrate (mind. 24/s)
+        if key not in self.cache and getattr(self, '_vorausladen', False):      # nur Echtzeit (Watch): feste 12er-Grenzen, im Voraus gerechneter Stapel wird abgewartet
+            b_ = (fi // 12) * 12; th_ = self._voraus.pop(('eff', name, b_), None)
+            if th_ is not None: th_.join()
+            if key not in self.cache: self._effekt_stapel(c, name, b_)
         if key not in self.cache:
             n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
-            r_ = run_pose([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])
-            for j, d_ in enumerate(json.loads(r_.stdout)): self.cache[('eff', name, fi + j)] = d_
+            for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = d_
         return c, self.cache[key]
     def motion(self, cid, t0, t, slot=4):
         """Versatz gegenueber dem Platz (x, y in Pixeln, y nach unten) aus CHARA_MOVE/CHARA_SLIDE (Positionsverlauf je Spiel-Frame, s. move_sim/slide_sim)
@@ -1577,6 +1792,9 @@ class Scene:
         d = self.buehne_d(t); PXU_ = min(W / 1280.0, H / 720.0)
         return (d[0] * PXU_ if d[0] else 0.0, -d[1] * PXU_ if d[1] else 0.0)
 
+    def _bg_off8(self, name, o):
+        """_bg_off als fertiges 8-Bit-Bild (gerundet wie beim Hochladen)."""
+        return np.ascontiguousarray((np.clip(self._bg_off(name, o), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
     def _bg_off(self, name, o):
         """Hintergrund wie bg(name), aber die ganze Buehne um o = (x, y) Bildpunkte verschoben (Inhalt wandert um +o): sichtbar wird der Rand des
         Hintergrundbilds (AdvBGView-Wurzel 1500x845 Einheiten, bg_full). Ragt der Ausschnitt ueber das Hintergrundbild hinaus: Abbruch (dort waere nichts belegt)."""
@@ -1682,10 +1900,11 @@ class Scene:
                 sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
                 fr = np.ascontiguousarray(fr, np.float32); fr = shuriken_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PSH.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui'))); return fr
             if typ_['kind'] == 1:      # Partikel-Linien (Beleg PARTIKEL_LINIEN, s. partikel_linien.py): Welt-Einheit = RT-Pixel 108 (Kamera ortho. Groesse 5, RT 1080 hoch) x Canvas-Pixel (RT-Bild 1,5-fach auf 1280x720)
-                if e['loop']: raise LayoutNichtBelegt('Effekt %s: Schleife bei Partikel-Effekt nicht belegt - es wird kein Clip erzeugt' % nm_)
+                # Looping (16.12.): the game plays every Kind-1 effect via PlayShurikenEffect (0x2BBFC2C) with EffectController.Play(name, isLoop=true) -> ParticleSystem.main.loop = true,
+                # independent of the script's loop flag; it runs until EFFECT_ANIMATION_STOP (SetActive(false)) - see partikel_linien.particles_looped
                 import partikel_linien as PL
                 sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
-                fr = np.ascontiguousarray(fr, np.float32); fr = linien_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PL.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui'))); return fr
+                fr = np.ascontiguousarray(fr, np.float32); fr = linien_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PL.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui')), loop=True); return fr
             sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
             if e['loop']: tt_ = tt_ % d_eff
             elif tt_ >= d_eff: return fr
@@ -1819,6 +2038,9 @@ class Scene:
                     a = u
                     if cv['dir'] == 'in': a = 1 - a
             fr = fr * (1 - a) + cv['col'] * a
+        for e in self.ev:                       # Auswahlmenue im Video (AdvUIView-Knoepfe, auswahl_bild)
+            if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']:
+                pm = self.menue_bild(e); fr = fr * (1 - pm[..., 3:4]) + pm[..., :3]
         for e in self.ev:                       # Kapitelkarte (Prefab-Animation, ueber allem)
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len():
                 pm = self.card_frame(e, t - e['t'])      # Animationszeit = Zeit seit Kartenstart; Ausblenden/Schwarz steckt im Clip selbst
@@ -1842,6 +2064,7 @@ class Scene:
             cvk = (cv['t'], cv['dir'], repr(cv['col']), cv.get('mx'))
         for e in self.ev:
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len(): return None
+            if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: return None
         return (st['bg'], repr(st['ov']), repr(sorted(st['gray'].items())), float(dk), float(bfk), cvk, float(zk), float(zx), float(zy), V['ob'], V['of'], V['om'], P['W'], P['H'])
 
     def _eff_aktiv(self, t, hinten):
@@ -1910,10 +2133,20 @@ class Scene:
         else:
             kg_bg = kg_on and (st['bg'] == 'ab_999_clear' or not any(e['k'] == 'bg' and self.kg.start <= e['t'] <= t for e in self.ev))
             if om:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
-                _h0 = time.perf_counter(); fr = self._bg_off(st['bg'], ob)
-                if st['bgx']: fr = self._bg_off(st['bgx'][0], ob) * (1.0 - st['bgx'][1]) + fr * st['bgx'][1]
-                if st['bgx']: comp.begin_f(np.ascontiguousarray(fr, np.float32))
-                else: comp.begin_u8(None, np.ascontiguousarray((np.clip(fr, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)))
+                _h0 = time.perf_counter()
+                if st['bgx']:
+                    fr = self._bg_off(st['bg'], ob); fr = self._bg_off(st['bgx'][0], ob) * (1.0 - st['bgx'][1]) + fr * st['bgx'][1]
+                    comp.begin_f(np.ascontiguousarray(fr, np.float32))
+                else:      # 16.12.: gleiche Verschiebung (Schuettel-Tabellen wiederholen sich) -> fertiges 8-Bit-Bild wiederverwenden (dieselben Bytes, nur nicht neu gerechnet)
+                    oc_ = self.__dict__.setdefault('_off_cache', {}) if _os_env('LEGECLO_BGOFF_CACHE', '1') != '0' else {}; ok_ = (st['bg'], float(ob[0]), float(ob[1]))
+                    th_ = self._voraus.pop(('off',) + ok_, None)
+                    if th_ is not None: th_.join()      # Echtzeit: wird schon im Voraus gerechnet
+                    with _OFF_LOCK: u8_ = oc_.pop(ok_, None)
+                    if u8_ is None: u8_ = self._bg_off8(st['bg'], ob)
+                    with _OFF_LOCK:
+                        oc_[ok_] = u8_
+                        while len(oc_) > (96 if getattr(self, '_vorausladen', False) else 24): oc_.pop(next(iter(oc_)))      # hoechstens 24 (Echtzeit 96) Bilder merken (zuletzt benutzte bleiben)
+                    comp.begin_u8(None, u8_)
                 self._hy('Hintergrund verschoben', _h0)
             elif st['bgx'] and not kg_bg and st['bgx'][2] in (1, 2): comp.begin(st['bgx'][0], self.bg(st['bgx'][0])); comp.blend_bg(st['bg'], self.bg(st['bg']), st['bgx'][1])      # Typ 1/2: Ueberblendung auf der GPU (wie fr = alt*(1-p) + neu*p)
             elif st['bgx'] or kg_bg:      # Hybrid: Hintergrund-Uebergang bzw. Kampfkarte werden auf der CPU gerechnet und als Grundbild hochgeladen
@@ -1967,12 +2200,13 @@ class Scene:
                 if cv['dir'] == 'in': a = 1 - a
             comp.cover(cv['col'], float(a))
         for e in self.ev:      # Kapitelkarte (Prefab-Animation, ueber allem)
+            if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: comp.overlay_pm(self.menue_bild(e))
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len(): comp.overlay_pm(np.ascontiguousarray(self.card_frame(e, t - e['t']), np.float32))
-        _h0 = time.perf_counter(); out = comp.finish(); self._hy('GPU fertig + auslesen', _h0)
+        _h0 = time.perf_counter(); out = comp.finish(getattr(self, '_asynchron', False)); self._hy('GPU fertig + auslesen', _h0)
         if kam:      # Probe: die ersten Kamerabilder (und jedes mit deutlich anderem Zoom, hoechstens 4) werden gegen den CPU-Weg (Scene.frame) verglichen; weicht der GPU-Zoom ab, bleibt diese Szene beim CPU-Weg
             pr_ = getattr(self, '_kam_probe', [])
             if len(pr_) < 4 and all(abs(zk - q) > 0.05 for q in pr_):
-                _h0 = time.perf_counter(); f_ = self.frame(t, dim_all)[0]; self._hy('Kamera-Probe (CPU-Bild)', _h0); c8 = np.clip(f_ * 255.0 + 0.5, 0, 255).astype(np.uint8); g8 = np.frombuffer(out, np.uint8).reshape(H, W, 3)
+                _h0 = time.perf_counter(); f_ = self.frame(t, dim_all)[0]; self._hy('Kamera-Probe (CPU-Bild)', _h0); c8 = np.clip(f_ * 255.0 + 0.5, 0, 255).astype(np.uint8); g8 = np.frombuffer(out.holen() if hasattr(out, 'holen') else out, np.uint8).reshape(H, W, 3)
                 d_ = np.abs(g8.astype(np.int16) - c8.astype(np.int16)); mx_ = int(d_.max()); mn_ = float(d_.mean())
                 self._kam_probe = pr_ + [zk]
                 print('[Kamera-Probe] t=%.2f s Zoom %.3f: GPU gegen CPU max %d Stufen, mittel %.3f -> %s' % (t, zk, mx_, mn_, 'GPU-Zoom wird genutzt' if (mx_ <= 3 and mn_ <= 0.6) else 'ABWEICHUNG, CPU-Weg'), flush=True)

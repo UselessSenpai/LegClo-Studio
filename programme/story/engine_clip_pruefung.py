@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent))
 import numpy as np
 import story_render as s
+import temp_ort; temp_ort.setze()      # Testvideos/Ablaufplaene auf das Projektlaufwerk statt C:\\...\\Temp
 import belege
 from engine_stichprobe import _probe, _grau
 

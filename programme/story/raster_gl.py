@@ -1,6 +1,8 @@
 """GPU-Variante von raster.draw (OpenGL via moderngl). Gleiche Schnittstelle: draw(data, tex, H, W, scale, ox, oy, ss=2) -> premultiplied RGBA float32 (H,W,4)."""
 import numpy as np, cv2, moderngl
 _ctx = None; _prog = None; _tex = {}
+import os as _os
+_EINZELN = _os.environ.get("LEGECLO_GL_EINZELN") == "1"      # bisheriger Weg je Teil nur fuer den Gleichheitstest; schneller Weg am PC belegt (Engine_Gleich_Test 16.12.: 3 Szenen x 1800 Bilder gleich)
 VS = """#version 330
 in vec2 p; in vec2 uv; uniform vec2 sz; uniform vec2 tsz; out vec2 t;
 void main(){ gl_Position = vec4(p.x/sz.x*2.0-1.0, 1.0-p.y/sz.y*2.0, 0.0, 1.0); t = uv/tsz; }"""
@@ -137,6 +139,21 @@ class Compositor:
         self.qb.write(np.array([x0, y0, u0, v0, x1, y0, u1, v0, x0, y1, u0, v1, x1, y1, u1, v1], np.float32).tobytes())
         self.vao[name].render(moderngl.TRIANGLE_STRIP)
 
+    def vorwaermen(self):
+        """Echtzeit: jedes Zeichenprogramm einmal (mit und ohne Mischen) auf 2x2 Bildpunkte der Zoom-Hilfsflaeche zeichnen - der Grafiktreiber
+        uebersetzt Programme erst beim ersten Zeichnen; danach nicht mehr mitten in der Wiedergabe. Arbeitsbild bleibt unberuehrt (zoom() ueberschreibt die Hilfsflaeche ganz)."""
+        self.zm.use(); self.zm.viewport = (0, 0, 2, 2)
+        for bl_ in (False, True):
+            if bl_:
+                _ctx.enable(moderngl.BLEND)
+                for bf_ in ((moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA), (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)):
+                    _ctx.blend_func = bf_
+                    for n_ in self.vao: self._quad(n_, -1, 1, 1, -1, 0, 0, 1, 1)
+            else:
+                _ctx.disable(moderngl.BLEND)
+                for n_ in self.vao: self._quad(n_, -1, 1, 1, -1, 0, 0, 1, 1)
+        _ctx.finish()
+
     def _bgtex(self, name, arr):
         if name not in self.bgt:
             u8 = np.ascontiguousarray((np.clip(arr, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
@@ -191,6 +208,26 @@ class Compositor:
             _prog['ha'].value = float(fp['a']); _prog['hb'].value = float(fp['b']); _prog['hs'].value = float(fp['s'])
         else: _prog['hon'].value = 0.0
         _prog['sz'].value = (fw, fh); _prog['tsz'].value = tsz; _prog['tx'].value = 0
+        # 16.12.: alle Teile der Figur in EINEM Puffer (vorher je Teil neue GL-Puffer + Vertex-Array, ~40 je Figur und Bild). Gleiche Eckpunkte, gleiche
+        # Reihenfolge, gleiche Mischung/Farbe je Teil -> gleiches Bild; gezeichnet wird je Teil der eigene Indexbereich.
+        if _EINZELN: return self._sprite_teile_einzeln(data, ox, oy, bx0, by0, scale, ss, a, tone, extra, bx1, by1, fw, fh)
+        v = allv; uvl = [np.array(e['uvs'], np.float32).reshape(-1, 2) for e in data['draw']]; uv = np.concatenate(uvl)
+        dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
+        nv = [len(x) for x in uvl]; base = np.concatenate([[0], np.cumsum(nv)[:-1]]).astype(np.int64)
+        tl = [np.array(e['tris'], np.int64) + b_ for e, b_ in zip(data['draw'], base)]; ni = [len(x) for x in tl]; fi = np.concatenate([[0], np.cumsum(ni)[:-1]])
+        vb = _ctx.buffer(np.hstack([dst, uv]).astype(np.float32).tobytes()); ib = _ctx.buffer(np.concatenate(tl).astype(np.uint32).tobytes())
+        vao = _ctx.vertex_array(_prog, [(vb, '2f 2f', 'p', 'uv')], ib, index_element_size=4)
+        for e, n_, f_ in zip(data['draw'], ni, fi):
+            if n_ == 0: continue
+            if e['blend'] == 1: _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)
+            else: _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+            _prog['col'].value = tuple(float(x) for x in e['col'])
+            vao.render(moderngl.TRIANGLES, vertices=int(n_), first=int(f_))
+        vao.release(); vb.release(); ib.release()
+        self._sprite_mischen(a, tone, extra, bx0, by0, bx1, by1, fw, fh)
+
+    def _sprite_teile_einzeln(self, data, ox, oy, bx0, by0, scale, ss, a, tone, extra, bx1, by1, fw, fh):
+        """bisheriger Weg (je Teil eigene GL-Puffer), nur fuer den Gleichheitstest: set LEGECLO_GL_EINZELN=1"""
         for e in data['draw']:
             v = np.array(e['verts'], np.float32).reshape(-1, 2); uv = np.array(e['uvs'], np.float32).reshape(-1, 2)
             dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
@@ -200,6 +237,10 @@ class Compositor:
             else: _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
             _prog['col'].value = tuple(float(x) for x in e['col'])
             vao.render(); vao.release(); vb.release(); ib.release()
+        self._sprite_mischen(a, tone, extra, bx0, by0, bx1, by1, fw, fh)
+
+    def _sprite_mischen(self, a, tone, extra, bx0, by0, bx1, by1, fw, fh):
+        W, H, ss = self.W, self.H, self.ss
         # herunterrechnen (2x2-Mittel durch lineares Abtasten genau zwischen den Texeln) und mit Deckkraft a und Helligkeit tone in das Bild mischen
         self.out.use(); self.out.viewport = (0, 0, W, H)
         _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
@@ -300,12 +341,32 @@ class Compositor:
         """Wisch-Blende: Deckkraft je Bildspalte (a_row, W Werte float32) mit Farbe col; gleiche Formel wie cover(), nur je Spalte."""
         self.cover_lines(col, a_row, 0)
 
-    def finish(self):
-        """fertiges Bild: 8 Bit RGB als bytes, erste Zeile = oberste Bildzeile (gerundet, nicht abgeschnitten)"""
+    def finish(self, asynchron=False):
+        """fertiges Bild: 8 Bit RGB als bytes, erste Zeile = oberste Bildzeile (gerundet, nicht abgeschnitten).
+        asynchron=True (16.12.): Auslesen in einen von zwei Pixelpuffern anstossen und ein Spaet-Objekt zurueckgeben; .holen() liefert dieselben bytes,
+        sobald die GPU fertig ist - so rechnet die CPU schon am naechsten Bild, waehrend die GPU dieses fertigstellt. Gleiche Pixel, nur spaeter abgeholt."""
         _ctx.disable(moderngl.BLEND); self.fin.use(); self.fin.viewport = (0, 0, self.W, self.H)
         self.out_t.use(0); self.p_fin['tx'].value = 0
         self._quad('fin', -1, -1, 1, 1, 0, 1, 1, 0)       # y gespiegelt: Auslesen liefert die unterste Zeile zuerst -> oberste Bildzeile zuerst
-        return self.fin.read(components=3, dtype='f1')
+        if not asynchron: return self.fin.read(components=3, dtype='f1')
+        if not hasattr(self, '_pbo'): self._pbo = [_ctx.buffer(reserve=self.W * self.H * 3) for _ in range(2)]; self._pbo_offen = [None, None]; self._pbo_i = 0
+        i = self._pbo_i; self._pbo_i ^= 1
+        if self._pbo_offen[i] is not None: self._pbo_offen[i].holen()      # Puffer wird neu benutzt: altes Bild vorher abholen
+        self.fin.read_into(self._pbo[i], components=3, dtype='f1')
+        sp = Spaet(self._pbo[i]); self._pbo_offen[i] = sp
+        return sp
+
+
+class Spaet:
+    """Ein angestossenes Auslesen (Pixelpuffer); holen() wartet auf die GPU und gibt die bytes zurueck (danach gemerkt)."""
+    __slots__ = ('pbo', 'b')
+
+    def __init__(self, pbo):
+        self.pbo = pbo; self.b = None
+
+    def holen(self):
+        if self.b is None: self.b = self.pbo.read(); self.pbo = None
+        return self.b
 
 
 def get_comp(W, H):

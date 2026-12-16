@@ -1,0 +1,36 @@
+Wahl-Test 2026-12-16 15:51:19 (1280x720, 30 fps)
+
+== cs_yamatotakeru_01 ==
+Vorbereitung 12.3 s, 2 Varianten: [0], [1]
+Menue(s) bei ['118.23'] s; Laenge je Variante ['462.7', '463.7'] s
+Ton bis zum Menue: gleich
+Bilder vor dem Menue gleich: 5/5
+Wahl [0] (Thank you): Bilder nach dem Menue 5/5 gezeichnet
+Wahl [1] (I am humbled): Bilder nach dem Menue 5/5 gezeichnet
+Video ohne Wahl: Menue 3.0 s ab 118.23 s, Wahl 0, Laenge 465.7 s (= Variante 0 + 3.0 s): ok
+Video-Fenster 117.2-122.2 s: Menue-Bild im Video vs. Engine (CPU) mittlere Abweichung 3.36 Stufen (Kodierung); Menue vor/nach sichtbar? vor 24.3, nach 27.7 (Abstand zum Menue-Bild)
+ERGEBNIS: OK
+
+== cs_charlotte_corday_01 ==
+Vorbereitung 10.4 s, 2 Varianten: [0], [1]
+Menue(s) bei ['116.08'] s; Laenge je Variante ['390.7', '390.3'] s
+Ton bis zum Menue: gleich
+Bilder vor dem Menue gleich: 5/5
+Wahl [0] (Crafts?): Bilder nach dem Menue 5/5 gezeichnet
+Wahl [1] (Exercise?): Bilder nach dem Menue 5/5 gezeichnet
+Video ohne Wahl: Menue 3.0 s ab 116.08 s, Wahl 0, Laenge 393.7 s (= Variante 0 + 3.0 s): ok
+Video-Fenster 115.1-120.1 s: Menue-Bild im Video vs. Engine (CPU) mittlere Abweichung 3.03 Stufen (Kodierung); Menue vor/nach sichtbar? vor 12.9, nach 14.0 (Abstand zum Menue-Bild)
+ERGEBNIS: OK
+
+== cs_nyarlathotep_01 ==
+Vorbereitung 12.6 s, 2 Varianten: [0], [1]
+Menue(s) bei ['109.18'] s; Laenge je Variante ['399.9', '399.9'] s
+Ton bis zum Menue: gleich
+Bilder vor dem Menue gleich: 5/5
+Wahl [0] (It’s an accident!): Bilder nach dem Menue 5/5 gezeichnet
+Wahl [1] (It's an misunderstanding): Bilder nach dem Menue 5/5 gezeichnet
+Video ohne Wahl: Menue 3.0 s ab 109.18 s, Wahl 0, Laenge 402.9 s (= Variante 0 + 3.0 s): ok
+Video-Fenster 108.2-113.2 s: Menue-Bild im Video vs. Engine (CPU) mittlere Abweichung 3.82 Stufen (Kodierung); Menue vor/nach sichtbar? vor 17.8, nach 20.1 (Abstand zum Menue-Bild)
+ERGEBNIS: OK
+
+GESAMT: ALLES OK

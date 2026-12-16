@@ -271,10 +271,22 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
     N = int(total * SR) + SR
     mix = np.zeros((N, 2), np.float32)
 
-    def load(p, ch):
+    def _dekodieren(p, ch):
         r = subprocess.run([ff, "-v", "error", "-i", str(p), "-f", "f32le", "-ac", str(ch), "-ar", str(SR), "-"], capture_output=True)
         x = np.frombuffer(r.stdout, np.float32)
         return x.reshape(-1, ch) if ch > 1 else x
+    # 16.12.: alle benoetigten Dateien vorab gleichzeitig dekodieren (je Datei ein ffmpeg wie bisher); gemischt wird danach in derselben Reihenfolge -> gleiche Summe
+    _vorab = {}
+    if os.environ.get("LEGECLO_TON_PARALLEL", "1") != "0":      # am PC belegt (Engine_Gleich_Ton 16.12.: 3 Szenen, Bild + Ton gleich)
+        from concurrent.futures import ThreadPoolExecutor
+        _jobs = [(e["wav"], 1) for e in events if e["kind"] == "voiced" and e["wav"]] + [(b_[0], 2) for b_ in (bgm or [])] + [(s_[0], 2) for s_ in (se or [])]
+        _jobs = list(dict.fromkeys((str(p_), c_) for p_, c_ in _jobs))
+        with ThreadPoolExecutor(max_workers=8) as _ex:
+            for k_, v_ in zip(_jobs, _ex.map(lambda j_: _dekodieren(*j_), _jobs)): _vorab[k_] = v_
+
+    def load(p, ch):
+        v_ = _vorab.get((str(p), ch))
+        return v_ if v_ is not None else _dekodieren(p, ch)
     for e in events:
         if e["kind"] == "voiced" and e["wav"]:
             x = load(e["wav"], 1)

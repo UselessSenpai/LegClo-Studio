@@ -1,0 +1,6 @@
+Holen-Gleich-Test 2026-12-16 15:15:15 (nacheinander gegen gleichzeitig)
+   Video/adv/movie_voll/_laengen.json: gleicher Inhalt, nur andere Reihenfolge der Eintraege
+cs_brunhild_03: 67 Dateien; nacheinander 3.8 s, gleichzeitig 2.0 s; fehlend - / - -> GLEICH
+cs_clreopatra_01: 157 Dateien; nacheinander 5.4 s, gleichzeitig 1.4 s; fehlend - / - -> GLEICH
+cs_aera_01: 117 Dateien; nacheinander 4.5 s, gleichzeitig 1.7 s; fehlend - / - -> GLEICH
+ERGEBNIS: ALLES GLEICH

@@ -1,0 +1,4 @@
+
+# Game assets extracted from the APK (choice-menu font atlas and button sprite) - not published; regenerate with programme/story/auswahl_auszug.py
+programme/story/auswahl/
+__pycache__/

@@ -1,73 +1,74 @@
 # LegeClo Studio 6.4.0-test
 
-Eigenes Windows-Programm (Python, Qt/PySide6) zum Sichern und Wiedergeben der Story-Szenen des eingestellten Spiels **legend clover X**.
-Das Studio liest die Spieldateien (Ordner `resource` des Spiels), wandelt sie selbst um und zeichnet die Szenen mit einer eigenen Engine nach.
-Gezeichnet wird so, wie das Spiel es tut: Hintergründe, Spine-Figuren, Effekte, Blenden, Kamera, Ton, Stimmen und Untertitel.
+A Windows tool (Python, Qt/PySide6) for preserving and replaying the story scenes of the discontinued game **legend clover X**.
+The studio reads the game files (the game's `resource` folder), converts them itself and re-draws every scene with its own engine.
+Scenes are drawn the way the game draws them: backgrounds, Spine characters, effects, fades, camera, sound, voices and subtitles.
 
-## Grundregeln der Engine
+## Engine ground rules
 
-- **Nur Werte aus den Spieldaten.** Jeder Wert, den der Renderer nutzt, ist mit Quelle belegt, aus Spieldaten oder dem Spielcode (`programme/story/belege.py`). Messungen und Schätzungen kommen nie als feste Werte in die Produktion.
-- **Abbruch statt Schätzung.** Fehlt ein Beleg oder eine Datei, entsteht kein Clip. Das Ablaufprotokoll nennt dann den Grund.
-- **Befehlsregister.** Jeder Skriptbefehl ist in `programme/story/befehle.py` eingetragen. Unbekannte Befehle sperren die Szene, nichts wird still übersprungen.
-- **Nichts vom Spielserver.** Alles kommt aus den lokalen Spieldateien.
+- **Game data only.** Every value the renderer uses is documented with its source in the game data or game code (`programme/story/belege.py`). Measurements and estimates never go into production as fixed values.
+- **Abort instead of guessing.** If evidence or a file is missing, no clip is produced. The log names the reason.
+- **Command registry.** Every script command is listed in `programme/story/befehle.py`. Unknown commands block the scene; nothing is skipped silently.
+- **Nothing from the game server.** Everything comes from the local game files.
 
-## Starten
+## Getting started
 
-Voraussetzung: Windows mit Python 3. Die Start-Dateien richten `uv` selbst ein. Alle Pakete laufen danach offline aus dem Cache.
+Requirement: Windows with Python 3. The start scripts set up `uv` themselves. After the first run, all packages load offline from the cache.
 
-| Datei | Zweck |
+| File | Purpose |
 |---|---|
-| `Start_Studio.bat` | Ganzes Studio: Bibliothek, Umwandlung, Story-Renderer, Bot-Steuerung |
-| `Start_Watch_Render.bat` | Schlanke Fassung: Szene wählen und in Echtzeit ansehen; mit Haken „Clips speichern“ entsteht das Video parallel im Hintergrund |
+| `Start_Studio.bat` | Full studio: library, conversion, story renderer, bot control |
+| `Start_Watch_Render.bat` | Lean version: pick a scene and watch it in real time; with "Clips speichern" (save clips) checked, the video is rendered in parallel in the background |
 
-Einstellungen (Pfad zum `resource`-Ordner, Ausgabe, Auflösung, Bildrate, Lautstärken) stehen in `config.json` bzw. in den Programmen.
+Settings (path to the `resource` folder, output, resolution, frame rate, volumes) live in `config.json` or in the programs.
 
-## Ordner
+## Folders
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `programme/` | Studio, Watch, Umwandlung (`game_extract.py`, `fileinfo.py`), Ton (`scene_audio.py`), Player |
-| `programme/story/` | Story-Engine: Skript lesen (`evsc.py`, `skript_vm.py`), Zeitleiste und Zeichnen (`story_render.py`, `raster_gl.py`), Bau (`story_build.py`), Belege, Prüfungen |
-| `programme/tools/` | mitgelieferte Werkzeuge (node für die Spine-Posen, vgmstream für den Ton) |
-| `programme/old/` | Sicherung jeder Datei vor jeder Änderung (`<datei>.vor_<grund>`) |
-| `Werkzeuge/` | Start-Dateien für Tests und Prüfungen; jede schreibt einen Bericht nach `Berichte/` |
-| `Berichte/` | Ergebnisse der Prüfungen und Tests |
-| `Daten/` | Arbeitsdaten des Studios (Bot, Prüflisten, Vorlagen) |
+| `programme/` | Studio, Watch, conversion (`game_extract.py`, `fileinfo.py`), audio (`scene_audio.py`), player |
+| `programme/story/` | Story engine: script reading (`evsc.py`, `skript_vm.py`), timeline and drawing (`story_render.py`, `raster_gl.py`), build (`story_build.py`), evidence, checks |
+| `programme/tools/` | Bundled tools (node for Spine poses, vgmstream for audio) |
+| `programme/old/` | Backup of every file before every change (`<file>.vor_<reason>`) |
+| `Werkzeuge/` | Start scripts for tests and checks; each writes a report to `Berichte/` |
+| `Berichte/` | Reports of checks and tests |
+| `Daten/` | Studio working data (bot, check lists, templates) |
 
-## Engine im Überblick
+## Engine overview
 
-1. **Skript** (`.evsc` aus `resource/adv/scenario`): Befehle aus dem japanischen Skript, Text aus dem englischen (`evsc.py`). Sprünge, Bedingungen und Auswahlmenüs führt die Skript-VM aus (`skript_vm.py`, Belege aus dem Spielcode).
-2. **Zeitleiste** (`story_render.compile_script`): Jeder Befehl wartet so lange wie im Spiel, Stimmenlängen kommen aus den ACB-Dateien.
-3. **Ablaufplan + Vorprüfung** (`story_plan.py`, `engine_blocker_scan.py`): Alles Nötige ist mit Datei-Beleg da, sonst Abbruch vor dem Rendern.
-4. **Zeichnen**: GPU-Weg (`Scene.frame8`, OpenGL über moderngl) mit CPU-Notlösung (`Scene.frame`). Spine-Posen kommen aus einem dauerhaften node-Prozess (`spine_pose.bundle.js`).
-5. **Ton**: Stimmen, Musik (Schleifen laut ACB/HCA) und Effekttöne werden gemischt (`scene_audio.py`). Untertitel kommen als `.ass`/`.srt` oder werden eingebrannt.
-6. **Video**: Ruhige Abschnitte gehen schnell über ffmpeg, der Rest wird Bild für Bild über die GPU gezeichnet. Kodiert wird mit x264, NVENC ist optional.
+1. **Script** (`.evsc` from `resource/adv/scenario`): commands come from the Japanese script, text from the English one (`evsc.py`). Jumps, conditions and choice menus are executed by the script VM (`skript_vm.py`, evidence from the game code).
+2. **Timeline** (`story_render.compile_script`): every command waits exactly as long as in the game; voice lengths come from the ACB files.
+3. **Run plan + pre-check** (`story_plan.py`, `engine_blocker_scan.py`): everything needed must be present with file evidence, otherwise the build aborts before rendering.
+4. **Drawing**: GPU path (`Scene.frame8`, OpenGL via moderngl) with a CPU fallback (`Scene.frame`). Spine poses come from a persistent node process (`spine_pose.bundle.js`).
+5. **Audio**: voices, music (loops per ACB/HCA) and sound effects are mixed (`scene_audio.py`). Subtitles are written as `.ass`/`.srt` or burned in.
+6. **Video**: static sections go fast through ffmpeg, the rest is drawn frame by frame on the GPU. Encoding uses x264; NVENC is optional.
 
-### Echtzeit-Wiedergabe (Watch)
+### Real-time playback (Watch)
 
-Watch zeichnet die Szene wie das Spiel direkt ins Fenster (`programme/echtzeit_player.py`), etwa 60 Bilder/s bei 1080p. Vorher werden nur Ton und Untertitel vorbereitet.
-Bei Auswahlmenüs wählt man selbst, danach läuft der gewählte Zweig weiter.
-Im gespeicherten Video wird das Menü wie im Spiel eingeblendet (Grafik und Schrift aus den Spieldaten, `auswahl_bild.py`). Es bleibt 3 s stehen, dann wird die erste Option genommen.
+Watch draws the scene straight into the window like the game does (`programme/echtzeit_player.py`), about 60 fps at 1080p. Only audio and subtitles are prepared beforehand.
+At a choice menu the viewer picks an option and the chosen branch continues.
+In a saved video the menu is shown as in the game (graphics and font from the game data, `auswahl_bild.py`). It stays for 3 s, then the first option is taken.
 
-## Arbeitsweise bei Änderungen
+## Working rules for changes
 
-- Vor jeder Änderung die Datei nach `programme/old/<datei>.vor_<grund>` sichern.
-- Jede Änderung oben in `Aenderungen.txt` eintragen (Datum, Uhrzeit, was, warum, Beleg).
-- Rendern wird nur geändert, wenn es gegen den bisherigen Stand nachgewiesen bild- und tongleich ist (z. B. `Werkzeuge/Engine_Gleich_*.bat`). Sonst kommt die Änderung als „Bereit, ungetestet“ mit Standard aus.
-- `Stumme_Cues.json` wird nie automatisch geschrieben.
+- Before any change, back the file up to `programme/old/<file>.vor_<reason>`.
+- Log every change at the top of `Aenderungen.txt` (date, time, what, why, evidence).
+- Rendering is only changed when the result is proven identical in picture and sound to the previous state (e.g. `Werkzeuge/Engine_Gleich_*.bat`). Otherwise the change ships as "ready, untested" and is off by default.
+- `Stumme_Cues.json` is never written automatically.
 
-## Wichtige Prüfwerkzeuge (Auswahl)
+## Key check tools (selection)
 
-| Werkzeug | Prüft |
+| Tool | Checks |
 |---|---|
-| `Engine_Clips_Pruefen.bat` | alle Szenen komplett (fortsetzbar), Ergebnis `engine_fehler.txt` |
-| `Engine_Blocker_Pruefen.bat` | welche Szenen woran scheitern |
-| `Engine_Gleich_*.bat` | neuer gegen alten Render-Weg, Bild für Bild |
-| `Echtzeit_Test.bat` | Echtzeit-Wiedergabe: Bilder/s, ausgelassene Bilder, Wartezeit |
-| `VM_Pruefen.bat`, `Wahl_Test.bat` | Skript-VM und Auswahlmenüs |
-| `Stand_Pruefen.bat`, `Main_Story_Pruefen.bat` | Sprachstand (EN/JP) der Skripte |
+| `Engine_Clips_Pruefen.bat` | all scenes completely (resumable), result `engine_fehler.txt` |
+| `Engine_Blocker_Pruefen.bat` | which scenes fail and why |
+| `Engine_Gleich_*.bat` | new render path against the old one, frame by frame |
+| `Echtzeit_Test.bat` | real-time playback: fps, dropped frames, wait time |
+| `VM_Pruefen.bat`, `Wahl_Test.bat` | script VM and choice menus |
+| `Stand_Pruefen.bat`, `Main_Story_Pruefen.bat` | language state (EN/JP) of the scripts |
 
-## Hinweise
+## Notes
 
-- Die Spieldaten selbst (Ordner `resource`, APK) sind nicht im Repository. Das Studio braucht sie lokal.
-- Version: Studio `6.4.0-test` (Testversion). Die einzelnen Programme tragen eigene `__version__`-Nummern.
+- The game data itself (the `resource` folder, the APK) is not part of this repository. The studio needs it locally.
+- Version: studio `6.4.0-test` (test build). Each program carries its own `__version__`.
+- Existing file and tool names are German. New files are named in English.
