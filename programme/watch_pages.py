@@ -1,0 +1,665 @@
+"""Watch app pages in the game's look (layout of the Watch design boards, 1280x720 like the game's CanvasScaler reference).
+Pages: Title -> Char Story (hub) -> Story Theater / Reprint Events; Back on Theater/Reprint returns to Char Story, Back on Char Story to the title.
+Every picture comes from the game files (watch_bilder), every text from the master tables (watch_texte); nothing is drawn or written by hand.
+"""
+__version__ = "1.0.0"
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform)
+from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+
+from ui_lang import T
+
+W, H = 1280, 720
+BROWN = QColor("#5a3a22"); OUTLINE = QColor("#6b3d1c"); WHITE = QColor("#ffffff")
+FONT_FAMILIES = ["M PLUS Rounded 1c", "Meiryo UI", "Segoe UI", "Yu Gothic UI", "Noto Sans CJK JP", "DejaVu Sans"]
+
+
+class G:
+    """Pictures of this run: QPixmaps made from watch_images.Images (GUI thread only)."""
+    b = None
+    _pm = {}
+
+    @classmethod
+    def pm(cls, name):
+        if name not in cls._pm:
+            im, _m = cls.b.sprite(name) if cls.b else (None, None)
+            cls._pm[name] = QPixmap.fromImage(im) if im is not None else QPixmap()
+        return cls._pm[name]
+
+    @classmethod
+    def border(cls, name):
+        _im, m = cls.b.sprite(name) if cls.b else (None, None)
+        return m or {"l": 0, "t": 0, "r": 0, "b": 0}
+
+    @classmethod
+    def res(cls, rel):
+        k = "res:" + (rel or "")
+        if k not in cls._pm:
+            im = cls.b.res_image(rel) if (cls.b and rel) else None
+            cls._pm[k] = QPixmap.fromImage(im) if im is not None else QPixmap()
+        return cls._pm[k]
+
+
+def font(px, bold=True):
+    f = QFont(); f.setFamilies(FONT_FAMILIES); f.setPixelSize(max(1, int(round(px)))); f.setBold(bold); f.setWeight(QFont.ExtraBold if bold else QFont.Medium)
+    return f
+
+
+def draw_sprite(p, name, r, opacity=1.0):
+    pm = G.pm(name)
+    if pm.isNull():
+        return False
+    if opacity != 1.0:
+        p.save(); p.setOpacity(opacity)
+    p.drawPixmap(QRectF(r), pm, QRectF(pm.rect()))
+    if opacity != 1.0:
+        p.restore()
+    return True
+
+
+def nine_slice(p, name, r, scale=1.0, opacity=1.0, center=True):
+    """9-slice like the game's Image (Sliced): sprite border (m_Border) kept, middle stretched; skala scales the border size."""
+    pm = G.pm(name)
+    if pm.isNull():
+        return False
+    m = G.border(name); r = QRectF(r)
+    sw, sh = pm.width(), pm.height()
+    l, t, rr, b = m["l"], m["t"], m["r"], m["b"]
+    L, T_, R, B = l * scale, t * scale, rr * scale, b * scale
+    if L + R > r.width() and L + R > 0:
+        f = r.width() / (L + R); L *= f; R *= f
+    if T_ + B > r.height() and T_ + B > 0:
+        f = r.height() / (T_ + B); T_ *= f; B *= f
+    xs = [(0, l, r.x(), L), (l, sw - l - rr, r.x() + L, r.width() - L - R), (sw - rr, rr, r.right() - R, R)]
+    ys = [(0, t, r.y(), T_), (t, sh - t - b, r.y() + T_, r.height() - T_ - B), (sh - b, b, r.bottom() - B, B)]
+    if opacity != 1.0:
+        p.save(); p.setOpacity(opacity)
+    for i, (sx, sw_, dx, dw) in enumerate(xs):
+        for j, (sy, sh_, dy, dh) in enumerate(ys):
+            if not center and i == 1 and j == 1:
+                continue
+            if sw_ > 0 and sh_ > 0 and dw > 0 and dh > 0:
+                p.drawPixmap(QRectF(dx, dy, dw, dh), pm, QRectF(sx, sy, sw_, sh_))
+    if opacity != 1.0:
+        p.restore()
+    return True
+
+
+def cover(p, pm, r):
+    """Picture filling r completely (CSS cover: scaled to the larger side, centred, cut)."""
+    if pm.isNull():
+        return
+    r = QRectF(r); k = max(r.width() / pm.width(), r.height() / pm.height())
+    w, h = r.width() / k, r.height() / k
+    p.drawPixmap(r, pm, QRectF((pm.width() - w) / 2, (pm.height() - h) / 2, w, h))
+
+
+def tile(p, name, r, w, h, opacity=1.0):
+    pm = G.pm(name)
+    if pm.isNull():
+        return
+    p.save(); p.setOpacity(opacity); p.setClipRect(QRectF(r))
+    y = r.y()
+    while y < r.bottom():
+        x = r.x()
+        while x < r.right():
+            p.drawPixmap(QRectF(x, y, w, h), pm, QRectF(pm.rect())); x += w
+        y += h
+    p.restore()
+
+
+def outlined_text(p, r, s, px, fill=WHITE, outline=OUTLINE, width_=2.4, align=Qt.AlignCenter, elide=True):
+    """White text with a brown outline like the game's labels (.txt of the design)."""
+    r = QRectF(r); f = font(px); fm = QFontMetricsF(f)
+    if elide:
+        s = fm.elidedText(s, Qt.ElideRight, r.width())
+    tw = fm.horizontalAdvance(s)
+    x = r.x() + ((r.width() - tw) / 2 if align & Qt.AlignHCenter else (r.width() - tw if align & Qt.AlignRight else 0))
+    y = r.y() + (r.height() + fm.ascent() - fm.descent()) / 2
+    path = QPainterPath(); path.addText(QPointF(x, y), f, s)
+    p.save(); p.setRenderHint(QPainter.Antialiasing)
+    p.strokePath(path, QPen(outline, width_ * 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); p.fillPath(path, fill)
+    p.restore()
+
+
+def plain_text(p, r, s, px, color=BROWN, flags=Qt.AlignLeft | Qt.AlignVCenter, bold=True):
+    p.save(); p.setFont(font(px, bold)); p.setPen(color); p.drawText(QRectF(r), flags, s); p.restore()
+
+
+class Button(QAbstractButton):
+    """Button painted by a function (p, rect, hover, down) - the look comes from the game's sprites."""
+    def __init__(self, parent, rect, painter, tip=""):
+        super().__init__(parent); self.setGeometry(*[int(round(v)) for v in rect]); self.painter = painter; self.setToolTip(tip)
+        self.setCursor(Qt.PointingHandCursor); self._hover = False
+
+    def enterEvent(self, e):
+        self._hover = True; self.update(); super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hover = False; self.update(); super().leaveEvent(e)
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform)
+        if not self.isEnabled():
+            p.setOpacity(0.55)
+        self.painter(p, QRectF(self.rect()), self._hover, self.isDown())
+        if self._hover and self.isEnabled():
+            p.fillRect(self.rect(), QColor(255, 255, 255, 18))
+
+
+def sprite_button(parent, rect, name, tip=""):
+    return Button(parent, rect, lambda p, r, h, d, n=name: draw_sprite(p, n, r), tip)
+
+
+QSS_FIELDS = ("QLineEdit{background:#fffaf0;border:2px solid #d7b073;border-radius:8px;padding:2px 6px;color:#5a3a22;font-weight:700}"
+            "QComboBox{background:#fffaf0;border:2px solid #d7b073;border-radius:8px;padding:2px 8px;color:#5a3a22;font-weight:800}"
+            "QComboBox QAbstractItemView{background:#fffaf0;color:#5a3a22;selection-background-color:#ffe2cc;selection-color:#5a3a22}"
+            "QCheckBox{color:#5a3a22;font-weight:800}QCheckBox::indicator{width:20px;height:20px}"
+            "QLabel{color:#5a3a22;font-weight:800;background:transparent}")
+
+
+def scroll_qss(cache):
+    """Scroll bar with the game's sprites (CommonScrollBarPlateL2 track, CommonScrollBarL2 handle 9-slice)."""
+    tr = (cache / "sprites" / "CommonScrollBarPlateL2.png").as_posix(); hd = (cache / "sprites" / "CommonScrollBarL2.png").as_posix()
+    m = G.border("CommonScrollBarL2")
+    return ("QScrollBar:vertical{width:9px;background:transparent;border-image:url(%s) 0 0 0 0 stretch;margin:0}"
+            "QScrollBar::handle:vertical{min-height:30px;border-image:url(%s) %d 0 %d 0 stretch;border-width:%dpx 0 %dpx 0}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}QScrollBar::add-page,QScrollBar::sub-page{background:none}"
+            % (tr, hd, int(m["t"]), int(m["b"]), int(m["t"]), int(m["b"])))
+
+
+class OptionsForm(QWidget):
+    """Watch options, same list on every page (logical order: input -> playback -> output). Values live in the main window (fenster.opt*)."""
+    def __init__(self, parent, window, rect, px=15):
+        super().__init__(parent); self.f = window; self.setGeometry(*[int(v) for v in rect]); self.setStyleSheet(QSS_FIELDS)
+        self.setFont(font(px)); fnt = font(px)
+        g = QVBoxLayout(self); g.setContentsMargins(0, 0, 0, 0); g.setSpacing(int(px * 0.55))
+
+        def header(t):
+            l = QLabel(t.upper()); l.setFont(font(px * 0.8)); l.setStyleSheet("color:#a0763f;letter-spacing:1px"); g.addWidget(l)
+
+        def line():
+            l = QFrame(); l.setFixedHeight(2); l.setStyleSheet("background:rgba(215,176,115,0.6)"); g.addWidget(l)
+
+        def row(t, w, extra=None):
+            h = QHBoxLayout(); h.setSpacing(8); lb = QLabel(t); lb.setFont(fnt); h.addWidget(lb)
+            if isinstance(w, QLineEdit):
+                h.addWidget(w, 1)
+            else:
+                h.addStretch(1); h.addWidget(w)
+            if extra is not None:
+                h.addWidget(extra)
+            g.addLayout(h)
+
+        header(T("Game data"))
+        self.import_edit = QLineEdit(); self.import_edit.setFont(font(px * 0.8, False)); self.import_edit.setText(window.opt_res())
+        b1 = Button(None, (0, 0, int(px * 6.4), int(px * 2.3)), _select_painter(T("Browse"), px * 0.95)); b1.setFixedSize(int(px * 6.4), int(px * 2.3))
+        b1.clicked.connect(lambda: window.choose_folder("res")); row(T("Import folder"), self.import_edit, b1)
+        self.import_edit.editingFinished.connect(lambda: window.opt_set("res", self.import_edit.text()))
+        line(); header(T("Playback"))
+        self.language = QComboBox(); self.language.setFont(fnt)
+        from ui_lang import LANGS, lang
+        for k_, t_ in LANGS:
+            self.language.addItem(t_, k_)
+        self.language.setCurrentIndex(max(0, self.language.findData(lang())))
+        self.language.currentIndexChanged.connect(lambda _i: window.opt_set("lang", self.language.currentData()))
+        row(T("Language (after restart)"), self.language)
+        self.autoplay_box = QCheckBox(); self.autoplay_box.setChecked(window.opt_bool("autoplay")); self.autoplay_box.toggled.connect(lambda v: window.opt_set("autoplay", v))
+        row(T("Auto play (next video)"), self.autoplay_box)
+        line(); header(T("Save"))
+        self.save_box = QCheckBox(); self.save_box.setChecked(window.opt_bool("speichern")); self.save_box.toggled.connect(lambda v: window.opt_set("speichern", v))
+        row(T("Save video"), self.save_box)
+        self.quality = QComboBox(); self.quality.setFont(fnt); self.quality.addItems(["small", "medium", "large", "lossless"]); self.quality.setCurrentText(window.opt_value("qual", "large"))
+        self.quality.currentTextChanged.connect(lambda v: window.opt_set("qual", v)); row(T("Quality"), self.quality)
+        self.export_edit = QLineEdit(); self.export_edit.setFont(font(px * 0.8, False)); self.export_edit.setText(window.opt_value("aus", ""))
+        self.export_edit.editingFinished.connect(lambda: window.opt_set("aus", self.export_edit.text()))
+        b2 = Button(None, (0, 0, int(px * 6.4), int(px * 2.3)), _select_painter(T("Browse"), px * 0.95)); b2.setFixedSize(int(px * 6.4), int(px * 2.3))
+        b2.clicked.connect(lambda: window.choose_folder("aus")); row(T("Export folder"), self.export_edit, b2)
+        h = QHBoxLayout(); h.addStretch(1)
+        b3 = Button(None, (0, 0, int(px * 11.3), int(px * 2.4)), _select_painter(T("Open export folder"), px * 0.95)); b3.setFixedSize(int(px * 11.3), int(px * 2.4))
+        b3.clicked.connect(window.open_export); h.addWidget(b3); g.addLayout(h)
+        g.addStretch(1)
+        window.option_forms.append(self)
+
+    def reload(self):
+        """Another page changed a value: show it here too."""
+        for w, v in ((self.import_edit, self.f.opt_res()), (self.export_edit, self.f.opt_value("aus", ""))):
+            if w.text() != v:
+                w.setText(v)
+        for w, k in ((self.autoplay_box, "autoplay"), (self.save_box, "speichern")):
+            w.blockSignals(True); w.setChecked(self.f.opt_bool(k)); w.blockSignals(False)
+        self.quality.blockSignals(True); self.quality.setCurrentText(self.f.opt_value("qual", "large")); self.quality.blockSignals(False)
+
+
+def _select_painter(t, px):
+    def m(p, r, h, d):
+        nine_slice(p, "CommonSelectButton", r, scale=float(r.height()) / max(1.0, G.pm("CommonSelectButton").height()) if not G.pm("CommonSelectButton").isNull() else 1.0)
+        outlined_text(p, r.adjusted(4, -2, -4, -2), t, px)
+    return m
+
+
+class Page(QWidget):
+    """One page, 1280x720 logical pixels."""
+    def __init__(self, window):
+        super().__init__(); self.f = window; self.setFixedSize(W, H); self.setAttribute(Qt.WA_StyledBackground, False)
+        self.status = QLabel(self); self.status.setGeometry(330, 690, 620, 26); self.status.setAlignment(Qt.AlignCenter)
+        self.status.setStyleSheet("QLabel{color:#fff;background:rgba(40,25,15,0.62);border-radius:10px;font-weight:800;padding:0 10px}"); self.status.setFont(font(13)); self.status.hide()
+
+    def show_status(self, s):
+        self.status.setText(s); self.status.setVisible(bool(s)); self.status.raise_()
+
+    def header(self, p, titel, width_=290):
+        nine_slice(p, "CommonHeaderTitleLine", QRectF(112, 22, width_, 34))
+        outlined_text(p, QRectF(112, 16, width_, 34), titel, 26)
+
+    def on_enter(self):
+        pass
+
+    def on_leave(self):
+        pass
+
+
+class GearMenu:
+    """Gear button top right + drop-down options panel (opaque, may cover the panels)."""
+    def __init__(self, page):
+        self.s = page
+        self.k = sprite_button(page, (W - 16 - 56, 12, 56, 56), "ButtonConfigIcon", T("Options"))
+        self.k.painter = lambda p, r, h, d: draw_sprite(p, "ButtonConfigIcon", QRectF(r.center().x() - 22, r.center().y() - 22, 44, 44))
+        self.panel = _OptPanel(page, QRectF(W - 14 - 440, 70, 440, 440))
+        self.panel.hide(); self.k.clicked.connect(lambda: (self.panel.setVisible(not self.panel.isVisible()), self.panel.raise_(), self.k.raise_()))
+
+
+class _OptPanel(QWidget):
+    def __init__(self, page, r):
+        super().__init__(page); self.setGeometry(r.toRect())
+        self.opt = OptionsForm(self, page.f, (30, 30, int(r.width()) - 56, int(r.height()) - 56), 15)
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing); p.setRenderHint(QPainter.SmoothPixmapTransform)
+        path = QPainterPath(); path.addRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 22, 22)
+        p.fillPath(path, QColor("#f7eedc"))
+        nine_slice(p, "CharaListPlate01_rep", QRectF(self.rect()), scale=0.6)
+
+
+# ------------------------------------------------------------------ Title
+class TitlePage(Page):
+    """UITitlePage: TitleBG2nd, logo group upper left (TitleLogo + TitleFont), GameStart button bottom centre."""
+    def __init__(self, window):
+        super().__init__(window)
+        self.start = sprite_button(self, (470, 630, 340, 60), "buttongamestart", T("Game Start"))
+        self.start.clicked.connect(lambda: window.show_page("char"))
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.fillRect(self.rect(), QColor("#7fb6e8"))
+        cover(p, G.res(self.f.images.find("titlebg2nd", "ui/components/pages/title")), QRectF(0, 0, W, H))
+        draw_sprite(p, "TitleLogo", QRectF(-17, 8, 501, 304)); draw_sprite(p, "TitleFont", QRectF(18, 140, 432, 149))
+
+
+# ------------------------------------------------------------------ Char Story
+F = 0.8      # right column of the design is drawn at 80 % (Eric: "kleiner, mehr Platz fuer Sprite")
+
+
+class _NameList(QListWidget):
+    def __init__(self, parent, cache):
+        super().__init__(parent); self.setFrameShape(QFrame.NoFrame); self.setFont(font(16))
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn); self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setStyleSheet("QListWidget{background:transparent;color:#5a3a22;outline:0}"
+                           "QListWidget::item{padding:9px 10px;border:2px solid transparent;border-radius:8px;margin:1px 2px}"
+                           "QListWidget::item:selected{background:#ffe2cc;border:2px solid #e8724a;color:#5a3a22}"
+                           "QListWidget::item:hover{background:rgba(255,226,204,0.5)}" + scroll_qss(cache))
+
+
+class _Front(QWidget):
+    """Transparent layer above the standing model: paints what the game draws in front of it."""
+    def __init__(self, parent, painter):
+        super().__init__(parent); self.setGeometry(0, 0, W, H); self.painter = painter; self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing); self.painter(p)
+
+
+class FigureView(QWidget):
+    """Area with the animated standing model (frames from watch_figur) and the voice text while a voice plays."""
+    def __init__(self, parent, rect):
+        super().__init__(parent); self.setGeometry(*[int(v) for v in rect]); self.img = None; self.voice_text = ""
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+    def set_image(self, q):
+        self.img = q; self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform)
+        if self.img is not None and not self.img.isNull():
+            p.drawImage(QRectF(self.rect()), self.img)
+        if self.voice_text:
+            r = QRectF(10, self.height() - 120, self.width() - 20, 108)
+            nine_slice(p, "reprint_event_baloon", r) or p.fillRect(r, QColor(255, 255, 255, 220))
+            plain_text(p, r.adjusted(22, 8, -22, -8), self.voice_text, 15, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap, False)
+
+
+class CharStoryPage(Page):
+    def __init__(self, window):
+        super().__init__(window)
+        self.data = window.main; self.sel = 0; self.tab = "episode"
+        self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("titel"))
+        self.names = _NameList(self, window.image_cache); self.names.setGeometry(18 + 30, 74 + 44, 300 - 54, 470 - 70)
+        for c in self.data:
+            it = QListWidgetItem("%s (%s)" % (c["name"], c["version"]) if c["version"] != "base" else c["name"]); self.names.addItem(it)
+        self.names.currentRowChanged.connect(self.select)
+        self.th = sprite_button(self, (22, 560, 150, 145), "ui_Album_btn", T("Story Theater")); self.th.clicked.connect(lambda: window.show_page("theater"))
+        self.rp = sprite_button(self, (172, 566, 156, 139), "reprint_event_list_button", T("Reprint Events")); self.rp.clicked.connect(lambda: window.show_page("reprint"))
+        self.figure = FigureView(self, (340, 66, 520, 566))
+        # right column (design: tabs 486x64 + plate 496x560 at 80 %, right edge 1268)
+        self.px0 = 1268 - 496 * F; self.py0 = 136
+        self.tabs = {}
+        x = 1268 - (3 * 160 + 2 * 2) * F
+        for k_, label in (("episode", T("Episode")), ("voice", T("Voice")), ("options", T("Options"))):
+            b = Button(self, (x, 74 + 64 * F - 58 * F, 160 * F, 58 * F), self._tab_painter(k_, label), label); b.clicked.connect(lambda _=False, k=k_: self.set_tab(k)); self.tabs[k_] = b; x += 162 * F
+        self.content = QScrollArea(self); self.content.setFrameShape(QFrame.NoFrame); self.content.setWidgetResizable(True)
+        self.content.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.content.setStyleSheet("QScrollArea{background:transparent}QScrollArea>QWidget>QWidget{background:transparent}" + scroll_qss(window.image_cache))
+        self.content.viewport().setAutoFillBackground(False)
+        self.opt = OptionsForm(self, window, (self.px0 + 30 * F + 8, self.py0 + 26 * F, 496 * F - 54 * F - 16, 560 * F - 50 * F), 13); self.opt.hide()
+        self.legend = QLabel(self); self.legend.setWordWrap(True); self.legend.setAlignment(Qt.AlignTop | Qt.AlignLeft); self.legend.setFont(font(12, False))
+        self.legend.setStyleSheet("QLabel{color:#5a3a22;background:transparent}")
+        self.legend_scroll = QScrollArea(self); self.legend_scroll.setWidget(self.legend); self.legend_scroll.setWidgetResizable(True); self.legend_scroll.setFrameShape(QFrame.NoFrame)
+        self.legend_scroll.setStyleSheet("QScrollArea{background:transparent}" + scroll_qss(window.image_cache)); self.legend_scroll.viewport().setAutoFillBackground(False)
+        self.legend_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.set_tab("episode")
+        if self.data:
+            start = next((i for i, c in enumerate(self.data) if c["base"] == window.opt_value("char_sel", "")), 0)
+            self.names.setCurrentRow(start)
+
+    def _tab_painter(self, k, label):
+        def m(p, r, h, d):
+            on = self.tab == k
+            nine_slice(p, "ui_tab_red_02" if on else "ui_tab_white_02", QRectF(r.x(), r.y() + (0 if on else 8 * F), r.width(), r.height() - (0 if on else 8 * F)), scale=F)
+            if k == "options":
+                draw_sprite(p, "ButtonConfigIcon", QRectF(r.x() + 18 * F, r.y() + 12 * F, 34 * F, 24 * F * 34 / 24 if False else 34 * F))
+                outlined_text(p, QRectF(r.x() + 40 * F, r.y() + 2, r.width() - 46 * F, r.height() - 8 * F), label, 22 * F)
+                return
+            ic = {"episode": ("ui_icon_episode_", 40, 32, "ui_font_episode_", 101, 33), "voice": ("ui_icon_voice_", 28, 36, "ui_font_voice_", 74, 28)}[k]
+            s = "on" if on else "off"
+            draw_sprite(p, ic[0] + s, QRectF(r.x() + 14 * F, r.center().y() - ic[2] * F / 2 - 3, ic[1] * F, ic[2] * F))
+            draw_sprite(p, ic[3] + s, QRectF(r.x() + (14 + ic[1] + 6) * F, r.center().y() - ic[5] * F / 2 - 3, ic[4] * F, ic[5] * F))
+        return m
+
+    def set_tab(self, k):
+        self.tab = k
+        for b in self.tabs.values():
+            b.update()
+        opt = k == "options"
+        self.opt.setVisible(opt); self.content.setVisible(not opt); self.legend_scroll.setVisible(not opt)
+        self._build_content(); self.update()
+
+    def select(self, i):
+        if i < 0 or i >= len(self.data):
+            return
+        self.sel = i; c = self.data[i]; self.f.opt_set("char_sel", c["base"])
+        self.legend.setText(c.get("desc", "")); self._build_content(); self.update()
+        self.figure.voice_text = ""; self.figure.set_image(None); self.f.show_figure(c.get("stand"), self.figure)
+
+    def _build_content(self):
+        c = self.data[self.sel] if self.data else None
+        w = QWidget(); w.setAttribute(Qt.WA_TranslucentBackground); w.setStyleSheet("background:transparent")
+        width_ = int(496 * F - 54 * F - 14)
+        if c and self.tab == "episode":
+            v = QVBoxLayout(w); v.setContentsMargins(0, 4, 0, 4); v.setSpacing(int(8 * F))
+            for i, e in enumerate(c["episodes"]):
+                b = Button(None, (0, 0, width_, 58 * F), self._episode_painter(i, e["title"]), e["title"]); b.setFixedSize(width_, int(58 * F))
+                b.setEnabled(self.f.scene_available(e["adv"])); b.clicked.connect(lambda _=False, j=i: self.f.play_character(self.sel, j)); v.addWidget(b, 0, Qt.AlignHCenter)
+            v.addStretch(1)
+        elif c and self.tab == "voice":
+            g = QGridLayout(w); g.setContentsMargins(0, 4, 0, 4); g.setSpacing(int(8 * F))
+            bw = (width_ - int(8 * F)) // 2
+            for i, vo in enumerate(c["voices"]):
+                b = Button(None, (0, 0, bw, 46 * F), self._voice_painter(vo), vo["parts"][0]["text"]); b.setFixedSize(bw, int(46 * F))
+                b.clicked.connect(lambda _=False, x=vo: self.f.play_voice(x, self.figure)); g.addWidget(b, i // 2, i % 2)
+            g.setRowStretch(len(c["voices"]) // 2 + 1, 1)
+        self.content.setWidget(w)
+        top = self.py0 + 24 * F; bottom = self.py0 + (560 - 22) * F - (150 + 22 + 10) * F
+        self.content.setGeometry(int(self.px0 + 28 * F), int(top), int(496 * F - 50 * F), int(bottom - top))
+        lr = QRectF(self.px0 + 28 * F, self.py0 + (560 - 22 - 150) * F, 496 * F - 56 * F, 150 * F)
+        self.legend_scroll.setGeometry(int(lr.x() + 16 * F), int(lr.y() + 14 * F), int(lr.width() - 22 * F), int(lr.height() - 22 * F))
+        self.legend.setFixedWidth(int(lr.width() - 22 * F - 12))
+
+    def _episode_painter(self, i, title):
+        ep = self.data[self.sel]["episodes"][i]
+        name = "CharaStoryEpisodeListPlate" + "ABC"[min(max(int(ep.get("button", 1)), 1), 3) - 1]      # StoryList.ButtonType 1..3
+
+        def m(p, r, h, d):
+            k = r.height() / max(1.0, float(G.pm(name).height() or 1)); b = G.border(name)
+            nine_slice(p, name, r, scale=k)
+            x0 = r.x() + b["l"] * k + 6; w = r.width() - (b["l"] + b["r"]) * k + b["r"] * k * 0.55 - 12
+            plain_text(p, QRectF(x0, r.y(), w, r.height()), QFontMetricsF(font(17 * F)).elidedText(title, Qt.ElideRight, w), 17 * F)
+        return m
+
+    def _voice_painter(self, vo):
+        def m(p, r, h, d):
+            name = "ActiveVoicePlate" if self.f.voice_playing(vo) else "NormalVoicePlate"
+            k = r.height() / max(1.0, float(G.pm(name).height() or 1)); b = G.border(name)
+            nine_slice(p, name, r, scale=k)
+            x0 = r.x() + b["l"] * k * 0.62; w = r.right() - b["r"] * k * 0.4 - x0
+            plain_text(p, QRectF(x0, r.y(), w, r.height()), QFontMetricsF(font(14 * F)).elidedText(vo["name"], Qt.ElideRight, w), 14 * F)
+        return m
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor("#c9b79a"))
+        cover(p, G.res(self.f.images.find("bg_story", "background/materials")), QRectF(0, 0, W, H))
+        self.header(p, T("Char Story"))
+        nine_slice(p, "CharaListPlate01_rep", QRectF(18, 74, 300, 470), scale=0.6)
+        plain_text(p, QRectF(18 + 34, 74 + 18, 240, 24), T("Characters"), 14, QColor("#6b4520"))
+        if self.data:
+            c = self.data[self.sel]
+            outlined_text(p, QRectF(340, 640, 520, 40), "%s (%s)" % (c["name"], c["version"]) if c["version"] != "base" else c["name"], 30)
+        else:
+            outlined_text(p, QRectF(340, 330, 520, 60), T("Master texts missing (Daten\\Master_Dump\\Master_Tabellen.zip)"), 18)
+        nine_slice(p, "CharaListPlate01_rep", QRectF(self.px0, self.py0, 496 * F, 560 * F), scale=0.6 * F)
+        if self.tab != "options":
+            lr = QRectF(self.px0 + 28 * F, self.py0 + (560 - 22 - 150) * F, 496 * F - 56 * F, 150 * F)
+            nine_slice(p, "ui_window_legend", lr, scale=0.6 * F)
+            draw_sprite(p, "ui_decoration_legend_01", QRectF(lr.x() - 16 * F, lr.y() + 6 * F, 50 * F, 60 * F), 0.35)
+            tr = QRectF(lr.x() + 6 * F, lr.y() - 22 * F, 190 * F, 36 * F)
+            nine_slice(p, "ui_tab_legend_01", tr, scale=F)
+            draw_sprite(p, "ui_icon_legend_on", QRectF(tr.x() + 10 * F, tr.y() + 4 * F, 24 * F, 28 * F))
+            draw_sprite(p, "ui_font_legend01_on", QRectF(tr.x() + 38 * F, tr.y() - 3 * F, 87 * F, 41 * F))
+
+    def on_enter(self):
+        if self.data:
+            self.f.show_figure(self.data[self.sel].get("stand"), self.figure)
+
+
+# ------------------------------------------------------------------ Story Theater
+class TheaterPage(Page):
+    """AlbumPage: tabs Main Pt.1 / Pt.2 / Sub, film strip on the right, screen image + summary on the left. Play = album player order."""
+    KEYS = ("main1", "main2", "sub")
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.data = window.theater; self.tab = 0; self.sel = 0
+        self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("char"))
+        self.tab_buttons = []
+        for i, (n, label) in enumerate((("main_1st", T("Main Quest Pt.1")), ("main_2nd", T("Main Quest Pt.2")), ("sub", T("Sub Quest")))):
+            b = Button(self, (115 + i * 162, 82, 156, 64), lambda p, r, h, d, j=i, n=n: draw_sprite(p, "ui_Album_%s_%s" % (n, "on" if self.tab == j else "off"), r), label)
+            b.clicked.connect(lambda _=False, j=i: self.set_tab(j)); self.tab_buttons.append(b)
+        self.scroll = QScrollArea(self); self.scroll.setGeometry(799 - 14, 40, 408 + 28, 640); self.scroll.setFrameShape(QFrame.NoFrame); self.scroll.setWidgetResizable(True)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet("QScrollArea{background:transparent}"); self.scroll.viewport().setAutoFillBackground(False)
+        up = sprite_button(self, (1212, 486, 56, 56), "ui_Album_Block_Btn", T("Scroll up"))
+        up.painter = lambda p, r, h, d: (p.save(), p.translate(r.center()), p.rotate(180), p.translate(-r.center()), draw_sprite(p, "ui_Album_Block_Btn", r), p.restore())
+        down = sprite_button(self, (1212, 586, 56, 56), "ui_Album_Block_Btn", T("Scroll down"))
+        sbar = self.scroll.verticalScrollBar(); up.clicked.connect(lambda: sbar.setValue(sbar.value() - 136 * 3)); down.clicked.connect(lambda: sbar.setValue(sbar.value() + 136 * 3))
+        self.gear = GearMenu(self)
+        self.set_tab(0)
+
+    def set_tab(self, j):
+        self.tab = j; self.sel = 0
+        for b in self.tab_buttons:
+            b.update()
+        w = QWidget(); w.setStyleSheet("background:transparent"); v = QVBoxLayout(w); v.setContentsMargins(14, 22, 14, 22); v.setSpacing(8)
+        for i, e in enumerate(self.data.get(self.KEYS[j], [])):
+            v.addWidget(_FilmStrip(self, i, e))
+        v.addStretch(1); self.scroll.setWidget(w); self.update()
+
+    def select(self, i):
+        self.sel = i; self.scroll.widget().update(); self.update()
+
+    def entry(self):
+        l = self.data.get(self.KEYS[self.tab], [])
+        return l[self.sel] if 0 <= self.sel < len(l) else None
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor("#1c1814"))
+        cover(p, G.res(self.f.images.find("bg_album", "background/materials")), QRectF(0, 0, W, H))
+        draw_sprite(p, "ui_Album_curtain_L", QRectF(-20, 0, 124, 720)); draw_sprite(p, "ui_Album_curtain_R", QRectF(618, 0, 168, 720))
+        self.header(p, T("Story Theater"), 330)
+        nine_slice(p, "ui_Album_Edge", QRectF(96, 150, 517, 305), opacity=0.3)
+        e = self.entry()
+        sr = QRectF(115, 166, 480, 272); p.fillRect(sr, QColor("#5c5954"))
+        if e:
+            pm = G.res(self.f.images.find(e["screen"], "ui/components/pages/album"))
+            if not pm.isNull():
+                p.drawPixmap(sr, pm, QRectF(pm.rect()))
+            outlined_text(p, QRectF(125, 262, 460, 26), e["no"], 18)
+            outlined_text(p, QRectF(125, 288, 460, 32), e["title"], 22)
+            nine_slice(p, "ui_Album_line", QRectF(128, 324, 453, 8))
+            plain_text(p, QRectF(232, 472, 370, 210), e["summary"], 18, QColor(0, 0, 0, 150), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap)
+            plain_text(p, QRectF(230, 470, 370, 210), e["summary"], 18, WHITE, Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap)
+
+
+class _FilmStrip(QWidget):
+    def __init__(self, page, i, e):
+        super().__init__(); self.s = page; self.i = i; self.e = e; self.setFixedSize(408, 128); self.setCursor(Qt.PointingHandCursor)
+        self.play = Button(self, (279, 16, 86, 46), self._play_painter, T("Play")); self.play.setEnabled(any(page.f.scene_available(x) for x in e["scenes"]))
+        self.play.clicked.connect(lambda: page.f.play_theater(page.KEYS[page.tab], i))
+
+    @staticmethod
+    def _play_painter(p, r, h, d):
+        nine_slice(p, "ui_Album_button_Plate", r)
+        draw_sprite(p, "ui_Album_button", QRectF(r.center().x() - 9, r.center().y() - 11.5, 18, 23))
+
+    def mousePressEvent(self, _e):
+        self.s.select(self.i)
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        if self.s.sel == self.i:
+            nine_slice(p, "ui_Album_film_on", QRectF(-12, -12, 432, 152), opacity=0.85)
+        p.fillRect(QRectF(29, 9, 351, 109), QColor("#c9baa3"))
+        pm = G.res(self.s.f.images.find(self.e["thumb"], "ui/components/pages/album"))
+        if not pm.isNull():
+            cover(p, pm, QRectF(29, 9, 224, 109))
+        nine_slice(p, "ui_Album_Film_01", QRectF(0, 0, 408, 128))
+        outlined_text(p, QRectF(41, 63, 332, 20), self.e["no"], 13, align=Qt.AlignLeft | Qt.AlignVCenter)
+        outlined_text(p, QRectF(41, 84, 332, 24), self.e["title"], 16, align=Qt.AlignLeft | Qt.AlignVCenter)
+
+
+# ------------------------------------------------------------------ Reprint Events
+class ReprintPage(Page):
+    """ReEvent list: events by year (year selector like the game), event background + event character on the left."""
+    def __init__(self, window):
+        super().__init__(window)
+        self.data = window.reprint; self.years = list(self.data.keys()); self.yi = 0; self.sel = 0
+        self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("char"))
+        self.figure = FigureView(self, (230, 60, 520, 640))
+        self.front = _Front(self, self._paint_front)
+        self.scroll = QScrollArea(self); self.scroll.setGeometry(760, 60, 500, 486); self.scroll.setFrameShape(QFrame.NoFrame); self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.scroll.setStyleSheet("QScrollArea{background:transparent}" + scroll_qss(window.image_cache))
+        self.scroll.viewport().setAutoFillBackground(False)
+        self.minus = Button(self, (921 - 3, 554 + 10, 68, 46), self._year_painter("ー", lambda: self.yi > 0), T("Previous year")); self.minus.clicked.connect(lambda: self.change_year(-1))
+        self.plus = Button(self, (921 + 275, 554 + 10, 68, 46), self._year_painter("+", lambda: self.yi < len(self.years) - 1), T("Next year")); self.plus.clicked.connect(lambda: self.change_year(1))
+        self.gear = GearMenu(self)
+        self.change_year(0)
+
+    def _year_painter(self, z, on):
+        def m(p, r, h, d):
+            if not on():
+                p.setOpacity(0.6)
+            nine_slice(p, "CommonSelectButton", r)
+            outlined_text(p, r, z, 26)
+        return m
+
+    def change_year(self, d):
+        if not self.years:
+            return
+        self.yi = max(0, min(len(self.years) - 1, self.yi + d)); self.sel = 0
+        w = QWidget(); w.setStyleSheet("background:transparent"); v = QVBoxLayout(w); v.setContentsMargins(0, 10, 0, 20); v.setSpacing(18)
+        for i, e in enumerate(self.data[self.years[self.yi]]):
+            v.addWidget(_EventRow(self, i, e))
+        v.addStretch(1); self.scroll.setWidget(w); self.minus.update(); self.plus.update(); self._show_figure(); self.update()
+
+    def entry(self):
+        l = self.data.get(self.years[self.yi], []) if self.years else []
+        return l[self.sel] if 0 <= self.sel < len(l) else None
+
+    def select(self, i):
+        self.sel = i; self.scroll.widget().update(); self._show_figure(); self.update()
+
+    def _show_figure(self):
+        e = self.entry()
+        self.figure.set_image(None)
+        if e and e.get("chara") and self.isVisible():
+            self.f.show_figure("Std" + e["chara"][2:], self.figure)
+
+    def on_enter(self):
+        self._show_figure()
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor("#d8cdb5"))
+        e = self.entry()
+        if e and e.get("bg"):
+            cover(p, G.res(self.f.images.find(e["bg"], "background/materials", (".mat", ".png"))), QRectF(0, 0, 830, H))
+        tile(p, "reprint_pattern", QRectF(860, 0, 420, 720), 128, 128, 0.9)
+        tile(p, "dot_pattern_side", QRectF(790, 0, 88, 720), 88, 12)
+        self.header(p, T("Reprint Events"), 330)
+        yr = QRectF(921, 554, 340, 64); nine_slice(p, "CommonPlateWhite", yr)
+        cr = QRectF(921 + 98, 554 + 12, 144, 40); nine_slice(p, "CommonSubPlateC02", cr)
+        outlined_text(p, cr, self.years[self.yi] if self.years else "", 24)
+
+
+    def _paint_front(self, p):
+        """Drawn above the event character (balloon, mascot, date plate), like the game's layer order."""
+        e = self.entry()
+        if e:
+            br = QRectF(160, 440, 420, 100); nine_slice(p, "reprint_event_baloon", br)
+            plain_text(p, br.adjusted(22, 6, -22, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
+            p.save(); p.translate(20 + 150, 410); p.scale(-1, 1)
+            draw_sprite(p, "reprint_littly_wing_left", QRectF(70, 0, 85, 105)); draw_sprite(p, "reprint_littly_wing_right", QRectF(10, 10, 58, 99)); draw_sprite(p, "reprint_littly", QRectF(18, 10, 114, 143))
+            p.restore()
+            mr = QRectF(40, 580, 560, 44); nine_slice(p, "masterrank_page_mask_01", mr, opacity=0.9); outlined_text(p, mr, e["release"], 22)
+
+
+class _EventRow(QWidget):
+    def __init__(self, page, i, e):
+        super().__init__(); self.s = page; self.i = i; self.e = e; self.setFixedSize(486, 180); self.setCursor(Qt.PointingHandCursor)
+        self.play = Button(self, (398, 80, 86, 46), _FilmStrip._play_painter, T("Play")); self.play.setEnabled(any(page.f.scene_available(x) for x in e["scenes"]))
+        self.play.clicked.connect(lambda: page.f.play_reprint(page.years[page.yi], i))
+
+    def mousePressEvent(self, _e):
+        self.s.select(self.i)
+
+    def mouseDoubleClickEvent(self, _e):
+        if self.play.isEnabled():
+            self.play.click()
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        if self.s.sel == self.i:
+            p.fillRect(self.rect(), QColor(77, 66, 43, 64)); p.setPen(QPen(QColor("#806e4f"), 2)); p.drawLine(0, 1, self.width(), 1); p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
+        fm = QFontMetricsF(font(16)); tw = fm.horizontalAdvance(self.e["release"])
+        tr = QRectF(70, 2, max(200.0, tw + 70), 30); nine_slice(p, "reevent_title_plate", tr, opacity=0.9)
+        draw_sprite(p, "reprint_detail_icon", QRectF(tr.x() + 6, tr.y() + 1, 28, 28))
+        outlined_text(p, QRectF(tr.x() + 40, tr.y(), tr.width() - 44, tr.height()), self.e["release"], 16, align=Qt.AlignLeft | Qt.AlignVCenter)
+        banner = QRectF(110, 34, 280, 140); p.fillRect(banner, QColor("#cfc2a8"))
+        pm = G.res(self.s.f.images.find(self.e["logo"], "ui/event/banner"))
+        if not pm.isNull():
+            k = min(banner.width() / pm.width(), banner.height() / pm.height()); w_, h_ = pm.width() * k, pm.height() * k
+            p.drawPixmap(QRectF(banner.center().x() - w_ / 2, banner.center().y() - h_ / 2, w_, h_), pm, QRectF(pm.rect()))
+        draw_sprite(p, "reprint_label", QRectF(92, 26, 92, 41))
+        plain_text(p, QRectF(110, 150, 280, 26), self.e["name"], 13, QColor("#5a3a22"), Qt.AlignHCenter | Qt.AlignVCenter)

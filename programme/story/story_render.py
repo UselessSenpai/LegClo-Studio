@@ -1089,7 +1089,7 @@ def compile_script(path, lengths=True, wahl=None):
         elif nm == 'CHARA_DELETE':      # (talkCharaId): AdvCommandExecution.charaDelete -> AdvStageScreen.deleteCharacter (0x25fe348) -> AdvCharacterManager.deleteCharacter (0x251397c): Figur suchen, aus der Liste entfernen, AdvCharacter.release - sofort, ohne Ausblenden; Befehl gibt 1 zurueck (kein Warten)
             if v[0] in pend: raise LayoutNichtBelegt('CHARA_DELETE einer nur registrierten (noch nicht angezeigten) Figur %s: Wirkung auf die Registrierung nicht belegt - es wird kein Clip erzeugt' % v[0])
             if v[0] in vis:
-                mk_act.discard(v[0]); vis.discard(v[0]); ev.append(dict(t=t, k='hide', id=v[0], anim=0, dur=0.0, dist=0.0))
+                mk_act.discard(v[0]); vis.discard(v[0]); ev.append(dict(t=t, k='hide', id=v[0], anim=0, dur=0.0, dist=0.0, deleted=True))      # deleted: AdvCharacter released (no object left)
         elif nm == 'BRANCH_DISP':      # Watch (Wahl gegeben): Zeitleiste ohne Wartezeit, der Player haelt hier bis zur Wahl; Video (keine Wahl): Menue MENUE_VIDEO_S sichtbar, dann feste Wahl
             du_ = MENUE_VIDEO_S if v[-3] else 0.0
             ev.append(dict(t=t, k='branch', texte=v[-1], wahl=v[-2], dur=du_)); t += du_      # Auswahlmenue (skript_vm: BranchDisp sofort fertig, BRANCH_RESULT wartet auf die Wahl): Zeitleiste der gewaehlten Variante laeuft hier weiter, die Wartezeit kommt vom Spieler
@@ -1437,6 +1437,13 @@ class Scene:
                 cm.pop(e['id'], None); pv_ = ch.get(e['id']); ao_ = 0.0      # Animationsuhr: neue Figur startet bei 0; eine schon sichtbare Figur (erneutes CHARA_DISP_REGISTRATION) spielt die neue Animation auf der bisherigen Animationszeit weiter
                 if pv_ and pv_['hide'] is None and pv_.get('model') == e.get('model', e['id']): ao_ = self.anim_weiter(pv_, e['t'])      # AnimationAvatar.PlayAnimation(Muster, Ausdruck) 0x2692fb8: Zeit = TrackEntry.AnimationTime der laufenden Animation; nach SetAnimation(Loop, mixDuration 0) wird trackTime der neuen += diese Zeit (libil2cpp 0x2693048 / 0x2693134, TrackEntry.trackTime = 0x88)
                 ch[e['id']] = dict(expr=e['expr'], model=e.get('model', e['id']), fpat=e.get('fpat', 0), pos=e['pos'], z=e['z'], t0=e['t'], anim=e['anim'], dur=e['dur'], hide=None, x=e.get('x', 0.0), a0=e['t'], ao=ao_)
+                if pv_ and not (pv_['hide'] or {}).get('deleted') and pv_.get('model') == ch[e['id']]['model'] and not (0 < int(e['expr']) <= 13) and self._muster_weg(ch[e['id']]['model']):
+                    # 16.12.: undefined FaceType on the pattern path: AnimationAvatar.GetAnimationNameByFacePatternAndType 0x26931c8 (Enum.IsDefined(FaceType) false -> LogError, returns the
+                    # 'not found' value) and PlayAnimation(facePattern, faceType, ..) 0x2692fb8 (name == that value -> LogError, return: no SetAnimation, no SetDecorationPattern) ->
+                    # the running animation (name and clock) stays; position/slot/fade of the re-registration still apply. Also after CHARA_OUT: AdvCharacterManager.dispCharacter 0x2512838 finds
+                    # the same AdvCharacter in the other list (characterOut/isEndCharaOut only fade + reconnectCharacterToAnotherList 0x2512d84, no release), so its animation kept running.
+                    # A new character (or one released by CHARA_DELETE) with an undefined face stays a blocker.
+                    ch[e['id']].update(expr=pv_['expr'], fpat=pv_.get('fpat', 0), a0=pv_['a0'], ao=pv_['ao'])
             elif k == 'hide' and e['id'] in ch: ch[e['id']]['hide'] = e
             elif k == 'attach': att[e['id']] = e['pat']
             elif k == 'dark': dark = e
@@ -1512,13 +1519,7 @@ class Scene:
         return m['last8']
     def movie_frame(self, mv, t, u8=False):
         """Filmbild zur Zeit t (Schleife bei loop=1, sonst letztes Bild halten); sequentiell dekodiert (schnell). u8=True: 8-Bit-RGB statt Float (GPU-Weg); dabei wird das naechste Bild schon im Hintergrund gelesen und umgerechnet (Decoder-Thread)"""
-        key = 'mv:' + mv['name']
-        if key not in self.bgc:
-            p = self.movie_path(mv['name']); cap = cv2.VideoCapture(str(p)) if p else None
-            fps_, n_ = movie_timing(mv['name']); cnt_ = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap else 0
-            if cap and cnt_ < n_: raise FilmLaengeFehlt('Film %s: mp4 hat nur %d Bilder, die Spieldatei %d - Zuordnung nicht belegt, es wird kein Clip erzeugt' % (mv['name'], cnt_, n_))      # mp4 kann laenger sein (30-s-Schleife der normalen Umwandlung: die ersten n Bilder sind der Film)
-            self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None)
-        m = self.bgc[key]
+        m = self._mv_meta(mv)
         if not m['cap'] or m['n'] <= 0: return None
         idx = int(math.floor(max(0.0, t - mv['t']) * m['fps'] + 1e-6))      # Bildrate aus der Spieldatei; +1e-6: (k/60)*60 ergab oft 0,99999 -> ein Bild zu frueh
         loop = mv.get('loop', 1); idx = idx % m['ng'] if loop else min(idx, m['ng'] - 1)      # Film = die ersten ng Bilder der mp4
@@ -1569,6 +1570,40 @@ class Scene:
     def shown_attachments(self, cid, pat):
         self.hidden_slots(cid, pat)
         return self.chars.get(('show', cid, pat), [])
+    def _film_deckt(self, st, t, W, H, fast=False):
+        """16.12.: True if a film is playing and nothing that the engine draws over the film is visible (no character, no Kampfkarte, every active effect a finished
+        one-shot Spine effect). Evidence: the film is drawn under MoviePlayNode, a sibling AFTER MaskViewRoot and AnimationEffectNode in ButtonZoomContent (AdventureMainView prefab),
+        and is not in the AdvZoomControl list (MaskViewRoot + AnimationEffectNode + AdvFadeRoot) nor the SHAKE target (MaskViewRoot): with nothing else visible the picture is the
+        plain, unzoomed and unshaken film frame (the fade root above it is still zoomed). Used by frame/frame8 and engine_blocker_scan (one rule)."""
+        ov = st['ov']
+        if not ov or ov[0] == 'still': return False
+        if self.kg is not None and self.kg.active(t): return False
+        for cid in st['ch']:
+            if self._char_params(st, cid, t, False, W, H) is not None: return False
+        for e in self.ev:
+            if e['k'] != 'effect' or len(e['args']) <= 3 or t < e['t'] or t >= e.get('stop', 1e9): continue
+            nm_ = str(e['args'][1]); typ_ = effekt_typ(nm_)
+            if typ_['kind'] != 0 or e['loop'] or isinstance(e['args'][3], tuple): return False
+            if t - e['t'] < eff_dur(effekt_skelett(nm_)): return False
+        return self._film_da(ov[1]) if fast else self.movie_frame(ov[1], t) is not None      # fast (pre-check): same answer without decoding a picture
+    def _film_da(self, mv):
+        """17.12.: cheap form of 'movie_frame(mv, t) is not None' for the pre-check (engine_blocker_scan): the film file opens and has frames - movie_frame returns
+        None only without a file or with 0 frames (its setup also refuses an mp4 shorter than the game's frame count, FilmLaengeFehlt). Decoding every checked
+        frame (16.12. version) took minutes for scenes with films, so Watch hung before playback."""
+        m = self._mv_meta(mv)
+        return bool(m['cap']) and m['n'] > 0
+    def _mv_meta(self, mv):
+        """Film file data of a MOVIE event (opened once per film, shared by movie_frame and _film_da)."""
+        key = 'mv:' + mv['name']
+        if key not in self.bgc:
+            p = self.movie_path(mv['name']); cap = cv2.VideoCapture(str(p)) if p else None
+            fps_, n_ = movie_timing(mv['name']); cnt_ = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap else 0
+            if cap and cnt_ < n_: raise FilmLaengeFehlt('Film %s: mp4 hat nur %d Bilder, die Spieldatei %d - Zuordnung nicht belegt, es wird kein Clip erzeugt' % (mv['name'], cnt_, n_))
+            self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None)
+        return self.bgc[key]
+    def _muster_weg(self, cid):
+        """True if the model has several face patterns (anim_name uses the pattern path GetAnimationNameByFacePatternAndType)."""
+        c = self.char(cid); return bool(c) and len(c.get('pat') or []) > 1
     def anim_name(self, cid, expr, fpat=0):
         c = self.char(cid)
         if not c: raise LayoutNichtBelegt('Szene %s: Figur %s: Skeleton oder Textur nicht gefunden - es wird kein Clip erzeugt' % (self.name, cid))
@@ -1834,9 +1869,6 @@ class Scene:
         kg_on = self.kg is not None and self.kg.active(t)
         nein = (not geht) or bool(st['ov']) or kg_on or (st['bgx'] and st['bgx'][2] not in (1, 2))
         nein = nein or str(st['bg']).startswith('ab_ep_') or (st['bgx'] and str(st['bgx'][0]).startswith('ab_ep_'))
-        if not nein:
-            for e in self.ev:
-                if e['k'] == 'effect' and len(e['args']) > 3 and e['t'] <= t < e.get('stop', 1e9) and effekt_typ(str(e['args'][1]))['kind'] == 2: nein = True; break
         if nein: r['alt'] = True
         else: r['om'] = True
         return r
@@ -1859,7 +1891,7 @@ class Scene:
             _h0 = time.perf_counter()
             if r[0] == 'prefab':      # UI-Prefab: dasselbe DXBC-Pixelprogramm wie auf der CPU, nach GLSL uebersetzt (ui_shader_gl); Vorbereitung vor dem Zeichnen, bei Ablehnung CPU-Weg (gleiche Meldung wie bisher)
                 try:
-                    import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W']); self._hy('Effekt Prefab (GPU)', _h0); continue
+                    import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effekt Prefab (GPU)', _h0); continue
                 except Exception as ex_:
                     if not isinstance(ex_, LayoutNichtBelegt) and ex_.__class__.__name__ != 'NichtUmgesetzt':
                         _UI_GL[0] = False; print('[Zeit] Hinweis: Prefab-Effekt auf der GPU nicht moeglich (%s: %s) - CPU-Weg' % (type(ex_).__name__, ex_), flush=True)
@@ -1873,7 +1905,7 @@ class Scene:
         nm_ = str(e['args'][1]); typ_ = effekt_typ(nm_); _eo = getattr(self, '_eo', (0.0, 0.0))
         effekt_pruefen(nm_, typ_)
         if bool(typ_['back']) != hinten: return ('skip',)
-        if typ_['kind'] == 2 and not isinstance(e['args'][3], tuple) and _UI_GL[0] and _eo == (0.0, 0.0): return ('prefab', nm_)
+        if typ_['kind'] == 2 and not isinstance(e['args'][3], tuple) and _UI_GL[0]: return ('prefab', nm_, _eo)
         if typ_['kind'] != 0 or (typ_['kind'] == 2 and isinstance(e['args'][3], tuple)): return ('cpu',)
         sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
         if e['loop']: tt_ = tt_ % d_eff
@@ -1892,9 +1924,8 @@ class Scene:
             effekt_pruefen(nm_, typ_)
             if bool(typ_['back']) != hinten: return fr      # Ebene: hinten (AnimationEffectBackNode in AdvMaskView: ueber BG, unter Abdunklung/Standbild/Figuren) oder vorn (AnimationEffectNode ueber allen)
             if typ_['kind'] == 2 and isinstance(e['args'][3], tuple): raise LayoutNichtBelegt('Effekt %s: UI-Prefab mit Koordinate (EFFECT_ANIMATION_COORDINATE) - Lage des Prefabs nicht belegt - es wird kein Clip erzeugt' % nm_)
-            if typ_['kind'] == 2 and _eo != (0.0, 0.0): raise LayoutNichtBelegt('Effekt %s: UI-Prefab bei verschobener Buehne (Schuetteln/Zoom-Rand) nicht umgesetzt - es wird kein Clip erzeugt' % nm_)
             if typ_['kind'] == 2:      # UI-Prefab: ohne eigene Dauer, aktiv von CHARA_EFFECT_ANIMATION bis EFFECT_ANIMATION_STOP (AnimationEffect.Stop = SetActive(false)); Mitte der Effekt-Ebene (1500 x 845 Einheiten x BGZ)
-                fr = np.ascontiguousarray(fr, np.float32); prefab_effekt(nm_, True).draw(t - e['t'], fr, P['BGZ'] * W / P['W']); return fr
+                fr = np.ascontiguousarray(fr, np.float32); prefab_effekt(nm_, True).draw(t - e['t'], fr, P['BGZ'] * W / P['W'], _eo); return fr      # 16.12.: stage offset like Spine effects (EffectTypeCasePrefab 0x2bbf23c -> PlayPrefabEffect under frontGo/backGo = the same effect nodes)
             if typ_['kind'] == 1 and nm_ in _SHURIKEN:      # Shuriken-Hintergrundeffekt (Beleg PARTIKEL_SHURIKEN, s. partikel_shuriken.py): das Spiel spielt Shuriken-Effekte immer als Schleife (PlayShurikenEffect: isLoop = true) bis EFFECT_ANIMATION_STOP
                 import partikel_shuriken as PSH
                 sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
@@ -1951,7 +1982,8 @@ class Scene:
         return dict(s=s, a=a, dx=dx, dy=dy, cx=cx, cy_slot=cy_slot, PXU=PXU, data=data, tex=c['tex_img'], sc=sc, ox=cx - bx * sc + dx, oy=P['Y0'] * H / 1080.0 - by * sc + dy + cy_slot, tone=tone)
     def frame(self, t, dim_all=False):
         W, H = P['W'], P['H']; st = self.state(t); masks = {}; self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
-        if (st['ov'] or (self.kg is not None and self.kg.active(t))) and self.schuettel_px(t, W, H) != (0.0, 0.0):
+        fd_ = self._film_deckt(st, t, W, H)
+        if (st['ov'] or (self.kg is not None and self.kg.active(t))) and self.schuettel_px(t, W, H) != (0.0, 0.0) and not fd_:
             raise LayoutNichtBelegt('Szene %s: SHAKE zusammen mit Standbild/Film/Kampfkarte - Rand/Zusammenspiel nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
         V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         fr = self._bg_off(st['bg'], ob) if om else self.bg(st['bg']).copy()
@@ -1994,7 +2026,7 @@ class Scene:
                 fr = fr * (1 - sp[..., 3:4] * a) + sp[..., :3] * tone * sp[..., 3:4] * a
             masks[cid] = sp[..., 3] > 0.95
         self._co = (0.0, 0.0)
-        sdx, sdy = (0.0, 0.0) if om else self.schuettel_px(t, W, H)      # Versatz-Weg: Schuetteln steckt schon in ob      # Schuetteln (SHAKE Platz 0): AdvShakeControl (Ziel = m_MaskViewRootGameObject, AdvStageScreen.createCamera 0x25fbd2c..) setzt localPosition = Ausgangsposition + Versatz in Canvas-Einheiten x 1,5 px; Zusammenspiel mit Zoom-Uebergaengen s. buehne_d; die vordere Effekt-Ebene (AnimationEffectNode) ist Geschwister von MaskViewRoot und wird NICHT geschuettelt (Blenden/Kapitelkarte auch nicht)
+        sdx, sdy = (0.0, 0.0) if (om or fd_) else self.schuettel_px(t, W, H)      # Versatz-Weg: Schuetteln steckt schon in ob      # Schuetteln (SHAKE Platz 0): AdvShakeControl (Ziel = m_MaskViewRootGameObject, AdvStageScreen.createCamera 0x25fbd2c..) setzt localPosition = Ausgangsposition + Versatz in Canvas-Einheiten x 1,5 px; Zusammenspiel mit Zoom-Uebergaengen s. buehne_d; die vordere Effekt-Ebene (AnimationEffectNode) ist Geschwister von MaskViewRoot und wird NICHT geschuettelt (Blenden/Kapitelkarte auch nicht)
         zk, zx, zy = self.camera(t); cam_ = abs(zk - 1.0) > 1e-6 or bool(zx) or bool(zy)
         shx = shy = 0.0      # Verschiebung der Buehne (MaskViewRoot) vor dem Zoom, in Bildpunkten der ungezoomten Buehne
         if sdx or sdy:
@@ -2011,12 +2043,13 @@ class Scene:
         self._eo = (0.0, 0.0)
         if cam_:            # Kamera-Zoom (AdvZoomControl.GetZoomMatrix: Matrix = Skala * Verschiebung(-Blickpunkt) um die Mitte des MaskViewRoot): p' = Skala * (p - (x, y)), Einheiten x 1,5 px
             PXZ = min(W / 1280.0, H / 720.0)
-            if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Szene %s: Kamera-Zoom zusammen mit einem Film - die Film-Ebene (MoviePlayNode, Geschwister von MaskViewRoot) gehoert nicht zu den gezoomten Ebenen, das Zusammenspiel ist nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
+            if st['ov'] and st['ov'][0] != 'still' and not fd_: raise LayoutNichtBelegt('Szene %s: Kamera-Zoom zusammen mit einem Film - die Film-Ebene (MoviePlayNode, Geschwister von MaskViewRoot) gehoert nicht zu den gezoomten Ebenen, das Zusammenspiel ist nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
             cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
-            if not om and self._zoom_rand_alt(t, W, H): raise LayoutNichtBelegt('Szene %s: Kamera-Zoom zeigt Bereich ausserhalb des Bildes - Rand nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
+            if not om and not fd_ and self._zoom_rand_alt(t, W, H): raise LayoutNichtBelegt('Szene %s: Kamera-Zoom zeigt Bereich ausserhalb des Bildes - Rand nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
             cxc, cyc = (cxp + V['of'][0], cyp + V['of'][1]) if om else (cxp, cyp)      # Mitte des Ausschnitts im (verschobenen) Arbeitsbild; Blenden-Umkehr unten nutzt weiter cxp
-            M = np.float32([[zk, 0, W / 2 - zk * cxc], [0, zk, H / 2 - zk * cyc]])
-            fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            if not fd_:      # film covers the zoomed layers: film frame stays as it is (fade root below is still zoomed)
+                M = np.float32([[zk, 0, W / 2 - zk * cxc], [0, zk, H / 2 - zk * cyc]])
+                fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
         if bfk > 0:      # BLACK_FRAME: eigene Canvas (Sortierung Basis*256 + 2) ueber der Buehne (BG/Figuren/Standbild/Effekte), unter Blende (3) und Textfenster (4)
             if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Szene %s: BLACK_FRAME waehrend der Kampfkarte - Ebene nicht belegt, es wird kein Clip erzeugt' % self.name)

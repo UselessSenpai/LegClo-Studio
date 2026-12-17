@@ -25,13 +25,14 @@ def konflikte(sc, t, W, H, shake_ev):
     cm_on = any(v[1] > 0 for v in st['cmask'].values()) if st['cmask'] else False
     if cm_on and gch > 0: out.append(('CHARA_MASK + GRAY_SCALE auf Figur', ''))
     if cm_on and battle: out.append(('CHARA_MASK + Kampfkarte', ''))
-    sdx, sdy = sc.buehne_d(t)      # gleiche Funktion wie Scene.frame (SHAKE + Zoom-Uebergaenge, libil2cpp-Reihenfolge)
+    fd = film and sc._film_deckt(st, t, W, H, fast=True)      # 16.12.: film covers everything zoomed/shaken (same rule as Scene.frame); 17.12.: fast = no picture decoding
+    sdx, sdy = (0.0, 0.0) if fd else sc.buehne_d(t)      # gleiche Funktion wie Scene.frame (SHAKE + Zoom-Uebergaenge, libil2cpp-Reihenfolge)
     if (sdx or sdy) and (ov or kg): out.append(('SHAKE + ' + '/'.join(n for n, c in (('Standbild/Film', ov), ('Kampfkarte', kg)) if c), ''))
     if (sdx or sdy) and cam and not (ov or kg):
         gr = sc.shake_zoom_grund(t)      # gleiche Regel wie Scene.frame (eine Funktion)
         if gr: out.append(('SHAKE + Zoom-Uebergang (Reihenfolge nicht belegt)', gr[:90]))
-    if cam and film: out.append(('Kamera-Zoom + Film', str(ov[1])))
-    if cam and sc.zoom_rand(t, W, H): out.append(('Kamera-Zoom zeigt Bereich ausserhalb des Bildes', '%.3f/%.1f/%.1f' % (zk, zx, zy)))
+    if cam and film and not fd: out.append(('Kamera-Zoom + Film', str(ov[1])))
+    if cam and not fd and sc.zoom_rand(t, W, H): out.append(('Kamera-Zoom zeigt Bereich ausserhalb des Bildes', '%.3f/%.1f/%.1f' % (zk, zx, zy)))
     bfk = s.dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
     if bfk > 0 and kg: out.append(('BLACK_FRAME + Kampfkarte', ''))
     if bfk > 0 and film: out.append(('BLACK_FRAME + Film', str(ov[1])))

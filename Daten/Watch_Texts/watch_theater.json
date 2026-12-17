@@ -1,0 +1,4394 @@
+{
+"main1": [
+{
+"no": "Ch.1",
+"title": "Legend",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_001",
+"screen": "album_block_screen_1_001",
+"quest": "Main_001_01_m",
+"scenes": [
+"sc_main1_1",
+"sc_tuto1_6_koma",
+"sc_main1_4"
+]
+},
+{
+"no": "Ch.2",
+"title": "Night of the End",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_001",
+"screen": "album_block_screen_1_001",
+"quest": "Main_002_01_m",
+"scenes": [
+"sc_main2_1",
+"sc_main2_3"
+]
+},
+{
+"no": "Ch.3",
+"title": "The wind goes out",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_001",
+"screen": "album_block_screen_1_001",
+"quest": "Main_003_01_m",
+"scenes": [
+"sc_main3_1",
+"sc_main3_4"
+]
+},
+{
+"no": "Ch.4",
+"title": "Teach us, Dr. Hohenheim!",
+"summary": "Windmill Rescue Arc.\nThe captain, together with Jeanne, Michael, and Hohenheim, hunts down Satanachia.",
+"thumb": "album_block_thumbnail_1_002",
+"screen": "album_block_screen_1_002",
+"quest": "Main_003_02_s",
+"scenes": [
+"sc_main3_5"
+]
+},
+{
+"no": "Ch.5",
+"title": "Rush 1",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_002",
+"screen": "album_block_screen_1_002",
+"quest": "Main_003_02_m",
+"scenes": [
+"sc_main3_6_koma",
+"sc_main3_7"
+]
+},
+{
+"no": "Ch.6",
+"title": "Rush 2",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_002",
+"screen": "album_block_screen_1_002",
+"quest": "Main_004_01_m",
+"scenes": [
+"sc_main4_1"
+]
+},
+{
+"no": "Ch.7",
+"title": "Rush 3",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_002",
+"screen": "album_block_screen_1_002",
+"quest": "Main_004_03_m",
+"scenes": [
+"sc_main4_2"
+]
+},
+{
+"no": "Ch.8",
+"title": "Night in Windmill",
+"summary": "This is where it all began.\nOne day, a thousand years after the previous war, the resurrected Abyss arrived in the village where the captain lived.",
+"thumb": "album_block_thumbnail_1_002",
+"screen": "album_block_screen_1_002",
+"quest": "Main_005_01_m",
+"scenes": [
+"sc_main5_1",
+"sc_main5_2_koma",
+"sc_main5_3_koma"
+]
+},
+{
+"no": "Ch.9",
+"title": "We Shouldn't Look Back Yet 1",
+"summary": "Captain first met Siegfried and the Queen in Valois, the second capital of Belsbo.",
+"thumb": "album_block_thumbnail_1_003",
+"screen": "album_block_screen_1_003",
+"quest": "Main_005_02_s",
+"scenes": [
+"sc_main5_4"
+]
+},
+{
+"no": "Ch.10",
+"title": "We Shouldn't Look Back Yet 2",
+"summary": "Captain first met Siegfried and the Queen in Valois, the second capital of Belsbo.",
+"thumb": "album_block_thumbnail_1_003",
+"screen": "album_block_screen_1_003",
+"quest": "Main_005_04_m",
+"scenes": [
+"sc_main5_5"
+]
+},
+{
+"no": "Ch.11",
+"title": "Liberation of Belsbo 1",
+"summary": "Captain first met Siegfried and the Queen in Valois, the second capital of Belsbo.",
+"thumb": "album_block_thumbnail_1_003",
+"screen": "album_block_screen_1_003",
+"quest": "Main_006_01_s",
+"scenes": [
+"sc_main6_1"
+]
+},
+{
+"no": "Ch.12",
+"title": "Liberation of Belsbo 2",
+"summary": "Captain first met Siegfried and the Queen in Valois, the second capital of Belsbo.",
+"thumb": "album_block_thumbnail_1_003",
+"screen": "album_block_screen_1_003",
+"quest": "Main_006_01_m",
+"scenes": [
+"sc_main6_2_koma",
+"sc_main6_3"
+]
+},
+{
+"no": "Ch.13",
+"title": "My hands are dirty 1",
+"summary": "Once Belsbo is freed, all that remains is the capital. Jeanne reaches out to stop Gilles, who continues to fight as a pawn of Satanachia.",
+"thumb": "album_block_thumbnail_1_004",
+"screen": "album_block_screen_1_004",
+"quest": "Main_006_04_m",
+"scenes": [
+"sc_main6_4"
+]
+},
+{
+"no": "Ch.14",
+"title": "My hands are dirty 2",
+"summary": "Once Belsbo is freed, all that remains is the capital. Jeanne reaches out to stop Gilles, who continues to fight as a pawn of Satanachia.",
+"thumb": "album_block_thumbnail_1_004",
+"screen": "album_block_screen_1_004",
+"quest": "Main_007_01_m",
+"scenes": [
+"sc_main7_1",
+"sc_main7_2"
+]
+},
+{
+"no": "Ch.15",
+"title": "Taking each other's hands 1",
+"summary": "Once Belsbo is freed, all that remains is the capital. Jeanne reaches out to stop Gilles, who continues to fight as a pawn of Satanachia.",
+"thumb": "album_block_thumbnail_1_004",
+"screen": "album_block_screen_1_004",
+"quest": "Main_008_01_s",
+"scenes": [
+"sc_main8_1"
+]
+},
+{
+"no": "Ch.16",
+"title": "Taking each other's hands 2",
+"summary": "Once Belsbo is freed, all that remains is the capital. Jeanne reaches out to stop Gilles, who continues to fight as a pawn of Satanachia.",
+"thumb": "album_block_thumbnail_1_004",
+"screen": "album_block_screen_1_004",
+"quest": "Main_008_03_m",
+"scenes": [
+"sc_main8_3_koma",
+"sc_main8_4"
+]
+},
+{
+"no": "Ch.17",
+"title": "Taking each other's hands 3",
+"summary": "Once Belsbo is freed, all that remains is the capital. Jeanne reaches out to stop Gilles, who continues to fight as a pawn of Satanachia.",
+"thumb": "album_block_thumbnail_1_004",
+"screen": "album_block_screen_1_004",
+"quest": "Main_008_04_s",
+"scenes": [
+"sc_main8_5"
+]
+},
+{
+"no": "Ch.18",
+"title": "Confronting the Challenges 1",
+"summary": "Satanachia uses magic to increase her powers. However, she is no match for the captain, Jeanne and their new ally, Gilles.",
+"thumb": "album_block_thumbnail_1_005",
+"screen": "album_block_screen_1_005",
+"quest": "Main_008_05_s",
+"scenes": [
+"sc_main8_6"
+]
+},
+{
+"no": "Ch.19",
+"title": "Confronting the Challenges 2",
+"summary": "Satanachia uses magic to increase her powers. However, she is no match for the captain, Jeanne and their new ally, Gilles.",
+"thumb": "album_block_thumbnail_1_005",
+"screen": "album_block_screen_1_005",
+"quest": "Main_008_06_m",
+"scenes": []
+},
+{
+"no": "Ch.20",
+"title": "Decisive Battle in the Castle I",
+"summary": "Satanachia uses magic to increase her powers. However, she is no match for the captain, Jeanne and their new ally, Gilles.",
+"thumb": "album_block_thumbnail_1_005",
+"screen": "album_block_screen_1_005",
+"quest": "Main_009_01_s",
+"scenes": [
+"sc_main9_1"
+]
+},
+{
+"no": "Ch.21",
+"title": "Decisive Battle in the Castle 2",
+"summary": "Satanachia uses magic to increase her powers. However, she is no match for the captain, Jeanne and their new ally, Gilles.",
+"thumb": "album_block_thumbnail_1_005",
+"screen": "album_block_screen_1_005",
+"quest": "Main_009_02_m",
+"scenes": [
+"sc_main9_2_koma",
+"sc_main9_3_koma",
+"sc_main9_4"
+]
+},
+{
+"no": "Ch.22",
+"title": "Decisive Battle in the Castle 3",
+"summary": "Satanachia uses magic to increase her powers. However, she is no match for the captain, Jeanne and their new ally, Gilles.",
+"thumb": "album_block_thumbnail_1_005",
+"screen": "album_block_screen_1_005",
+"quest": "Main_009_03_s",
+"scenes": [
+"sc_main9_5"
+]
+},
+{
+"no": "Ch.23",
+"title": "Crusaders 1",
+"summary": "Captain and his team set out to sprinkle holy water on the branch temple. It was also at this time that the captain was given Fortress, and the Crusaders were finally formed.",
+"thumb": "album_block_thumbnail_1_006",
+"screen": "album_block_screen_1_006",
+"quest": "Main_010_01_s",
+"scenes": [
+"sc_main10_1"
+]
+},
+{
+"no": "Ch.24",
+"title": "Crusaders 2",
+"summary": "Captain and his team set out to sprinkle holy water on the branch temple. It was also at this time that the captain was given Fortress, and the Crusaders were finally formed.",
+"thumb": "album_block_thumbnail_1_006",
+"screen": "album_block_screen_1_006",
+"quest": "Main_010_05_m",
+"scenes": [
+"sc_main10_3",
+"sc_main10_4"
+]
+},
+{
+"no": "Ch.25",
+"title": "Crusaders 3",
+"summary": "Captain and his team set out to sprinkle holy water on the branch temple. It was also at this time that the captain was given Fortress, and the Crusaders were finally formed.",
+"thumb": "album_block_thumbnail_1_006",
+"screen": "album_block_screen_1_006",
+"quest": "Main_010_09_m",
+"scenes": []
+},
+{
+"no": "Ch.26",
+"title": "From the Fortress 1",
+"summary": "Captain and his team set their sights on the branch temples of the various regions. The battle moves to Tlahas, a neighboring country of Valois, where they Gan Ning.",
+"thumb": "album_block_thumbnail_1_007",
+"screen": "album_block_screen_1_007",
+"quest": "Main_011_01_m",
+"scenes": [
+"sc_main11_1",
+"sc_main11_2_koma",
+"sc_main11_3"
+]
+},
+{
+"no": "Ch.27",
+"title": "From the Fortress 2",
+"summary": "Captain and his team set their sights on the branch temples of the various regions. The battle moves to Tlahas, a neighboring country of Valois, where they Gan Ning.",
+"thumb": "album_block_thumbnail_1_007",
+"screen": "album_block_screen_1_007",
+"quest": "Main_011_02_s",
+"scenes": [
+"sc_main11_4"
+]
+},
+{
+"no": "Ch.28",
+"title": "Intuition or by the book 1",
+"summary": "Captain and his team set their sights on the branch temples of the various regions. The battle moves to Tlahas, a neighboring country of Valois, where they Gan Ning.",
+"thumb": "album_block_thumbnail_1_007",
+"screen": "album_block_screen_1_007",
+"quest": "Main_012_01_m",
+"scenes": [
+"sc_main12_1",
+"sc_main12_2"
+]
+},
+{
+"no": "Ch.29",
+"title": "Intuition or by the book 2",
+"summary": "Captain and his team set their sights on the branch temples of the various regions. The battle moves to Tlahas, a neighboring country of Valois, where they Gan Ning.",
+"thumb": "album_block_thumbnail_1_007",
+"screen": "album_block_screen_1_007",
+"quest": "Main_012_04_s",
+"scenes": [
+"sc_main12_3"
+]
+},
+{
+"no": "Ch.30",
+"title": "Intuition or by the book 3",
+"summary": "Captain and his team set their sights on the branch temples of the various regions. The battle moves to Tlahas, a neighboring country of Valois, where they Gan Ning.",
+"thumb": "album_block_thumbnail_1_007",
+"screen": "album_block_screen_1_007",
+"quest": "Main_012_05_m",
+"scenes": [
+"sc_main12_4",
+"sc_main12_5_koma",
+"sc_main12_6"
+]
+},
+{
+"no": "Ch.31",
+"title": "Scheming",
+"summary": "Captain and his team set their sights on the branch temples of the various regions. The battle moves to Tlahas, a neighboring country of Valois, where they Gan Ning.",
+"thumb": "album_block_thumbnail_1_007",
+"screen": "album_block_screen_1_007",
+"quest": "Main_012_06_s",
+"scenes": [
+"sc_main12_7"
+]
+},
+{
+"no": "Ch.32",
+"title": "A divisional battle I 1",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_01_m",
+"scenes": [
+"sc_main13_1",
+"sc_main13_2_koma",
+"sc_main13_3"
+]
+},
+{
+"no": "Ch.33",
+"title": "A divisional battle I 2",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_04_m",
+"scenes": [
+"sc_main13_4",
+"sc_main13_5_koma"
+]
+},
+{
+"no": "Ch.34",
+"title": "A divisional battle II 1",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_07_s",
+"scenes": [
+"sc_main13_6"
+]
+},
+{
+"no": "Ch.35",
+"title": "A divisional battle II 2",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_10_m",
+"scenes": [
+"sc_main13_7"
+]
+},
+{
+"no": "Ch.36",
+"title": "A divisional battle III 1",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_11_s",
+"scenes": [
+"sc_main13_8"
+]
+},
+{
+"no": "Ch.37",
+"title": "A divisional battle III 2",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_11_m",
+"scenes": [
+"sc_main13_9_koma",
+"sc_main13_10"
+]
+},
+{
+"no": "Ch.38",
+"title": "A divisional battle III 3",
+"summary": "Fortress was once under threat from Aamon and Lu Bu's strategy. That was a dangerous time...",
+"thumb": "album_block_thumbnail_1_008",
+"screen": "album_block_screen_1_008",
+"quest": "Main_013_12_s",
+"scenes": [
+"sc_main13_11"
+]
+},
+{
+"no": "Ch.39",
+"title": "Knowing it 1",
+"summary": "Following Yi Zen, the captain and his team arrived at the shrine where the key to the branch temple of Tlahas was hidden. But, to their surprise, the Abyss were sleeping here.",
+"thumb": "album_block_thumbnail_1_009",
+"screen": "album_block_screen_1_009",
+"quest": "Main_014_01_m",
+"scenes": [
+"sc_main14_1",
+"sc_main14_2"
+]
+},
+{
+"no": "Ch.40",
+"title": "Knowing it 2",
+"summary": "Following Yi Zen, the captain and his team arrived at the shrine where the key to the branch temple of Tlahas was hidden. But, to their surprise, the Abyss were sleeping here.",
+"thumb": "album_block_thumbnail_1_009",
+"screen": "album_block_screen_1_009",
+"quest": "Main_014_04_s",
+"scenes": [
+"sc_main14_3"
+]
+},
+{
+"no": "Ch.41",
+"title": "Knowing it 3",
+"summary": "Following Yi Zen, the captain and his team arrived at the shrine where the key to the branch temple of Tlahas was hidden. But, to their surprise, the Abyss were sleeping here.",
+"thumb": "album_block_thumbnail_1_009",
+"screen": "album_block_screen_1_009",
+"quest": "Main_014_05_m",
+"scenes": [
+"sc_main14_4",
+"sc_main14_5_koma",
+"sc_main14_6_koma"
+]
+},
+{
+"no": "Ch.42",
+"title": "What You Really Should Have Known I",
+"summary": "Following Yi Zen, the captain and his team arrived at the shrine where the key to the branch temple of Tlahas was hidden. But, to their surprise, the Abyss were sleeping here.",
+"thumb": "album_block_thumbnail_1_009",
+"screen": "album_block_screen_1_009",
+"quest": "Main_015_01_s",
+"scenes": [
+"sc_main15_1"
+]
+},
+{
+"no": "Ch.43",
+"title": "What You Really Should Have Known 2",
+"summary": "Following Yi Zen, the captain and his team arrived at the shrine where the key to the branch temple of Tlahas was hidden. But, to their surprise, the Abyss were sleeping here.",
+"thumb": "album_block_thumbnail_1_009",
+"screen": "album_block_screen_1_009",
+"quest": "Main_015_01_m",
+"scenes": [
+"sc_main15_2_koma",
+"sc_main15_3_koma"
+]
+},
+{
+"no": "Ch.44",
+"title": "What You Really Should Have Known 3",
+"summary": "Following Yi Zen, the captain and his team arrived at the shrine where the key to the branch temple of Tlahas was hidden. But, to their surprise, the Abyss were sleeping here.",
+"thumb": "album_block_thumbnail_1_009",
+"screen": "album_block_screen_1_009",
+"quest": "Main_015_02_s",
+"scenes": [
+"sc_main15_4"
+]
+},
+{
+"no": "Ch.45",
+"title": "The End and the Beginning of a Fate 1",
+"summary": "Just when it looked like there would be peace, Yi Zen died, Lu Bu fought for revenge, and there was a fated encounter with Mordred. That's a lot going on at once.",
+"thumb": "album_block_thumbnail_1_010",
+"screen": "album_block_screen_1_010",
+"quest": "Main_016_01_s",
+"scenes": [
+"sc_main16_1"
+]
+},
+{
+"no": "Ch.46",
+"title": "The End and the Beginning of a Fate 2",
+"summary": "Just when it looked like there would be peace, Yi Zen died, Lu Bu fought for revenge, and there was a fated encounter with Mordred. That's a lot going on at once.",
+"thumb": "album_block_thumbnail_1_010",
+"screen": "album_block_screen_1_010",
+"quest": "Main_016_04_m",
+"scenes": [
+"sc_main16_2",
+"sc_main16_3_koma",
+"sc_main16_4"
+]
+},
+{
+"no": "Ch.47",
+"title": "The End and the Beginning of a Fate 3",
+"summary": "Just when it looked like there would be peace, Yi Zen died, Lu Bu fought for revenge, and there was a fated encounter with Mordred. That's a lot going on at once.",
+"thumb": "album_block_thumbnail_1_010",
+"screen": "album_block_screen_1_010",
+"quest": "Main_016_07_m",
+"scenes": [
+"sc_main16_5",
+"sc_main16_6"
+]
+},
+{
+"no": "Ch.48",
+"title": "The past of two people drenched in rain",
+"summary": "In order to heal the captain's wounds, Jeanne and Michael went to the sacred mountain. On the way, they reminisced about the past.",
+"thumb": "album_block_thumbnail_1_011",
+"screen": "album_block_screen_1_011",
+"quest": "Main_017_01_m",
+"scenes": [
+"sc_main17_1",
+"sc_main17_2_koma",
+"sc_main17_3_koma",
+"sc_main17_4"
+]
+},
+{
+"no": "Ch.49",
+"title": "I'm no angel, but--",
+"summary": "In order to heal the captain's wounds, Jeanne and Michael went to the sacred mountain. On the way, they reminisced about the past.",
+"thumb": "album_block_thumbnail_1_011",
+"screen": "album_block_screen_1_011",
+"quest": "Main_017_04_m",
+"scenes": [
+"sc_main17_5",
+"sc_main17_6_koma",
+"sc_main17_7"
+]
+},
+{
+"no": "Ch.50",
+"title": "The hopeful journey continues",
+"summary": "In order to heal the captain's wounds, Jeanne and Michael went to the sacred mountain. On the way, they reminisced about the past.",
+"thumb": "album_block_thumbnail_1_011",
+"screen": "album_block_screen_1_011",
+"quest": "Main_017_05_s",
+"scenes": [
+"sc_main17_8"
+]
+},
+{
+"no": "Ch.51",
+"title": "Knights of the Desert 1",
+"summary": "Captain and his team looked for a way to fix the core. Their next destination was Nubina, where they would meet Arthur, Lancelot, and many more.",
+"thumb": "album_block_thumbnail_1_012",
+"screen": "album_block_screen_1_012",
+"quest": "Main_018_01_s",
+"scenes": [
+"sc_main18_1"
+]
+},
+{
+"no": "Ch.52",
+"title": "Knights of the Desert 2",
+"summary": "Captain and his team looked for a way to fix the core. Their next destination was Nubina, where they would meet Arthur, Lancelot, and many more.",
+"thumb": "album_block_thumbnail_1_012",
+"screen": "album_block_screen_1_012",
+"quest": "Main_018_05_m",
+"scenes": [
+"sc_main18_3_koma",
+"sc_main18_4"
+]
+},
+{
+"no": "Ch.53",
+"title": "Knights of the Desert 3",
+"summary": "Captain and his team looked for a way to fix the core. Their next destination was Nubina, where they would meet Arthur, Lancelot, and many more.",
+"thumb": "album_block_thumbnail_1_012",
+"screen": "album_block_screen_1_012",
+"quest": "Main_018_09_m",
+"scenes": [
+"sc_main18_6",
+"sc_main18_7_koma",
+"sc_main18_8"
+]
+},
+{
+"no": "Ch.54",
+"title": "Be caught in one's own trap 1",
+"summary": "Knights of the Round Table and the Crusaders. They seemed destined to clash, but before anyone knew it the captain and Arthur were working together.",
+"thumb": "album_block_thumbnail_1_013",
+"screen": "album_block_screen_1_013",
+"quest": "Main_019_01_s",
+"scenes": [
+"sc_main19_1"
+]
+},
+{
+"no": "Ch.55",
+"title": "Be caught in one's own trap 2",
+"summary": "Knights of the Round Table and the Crusaders. They seemed destined to clash, but before anyone knew it the captain and Arthur were working together.",
+"thumb": "album_block_thumbnail_1_013",
+"screen": "album_block_screen_1_013",
+"quest": "Main_019_02_m",
+"scenes": [
+"sc_main19_3",
+"sc_main19_4"
+]
+},
+{
+"no": "Ch.56",
+"title": "Duel 1",
+"summary": "Knights of the Round Table and the Crusaders. They seemed destined to clash, but before anyone knew it the captain and Arthur were working together.",
+"thumb": "album_block_thumbnail_1_013",
+"screen": "album_block_screen_1_013",
+"quest": "Main_019_05_s",
+"scenes": [
+"sc_main19_5"
+]
+},
+{
+"no": "Ch.57",
+"title": "Duel 2",
+"summary": "Knights of the Round Table and the Crusaders. They seemed destined to clash, but before anyone knew it the captain and Arthur were working together.",
+"thumb": "album_block_thumbnail_1_013",
+"screen": "album_block_screen_1_013",
+"quest": "Main_019_08_m",
+"scenes": [
+"sc_main19_6_koma",
+"sc_main19_7_koma",
+"sc_main19_8"
+]
+},
+{
+"no": "Ch.58",
+"title": "Duel 3",
+"summary": "Knights of the Round Table and the Crusaders. They seemed destined to clash, but before anyone knew it the captain and Arthur were working together.",
+"thumb": "album_block_thumbnail_1_013",
+"screen": "album_block_screen_1_013",
+"quest": "Main_020_01_s",
+"scenes": [
+"sc_main20_1"
+]
+},
+{
+"no": "Ch.59",
+"title": "Seeking Power 1",
+"summary": "Guided by Cleopatra, who calls herself a mysterious fortune teller, the captain and his team collected green jade plate to maximize the power of the brace.",
+"thumb": "album_block_thumbnail_1_014",
+"screen": "album_block_screen_1_014",
+"quest": "Main_020_04_m",
+"scenes": [
+"sc_main20_2_koma"
+]
+},
+{
+"no": "Ch.60",
+"title": "Seeking Power 2",
+"summary": "Guided by Cleopatra, who calls herself a mysterious fortune teller, the captain and his team collected green jade plate to maximize the power of the brace.",
+"thumb": "album_block_thumbnail_1_014",
+"screen": "album_block_screen_1_014",
+"quest": "Main_020_07_m",
+"scenes": [
+"sc_main20_3",
+"sc_main20_4_koma"
+]
+},
+{
+"no": "Ch.61",
+"title": "Seeking Power 3",
+"summary": "Guided by Cleopatra, who calls herself a mysterious fortune teller, the captain and his team collected green jade plate to maximize the power of the brace.",
+"thumb": "album_block_thumbnail_1_014",
+"screen": "album_block_screen_1_014",
+"quest": "Main_020_10_m",
+"scenes": [
+"sc_main20_5",
+"sc_main20_6_koma",
+"sc_main20_7"
+]
+},
+{
+"no": "Ch.62",
+"title": "Mistakes 1",
+"summary": "Captain has been severely wounded. It is not of the body, but of the mind, making it a wound that is very hard to heal.",
+"thumb": "album_block_thumbnail_1_015",
+"screen": "album_block_screen_1_015",
+"quest": "Main_021_01_s",
+"scenes": [
+"sc_main21_1"
+]
+},
+{
+"no": "Ch.63",
+"title": "Mistakes 2",
+"summary": "Captain has been severely wounded. It is not of the body, but of the mind, making it a wound that is very hard to heal.",
+"thumb": "album_block_thumbnail_1_015",
+"screen": "album_block_screen_1_015",
+"quest": "Main_021_02_m",
+"scenes": [
+"sc_main21_2",
+"sc_main21_3_koma",
+"sc_main21_4"
+]
+},
+{
+"no": "Ch.64",
+"title": "I'm sorry 1",
+"summary": "Captain has been severely wounded. It is not of the body, but of the mind, making it a wound that is very hard to heal.",
+"thumb": "album_block_thumbnail_1_015",
+"screen": "album_block_screen_1_015",
+"quest": "Main_022_01_m",
+"scenes": [
+"sc_main22_1",
+"sc_main22_2_koma",
+"sc_main22_3_koma"
+]
+},
+{
+"no": "Ch.65",
+"title": "I'm sorry 2",
+"summary": "Captain has been severely wounded. It is not of the body, but of the mind, making it a wound that is very hard to heal.",
+"thumb": "album_block_thumbnail_1_015",
+"screen": "album_block_screen_1_015",
+"quest": "Main_022_01_s",
+"scenes": [
+"sc_main22_4"
+]
+},
+{
+"no": "Ch.66",
+"title": "I'm sorry 3",
+"summary": "Captain has been severely wounded. It is not of the body, but of the mind, making it a wound that is very hard to heal.",
+"thumb": "album_block_thumbnail_1_015",
+"screen": "album_block_screen_1_015",
+"quest": "Main_022_04_s",
+"scenes": [
+"sc_main22_5"
+]
+},
+{
+"no": "Ch.67",
+"title": "Unexpected Encounter 1",
+"summary": "Jeanne's memory has been lost. The Crusaders and the Knights of the Round Table are in tatters. Still, the next battle draws near.",
+"thumb": "album_block_thumbnail_1_016",
+"screen": "album_block_screen_1_016",
+"quest": "Main_023_01_s",
+"scenes": [
+"sc_main23_1"
+]
+},
+{
+"no": "Ch.68",
+"title": "Unexpected Encounter 2",
+"summary": "Jeanne's memory has been lost. The Crusaders and the Knights of the Round Table are in tatters. Still, the next battle draws near.",
+"thumb": "album_block_thumbnail_1_016",
+"screen": "album_block_screen_1_016",
+"quest": "Main_023_01_m",
+"scenes": [
+"sc_main23_2_koma",
+"sc_main23_3"
+]
+},
+{
+"no": "Ch.69",
+"title": "Unexpected Encounter 3",
+"summary": "Jeanne's memory has been lost. The Crusaders and the Knights of the Round Table are in tatters. Still, the next battle draws near.",
+"thumb": "album_block_thumbnail_1_016",
+"screen": "album_block_screen_1_016",
+"quest": "Main_023_04_s",
+"scenes": [
+"sc_main23_4"
+]
+},
+{
+"no": "Ch.70",
+"title": "Mourning and Noticing 1",
+"summary": "Jeanne's memory has been lost. The Crusaders and the Knights of the Round Table are in tatters. Still, the next battle draws near.",
+"thumb": "album_block_thumbnail_1_016",
+"screen": "album_block_screen_1_016",
+"quest": "Main_023_05_s",
+"scenes": [
+"sc_main23_5"
+]
+},
+{
+"no": "Ch.71",
+"title": "Mourning and Noticing 2",
+"summary": "Jeanne's memory has been lost. The Crusaders and the Knights of the Round Table are in tatters. Still, the next battle draws near.",
+"thumb": "album_block_thumbnail_1_016",
+"screen": "album_block_screen_1_016",
+"quest": "Main_023_08_m",
+"scenes": [
+"sc_main23_6",
+"sc_main23_7_koma",
+"sc_main23_8"
+]
+},
+{
+"no": "Ch.72",
+"title": "New Crusaders 1",
+"summary": "The next stage is Shisshika, the land of snow. It was at this time that Takeru and their friends came to the Crusaders.",
+"thumb": "album_block_thumbnail_1_017",
+"screen": "album_block_screen_1_017",
+"quest": "Main_024_01_m",
+"scenes": [
+"sc_main24_1",
+"sc_main24_2_koma",
+"sc_main24_3"
+]
+},
+{
+"no": "Ch.73",
+"title": "New Crusaders 2",
+"summary": "The next stage is Shisshika, the land of snow. It was at this time that Takeru and their friends came to the Crusaders.",
+"thumb": "album_block_thumbnail_1_017",
+"screen": "album_block_screen_1_017",
+"quest": "Main_024_04_s",
+"scenes": [
+"sc_main24_4"
+]
+},
+{
+"no": "Ch.74",
+"title": "New Crusaders 3",
+"summary": "The next stage is Shisshika, the land of snow. It was at this time that Takeru and their friends came to the Crusaders.",
+"thumb": "album_block_thumbnail_1_017",
+"screen": "album_block_screen_1_017",
+"quest": "Main_024_04_m",
+"scenes": [
+"sc_main24_5_koma",
+"sc_main24_6"
+]
+},
+{
+"no": "Ch.75",
+"title": "Chaos Piles Up in a Snowy Empire I",
+"summary": "The next stage is Shisshika, the land of snow. It was at this time that Takeru and their friends came to the Crusaders.",
+"thumb": "album_block_thumbnail_1_017",
+"screen": "album_block_screen_1_017",
+"quest": "Main_025_01_s",
+"scenes": [
+"sc_main25_1"
+]
+},
+{
+"no": "Ch.76",
+"title": "Chaos Piles Up in a Snowy Empire 2",
+"summary": "The next stage is Shisshika, the land of snow. It was at this time that Takeru and their friends came to the Crusaders.",
+"thumb": "album_block_thumbnail_1_017",
+"screen": "album_block_screen_1_017",
+"quest": "Main_025_01_m",
+"scenes": [
+"sc_main25_2_koma",
+"sc_main25_3"
+]
+},
+{
+"no": "Ch.77",
+"title": "Play of the Gods 1",
+"summary": "Shisshika was a mess thanks to the gods' revelry. Anastasia sought to go to a certain place to stop the strife.",
+"thumb": "album_block_thumbnail_1_018",
+"screen": "album_block_screen_1_018",
+"quest": "Main_025_04_s",
+"scenes": [
+"sc_main25_4"
+]
+},
+{
+"no": "Ch.78",
+"title": "Play of the Gods 2",
+"summary": "Shisshika was a mess thanks to the gods' revelry. Anastasia sought to go to a certain place to stop the strife.",
+"thumb": "album_block_thumbnail_1_018",
+"screen": "album_block_screen_1_018",
+"quest": "Main_025_05_m",
+"scenes": [
+"sc_main25_5",
+"sc_main25_6_koma",
+"sc_main25_7_koma",
+"sc_main25_8"
+]
+},
+{
+"no": "Ch.79",
+"title": "Real and Fake 1",
+"summary": "Shisshika was a mess thanks to the gods' revelry. Anastasia sought to go to a certain place to stop the strife.",
+"thumb": "album_block_thumbnail_1_018",
+"screen": "album_block_screen_1_018",
+"quest": "Main_026_01_s",
+"scenes": [
+"sc_main26_1"
+]
+},
+{
+"no": "Ch.80",
+"title": "Real and Fake 2",
+"summary": "Shisshika was a mess thanks to the gods' revelry. Anastasia sought to go to a certain place to stop the strife.",
+"thumb": "album_block_thumbnail_1_018",
+"screen": "album_block_screen_1_018",
+"quest": "Main_026_01_m",
+"scenes": [
+"sc_main26_2_koma",
+"sc_main26_3"
+]
+},
+{
+"no": "Ch.81",
+"title": "Real and Fake 3",
+"summary": "Shisshika was a mess thanks to the gods' revelry. Anastasia sought to go to a certain place to stop the strife.",
+"thumb": "album_block_thumbnail_1_018",
+"screen": "album_block_screen_1_018",
+"quest": "Main_026_04_m",
+"scenes": [
+"sc_main26_4",
+"sc_main26_5_koma",
+"sc_main26_6"
+]
+},
+{
+"no": "Ch.82",
+"title": "Bad move 1",
+"summary": "Two Anastasias, Rasputin's rebellion, and a duplicate of Satanachia. The battle in Shisshika has finally reached its climax.",
+"thumb": "album_block_thumbnail_1_019",
+"screen": "album_block_screen_1_019",
+"quest": "Main_027_01_s",
+"scenes": [
+"sc_main27_1"
+]
+},
+{
+"no": "Ch.83",
+"title": "Bad move 2",
+"summary": "Two Anastasias, Rasputin's rebellion, and a duplicate of Satanachia. The battle in Shisshika has finally reached its climax.",
+"thumb": "album_block_thumbnail_1_019",
+"screen": "album_block_screen_1_019",
+"quest": "Main_027_01_m",
+"scenes": [
+"sc_main27_2_koma",
+"sc_main27_3_koma"
+]
+},
+{
+"no": "Ch.84",
+"title": "Bad move 3",
+"summary": "Two Anastasias, Rasputin's rebellion, and a duplicate of Satanachia. The battle in Shisshika has finally reached its climax.",
+"thumb": "album_block_thumbnail_1_019",
+"screen": "album_block_screen_1_019",
+"quest": "Main_027_04_s",
+"scenes": [
+"sc_main27_4"
+]
+},
+{
+"no": "Ch.85",
+"title": "Fighting Together I",
+"summary": "Two Anastasias, Rasputin's rebellion, and a duplicate of Satanachia. The battle in Shisshika has finally reached its climax.",
+"thumb": "album_block_thumbnail_1_019",
+"screen": "album_block_screen_1_019",
+"quest": "Main_028_01_m",
+"scenes": [
+"sc_main28_1",
+"sc_main28_2_koma",
+"sc_main28_3"
+]
+},
+{
+"no": "Ch.86",
+"title": "Fighting Together 2",
+"summary": "Two Anastasias, Rasputin's rebellion, and a duplicate of Satanachia. The battle in Shisshika has finally reached its climax.",
+"thumb": "album_block_thumbnail_1_019",
+"screen": "album_block_screen_1_019",
+"quest": "Main_028_04_m",
+"scenes": [
+"sc_main28_4"
+]
+},
+{
+"no": "Ch.87",
+"title": "Nostalgic voice",
+"summary": "Captain and his team reached the branch temple and fought the crazed Mordred. The battle won, Shisshika finally sees peace.",
+"thumb": "album_block_thumbnail_1_020",
+"screen": "album_block_screen_1_020",
+"quest": "Main_029_01_m",
+"scenes": [
+"sc_main29_1",
+"sc_main29_2_koma",
+"sc_main29_3_koma",
+"sc_main29_4_koma"
+]
+},
+{
+"no": "Ch.88",
+"title": "Two Anastasia 1",
+"summary": "Captain and his team reached the branch temple and fought the crazed Mordred. The battle won, Shisshika finally sees peace.",
+"thumb": "album_block_thumbnail_1_020",
+"screen": "album_block_screen_1_020",
+"quest": "Main_030_01_m",
+"scenes": [
+"sc_main30_1",
+"sc_main30_2"
+]
+},
+{
+"no": "Ch.89",
+"title": "Two Anastasia 2",
+"summary": "Captain and his team reached the branch temple and fought the crazed Mordred. The battle won, Shisshika finally sees peace.",
+"thumb": "album_block_thumbnail_1_020",
+"screen": "album_block_screen_1_020",
+"quest": "Main_030_04_m",
+"scenes": [
+"sc_main30_3",
+"sc_main30_4_koma",
+"sc_main30_5"
+]
+},
+{
+"no": "Ch.90",
+"title": "A New Step Forward",
+"summary": "Captain decided to head for the headquarters of the Holy Church in Lantz. But on the way there, the Legends of Valois appear.",
+"thumb": "album_block_thumbnail_1_021",
+"screen": "album_block_screen_1_021",
+"quest": "Main_090_01_m",
+"scenes": [
+"sc_main31_1",
+"sc_main31_2"
+]
+},
+{
+"no": "Ch.91",
+"title": "Cooperation, Monitoring and",
+"summary": "Captain decided to head for the headquarters of the Holy Church in Lantz. But on the way there, the Legends of Valois appear.",
+"thumb": "album_block_thumbnail_1_021",
+"screen": "album_block_screen_1_021",
+"quest": "Main_091_01_m",
+"scenes": [
+"sc_main32_1",
+"sc_main32_2_koma",
+"sc_main32_3_koma",
+"sc_main32_4"
+]
+},
+{
+"no": "Ch.92",
+"title": "Long time no see",
+"summary": "Captain decided to head for the headquarters of the Holy Church in Lantz. But on the way there, the Legends of Valois appear.",
+"thumb": "album_block_thumbnail_1_021",
+"screen": "album_block_screen_1_021",
+"quest": "Main_092_01_m",
+"scenes": [
+"sc_main33_1",
+"sc_main33_2_koma",
+"sc_main33_3"
+]
+},
+{
+"no": "Ch.93",
+"title": "Someday soon",
+"summary": "It's been a very long time since I've seen Hohenheim. We had a lot to talk about and got to know a lot of Legends at the Holy Church headquarters.",
+"thumb": "album_block_thumbnail_1_022",
+"screen": "album_block_screen_1_022",
+"quest": "Main_093_01_m",
+"scenes": [
+"sc_main34_1",
+"sc_main34_2_koma",
+"sc_main34_3"
+]
+},
+{
+"no": "Ch.94",
+"title": "The Devil, the Goat, and the",
+"summary": "It's been a very long time since I've seen Hohenheim. We had a lot to talk about and got to know a lot of Legends at the Holy Church headquarters.",
+"thumb": "album_block_thumbnail_1_022",
+"screen": "album_block_screen_1_022",
+"quest": "Main_094_01_m",
+"scenes": [
+"sc_main35_1",
+"sc_main35_2_koma",
+"sc_main35_3"
+]
+},
+{
+"no": "Ch.95",
+"title": "Legend of the Church",
+"summary": "It's been a very long time since I've seen Hohenheim. We had a lot to talk about and got to know a lot of Legends at the Holy Church headquarters.",
+"thumb": "album_block_thumbnail_1_022",
+"screen": "album_block_screen_1_022",
+"quest": "Main_095_01_m",
+"scenes": [
+"sc_main36_1",
+"sc_main36_2"
+]
+},
+{
+"no": "Ch.96",
+"title": "The mystery only grows",
+"summary": "Mysterious remains have been found in the vicinity of Lantz. There is a language written in it that I have never seen before... How fascinating.",
+"thumb": "album_block_thumbnail_1_023",
+"screen": "album_block_screen_1_023",
+"quest": "Main_096_01_m",
+"scenes": [
+"sc_main37_1",
+"sc_main37_2_koma",
+"sc_main37_3_koma",
+"sc_main37_4"
+]
+},
+{
+"no": "Ch.97",
+"title": "Independent units",
+"summary": "Mysterious remains have been found in the vicinity of Lantz. There is a language written in it that I have never seen before... How fascinating.",
+"thumb": "album_block_thumbnail_1_023",
+"screen": "album_block_screen_1_023",
+"quest": "Main_097_01_m",
+"scenes": [
+"sc_main38_1",
+"sc_main38_2_koma",
+"sc_main38_3"
+]
+},
+{
+"no": "Ch.98",
+"title": "The Two by the Sea",
+"summary": "Mysterious remains have been found in the vicinity of Lantz. There is a language written in it that I have never seen before... How fascinating.",
+"thumb": "album_block_thumbnail_1_023",
+"screen": "album_block_screen_1_023",
+"quest": "Main_098_01_m",
+"scenes": [
+"sc_main39_1",
+"sc_main39_2_koma",
+"sc_main39_3"
+]
+},
+{
+"no": "Ch.99",
+"title": "To the place of settlement",
+"summary": "Mysterious remains have been found in the vicinity of Lantz. There is a language written in it that I have never seen before... How fascinating.",
+"thumb": "album_block_thumbnail_1_023",
+"screen": "album_block_screen_1_023",
+"quest": "Main_099_01_m",
+"scenes": [
+"sc_main40_1",
+"sc_main40_2_koma",
+"sc_main40_3"
+]
+},
+{
+"no": "Ch.100",
+"title": "The one who ends the war",
+"summary": "In the pursuit of Aamon, eight who had been sleeping in the ruins were awakened. These women were not Legends, nor gods.",
+"thumb": "album_block_thumbnail_1_024",
+"screen": "album_block_screen_1_024",
+"quest": "Main_100_01_m",
+"scenes": [
+"sc_main41_1",
+"sc_main41_2_koma",
+"sc_main41_3_koma",
+"sc_main41_4_koma",
+"sc_main41_5"
+]
+},
+{
+"no": "Ch.101",
+"title": "Toward the Capital",
+"summary": "In the pursuit of Aamon, eight who had been sleeping in the ruins were awakened. These women were not Legends, nor gods.",
+"thumb": "album_block_thumbnail_1_024",
+"screen": "album_block_screen_1_024",
+"quest": "Main_101_01_m",
+"scenes": [
+"sc_main42_1",
+"sc_main42_2_koma",
+"sc_main42_3"
+]
+},
+{
+"no": "Ch.102",
+"title": "One thought in one mind",
+"summary": "The Lantz fiasco ended with a bit of an anticlimax. However, something more important happened to us.",
+"thumb": "album_block_thumbnail_1_025",
+"screen": "album_block_screen_1_025",
+"quest": "Main_102_01_m",
+"scenes": [
+"sc_main43_1",
+"sc_main43_2_koma",
+"sc_main43_3"
+]
+},
+{
+"no": "Ch.103",
+"title": "Return to Fortress",
+"summary": "We fixed the fake chalice and restored the core of the branch temple. Now all that was left was to defeat the Abyss. Or at least, that's how it should have been, until another enemy appeared.",
+"thumb": "album_block_thumbnail_1_026",
+"screen": "album_block_screen_1_026",
+"quest": "Main_103_01_m",
+"scenes": [
+"sc_main44_1",
+"sc_main44_2_koma",
+"sc_main44_3"
+]
+},
+{
+"no": "Ch.104",
+"title": "In the Fog",
+"summary": "We fixed the fake chalice and restored the core of the branch temple. Now all that was left was to defeat the Abyss. Or at least, that's how it should have been, until another enemy appeared.",
+"thumb": "album_block_thumbnail_1_026",
+"screen": "album_block_screen_1_026",
+"quest": "Main_104_01_m",
+"scenes": [
+"sc_main45_1",
+"sc_main45_2_koma",
+"sc_main45_3"
+]
+},
+{
+"no": "Ch.105",
+"title": "Things Stirring",
+"summary": "We fixed the fake chalice and restored the core of the branch temple. Now all that was left was to defeat the Abyss. Or at least, that's how it should have been, until another enemy appeared.",
+"thumb": "album_block_thumbnail_1_026",
+"screen": "album_block_screen_1_026",
+"quest": "Main_105_01_m",
+"scenes": [
+"sc_main46_1",
+"sc_main46_2_koma",
+"sc_main46_3"
+]
+},
+{
+"no": "Ch.106",
+"title": "Those Who Seek Salvation",
+"summary": "Humans are weak creatures. Wanting to be saved, everyone tried to escape. Jeanne's words stick in the minds of such people.",
+"thumb": "album_block_thumbnail_1_027",
+"screen": "album_block_screen_1_027",
+"quest": "Main_106_01_m",
+"scenes": [
+"sc_main47_1",
+"sc_main47_2_koma",
+"sc_main47_3"
+]
+},
+{
+"no": "Ch.107",
+"title": "Holding the Chaos Box",
+"summary": "Humans are weak creatures. Wanting to be saved, everyone tried to escape. Jeanne's words stick in the minds of such people.",
+"thumb": "album_block_thumbnail_1_027",
+"screen": "album_block_screen_1_027",
+"quest": "Main_107_01_m",
+"scenes": [
+"sc_main48_1",
+"sc_main48_2_koma",
+"sc_main48_3"
+]
+},
+{
+"no": "Ch.108",
+"title": "What Do the Wise Seek?",
+"summary": "Someone reliable came from the Knights of Valois, apparently to help us. However, it seemed they had some important information that the captain didn't know.",
+"thumb": "album_block_thumbnail_1_028",
+"screen": "album_block_screen_1_028",
+"quest": "Main_108_01_m",
+"scenes": [
+"sc_main49_1",
+"sc_main49_2_koma",
+"sc_main49_3"
+]
+},
+{
+"no": "Ch.109",
+"title": "Now, Just to Be Sure",
+"summary": "Someone reliable came from the Knights of Valois, apparently to help us. However, it seemed they had some important information that the captain didn't know.",
+"thumb": "album_block_thumbnail_1_028",
+"screen": "album_block_screen_1_028",
+"quest": "Main_109_01_m",
+"scenes": [
+"sc_main50_1",
+"sc_main50_2_koma",
+"sc_main50_3"
+]
+},
+{
+"no": "Ch.110",
+"title": "Lost, But Still Moving Forward",
+"summary": "Someone reliable came from the Knights of Valois, apparently to help us. However, it seemed they had some important information that the captain didn't know.",
+"thumb": "album_block_thumbnail_1_028",
+"screen": "album_block_screen_1_028",
+"quest": "Main_110_01_m",
+"scenes": [
+"sc_main51_1",
+"sc_main51_2_koma",
+"sc_main51_3"
+]
+},
+{
+"no": "Ch.111",
+"title": "Seeking Truth",
+"summary": "What does Hohenheim want? Why did she start this? The answers are finally revealed.",
+"thumb": "album_block_thumbnail_1_029",
+"screen": "album_block_screen_1_029",
+"quest": "Main_111_01_m",
+"scenes": [
+"sc_main52_1",
+"sc_main52_2_koma",
+"sc_main52_3"
+]
+},
+{
+"no": "Ch.112",
+"title": "Shall I Tell You a Story?",
+"summary": "What does Hohenheim want? Why did she start this? The answers are finally revealed.",
+"thumb": "album_block_thumbnail_1_029",
+"screen": "album_block_screen_1_029",
+"quest": "Main_112_01_m",
+"scenes": [
+"sc_main53_1",
+"sc_main53_2_koma",
+"sc_main53_3"
+]
+},
+{
+"no": "Ch.113",
+"title": "A Night for Two",
+"summary": "Captain is thrown out on his own. Littley appears and their long night together begins.",
+"thumb": "album_block_thumbnail_1_030",
+"screen": "album_block_screen_1_030",
+"quest": "Main_113_01_m",
+"scenes": [
+"sc_main54_1",
+"sc_main54_2_koma",
+"sc_main54_3"
+]
+},
+{
+"no": "Ch.114",
+"title": "Lord of Guidance",
+"summary": "Captain is thrown out on his own. Littley appears and their long night together begins.",
+"thumb": "album_block_thumbnail_1_030",
+"screen": "album_block_screen_1_030",
+"quest": "Main_114_01_m",
+"scenes": [
+"sc_main55_1",
+"sc_main55_2_koma",
+"sc_main55_3"
+]
+},
+{
+"no": "Ch.115",
+"title": "Unexpected Meeting",
+"summary": "Even if things fall apart, friends can come together again. Such was the case with the captain and his team this time.",
+"thumb": "album_block_thumbnail_1_031",
+"screen": "album_block_screen_1_031",
+"quest": "Main_115_01_m",
+"scenes": [
+"sc_main56_1",
+"sc_main56_2_koma",
+"sc_main56_3"
+]
+},
+{
+"no": "Ch.116",
+"title": "Coming Together",
+"summary": "Even if things fall apart, friends can come together again. Such was the case with the captain and his team this time.",
+"thumb": "album_block_thumbnail_1_031",
+"screen": "album_block_screen_1_031",
+"quest": "Main_116_01_m",
+"scenes": [
+"sc_main57_1",
+"sc_main57_2_koma",
+"sc_main57_3"
+]
+},
+{
+"no": "Ch.117",
+"title": "Feeling of Impatience",
+"summary": "Even if things fall apart, friends can come together again. Such was the case with the captain and his team this time.",
+"thumb": "album_block_thumbnail_1_031",
+"screen": "album_block_screen_1_031",
+"quest": "Main_117_01_m",
+"scenes": [
+"sc_main58_1",
+"sc_main58_2_koma",
+"sc_main58_3"
+]
+},
+{
+"no": "Ch.118",
+"title": "Advance to the Boundary",
+"summary": "We will regroup and move on to the next stage with the friends we have made here. However, there is an enemy standing before us.",
+"thumb": "album_block_thumbnail_1_032",
+"screen": "album_block_screen_1_032",
+"quest": "Main_118_01_m",
+"scenes": [
+"sc_main59_1",
+"sc_main59_2"
+]
+},
+{
+"no": "Ch.119",
+"title": "Breakthrough Point",
+"summary": "We will regroup and move on to the next stage with the friends we have made here. However, there is an enemy standing before us.",
+"thumb": "album_block_thumbnail_1_032",
+"screen": "album_block_screen_1_032",
+"quest": "Main_119_01_m",
+"scenes": [
+"sc_main60_1",
+"sc_main60_2"
+]
+},
+{
+"no": "Ch.120",
+"title": "Barriers to Overcome",
+"summary": "We will regroup and move on to the next stage with the friends we have made here. However, there is an enemy standing before us.",
+"thumb": "album_block_thumbnail_1_032",
+"screen": "album_block_screen_1_032",
+"quest": "Main_120_01_m",
+"scenes": [
+"sc_main61_1",
+"sc_main61_2_koma",
+"sc_main61_3_koma",
+"sc_main61_4"
+]
+},
+{
+"no": "Ch.121",
+"title": "Ancient Power",
+"summary": "We will regroup and move on to the next stage with the friends we have made here. However, there is an enemy standing before us.",
+"thumb": "album_block_thumbnail_1_032",
+"screen": "album_block_screen_1_032",
+"quest": "Main_121_01_m",
+"scenes": [
+"sc_main62_1",
+"sc_main62_2_koma",
+"sc_main62_3"
+]
+},
+{
+"no": "Ch.122",
+"title": "Realm of the Abyss",
+"summary": "At last, we set foot on the Abyss's home turf. Are the Abyss we will encounter on this continent hostile or new friends?",
+"thumb": "album_block_thumbnail_1_033",
+"screen": "album_block_screen_1_033",
+"quest": "Main_122_01_m",
+"scenes": [
+"sc_main63_1",
+"sc_main63_2_koma",
+"sc_main63_3"
+]
+},
+{
+"no": "Ch.123",
+"title": "Behind the Words",
+"summary": "I never thought the day would come when the Crusaders would gather the Abyss as their allies. Unfortunately, it does not look like it will be an easy task.",
+"thumb": "album_block_thumbnail_1_034",
+"screen": "album_block_screen_1_034",
+"quest": "Main_123_01_m",
+"scenes": [
+"sc_main64_1",
+"sc_main64_2_koma",
+"sc_main64_3"
+]
+},
+{
+"no": "Ch.124",
+"title": "Unending Doubt",
+"summary": "I never thought the day would come when the Crusaders would gather the Abyss as their allies. Unfortunately, it does not look like it will be an easy task.",
+"thumb": "album_block_thumbnail_1_034",
+"screen": "album_block_screen_1_034",
+"quest": "Main_124_01_m",
+"scenes": [
+"sc_main65_1",
+"sc_main65_2_koma",
+"sc_main65_3"
+]
+},
+{
+"no": "Ch.125",
+"title": "City of the Moon",
+"summary": "I never thought the day would come when the Crusaders would gather the Abyss as their allies. Unfortunately, it does not look like it will be an easy task.",
+"thumb": "album_block_thumbnail_1_034",
+"screen": "album_block_screen_1_034",
+"quest": "Main_125_01_m",
+"scenes": [
+"sc_main66_1",
+"sc_main66_2_koma",
+"sc_main66_3"
+]
+},
+{
+"no": "Ch.126",
+"title": "Shadow of the Abyss",
+"summary": "I never thought the day would come when the Crusaders would gather the Abyss as their allies. Unfortunately, it does not look like it will be an easy task.",
+"thumb": "album_block_thumbnail_1_034",
+"screen": "album_block_screen_1_034",
+"quest": "Main_126_01_m",
+"scenes": [
+"sc_main67_1",
+"sc_main67_2_koma",
+"sc_main67_3"
+]
+},
+{
+"no": "Ch.127",
+"title": "Memories",
+"summary": "They could have left Mordred and the others alone. But neither Arthur nor the captain chose to do so.",
+"thumb": "album_block_thumbnail_1_035",
+"screen": "album_block_screen_1_035",
+"quest": "Main_127_01_m",
+"scenes": [
+"sc_main68_1",
+"sc_main68_2_koma",
+"sc_main68_3"
+]
+},
+{
+"no": "Ch.128",
+"title": "Devil of Lies and Truth",
+"summary": "They could have left Mordred and the others alone. But neither Arthur nor the captain chose to do so.",
+"thumb": "album_block_thumbnail_1_035",
+"screen": "album_block_screen_1_035",
+"quest": "Main_128_01_m",
+"scenes": [
+"sc_main69_1",
+"sc_main69_2_koma",
+"sc_main69_3"
+]
+},
+{
+"no": "Ch.129",
+"title": "White Armor",
+"summary": "They could have left Mordred and the others alone. But neither Arthur nor the captain chose to do so.",
+"thumb": "album_block_thumbnail_1_035",
+"screen": "album_block_screen_1_035",
+"quest": "Main_129_01_m",
+"scenes": [
+"sc_main70_1",
+"sc_main70_2_koma",
+"sc_main70_3"
+]
+},
+{
+"no": "Ch.130",
+"title": "Shattered Circle",
+"summary": "Captain, Arthur, and Mordred. The complex relationship between them finally ends here. Meanwhile, a new bond is forged.",
+"thumb": "album_block_thumbnail_1_036",
+"screen": "album_block_screen_1_036",
+"quest": "Main_130_01_m",
+"scenes": [
+"sc_main71_1",
+"sc_main71_2_koma",
+"sc_main71_3"
+]
+},
+{
+"no": "Ch.131",
+"title": "End of the Ties That Bind",
+"summary": "Captain, Arthur, and Mordred. The complex relationship between them finally ends here. Meanwhile, a new bond is forged.",
+"thumb": "album_block_thumbnail_1_036",
+"screen": "album_block_screen_1_036",
+"quest": "Main_131_01_m",
+"scenes": [
+"sc_main72_1",
+"sc_main72_2_koma",
+"sc_main72_3"
+]
+},
+{
+"no": "Ch.132",
+"title": "Falling Snow",
+"summary": "Captain, Arthur, and Mordred. The complex relationship between them finally ends here. Meanwhile, a new bond is forged.",
+"thumb": "album_block_thumbnail_1_036",
+"screen": "album_block_screen_1_036",
+"quest": "Main_132_01_m",
+"scenes": [
+"sc_main73_1",
+"sc_main73_2_koma",
+"sc_main73_3"
+]
+},
+{
+"no": "Ch.133",
+"title": "Sudden Change",
+"summary": "Jeanne and her allies go to rescue the captain who has been captured by Astaroth. At the same time, the meeting in Valois seems to have taken a sharp turn.",
+"thumb": "album_block_thumbnail_1_037",
+"screen": "album_block_screen_1_037",
+"quest": "Main_133_01_m",
+"scenes": [
+"sc_main74_1",
+"sc_main74_2_koma",
+"sc_main74_3"
+]
+},
+{
+"no": "Ch.134",
+"title": "The Key",
+"summary": "Jeanne and her allies go to rescue the captain who has been captured by Astaroth. At the same time, the meeting in Valois seems to have taken a sharp turn.",
+"thumb": "album_block_thumbnail_1_037",
+"screen": "album_block_screen_1_037",
+"quest": "Main_134_01_m",
+"scenes": [
+"sc_main75_1",
+"sc_main75_2_koma",
+"sc_main75_3"
+]
+},
+{
+"no": "Ch.135",
+"title": "Unleashed Words",
+"summary": "Littley, who has been with us since the beginning of our journey, has long kept secrets from us. The past that could not be told now comes to light.",
+"thumb": "album_block_thumbnail_1_038",
+"screen": "album_block_screen_1_038",
+"quest": "Main_135_01_s",
+"scenes": [
+"sc_main76_1"
+]
+},
+{
+"no": "Ch.136",
+"title": "Her Past",
+"summary": "Littley, who has been with us since the beginning of our journey, has long kept secrets from us. The past that could not be told now comes to light.",
+"thumb": "album_block_thumbnail_1_038",
+"screen": "album_block_screen_1_038",
+"quest": "Main_136_01_m",
+"scenes": [
+"sc_main77_1",
+"sc_main77_2_koma",
+"sc_main77_3"
+]
+},
+{
+"no": "Ch.137",
+"title": "Their Future",
+"summary": "Littley, who has been with us since the beginning of our journey, has long kept secrets from us. The past that could not be told now comes to light.",
+"thumb": "album_block_thumbnail_1_038",
+"screen": "album_block_screen_1_038",
+"quest": "Main_137_01_m",
+"scenes": [
+"sc_main78_1",
+"sc_main78_2_koma",
+"sc_main78_3"
+]
+},
+{
+"no": "Ch.138",
+"title": "Escape",
+"summary": "The war has finally started. Not only Lantz, but even Fortress is under attack...\nNow is the time to use a special invention.",
+"thumb": "album_block_thumbnail_1_039",
+"screen": "album_block_screen_1_039",
+"quest": "Main_138_01_m",
+"scenes": [
+"sc_main79_1",
+"sc_main79_2_koma",
+"sc_main79_3"
+]
+},
+{
+"no": "Ch.139",
+"title": "Battlefield",
+"summary": "The war has finally started. Not only Lantz, but even Fortress is under attack...\nNow is the time to use a special invention.",
+"thumb": "album_block_thumbnail_1_039",
+"screen": "album_block_screen_1_039",
+"quest": "Main_139_01_m",
+"scenes": [
+"sc_main80_1",
+"sc_main80_2_koma",
+"sc_main80_3"
+]
+},
+{
+"no": "Ch.140",
+"title": "Reversal Eye",
+"summary": "The war has finally started. Not only Lantz, but even Fortress is under attack...\nNow is the time to use a special invention.",
+"thumb": "album_block_thumbnail_1_039",
+"screen": "album_block_screen_1_039",
+"quest": "Main_140_01_m",
+"scenes": [
+"sc_main81_1",
+"sc_main81_2_koma",
+"sc_main81_3"
+]
+},
+{
+"no": "Ch.141",
+"title": "A Hero for Only One",
+"summary": "Adeline, the regent of Lantz.\nHer path to become Hohenheim's hero comes to an end here.",
+"thumb": "album_block_thumbnail_1_040",
+"screen": "album_block_screen_1_040",
+"quest": "Main_141_01_m",
+"scenes": [
+"sc_main82_1",
+"sc_main82_2_koma",
+"sc_main82_3"
+]
+},
+{
+"no": "Ch.142",
+"title": "The Blessed One",
+"summary": "Adeline, the regent of Lantz.\nHer path to become Hohenheim's hero comes to an end here.",
+"thumb": "album_block_thumbnail_1_040",
+"screen": "album_block_screen_1_040",
+"quest": "Main_142_01_m",
+"scenes": [
+"sc_main83_1",
+"sc_main83_2_koma",
+"sc_main83_3"
+]
+},
+{
+"no": "Ch.143",
+"title": "Overcoming the obstacles",
+"summary": "Captains defeated Adeline and moved on.\nAs the situation in Lantz is slowly calming down, something terrible is going on behind the scenes......",
+"thumb": "album_block_thumbnail_1_041",
+"screen": "album_block_screen_1_041",
+"quest": "Main_143_01_m",
+"scenes": [
+"sc_main84_1",
+"sc_main84_2_koma",
+"sc_main84_3"
+]
+},
+{
+"no": "Ch.144",
+"title": "Tiny endings",
+"summary": "Captains defeated Adeline and moved on.\nAs the situation in Lantz is slowly calming down, something terrible is going on behind the scenes......",
+"thumb": "album_block_thumbnail_1_041",
+"screen": "album_block_screen_1_041",
+"quest": "Main_144_01_m",
+"scenes": [
+"sc_main85_1",
+"sc_main85_2_koma",
+"sc_main85_3"
+]
+},
+{
+"no": "Ch.145",
+"title": "Towards the road of no return",
+"summary": "Finally entered the underground passage leading to Hohenheim's island.\nIn the meantime, the plan is in full swing and we are in big trouble.",
+"thumb": "album_block_thumbnail_1_042",
+"screen": "album_block_screen_1_042",
+"quest": "Main_145_01_m",
+"scenes": [
+"sc_main86_1",
+"sc_main86_2_koma",
+"sc_main86_3"
+]
+},
+{
+"no": "Ch.146",
+"title": "Beginning of the End",
+"summary": "Finally entered the underground passage leading to Hohenheim's island.\nIn the meantime, the plan is in full swing and we are in big trouble.",
+"thumb": "album_block_thumbnail_1_042",
+"screen": "album_block_screen_1_042",
+"quest": "Main_146_01_m",
+"scenes": [
+"sc_main87_1",
+"sc_main87_2_koma",
+"sc_main87_3"
+]
+},
+{
+"no": "Ch.147",
+"title": "Peace negotiations",
+"summary": "Finally entered the underground passage leading to Hohenheim's island.\nIn the meantime, the plan is in full swing and we are in big trouble.",
+"thumb": "album_block_thumbnail_1_042",
+"screen": "album_block_screen_1_042",
+"quest": "Main_147_01_m",
+"scenes": [
+"sc_main88_1",
+"sc_main88_2_koma",
+"sc_main88_3"
+]
+},
+{
+"no": "Ch.148",
+"title": "Toward the decisive battle",
+"summary": "To stop the plan, a joint front is formed across the boundaries of Legend & Abyss.\nWith the power of all of us, we will turn the end of the world upside down.",
+"thumb": "album_block_thumbnail_1_043",
+"screen": "album_block_screen_1_043",
+"quest": "Main_148_01_s",
+"scenes": [
+"sc_main89_1"
+]
+},
+{
+"no": "Ch.149",
+"title": "All-out war",
+"summary": "To stop the plan, a joint front is formed across the boundaries of Legend & Abyss.\nWith the power of all of us, we will turn the end of the world upside down.",
+"thumb": "album_block_thumbnail_1_043",
+"screen": "album_block_screen_1_043",
+"quest": "Main_149_01_m",
+"scenes": [
+"sc_main90_1",
+"sc_main90_2_koma",
+"sc_main90_3"
+]
+},
+{
+"no": "Ch.150",
+"title": "Final door",
+"summary": "Finally, the final battle.\nCaptain accepts Hohenheim's millennial plan and the thoughts behind it.",
+"thumb": "album_block_thumbnail_1_044",
+"screen": "album_block_screen_1_044",
+"quest": "Main_150_01_m",
+"scenes": [
+"sc_main91_1",
+"sc_main91_2_koma",
+"sc_main91_3"
+]
+},
+{
+"no": "Ch.151",
+"title": "Hero's vessel",
+"summary": "Finally, the final battle.\nCaptain accepts Hohenheim's millennial plan and the thoughts behind it.",
+"thumb": "album_block_thumbnail_1_044",
+"screen": "album_block_screen_1_044",
+"quest": "Main_151_01_m",
+"scenes": [
+"sc_main92_1",
+"sc_main92_2_koma",
+"sc_main92_3"
+]
+},
+{
+"no": "Ch.152",
+"title": "After the end of the act.",
+"summary": "One battle has come to an end.\nBut an end is also a beginning.\nThis is a story of a peaceful time before moving on to the next.",
+"thumb": "album_block_thumbnail_1_045",
+"screen": "album_block_screen_1_045",
+"quest": "Main_152_01_s",
+"scenes": [
+"sc_main93_1"
+]
+}
+],
+"main2": [
+{
+"no": "Ch.1",
+"title": "Awakening",
+"summary": "The beginning of a new journey. It seems that the captain, who awoke on the moon, was about to be captured by the angel soldiers all of a sudden.",
+"thumb": "album_block_thumbnail_1_046",
+"screen": "album_block_screen_1_046",
+"quest": "Main_2nd_001_01_s",
+"scenes": [
+"sc_main101_1"
+]
+},
+{
+"no": "Ch.2",
+"title": "Escape and Reunion",
+"summary": "The beginning of a new journey. It seems that the captain, who awoke on the moon, was about to be captured by the angel soldiers all of a sudden.",
+"thumb": "album_block_thumbnail_1_046",
+"screen": "album_block_screen_1_046",
+"quest": "Main_2nd_002_01_s",
+"scenes": [
+"sc_main102_1"
+]
+},
+{
+"no": "Ch.3",
+"title": "What Remains",
+"summary": "The beginning of a new journey. It seems that the captain, who awoke on the moon, was about to be captured by the angel soldiers all of a sudden.",
+"thumb": "album_block_thumbnail_1_046",
+"screen": "album_block_screen_1_046",
+"quest": "Main_2nd_003_01_s",
+"scenes": [
+"sc_main103_1"
+]
+},
+{
+"no": "Ch.4",
+"title": "New Encounters",
+"summary": "Captain woke up the amnesiac goddess, Juno. Having become a trio is good, but they are still constantly chased by the angel soldiers.",
+"thumb": "album_block_thumbnail_1_047",
+"screen": "album_block_screen_1_047",
+"quest": "Main_2nd_004_01_m",
+"scenes": [
+"sc_main104_1",
+"sc_main104_2_koma",
+"sc_main104_3"
+]
+},
+{
+"no": "Ch.5",
+"title": "Goddess without Memory",
+"summary": "Captain woke up the amnesiac goddess, Juno. Having become a trio is good, but they are still constantly chased by the angel soldiers.",
+"thumb": "album_block_thumbnail_1_047",
+"screen": "album_block_screen_1_047",
+"quest": "Main_2nd_005_01_m",
+"scenes": [
+"sc_main105_1",
+"sc_main105_2_koma",
+"sc_main105_3"
+]
+},
+{
+"no": "Ch.6",
+"title": "At the End of the Lost Road",
+"summary": "That was the time when Captain and Syldra met. It's such a small world that my acquaintances would meet each other by chance.",
+"thumb": "album_block_thumbnail_1_048",
+"screen": "album_block_screen_1_048",
+"quest": "Main_2nd_006_01_s",
+"scenes": [
+"sc_main106_1"
+]
+},
+{
+"no": "Ch.7",
+"title": "A girl in search of treasure",
+"summary": "That was the time when Captain and Syldra met. It's such a small world that my acquaintances would meet each other by chance.",
+"thumb": "album_block_thumbnail_1_048",
+"screen": "album_block_screen_1_048",
+"quest": "Main_2nd_007_01_s",
+"scenes": [
+"sc_main107_1"
+]
+},
+{
+"no": "Ch.8",
+"title": "I come to you from......",
+"summary": "That was the time when Captain and Syldra met. It's such a small world that my acquaintances would meet each other by chance.",
+"thumb": "album_block_thumbnail_1_048",
+"screen": "album_block_screen_1_048",
+"quest": "Main_2nd_008_01_m",
+"scenes": [
+"sc_main108_1",
+"sc_main108_2_koma",
+"sc_main108_3"
+]
+},
+{
+"no": "Ch.9",
+"title": "The inquirer",
+"summary": "Met up with Hermie, the super maid who can do anything. Escaped from the colony under the moon's control to an abandoned colony.",
+"thumb": "album_block_thumbnail_1_049",
+"screen": "album_block_screen_1_049",
+"quest": "Main_2nd_009_01_m",
+"scenes": [
+"sc_main109_1",
+"sc_main109_2_koma",
+"sc_main109_3"
+]
+},
+{
+"no": "Ch.10",
+"title": "Spice",
+"summary": "Met up with Hermie, the super maid who can do anything. Escaped from the colony under the moon's control to an abandoned colony.",
+"thumb": "album_block_thumbnail_1_049",
+"screen": "album_block_screen_1_049",
+"quest": "Main_2nd_010_01_s",
+"scenes": [
+"sc_main110_1"
+]
+},
+{
+"no": "Ch.11",
+"title": "The Old Colony",
+"summary": "Met up with Hermie, the super maid who can do anything. Escaped from the colony under the moon's control to an abandoned colony.",
+"thumb": "album_block_thumbnail_1_049",
+"screen": "album_block_screen_1_049",
+"quest": "Main_2nd_011_01_s",
+"scenes": [
+"sc_main111_1"
+]
+},
+{
+"no": "Ch.12",
+"title": "Explorers",
+"summary": "Despite minor misunderstandings, the captain accomplishes a reunion with Jeanne and the others. With both old and new comrades, they head towards their next destination.",
+"thumb": "album_block_thumbnail_1_050",
+"screen": "album_block_screen_1_050",
+"quest": "Main_2nd_012_01_m",
+"scenes": [
+"sc_main112_1",
+"sc_main112_2_koma",
+"sc_main112_3"
+]
+},
+{
+"no": "Ch.13",
+"title": "Crusaders",
+"summary": "Despite minor misunderstandings, the captain accomplishes a reunion with Jeanne and the others. With both old and new comrades, they head towards their next destination.",
+"thumb": "album_block_thumbnail_1_050",
+"screen": "album_block_screen_1_050",
+"quest": "Main_2nd_013_01_m",
+"scenes": [
+"sc_main113_1",
+"sc_main113_2_koma",
+"sc_main113_3"
+]
+},
+{
+"no": "Ch.14",
+"title": "Moon and Legends",
+"summary": "Despite minor misunderstandings, the captain accomplishes a reunion with Jeanne and the others. With both old and new comrades, they head towards their next destination.",
+"thumb": "album_block_thumbnail_1_050",
+"screen": "album_block_screen_1_050",
+"quest": "Main_2nd_014_01_s",
+"scenes": [
+"sc_main114_1"
+]
+},
+{
+"no": "Ch.15",
+"title": "Deciphering",
+"summary": "Captain and I reunited. Yay! Anyway, the puzzle at that time was a bit tough. We managed to solve it thanks to Littley.",
+"thumb": "album_block_thumbnail_1_051",
+"screen": "album_block_screen_1_051",
+"quest": "Main_2nd_015_01_s",
+"scenes": [
+"sc_main115_1"
+]
+},
+{
+"no": "Ch.16",
+"title": "Towards the Ruins",
+"summary": "Captain and I reunited. Yay! Anyway, the puzzle at that time was a bit tough. We managed to solve it thanks to Littley.",
+"thumb": "album_block_thumbnail_1_051",
+"screen": "album_block_screen_1_051",
+"quest": "Main_2nd_016_01_m",
+"scenes": [
+"sc_main116_1",
+"sc_main116_2_koma",
+"sc_main116_3"
+]
+},
+{
+"no": "Ch.17",
+"title": "What was hidden",
+"summary": "Using the hint we figured out, we advanced through the mountain, and finally found the treasure... which is great, but they ended up falling underground.",
+"thumb": "album_block_thumbnail_1_052",
+"screen": "album_block_screen_1_052",
+"quest": "Main_2nd_017_01_m",
+"scenes": [
+"sc_main117_1",
+"sc_main117_2_koma",
+"sc_main117_3"
+]
+},
+{
+"no": "Ch.18",
+"title": "Beyond the Collapse",
+"summary": "Using the hint we figured out, we advanced through the mountain, and finally found the treasure... which is great, but they ended up falling underground.",
+"thumb": "album_block_thumbnail_1_052",
+"screen": "album_block_screen_1_052",
+"quest": "Main_2nd_018_01_m",
+"scenes": [
+"sc_main118_1",
+"sc_main118_2_koma",
+"sc_main118_3"
+]
+},
+{
+"no": "Ch.19",
+"title": "Ground and Heaven",
+"summary": "We found a mysterious village underground. Fighting with the Abyss, and with the power of the ring, Jeanne and Michael changed clothes. It was quite busy.",
+"thumb": "album_block_thumbnail_1_053",
+"screen": "album_block_screen_1_053",
+"quest": "Main_2nd_019_01_s",
+"scenes": [
+"sc_main119_1"
+]
+},
+{
+"no": "Ch.20",
+"title": "In the depths",
+"summary": "We found a mysterious village underground. Fighting with the Abyss, and with the power of the ring, Jeanne and Michael changed clothes. It was quite busy.",
+"thumb": "album_block_thumbnail_1_053",
+"screen": "album_block_screen_1_053",
+"quest": "Main_2nd_020_01_m",
+"scenes": [
+"sc_main120_1",
+"sc_main120_2_koma",
+"sc_main120_3"
+]
+},
+{
+"no": "Ch.21",
+"title": "Contact",
+"summary": "Rejoined with me in town. A relief, at last. But just as we were getting our bearings, an unknown legend appeared.",
+"thumb": "album_block_thumbnail_1_054",
+"screen": "album_block_screen_1_054",
+"quest": "Main_2nd_021_01_s",
+"scenes": [
+"sc_main121_1"
+]
+},
+{
+"no": "Ch.22",
+"title": "Summoning and Souls",
+"summary": "Rejoined with me in town. A relief, at last. But just as we were getting our bearings, an unknown legend appeared.",
+"thumb": "album_block_thumbnail_1_054",
+"screen": "album_block_screen_1_054",
+"quest": "Main_2nd_022_01_s",
+"scenes": [
+"sc_main122_1"
+]
+},
+{
+"no": "Ch.23",
+"title": "In the Fog",
+"summary": "Captains were transported to an unfamiliar place. They even reunited with an unexpected person... but it feels a bit lonely to be forgotten.",
+"thumb": "album_block_thumbnail_1_055",
+"screen": "album_block_screen_1_055",
+"quest": "Main_2nd_023_01_s",
+"scenes": [
+"sc_main123_1"
+]
+},
+{
+"no": "Ch.24",
+"title": "Shadows and Voices",
+"summary": "Captains were transported to an unfamiliar place. They even reunited with an unexpected person... but it feels a bit lonely to be forgotten.",
+"thumb": "album_block_thumbnail_1_055",
+"screen": "album_block_screen_1_055",
+"quest": "Main_2nd_024_01_m",
+"scenes": [
+"sc_main124_1",
+"sc_main124_2_koma",
+"sc_main124_3"
+]
+},
+{
+"no": "Ch.25",
+"title": "The Three Sisters",
+"summary": "Captains were transported to an unfamiliar place. They even reunited with an unexpected person... but it feels a bit lonely to be forgotten.",
+"thumb": "album_block_thumbnail_1_055",
+"screen": "album_block_screen_1_055",
+"quest": "Main_2nd_025_01_m",
+"scenes": [
+"sc_main125_1",
+"sc_main125_2_koma",
+"sc_main125_3"
+]
+},
+{
+"no": "Ch.26",
+"title": "There are many truths",
+"summary": "Amaterasu and Tsukuyomi power up. They go head-to-head to stop Susanoo.",
+"thumb": "album_block_thumbnail_1_056",
+"screen": "album_block_screen_1_056",
+"quest": "Main_2nd_026_01_s",
+"scenes": [
+"sc_main126_1"
+]
+},
+{
+"no": "Ch.27",
+"title": "What obtained",
+"summary": "Amaterasu and Tsukuyomi power up. They go head-to-head to stop Susanoo.",
+"thumb": "album_block_thumbnail_1_056",
+"screen": "album_block_screen_1_056",
+"quest": "Main_2nd_027_01_m",
+"scenes": [
+"sc_main127_1",
+"sc_main127_2_koma",
+"sc_main127_3"
+]
+},
+{
+"no": "Ch.28",
+"title": "Continuing to seek",
+"summary": "Amaterasu and Tsukuyomi power up. They go head-to-head to stop Susanoo.",
+"thumb": "album_block_thumbnail_1_056",
+"screen": "album_block_screen_1_056",
+"quest": "Main_2nd_028_01_m",
+"scenes": [
+"sc_main128_1",
+"sc_main128_2_koma",
+"sc_main128_3"
+]
+},
+{
+"no": "Ch.29",
+"title": "Juno and Juno",
+"summary": "A story about memory and existence.\nWhen the two Juno came together,\nit seems the captain caught a glimpse of their past.",
+"thumb": "album_block_thumbnail_1_057",
+"screen": "album_block_screen_1_057",
+"quest": "Main_2nd_029_01_m",
+"scenes": [
+"sc_main129_1",
+"sc_main129_2_koma",
+"sc_main129_3"
+]
+},
+{
+"no": "Ch.30",
+"title": "A dream from long ago",
+"summary": "A story about memory and existence.\nWhen the two Juno came together,\nit seems the captain caught a glimpse of their past.",
+"thumb": "album_block_thumbnail_1_057",
+"screen": "album_block_screen_1_057",
+"quest": "Main_2nd_030_01_s",
+"scenes": [
+"sc_main130_1"
+]
+},
+{
+"no": "Ch.31",
+"title": "Her Words",
+"summary": "Another effect of the ring has been discovered. It seems to connect to the captain... But when we talked about it, Artemis completely misunderstood.",
+"thumb": "album_block_thumbnail_1_058",
+"screen": "album_block_screen_1_058",
+"quest": "Main_2nd_031_01_s",
+"scenes": [
+"sc_main131_1"
+]
+},
+{
+"no": "Ch.32",
+"title": "Outlaw",
+"summary": "Another effect of the ring has been discovered. It seems to connect to the captain... But when we talked about it, Artemis completely misunderstood.",
+"thumb": "album_block_thumbnail_1_058",
+"screen": "album_block_screen_1_058",
+"quest": "Main_2nd_032_01_m",
+"scenes": [
+"sc_main132_1",
+"sc_main132_2_koma",
+"sc_main132_3"
+]
+},
+{
+"no": "Ch.33",
+"title": "Heading Out Again",
+"summary": "Heading for the transfer device to the surface—let's go, go, go! But on the way, we were stopped by angel soldiers and ended up lost in a mysterious forest.",
+"thumb": "album_block_thumbnail_1_059",
+"screen": "album_block_screen_1_059",
+"quest": "Main_2nd_033_01_s",
+"scenes": [
+"sc_main133_1"
+]
+},
+{
+"no": "Ch.34",
+"title": "Will and Intent",
+"summary": "Heading for the transfer device to the surface—let's go, go, go! But on the way, we were stopped by angel soldiers and ended up lost in a mysterious forest.",
+"thumb": "album_block_thumbnail_1_059",
+"screen": "album_block_screen_1_059",
+"quest": "Main_2nd_034_01_m",
+"scenes": [
+"sc_main134_1",
+"sc_main134_2_koma",
+"sc_main134_3"
+]
+},
+{
+"no": "Ch.35",
+"title": "Along the Unsteady Path",
+"summary": "The forest of confusion turned out to be the forest of wavering. Who would have thought the ring had this kind of power? Even I didn't see this coming.",
+"thumb": "album_block_thumbnail_1_060",
+"screen": "album_block_screen_1_060",
+"quest": "Main_2nd_035_01_s",
+"scenes": [
+"sc_main135_1"
+]
+},
+{
+"no": "Ch.36",
+"title": "Choosing Possibilities",
+"summary": "The forest of confusion turned out to be the forest of wavering. Who would have thought the ring had this kind of power? Even I didn't see this coming.",
+"thumb": "album_block_thumbnail_1_060",
+"screen": "album_block_screen_1_060",
+"quest": "Main_2nd_036_01_m",
+"scenes": [
+"sc_main136_1",
+"sc_main136_2_koma",
+"sc_main136_3"
+]
+},
+{
+"no": "Ch.37",
+"title": "Advance or Retreat",
+"summary": "The forest of confusion turned out to be the forest of wavering. Who would have thought the ring had this kind of power? Even I didn't see this coming.",
+"thumb": "album_block_thumbnail_1_060",
+"screen": "album_block_screen_1_060",
+"quest": "Main_2nd_037_01_s",
+"scenes": [
+"sc_main137_1"
+]
+},
+{
+"no": "Ch.38",
+"title": "Stained in Red and Black",
+"summary": "The forest of confusion turned out to be the forest of wavering. Who would have thought the ring had this kind of power? Even I didn't see this coming.",
+"thumb": "album_block_thumbnail_1_060",
+"screen": "album_block_screen_1_060",
+"quest": "Main_2nd_038_01_m",
+"scenes": [
+"sc_main138_1",
+"sc_main138_2_koma",
+"sc_main138_3"
+]
+},
+{
+"no": "Ch.39",
+"title": "Irreversible and Uncertain",
+"summary": "Apparently, everyone is after the ring and the captain. I’d like to say I’m one of them… but unfortunately, it’s not such a peaceful story.",
+"thumb": "album_block_thumbnail_1_061",
+"screen": "album_block_screen_1_061",
+"quest": "Main_2nd_039_01_m",
+"scenes": [
+"sc_main139_1",
+"sc_main139_2_koma",
+"sc_main139_3"
+]
+},
+{
+"no": "Ch.40",
+"title": "Ripples on the Water",
+"summary": "Apparently, everyone is after the ring and the captain. I’d like to say I’m one of them… but unfortunately, it’s not such a peaceful story.",
+"thumb": "album_block_thumbnail_1_061",
+"screen": "album_block_screen_1_061",
+"quest": "Main_2nd_040_01_s",
+"scenes": [
+"sc_main140_1"
+]
+},
+{
+"no": "Ch.41",
+"title": "Past Truths",
+"summary": "Even after the shocking truth was revealed, it seems there's no time to rest.\nThis time, the enemy is another faction of the moon.",
+"thumb": "album_block_thumbnail_1_062",
+"screen": "album_block_screen_1_062",
+"quest": "Main_2nd_041_01_s",
+"scenes": [
+"sc_main141_1"
+]
+},
+{
+"no": "Ch.42",
+"title": "Awakening and Ambush",
+"summary": "Even after the shocking truth was revealed, it seems there's no time to rest.\nThis time, the enemy is another faction of the moon.",
+"thumb": "album_block_thumbnail_1_062",
+"screen": "album_block_screen_1_062",
+"quest": "Main_2nd_042_01_m",
+"scenes": [
+"sc_main142_1",
+"sc_main142_2_koma",
+"sc_main142_3"
+]
+},
+{
+"no": "Ch.43",
+"title": "The Leader",
+"summary": "Even after the shocking truth was revealed, it seems there's no time to rest.\nThis time, the enemy is another faction of the moon.",
+"thumb": "album_block_thumbnail_1_062",
+"screen": "album_block_screen_1_062",
+"quest": "Main_2nd_043_01_m",
+"scenes": [
+"sc_main143_1",
+"sc_main143_2_koma",
+"sc_main143_3"
+]
+},
+{
+"no": "Ch.44",
+"title": "Moon and Angels",
+"summary": "Thanks to Uriel, we somehow managed to pull through, but the crisis remains unchanged.\nThe enemy's pursuit is growing even more relentless.",
+"thumb": "album_block_thumbnail_1_063",
+"screen": "album_block_screen_1_063",
+"quest": "Main_2nd_044_01_s",
+"scenes": [
+"sc_main144_1"
+]
+},
+{
+"no": "Ch.45",
+"title": "Passing Through a Net",
+"summary": "Thanks to Uriel, we somehow managed to pull through, but the crisis remains unchanged.\nThe enemy's pursuit is growing even more relentless.",
+"thumb": "album_block_thumbnail_1_063",
+"screen": "album_block_screen_1_063",
+"quest": "Main_2nd_045_01_s",
+"scenes": [
+"sc_main145_1"
+]
+},
+{
+"no": "Ch.46",
+"title": "Pursuer",
+"summary": "Thanks to Uriel, we somehow managed to pull through, but the crisis remains unchanged.\nThe enemy's pursuit is growing even more relentless.",
+"thumb": "album_block_thumbnail_1_063",
+"screen": "album_block_screen_1_063",
+"quest": "Main_2nd_046_01_m",
+"scenes": [
+"sc_main146_1",
+"sc_main146_2_koma",
+"sc_main146_3"
+]
+},
+{
+"no": "Ch.47",
+"title": "Night in the Wild",
+"summary": "A glimpse of Yato's true power and original form is revealed.\nBut it was forcibly drawn out... and it felt really unsettling.",
+"thumb": "album_block_thumbnail_1_064",
+"screen": "album_block_screen_1_064",
+"quest": "Main_2nd_047_01_s",
+"scenes": [
+"sc_main147_1"
+]
+},
+{
+"no": "Ch.48",
+"title": "Pale Body",
+"summary": "A glimpse of Yato's true power and original form is revealed.\nBut it was forcibly drawn out... and it felt really unsettling.",
+"thumb": "album_block_thumbnail_1_064",
+"screen": "album_block_screen_1_064",
+"quest": "Main_2nd_048_01_m",
+"scenes": [
+"sc_main148_1",
+"sc_main148_2_koma",
+"sc_main148_3"
+]
+},
+{
+"no": "Ch.49",
+"title": "Despair",
+"summary": "Thanks to Captain, Yato somehow returned to normal.\nShe seemed to have completely lost her spirit...\nEven so, she rises again to protect.",
+"thumb": "album_block_thumbnail_1_065",
+"screen": "album_block_screen_1_065",
+"quest": "Main_2nd_049_01_s",
+"scenes": [
+"sc_main149_1"
+]
+},
+{
+"no": "Ch.50",
+"title": "Gleaming Blade",
+"summary": "Thanks to Captain, Yato somehow returned to normal.\nShe seemed to have completely lost her spirit...\nEven so, she rises again to protect.",
+"thumb": "album_block_thumbnail_1_065",
+"screen": "album_block_screen_1_065",
+"quest": "Main_2nd_050_01_m",
+"scenes": [
+"sc_main150_1",
+"sc_main150_2_koma",
+"sc_main150_3"
+]
+},
+{
+"no": "Ch.51",
+"title": "Dragon Slayer + Knight King",
+"summary": "Siegfried and Arthur and the others, such an unusual combination. As if guided by something, we reunited in the underground village.",
+"thumb": "album_block_thumbnail_1_066",
+"screen": "album_block_screen_1_066",
+"quest": "Main_2nd_051_01_m",
+"scenes": [
+"sc_main151_1",
+"sc_main151_2_koma",
+"sc_main151_3"
+]
+},
+{
+"no": "Ch.52",
+"title": "One Afternoon",
+"summary": "Siegfried and Arthur and the others, such an unusual combination. As if guided by something, we reunited in the underground village.",
+"thumb": "album_block_thumbnail_1_066",
+"screen": "album_block_screen_1_066",
+"quest": "Main_2nd_052_01_s",
+"scenes": [
+"sc_main152_1"
+]
+},
+{
+"no": "Ch.53",
+"title": "Dangerous Detour",
+"summary": "Siegfried and Arthur and the others, such an unusual combination. As if guided by something, we reunited in the underground village.",
+"thumb": "album_block_thumbnail_1_066",
+"screen": "album_block_screen_1_066",
+"quest": "Main_2nd_053_01_s",
+"scenes": [
+"sc_main153_1"
+]
+},
+{
+"no": "Ch.54",
+"title": "Hero's Dream",
+"summary": "Siegfried and Arthur and the others, such an unusual combination. As if guided by something, we reunited in the underground village.",
+"thumb": "album_block_thumbnail_1_066",
+"screen": "album_block_screen_1_066",
+"quest": "Main_2nd_054_01_m",
+"scenes": [
+"sc_main154_1",
+"sc_main154_2_koma",
+"sc_main154_3"
+]
+},
+{
+"no": "Ch.55",
+"title": "Advice",
+"summary": "It seems Captain and the others met a different Juno and heard various things from them. ...I wonder how many different Junos there are in total.",
+"thumb": "album_block_thumbnail_1_067",
+"screen": "album_block_screen_1_067",
+"quest": "Main_2nd_055_01_m",
+"scenes": [
+"sc_main155_1",
+"sc_main155_2_koma",
+"sc_main155_3"
+]
+},
+{
+"no": "Ch.56",
+"title": "Despite Many Falls",
+"summary": "It seems Captain and the others met a different Juno and heard various things from them. ...I wonder how many different Junos there are in total.",
+"thumb": "album_block_thumbnail_1_067",
+"screen": "album_block_screen_1_067",
+"quest": "Main_2nd_056_01_s",
+"scenes": [
+"sc_main156_1"
+]
+},
+{
+"no": "Ch.57",
+"title": "Sole Weakness",
+"summary": "Siegfried's guess was right. …But I never wanted it to be. I never want to see something like this again.",
+"thumb": "album_block_thumbnail_1_068",
+"screen": "album_block_screen_1_068",
+"quest": "Main_2nd_057_01_m",
+"scenes": [
+"sc_main157_1",
+"sc_main157_2_koma",
+"sc_main157_3"
+]
+},
+{
+"no": "Ch.58",
+"title": "Dragon Flame",
+"summary": "Siegfried's guess was right. …But I never wanted it to be. I never want to see something like this again.",
+"thumb": "album_block_thumbnail_1_068",
+"screen": "album_block_screen_1_068",
+"quest": "Main_2nd_058_01_m",
+"scenes": [
+"sc_main158_1",
+"sc_main158_2_koma",
+"sc_main158_3"
+]
+},
+{
+"no": "Ch.59",
+"title": "Another Ring",
+"summary": "Fafnir was safely released, and both Juno and Captain gained new power. But I hope they don't push themselves too hard...",
+"thumb": "album_block_thumbnail_1_069",
+"screen": "album_block_screen_1_069",
+"quest": "Main_2nd_059_01_s",
+"scenes": [
+"sc_main159_1"
+]
+},
+{
+"no": "Ch.60",
+"title": "Power of Response",
+"summary": "Fafnir was safely released, and both Juno and Captain gained new power. But I hope they don't push themselves too hard...",
+"thumb": "album_block_thumbnail_1_069",
+"screen": "album_block_screen_1_069",
+"quest": "Main_2nd_060_01_s",
+"scenes": [
+"sc_main160_1"
+]
+},
+{
+"no": "Ch.61",
+"title": "Relinquishing Power",
+"summary": "A lot happened along the way, but we’re finally heading to the surface. Captain met with Yato alone—I wonder what they talked about?",
+"thumb": "album_block_thumbnail_1_070",
+"screen": "album_block_screen_1_070",
+"quest": "Main_2nd_061_01_s",
+"scenes": [
+"sc_main161_1"
+]
+},
+{
+"no": "Ch.62",
+"title": "Toward the Forbidden Area",
+"summary": "A lot happened along the way, but we’re finally heading to the surface. Captain met with Yato alone—I wonder what they talked about?",
+"thumb": "album_block_thumbnail_1_070",
+"screen": "album_block_screen_1_070",
+"quest": "Main_2nd_062_01_s",
+"scenes": [
+"sc_main162_1"
+]
+},
+{
+"no": "Ch.63",
+"title": "New Invention",
+"summary": "A lot happened along the way, but we’re finally heading to the surface. Captain met with Yato alone—I wonder what they talked about?",
+"thumb": "album_block_thumbnail_1_070",
+"screen": "album_block_screen_1_070",
+"quest": "Main_2nd_063_01_m",
+"scenes": [
+"sc_main163_1",
+"sc_main163_2_koma",
+"sc_main163_3"
+]
+},
+{
+"no": "Ch.64",
+"title": "What Awaited",
+"summary": "A lot happened along the way, but we’re finally heading to the surface. Captain met with Yato alone—I wonder what they talked about?",
+"thumb": "album_block_thumbnail_1_070",
+"screen": "album_block_screen_1_070",
+"quest": "Main_2nd_064_01_m",
+"scenes": [
+"sc_main164_1",
+"sc_main164_2_koma",
+"sc_main164_3"
+]
+},
+{
+"no": "Ch.65",
+"title": "Earth or Moon",
+"summary": "We thought we’d reached the surface, but ended up in the Moon Town. Then suddenly we were sent to a snowy mountain—everything’s just a complete mess!",
+"thumb": "album_block_thumbnail_1_071",
+"screen": "album_block_screen_1_071",
+"quest": "Main_2nd_065_01_m",
+"scenes": [
+"sc_main165_1",
+"sc_main165_2_koma",
+"sc_main165_3"
+]
+},
+{
+"no": "Ch.66",
+"title": "In the Snow",
+"summary": "We thought we’d reached the surface, but ended up in the Moon Town. Then suddenly we were sent to a snowy mountain—everything’s just a complete mess!",
+"thumb": "album_block_thumbnail_1_071",
+"screen": "album_block_screen_1_071",
+"quest": "Main_2nd_066_01_m",
+"scenes": [
+"sc_main166_1",
+"sc_main166_2_koma",
+"sc_main166_3"
+]
+},
+{
+"no": "Ch.67",
+"title": "Solar Eclipse",
+"summary": "Sol had been suffering all along. Her pain wasn’t hers alone… It’s something anyone might feel—deep and real.",
+"thumb": "album_block_thumbnail_1_072",
+"screen": "album_block_screen_1_072",
+"quest": "Main_2nd_067_01_s",
+"scenes": [
+"sc_main167_1"
+]
+},
+{
+"no": "Ch.68",
+"title": "Resistance",
+"summary": "Sol had been suffering all along. Her pain wasn’t hers alone… It’s something anyone might feel—deep and real.",
+"thumb": "album_block_thumbnail_1_072",
+"screen": "album_block_screen_1_072",
+"quest": "Main_2nd_068_01_m",
+"scenes": [
+"sc_main168_1",
+"sc_main168_2_koma",
+"sc_main168_3"
+]
+},
+{
+"no": "Ch.69",
+"title": "Dawn Will Come Again",
+"summary": "The long night has finally ended. For us, it’s been a while—but for Juno, it’s her very first dawn on the surface.",
+"thumb": "album_block_thumbnail_1_073",
+"screen": "album_block_screen_1_073",
+"quest": "Main_2nd_069_01_s",
+"scenes": [
+"sc_main169_1"
+]
+},
+{
+"no": "Ch.70",
+"title": "Earth 2,000 Years Later",
+"summary": "The long night has finally ended. For us, it’s been a while—but for Juno, it’s her very first dawn on the surface.",
+"thumb": "album_block_thumbnail_1_073",
+"screen": "album_block_screen_1_073",
+"quest": "Main_2nd_070_01_s",
+"scenes": [
+"sc_main170_1"
+]
+},
+{
+"no": "Ch.71",
+"title": "Bound and Rolled",
+"summary": "A letter left behind with hidden meaning. Following the map it contained, it seems a puzzle-solving contest had begun.",
+"thumb": "album_block_thumbnail_1_074",
+"screen": "album_block_screen_1_074",
+"quest": "Main_2nd_071_01_s",
+"scenes": [
+"sc_main171_1"
+]
+},
+{
+"no": "Ch.72",
+"title": "Sisters",
+"summary": "A letter left behind with hidden meaning. Following the map it contained, it seems a puzzle-solving contest had begun.",
+"thumb": "album_block_thumbnail_1_074",
+"screen": "album_block_screen_1_074",
+"quest": "Main_2nd_072_01_m",
+"scenes": [
+"sc_main172_1",
+"sc_main172_2_koma",
+"sc_main172_3"
+]
+},
+{
+"no": "Ch.73",
+"title": "Every Path",
+"summary": "A letter left behind with hidden meaning. Following the map it contained, it seems a puzzle-solving contest had begun.",
+"thumb": "album_block_thumbnail_1_074",
+"screen": "album_block_screen_1_074",
+"quest": "Main_2nd_073_01_s",
+"scenes": [
+"sc_main173_1"
+]
+},
+{
+"no": "Ch.74",
+"title": "Aiming for a Ring",
+"summary": "Not just Rusalka, but Gawain and Snegurochka too... It feels nostalgic. But it doesn't look like they plan to be allies.",
+"thumb": "album_block_thumbnail_1_075",
+"screen": "album_block_screen_1_075",
+"quest": "Main_2nd_074_01_m",
+"scenes": [
+"sc_main174_1",
+"sc_main174_2_koma",
+"sc_main174_3"
+]
+},
+{
+"no": "Ch.75",
+"title": "Fortune Tellers",
+"summary": "Not just Rusalka, but Gawain and Snegurochka too... It feels nostalgic. But it doesn't look like they plan to be allies.",
+"thumb": "album_block_thumbnail_1_075",
+"screen": "album_block_screen_1_075",
+"quest": "Main_2nd_075_01_s",
+"scenes": [
+"sc_main175_1"
+]
+},
+{
+"no": "Ch.76",
+"title": "Hidden Town",
+"summary": "Cleopatra and the others are so unfair. The Second Fortress... If something this fun existed, I wish I could've been a part of it too.",
+"thumb": "album_block_thumbnail_1_076",
+"screen": "album_block_screen_1_076",
+"quest": "Main_2nd_076_01_s",
+"scenes": [
+"sc_main176_1"
+]
+},
+{
+"no": "Ch.77",
+"title": "The Second Fortress",
+"summary": "Cleopatra and the others are so unfair. The Second Fortress... If something this fun existed, I wish I could've been a part of it too.",
+"thumb": "album_block_thumbnail_1_076",
+"screen": "album_block_screen_1_076",
+"quest": "Main_2nd_077_01_m",
+"scenes": [
+"sc_main177_1",
+"sc_main177_2_koma",
+"sc_main177_3"
+]
+},
+{
+"no": "Ch.78",
+"title": "Gaining Power",
+"summary": "Susanoo isn't just after strength. The ring is merely one of many means... And that's exactly why he gained new power.",
+"thumb": "album_block_thumbnail_1_077",
+"screen": "album_block_screen_1_077",
+"quest": "Main_2nd_078_01_m",
+"scenes": [
+"sc_main178_1",
+"sc_main178_2_koma",
+"sc_main178_3"
+]
+},
+{
+"no": "Ch.79",
+"title": "Standing Together",
+"summary": "Susanoo isn't just after strength. The ring is merely one of many means... And that's exactly why he gained new power.",
+"thumb": "album_block_thumbnail_1_077",
+"screen": "album_block_screen_1_077",
+"quest": "Main_2nd_079_01_m",
+"scenes": [
+"sc_main179_1",
+"sc_main179_2_koma",
+"sc_main179_3"
+]
+},
+{
+"no": "Ch.80",
+"title": "The Third Fortune Teller",
+"summary": "Susanoo isn't just after strength. The ring is merely one of many means... And that's exactly why he gained new power.",
+"thumb": "album_block_thumbnail_1_077",
+"screen": "album_block_screen_1_077",
+"quest": "Main_2nd_080_01_s",
+"scenes": [
+"sc_main180_1"
+]
+},
+{
+"no": "Ch.81",
+"title": "The Escaped Legend",
+"summary": "A suspicious fortune-teller named Flal appeared in the back alley. From an unexpected source, we learned Hohenheim’s whereabouts, and everyone set out to rescue her.",
+"thumb": "album_block_thumbnail_1_078",
+"screen": "album_block_screen_1_078",
+"quest": "Main_2nd_081_01_s",
+"scenes": [
+"sc_main181_1"
+]
+},
+{
+"no": "Ch.82",
+"title": "A Small Comfort",
+"summary": "A suspicious fortune-teller named Flal appeared in the back alley. From an unexpected source, we learned Hohenheim’s whereabouts, and everyone set out to rescue her.",
+"thumb": "album_block_thumbnail_1_078",
+"screen": "album_block_screen_1_078",
+"quest": "Main_2nd_082_01_m",
+"scenes": [
+"sc_main182_1",
+"sc_main182_2_koma",
+"sc_main182_3"
+]
+},
+{
+"no": "Ch.83",
+"title": "Even If You Follow Your Heart",
+"summary": "A suspicious fortune-teller named Flal appeared in the back alley. From an unexpected source, we learned Hohenheim’s whereabouts, and everyone set out to rescue her.",
+"thumb": "album_block_thumbnail_1_078",
+"screen": "album_block_screen_1_078",
+"quest": "Main_2nd_083_01_s",
+"scenes": [
+"sc_main183_1"
+]
+},
+{
+"no": "Ch.84",
+"title": "Head for the Demonic Realm",
+"summary": "A suspicious fortune-teller named Flal appeared in the back alley. From an unexpected source, we learned Hohenheim’s whereabouts, and everyone set out to rescue her.",
+"thumb": "album_block_thumbnail_1_078",
+"screen": "album_block_screen_1_078",
+"quest": "Main_2nd_084_01_m",
+"scenes": [
+"sc_main184_1",
+"sc_main184_2_koma",
+"sc_main184_3"
+]
+},
+{
+"no": "Ch.85",
+"title": "What Lay Beyond",
+"summary": "Waiting beyond the seal was a god from ancient times... Titan. When Captain and the others were swallowed by the sand, I was truly worried.",
+"thumb": "album_block_thumbnail_1_079",
+"screen": "album_block_screen_1_079",
+"quest": "Main_2nd_085_01_m",
+"scenes": [
+"sc_main185_1",
+"sc_main185_2_koma",
+"sc_main185_3"
+]
+},
+{
+"no": "Ch.86",
+"title": "How to Deal with Sand",
+"summary": "Waiting beyond the seal was a god from ancient times... Titan. When Captain and the others were swallowed by the sand, I was truly worried.",
+"thumb": "album_block_thumbnail_1_079",
+"screen": "album_block_screen_1_079",
+"quest": "Main_2nd_086_01_s",
+"scenes": [
+"sc_main186_1"
+]
+},
+{
+"no": "Ch.87",
+"title": "Betrayal and Righteousness",
+"summary": "Waiting beyond the seal was a god from ancient times... Titan. When Captain and the others were swallowed by the sand, I was truly worried.",
+"thumb": "album_block_thumbnail_1_079",
+"screen": "album_block_screen_1_079",
+"quest": "Main_2nd_087_01_s",
+"scenes": [
+"sc_main187_1"
+]
+},
+{
+"no": "Ch.88",
+"title": "Rematch",
+"summary": "Lu Bu had always been afraid of betrayal. But that fear has finally ended. It seems she has at last found something she can truly believe in.",
+"thumb": "album_block_thumbnail_1_080",
+"screen": "album_block_screen_1_080",
+"quest": "Main_2nd_088_01_m",
+"scenes": [
+"sc_main188_1",
+"sc_main188_2_koma",
+"sc_main188_3"
+]
+},
+{
+"no": "Ch.89",
+"title": "The Alchemist’s Return",
+"summary": "Lu Bu had always been afraid of betrayal. But that fear has finally ended. It seems she has at last found something she can truly believe in.",
+"thumb": "album_block_thumbnail_1_080",
+"screen": "album_block_screen_1_080",
+"quest": "Main_2nd_089_01_m",
+"scenes": [
+"sc_main189_1",
+"sc_main189_2_koma",
+"sc_main189_3"
+]
+},
+{
+"no": "Ch.90",
+"title": "Another Possibility",
+"summary": "Captains safely defeated Titan, and Hohenheim’s seal was broken. And then… ‘she’ arrived.",
+"thumb": "album_block_thumbnail_1_081",
+"screen": "album_block_screen_1_081",
+"quest": "Main_2nd_090_01_s",
+"scenes": [
+"sc_main190_1"
+]
+},
+{
+"no": "Ch.91",
+"title": "Bracelet and Summoning",
+"summary": "It seems Hohenheim has her own thoughts about Captain and the power of the ring. But she can’t stop them from using it.",
+"thumb": "album_block_thumbnail_1_082",
+"screen": "album_block_screen_1_082",
+"quest": "Main_2nd_091_01_s",
+"scenes": [
+"sc_main191_1"
+]
+},
+{
+"no": "Ch.92",
+"title": "Ring and Memory",
+"summary": "It seems Hohenheim has her own thoughts about Captain and the power of the ring. But she can’t stop them from using it.",
+"thumb": "album_block_thumbnail_1_082",
+"screen": "album_block_screen_1_082",
+"quest": "Main_2nd_092_01_m",
+"scenes": [
+"sc_main192_1",
+"sc_main192_2_koma",
+"sc_main192_3"
+]
+},
+{
+"no": "Ch.93",
+"title": "Theory of Defeat",
+"summary": "It seems Hohenheim has her own thoughts about Captain and the power of the ring. But she can’t stop them from using it.",
+"thumb": "album_block_thumbnail_1_082",
+"screen": "album_block_screen_1_082",
+"quest": "Main_2nd_093_01_s",
+"scenes": [
+"sc_main193_1"
+]
+},
+{
+"no": "Ch.94",
+"title": "The Two Who Fight",
+"summary": "On the way to the Shrine of Prayer, they found Legends fighting each other. And one of them seemed to be an acquaintance of Soji and his group.",
+"thumb": "album_block_thumbnail_1_083",
+"screen": "album_block_screen_1_083",
+"quest": "Main_2nd_094_01_m",
+"scenes": [
+"sc_main194_1",
+"sc_main194_2_koma",
+"sc_main194_3"
+]
+},
+{
+"no": "Ch.95",
+"title": "Two Barriers",
+"summary": "On the way to the Shrine of Prayer, they found Legends fighting each other. And one of them seemed to be an acquaintance of Soji and his group.",
+"thumb": "album_block_thumbnail_1_083",
+"screen": "album_block_screen_1_083",
+"quest": "Main_2nd_095_01_s",
+"scenes": [
+"sc_main195_1"
+]
+},
+{
+"no": "Ch.96",
+"title": "A New Wind",
+"summary": "They thought Nicolas was one of Hera’s subordinates… but it doesn’t seem that simple. Things are getting more and more complicated.",
+"thumb": "album_block_thumbnail_1_084",
+"screen": "album_block_screen_1_084",
+"quest": "Main_2nd_096_01_m",
+"scenes": [
+"sc_main196_1",
+"sc_main196_2_koma",
+"sc_main196_3"
+]
+},
+{
+"no": "Ch.97",
+"title": "Not Alone",
+"summary": "They thought Nicolas was one of Hera’s subordinates… but it doesn’t seem that simple. Things are getting more and more complicated.",
+"thumb": "album_block_thumbnail_1_084",
+"screen": "album_block_screen_1_084",
+"quest": "Main_2nd_097_01_m",
+"scenes": [
+"sc_main197_1",
+"sc_main197_2_koma",
+"sc_main197_3"
+]
+},
+{
+"no": "Ch.98",
+"title": "Shrine of Prayer",
+"summary": "They thought Nicolas was one of Hera’s subordinates… but it doesn’t seem that simple. Things are getting more and more complicated.",
+"thumb": "album_block_thumbnail_1_084",
+"screen": "album_block_screen_1_084",
+"quest": "Main_2nd_098_01_m",
+"scenes": [
+"sc_main198_1",
+"sc_main198_2_koma",
+"sc_main198_3"
+]
+},
+{
+"no": "Ch.99",
+"title": "What Can Be Done",
+"summary": "Captains’ homeland is gone now. But they’ve found new hope… and one more reason to keep fighting.",
+"thumb": "album_block_thumbnail_1_085",
+"screen": "album_block_screen_1_085",
+"quest": "Main_2nd_099_01_s",
+"scenes": [
+"sc_main199_1"
+]
+},
+{
+"no": "Ch.100",
+"title": "Former Homeland",
+"summary": "Captains’ homeland is gone now. But they’ve found new hope… and one more reason to keep fighting.",
+"thumb": "album_block_thumbnail_1_085",
+"screen": "album_block_screen_1_085",
+"quest": "Main_2nd_100_01_s",
+"scenes": [
+"sc_main200_1"
+]
+},
+{
+"no": "Ch.101",
+"title": "Tracing the Dragon Veins",
+"summary": "The search for the Shrine and the Dragon Vein has become more complicated. But Nicolas and the others won’t stop. We need to hurry and catch up.",
+"thumb": "album_block_thumbnail_1_086",
+"screen": "album_block_screen_1_086",
+"quest": "Main_2nd_101_01_s",
+"scenes": [
+"sc_main201_1"
+]
+},
+{
+"no": "Ch.102",
+"title": "Role of the Shrine",
+"summary": "The search for the Shrine and the Dragon Vein has become more complicated. But Nicolas and the others won’t stop. We need to hurry and catch up.",
+"thumb": "album_block_thumbnail_1_086",
+"screen": "album_block_screen_1_086",
+"quest": "Main_2nd_102_01_m",
+"scenes": [
+"sc_main202_1",
+"sc_main202_2_koma",
+"sc_main202_3"
+]
+},
+{
+"no": "Ch.103",
+"title": "Exhilaration of Battle",
+"summary": "In the capital, Refail, a strange commotion had broken out. It was a scene that seemed familiar, but it was caused by someone else.",
+"thumb": "album_block_thumbnail_1_087",
+"screen": "album_block_screen_1_087",
+"quest": "Main_2nd_103_01_s",
+"scenes": [
+"sc_main203_1"
+]
+},
+{
+"no": "Ch.104",
+"title": "Will of Chaos",
+"summary": "In the capital, Refail, a strange commotion had broken out. It was a scene that seemed familiar, but it was caused by someone else.",
+"thumb": "album_block_thumbnail_1_087",
+"screen": "album_block_screen_1_087",
+"quest": "Main_2nd_104_01_s",
+"scenes": [
+"sc_main204_1"
+]
+},
+{
+"no": "Ch.105",
+"title": "Power of the Archangel",
+"summary": "In the capital, Refail, a strange commotion had broken out. It was a scene that seemed familiar, but it was caused by someone else.",
+"thumb": "album_block_thumbnail_1_087",
+"screen": "album_block_screen_1_087",
+"quest": "Main_2nd_105_01_s",
+"scenes": [
+"sc_main205_1"
+]
+},
+{
+"no": "Ch.106",
+"title": "Allure",
+"summary": "In the capital, Refail, a strange commotion had broken out. It was a scene that seemed familiar, but it was caused by someone else.",
+"thumb": "album_block_thumbnail_1_087",
+"screen": "album_block_screen_1_087",
+"quest": "Main_2nd_106_01_m",
+"scenes": [
+"sc_main206_1",
+"sc_main206_2_koma",
+"sc_main206_3"
+]
+},
+{
+"no": "Ch.107",
+"title": "When White and Black Converge",
+"summary": "In the snow, Jeanne and Jeanette clash, and a battle begins in the arena as well. All of this is to stop Nicolas and the others from achieving their goal.",
+"thumb": "album_block_thumbnail_1_088",
+"screen": "album_block_screen_1_088",
+"quest": "Main_2nd_107_01_m",
+"scenes": [
+"sc_main207_1",
+"sc_main207_2_koma",
+"sc_main207_3"
+]
+},
+{
+"no": "Ch.108",
+"title": "Fistfight",
+"summary": "In the snow, Jeanne and Jeanette clash, and a battle begins in the arena as well. All of this is to stop Nicolas and the others from achieving their goal.",
+"thumb": "album_block_thumbnail_1_088",
+"screen": "album_block_screen_1_088",
+"quest": "Main_2nd_108_01_s",
+"scenes": [
+"sc_main208_1"
+]
+},
+{
+"no": "Ch.109",
+"title": "A Catalyst",
+"summary": "Captain and the others have been sent to the cursed continent. But this is also an opportunity. Don’t worry. Captain is not alone.",
+"thumb": "album_block_thumbnail_1_089",
+"screen": "album_block_screen_1_089",
+"quest": "Main_2nd_109_01_m",
+"scenes": [
+"sc_main209_1",
+"sc_main209_2_koma",
+"sc_main209_3"
+]
+},
+{
+"no": "Ch.110",
+"title": "No Return to Silence",
+"summary": "Captain and the others have been sent to the cursed continent. But this is also an opportunity. Don’t worry. Captain is not alone.",
+"thumb": "album_block_thumbnail_1_089",
+"screen": "album_block_screen_1_089",
+"quest": "Main_2nd_110_01_m",
+"scenes": [
+"sc_main210_1",
+"sc_main210_2_koma",
+"sc_main210_3"
+]
+},
+{
+"no": "Ch.111",
+"title": "Like That Journey",
+"summary": "Nicolas and the others began their journey on the Demon Continent. Strangely enough, it feels very much like the one Roland once undertook.",
+"thumb": "album_block_thumbnail_1_090",
+"screen": "album_block_screen_1_090",
+"quest": "Main_2nd_111_01_s",
+"scenes": [
+"sc_main211_1"
+]
+},
+{
+"no": "Ch.112",
+"title": "The Demon God and the Abyss",
+"summary": "Nicolas and the others began their journey on the Demon Continent. Strangely enough, it feels very much like the one Roland once undertook.",
+"thumb": "album_block_thumbnail_1_090",
+"screen": "album_block_screen_1_090",
+"quest": "Main_2nd_112_01_m",
+"scenes": [
+"sc_main212_1",
+"sc_main212_2_koma",
+"sc_main212_3"
+]
+},
+{
+"no": "Ch.113",
+"title": "Ghosts of the Past",
+"summary": "Two thousand years ago, the Abyss vanished from the surface. And yet, the Demon Continent is now teeming with them… something isn’t right.",
+"thumb": "album_block_thumbnail_1_091",
+"screen": "album_block_screen_1_091",
+"quest": "Main_2nd_113_01_m",
+"scenes": [
+"sc_main213_1",
+"sc_main213_2_koma",
+"sc_main213_3"
+]
+},
+{
+"no": "Ch.114",
+"title": "In Pursuit of Memories",
+"summary": "Two thousand years ago, the Abyss vanished from the surface. And yet, the Demon Continent is now teeming with them… something isn’t right.",
+"thumb": "album_block_thumbnail_1_091",
+"screen": "album_block_screen_1_091",
+"quest": "Main_2nd_114_01_s",
+"scenes": [
+"sc_main214_1"
+]
+},
+{
+"no": "Ch.115",
+"title": "Remnants of Glory",
+"summary": "Two thousand years ago, the Abyss vanished from the surface. And yet, the Demon Continent is now teeming with them… something isn’t right.",
+"thumb": "album_block_thumbnail_1_091",
+"screen": "album_block_screen_1_091",
+"quest": "Main_2nd_115_01_m",
+"scenes": [
+"sc_main215_1",
+"sc_main215_2_koma",
+"sc_main215_3"
+]
+},
+{
+"no": "Ch.116",
+"title": "Beyond the Crossing",
+"summary": "Captain and the others were separated inside the cavern. Nyarlatophis, who chased them down, seems to be targeting Captain…",
+"thumb": "album_block_thumbnail_1_092",
+"screen": "album_block_screen_1_092",
+"quest": "Main_2nd_116_01_s",
+"scenes": [
+"sc_main216_1"
+]
+},
+{
+"no": "Ch.117",
+"title": "The Silent War",
+"summary": "Captain and the others were separated inside the cavern. Nyarlatophis, who chased them down, seems to be targeting Captain…",
+"thumb": "album_block_thumbnail_1_092",
+"screen": "album_block_screen_1_092",
+"quest": "Main_2nd_117_01_s",
+"scenes": [
+"sc_main217_1"
+]
+},
+{
+"no": "Ch.118",
+"title": "What Still Remains",
+"summary": "A former Demon God and one who has absorbed a Demon God now lead the Abyss. War could erupt at any moment, and the balance of power teeters toward chaos…",
+"thumb": "album_block_thumbnail_1_093",
+"screen": "album_block_screen_1_093",
+"quest": "Main_2nd_118_01_m",
+"scenes": [
+"sc_main218_1",
+"sc_main218_2_koma",
+"sc_main218_3"
+]
+},
+{
+"no": "Ch.119",
+"title": "Even as Remnants",
+"summary": "A former Demon God and one who has absorbed a Demon God now lead the Abyss. War could erupt at any moment, and the balance of power teeters toward chaos…",
+"thumb": "album_block_thumbnail_1_093",
+"screen": "album_block_screen_1_093",
+"quest": "Main_2nd_119_01_s",
+"scenes": [
+"sc_main219_1"
+]
+},
+{
+"no": "Ch.120",
+"title": "One Ending",
+"summary": "A former Demon God and one who has absorbed a Demon God now lead the Abyss. War could erupt at any moment, and the balance of power teeters toward chaos…",
+"thumb": "album_block_thumbnail_1_093",
+"screen": "album_block_screen_1_093",
+"quest": "Main_2nd_120_01_m",
+"scenes": [
+"sc_main220_1",
+"sc_main220_2_koma",
+"sc_main220_3"
+]
+},
+{
+"no": "Ch.121",
+"title": "Progress",
+"summary": "The journey through the Demon Continent continues. Unable to do anything but pray for their safety, the Crusaders are left with a lingering sense of helplessness.",
+"thumb": "album_block_thumbnail_1_094",
+"screen": "album_block_screen_1_094",
+"quest": "Main_2nd_121_01_s",
+"scenes": [
+"sc_main221_1"
+]
+},
+{
+"no": "Ch.122",
+"title": "War and Power",
+"summary": "The journey through the Demon Continent continues. Unable to do anything but pray for their safety, the Crusaders are left with a lingering sense of helplessness.",
+"thumb": "album_block_thumbnail_1_094",
+"screen": "album_block_screen_1_094",
+"quest": "Main_2nd_122_01_m",
+"scenes": [
+"sc_main222_1",
+"sc_main222_2_koma",
+"sc_main222_3"
+]
+},
+{
+"no": "Ch.123",
+"title": "Dealing with Betrayal",
+"summary": "The journey through the Demon Continent continues. Unable to do anything but pray for their safety, the Crusaders are left with a lingering sense of helplessness.",
+"thumb": "album_block_thumbnail_1_094",
+"screen": "album_block_screen_1_094",
+"quest": "Main_2nd_123_01_s",
+"scenes": [
+"sc_main223_1"
+]
+},
+{
+"no": "Ch.124",
+"title": "The Allies",
+"summary": "Rusalka, and now the Angelic Troops... the situation descends further into chaos. Much to the delight of Nyarlatophis, it seems.",
+"thumb": "album_block_thumbnail_1_095",
+"screen": "album_block_screen_1_095",
+"quest": "Main_2nd_124_01_m",
+"scenes": [
+"sc_main224_1",
+"sc_main224_2_koma",
+"sc_main224_3"
+]
+},
+{
+"no": "Ch.125",
+"title": "Shortest Route",
+"summary": "Rusalka, and now the Angelic Troops... the situation descends further into chaos. Much to the delight of Nyarlatophis, it seems.",
+"thumb": "album_block_thumbnail_1_095",
+"screen": "album_block_screen_1_095",
+"quest": "Main_2nd_125_01_s",
+"scenes": [
+"sc_main225_1"
+]
+},
+{
+"no": "Ch.126",
+"title": "Tactician from the Moon",
+"summary": "Rusalka, and now the Angelic Troops... the situation descends further into chaos. Much to the delight of Nyarlatophis, it seems.",
+"thumb": "album_block_thumbnail_1_095",
+"screen": "album_block_screen_1_095",
+"quest": "Main_2nd_126_01_m",
+"scenes": [
+"sc_main226_1",
+"sc_main226_2_koma",
+"sc_main226_3"
+]
+},
+{
+"no": "Ch.127",
+"title": "Doubt and Wishes",
+"summary": "The pursuer from the moon had a familiar face. But of course, her true objective lies elsewhere—apart from the will of the moon.",
+"thumb": "album_block_thumbnail_1_096",
+"screen": "album_block_screen_1_096",
+"quest": "Main_2nd_127_01_s",
+"scenes": [
+"sc_main227_1"
+]
+},
+{
+"no": "Ch.128",
+"title": "Can't Give Up",
+"summary": "The pursuer from the moon had a familiar face. But of course, her true objective lies elsewhere—apart from the will of the moon.",
+"thumb": "album_block_thumbnail_1_096",
+"screen": "album_block_screen_1_096",
+"quest": "Main_2nd_128_01_m",
+"scenes": [
+"sc_main228_1",
+"sc_main228_2_koma",
+"sc_main228_3"
+]
+},
+{
+"no": "Ch.129",
+"title": "To the Demon God",
+"summary": "The pursuer from the moon had a familiar face. But of course, her true objective lies elsewhere—apart from the will of the moon.",
+"thumb": "album_block_thumbnail_1_096",
+"screen": "album_block_screen_1_096",
+"quest": "Main_2nd_129_01_m",
+"scenes": [
+"sc_main229_1",
+"sc_main229_2_koma",
+"sc_main229_3"
+]
+},
+{
+"no": "Ch.130",
+"title": "All the keys are in place",
+"summary": "The pursuer from the moon had a familiar face. But of course, her true objective lies elsewhere—apart from the will of the moon.",
+"thumb": "album_block_thumbnail_1_096",
+"screen": "album_block_screen_1_096",
+"quest": "Main_2nd_130_01_s",
+"scenes": [
+"sc_main230_1"
+]
+},
+{
+"no": "Ch.131",
+"title": "Folktale",
+"summary": "Juno’s past is finally revealed… But it’s only part of the story. The truth still seems to be shrouded in mist…",
+"thumb": "album_block_thumbnail_1_097",
+"screen": "album_block_screen_1_097",
+"quest": "Main_2nd_131_01_s",
+"scenes": [
+"sc_main231_1"
+]
+},
+{
+"no": "Ch.132",
+"title": "Even so, step by step",
+"summary": "Juno’s past is finally revealed… But it’s only part of the story. The truth still seems to be shrouded in mist…",
+"thumb": "album_block_thumbnail_1_097",
+"screen": "album_block_screen_1_097",
+"quest": "Main_2nd_132_01_m",
+"scenes": [
+"sc_main232_1",
+"sc_main232_2_koma",
+"sc_main232_3"
+]
+},
+{
+"no": "Ch.133",
+"title": "Toward the Volcano",
+"summary": "Now, onward to the lava-filled volcano. It looks scorching hot just watching it… Beelzebub must’ve had a tough time every day, huh…?",
+"thumb": "album_block_thumbnail_1_098",
+"screen": "album_block_screen_1_098",
+"quest": "Main_2nd_133_01_m",
+"scenes": [
+"sc_main233_1",
+"sc_main233_2_koma",
+"sc_main233_3"
+]
+},
+{
+"no": "Ch.134",
+"title": "Dialogue",
+"summary": "Now, onward to the lava-filled volcano. It looks scorching hot just watching it… Beelzebub must’ve had a tough time every day, huh…?",
+"thumb": "album_block_thumbnail_1_098",
+"screen": "album_block_screen_1_098",
+"quest": "Main_2nd_134_01_s",
+"scenes": [
+"sc_main234_1"
+]
+},
+{
+"no": "Ch.135",
+"title": "Each and Every Wish",
+"summary": "Now, onward to the lava-filled volcano. It looks scorching hot just watching it… Beelzebub must’ve had a tough time every day, huh…?",
+"thumb": "album_block_thumbnail_1_098",
+"screen": "album_block_screen_1_098",
+"quest": "Main_2nd_135_01_m",
+"scenes": [
+"sc_main235_1",
+"sc_main235_2_koma",
+"sc_main235_3"
+]
+},
+{
+"no": "Ch.136",
+"title": "Memory and Resolve",
+"summary": "When both sides have something to protect, conflict is inevitable. All the more so when fate itself is intertwined.",
+"thumb": "album_block_thumbnail_1_099",
+"screen": "album_block_screen_1_099",
+"quest": "Main_2nd_136_01_s",
+"scenes": [
+"sc_main236_1"
+]
+},
+{
+"no": "Ch.137",
+"title": "Obsession",
+"summary": "When both sides have something to protect, conflict is inevitable. All the more so when fate itself is intertwined.",
+"thumb": "album_block_thumbnail_1_099",
+"screen": "album_block_screen_1_099",
+"quest": "Main_2nd_137_01_m",
+"scenes": [
+"sc_main237_1",
+"sc_main237_2_koma",
+"sc_main237_3"
+]
+},
+{
+"no": "Ch.138",
+"title": "Aspiring Demon King",
+"summary": "When both sides have something to protect, conflict is inevitable. All the more so when fate itself is intertwined.",
+"thumb": "album_block_thumbnail_1_099",
+"screen": "album_block_screen_1_099",
+"quest": "Main_2nd_138_01_s",
+"scenes": [
+"sc_main238_1"
+]
+},
+{
+"no": "Ch.139",
+"title": "Three Souls",
+"summary": "Losing doesn’t mean everything is over. Winning doesn’t mean everything is resolved. Not as long as this world keeps going.",
+"thumb": "album_block_thumbnail_1_100",
+"screen": "album_block_screen_1_100",
+"quest": "Main_2nd_139_01_m",
+"scenes": [
+"sc_main239_1",
+"sc_main239_2_koma",
+"sc_main239_3"
+]
+},
+{
+"no": "Ch.140",
+"title": "Purify the Darkness",
+"summary": "Losing doesn’t mean everything is over. Winning doesn’t mean everything is resolved. Not as long as this world keeps going.",
+"thumb": "album_block_thumbnail_1_100",
+"screen": "album_block_screen_1_100",
+"quest": "Main_2nd_140_01_s",
+"scenes": [
+"sc_main240_1"
+]
+},
+{
+"no": "Ch.141",
+"title": "Parted Paths",
+"summary": "Our journey through the Demon Continent may be over, but the war rages on. With friend and foe intertwined, things are bound to get chaotic...",
+"thumb": "album_block_thumbnail_1_101",
+"screen": "album_block_screen_1_101",
+"quest": "Main_2nd_141_01_s",
+"scenes": [
+"sc_main241_1"
+]
+},
+{
+"no": "Ch.142",
+"title": "Remaining Shards",
+"summary": "Our journey through the Demon Continent may be over, but the war rages on. With friend and foe intertwined, things are bound to get chaotic...",
+"thumb": "album_block_thumbnail_1_101",
+"screen": "album_block_screen_1_101",
+"quest": "Main_2nd_142_01_s",
+"scenes": [
+"sc_main242_1"
+]
+},
+{
+"no": "Ch.143",
+"title": "As Shadows Descend",
+"summary": "Our journey through the Demon Continent may be over, but the war rages on. With friend and foe intertwined, things are bound to get chaotic...",
+"thumb": "album_block_thumbnail_1_101",
+"screen": "album_block_screen_1_101",
+"quest": "Main_2nd_143_01_m",
+"scenes": [
+"sc_main243_1",
+"sc_main243_2_koma",
+"sc_main243_3"
+]
+},
+{
+"no": "Ch.144",
+"title": "A New Beacon",
+"summary": "Having joined forces with Beelzebub, the Crusaders headed north. Laying scheme upon scheme, they prepare to greet the enemy at the branch palace.",
+"thumb": "album_block_thumbnail_1_102",
+"screen": "album_block_screen_1_102",
+"quest": "Main_2nd_144_01_s",
+"scenes": [
+"sc_main244_1"
+]
+},
+{
+"no": "Ch.145",
+"title": "Pursuit",
+"summary": "Having joined forces with Beelzebub, the Crusaders headed north. Laying scheme upon scheme, they prepare to greet the enemy at the branch palace.",
+"thumb": "album_block_thumbnail_1_102",
+"screen": "album_block_screen_1_102",
+"quest": "Main_2nd_145_01_m",
+"scenes": [
+"sc_main245_1",
+"sc_main245_2_koma",
+"sc_main245_3"
+]
+},
+{
+"no": "Ch.146",
+"title": "Reversal",
+"summary": "Having joined forces with Beelzebub, the Crusaders headed north. Laying scheme upon scheme, they prepare to greet the enemy at the branch palace.",
+"thumb": "album_block_thumbnail_1_102",
+"screen": "album_block_screen_1_102",
+"quest": "Main_2nd_146_01_m",
+"scenes": [
+"sc_main246_1",
+"sc_main246_2_koma",
+"sc_main246_3"
+]
+},
+{
+"no": "Ch.147",
+"title": "The Next Move",
+"summary": "The Captain embraced the power. Because of it, the Dragon Vein's wedge remains safe. But still... It is another point of no return.",
+"thumb": "album_block_thumbnail_1_103",
+"screen": "album_block_screen_1_103",
+"quest": "Main_2nd_147_01_s",
+"scenes": [
+"sc_main247_1"
+]
+},
+{
+"no": "Ch.148",
+"title": "Coming Full Circle",
+"summary": "The Captain embraced the power. Because of it, the Dragon Vein's wedge remains safe. But still... It is another point of no return.",
+"thumb": "album_block_thumbnail_1_103",
+"screen": "album_block_screen_1_103",
+"quest": "Main_2nd_148_01_m",
+"scenes": [
+"sc_main248_1",
+"sc_main248_2_koma",
+"sc_main248_3"
+]
+},
+{
+"no": "Ch.149",
+"title": "The Cold Sea",
+"summary": "The Captain embraced the power. Because of it, the Dragon Vein's wedge remains safe. But still... It is another point of no return.",
+"thumb": "album_block_thumbnail_1_103",
+"screen": "album_block_screen_1_103",
+"quest": "Main_2nd_149_01_m",
+"scenes": [
+"sc_main249_1",
+"sc_main249_2_koma",
+"sc_main249_3"
+]
+},
+{
+"no": "Ch.150",
+"title": "Looking Up at the Sky",
+"summary": "The Captain embraced the power. Because of it, the Dragon Vein's wedge remains safe. But still... It is another point of no return.",
+"thumb": "album_block_thumbnail_1_103",
+"screen": "album_block_screen_1_103",
+"quest": "Main_2nd_150_01_s",
+"scenes": [
+"sc_main250_1"
+]
+}
+],
+"sub": [
+{
+"no": "Ch.1",
+"title": "Black Knight 1",
+"summary": "How did Mordred and Rusalka met and how did they come to work together? It's utterly fascinating.",
+"thumb": "album_block_thumbnail_2_001",
+"screen": "album_block_screen_2_001",
+"quest": "Sub_01_01_Normal_b",
+"scenes": [
+"sc_sub1_1_1",
+"sc_sub1_1_3"
+]
+},
+{
+"no": "Ch.1",
+"title": "Black Knight 2",
+"summary": "How did Mordred and Rusalka met and how did they come to work together? It's utterly fascinating.",
+"thumb": "album_block_thumbnail_2_001",
+"screen": "album_block_screen_2_001",
+"quest": "Sub_01_02_Normal_b",
+"scenes": [
+"sc_sub1_2_1",
+"sc_sub1_2_3"
+]
+},
+{
+"no": "Ch.1",
+"title": "Black Knight 3",
+"summary": "How did Mordred and Rusalka met and how did they come to work together? It's utterly fascinating.",
+"thumb": "album_block_thumbnail_2_001",
+"screen": "album_block_screen_2_001",
+"quest": "Sub_01_03_Normal_b",
+"scenes": [
+"sc_sub1_3_1",
+"sc_sub1_3_4"
+]
+},
+{
+"no": "Ch.1",
+"title": "Black Knight 4",
+"summary": "How did Mordred and Rusalka met and how did they come to work together? It's utterly fascinating.",
+"thumb": "album_block_thumbnail_2_001",
+"screen": "album_block_screen_2_001",
+"quest": "Sub_01_04_Normal_b",
+"scenes": [
+"sc_sub1_4_1",
+"sc_sub1_4_3"
+]
+},
+{
+"no": "Ch.1",
+"title": "Black Knight 5",
+"summary": "How did Mordred and Rusalka met and how did they come to work together? It's utterly fascinating.",
+"thumb": "album_block_thumbnail_2_001",
+"screen": "album_block_screen_2_001",
+"quest": "Sub_01_05_Normal_b",
+"scenes": [
+"sc_sub1_5_1",
+"sc_sub1_5_4"
+]
+},
+{
+"no": "Ch.2",
+"title": "Trip of Memories 1",
+"summary": "Hohenheim and Katia are separated from the captain who has left Windmill.\nHohenheim has something to hide.",
+"thumb": "album_block_thumbnail_2_002",
+"screen": "album_block_screen_2_002",
+"quest": "Sub_02_01_Normal_b",
+"scenes": [
+"sc_sub2_1_1",
+"sc_sub2_1_3"
+]
+},
+{
+"no": "Ch.2",
+"title": "Trip of Memories 2",
+"summary": "Hohenheim and Katia are separated from the captain who has left Windmill.\nHohenheim has something to hide.",
+"thumb": "album_block_thumbnail_2_002",
+"screen": "album_block_screen_2_002",
+"quest": "Sub_02_02_Normal_b",
+"scenes": [
+"sc_sub2_2_1",
+"sc_sub2_2_3"
+]
+},
+{
+"no": "Ch.2",
+"title": "Trip of Memories 3",
+"summary": "Hohenheim and Katia are separated from the captain who has left Windmill.\nHohenheim has something to hide.",
+"thumb": "album_block_thumbnail_2_002",
+"screen": "album_block_screen_2_002",
+"quest": "Sub_02_03_Normal_b",
+"scenes": [
+"sc_sub2_3_1",
+"sc_sub2_3_3"
+]
+},
+{
+"no": "Ch.2",
+"title": "Trip of Memories 4",
+"summary": "Hohenheim and Katia are separated from the captain who has left Windmill.\nHohenheim has something to hide.",
+"thumb": "album_block_thumbnail_2_002",
+"screen": "album_block_screen_2_002",
+"quest": "Sub_02_04_Normal_b",
+"scenes": [
+"sc_sub2_4_1",
+"sc_sub2_4_3"
+]
+},
+{
+"no": "Ch.2",
+"title": "Trip of Memories 5",
+"summary": "Hohenheim and Katia are separated from the captain who has left Windmill.\nHohenheim has something to hide.",
+"thumb": "album_block_thumbnail_2_002",
+"screen": "album_block_screen_2_002",
+"quest": "Sub_02_05_Normal_b",
+"scenes": [
+"sc_sub2_5_1",
+"sc_sub2_5_3"
+]
+},
+{
+"no": "Ch.3",
+"title": "Three Kingdoms 1",
+"summary": "The traitorous Lu Bu, who serves the golden lord Lu Bu, and the hostage Joka. If Lu Bu betrays their patron, that may spell the end.",
+"thumb": "album_block_thumbnail_2_003",
+"screen": "album_block_screen_2_003",
+"quest": "Sub_03_01_Normal_b",
+"scenes": [
+"sc_sub3_1_1",
+"sc_sub3_1_3"
+]
+},
+{
+"no": "Ch.3",
+"title": "Three Kingdoms 2",
+"summary": "The traitorous Lu Bu, who serves the golden lord Lu Bu, and the hostage Joka. If Lu Bu betrays their patron, that may spell the end.",
+"thumb": "album_block_thumbnail_2_003",
+"screen": "album_block_screen_2_003",
+"quest": "Sub_03_02_Normal_b",
+"scenes": [
+"sc_sub3_2_1",
+"sc_sub3_2_3"
+]
+},
+{
+"no": "Ch.3",
+"title": "Three Kingdoms 3",
+"summary": "The traitorous Lu Bu, who serves the golden lord Lu Bu, and the hostage Joka. If Lu Bu betrays their patron, that may spell the end.",
+"thumb": "album_block_thumbnail_2_003",
+"screen": "album_block_screen_2_003",
+"quest": "Sub_03_03_Normal_b",
+"scenes": [
+"sc_sub3_3_1",
+"sc_sub3_3_3"
+]
+},
+{
+"no": "Ch.3",
+"title": "Three Kingdoms 4",
+"summary": "The traitorous Lu Bu, who serves the golden lord Lu Bu, and the hostage Joka. If Lu Bu betrays their patron, that may spell the end.",
+"thumb": "album_block_thumbnail_2_003",
+"screen": "album_block_screen_2_003",
+"quest": "Sub_03_04_Normal_b",
+"scenes": [
+"sc_sub3_4_1",
+"sc_sub3_4_3"
+]
+},
+{
+"no": "Ch.3",
+"title": "Three Kingdoms 5",
+"summary": "The traitorous Lu Bu, who serves the golden lord Lu Bu, and the hostage Joka. If Lu Bu betrays their patron, that may spell the end.",
+"thumb": "album_block_thumbnail_2_003",
+"screen": "album_block_screen_2_003",
+"quest": "Sub_03_05_Normal_b",
+"scenes": [
+"sc_sub3_5_1",
+"sc_sub3_5_3"
+]
+},
+{
+"no": "Ch.4",
+"title": "Princess of the Wind 1",
+"summary": "The Queen and Siegfried before meeting the captain. The Queen's love for her country is incredible.",
+"thumb": "album_block_thumbnail_2_004",
+"screen": "album_block_screen_2_004",
+"quest": "Sub_04_01_Normal_b",
+"scenes": [
+"sc_sub4_1_1"
+]
+},
+{
+"no": "Ch.4",
+"title": "Princess of the Wind 2",
+"summary": "The Queen and Siegfried before meeting the captain. The Queen's love for her country is incredible.",
+"thumb": "album_block_thumbnail_2_004",
+"screen": "album_block_screen_2_004",
+"quest": "Sub_04_02_Normal_b",
+"scenes": [
+"sc_sub4_2_1",
+"sc_sub4_2_4"
+]
+},
+{
+"no": "Ch.4",
+"title": "Princess of the Wind 3",
+"summary": "The Queen and Siegfried before meeting the captain. The Queen's love for her country is incredible.",
+"thumb": "album_block_thumbnail_2_004",
+"screen": "album_block_screen_2_004",
+"quest": "Sub_04_03_Normal_b",
+"scenes": [
+"sc_sub4_3_1",
+"sc_sub4_3_2"
+]
+},
+{
+"no": "Ch.4",
+"title": "Princess of the Wind 4",
+"summary": "The Queen and Siegfried before meeting the captain. The Queen's love for her country is incredible.",
+"thumb": "album_block_thumbnail_2_004",
+"screen": "album_block_screen_2_004",
+"quest": "Sub_04_04_Normal_b",
+"scenes": [
+"sc_sub4_4_1",
+"sc_sub4_4_3"
+]
+},
+{
+"no": "Ch.4",
+"title": "Princess of the Wind 5",
+"summary": "The Queen and Siegfried before meeting the captain. The Queen's love for her country is incredible.",
+"thumb": "album_block_thumbnail_2_004",
+"screen": "album_block_screen_2_004",
+"quest": "Sub_04_05_Normal_b",
+"scenes": [
+"sc_sub4_5_1",
+"sc_sub4_5_3"
+]
+},
+{
+"no": "Ch.5",
+"title": "Fragm. of the round table 1",
+"summary": "Mordred and Rusalka appear again as they seek to destroy the core in Tlahas.\nPlus, we get a glimpse into the memories of Arthur and her friends.",
+"thumb": "album_block_thumbnail_2_005",
+"screen": "album_block_screen_2_005",
+"quest": "Sub_05_01_Normal_b",
+"scenes": [
+"sc_sub5_1_1",
+"sc_sub5_1_4"
+]
+},
+{
+"no": "Ch.5",
+"title": "Fragm. of the round table 2",
+"summary": "Mordred and Rusalka appear again as they seek to destroy the core in Tlahas.\nPlus, we get a glimpse into the memories of Arthur and her friends.",
+"thumb": "album_block_thumbnail_2_005",
+"screen": "album_block_screen_2_005",
+"quest": "Sub_05_02_Normal_b",
+"scenes": [
+"sc_sub5_2_1",
+"sc_sub5_2_3"
+]
+},
+{
+"no": "Ch.5",
+"title": "Fragm. of the round table 3",
+"summary": "Mordred and Rusalka appear again as they seek to destroy the core in Tlahas.\nPlus, we get a glimpse into the memories of Arthur and her friends.",
+"thumb": "album_block_thumbnail_2_005",
+"screen": "album_block_screen_2_005",
+"quest": "Sub_05_03_Normal_b",
+"scenes": [
+"sc_sub5_3_1",
+"sc_sub5_3_3"
+]
+},
+{
+"no": "Ch.5",
+"title": "Fragm. of the round table 4",
+"summary": "Mordred and Rusalka appear again as they seek to destroy the core in Tlahas.\nPlus, we get a glimpse into the memories of Arthur and her friends.",
+"thumb": "album_block_thumbnail_2_005",
+"screen": "album_block_screen_2_005",
+"quest": "Sub_05_04_Normal_b",
+"scenes": [
+"sc_sub5_4_1",
+"sc_sub5_4_3"
+]
+},
+{
+"no": "Ch.5",
+"title": "Fragm. of the round table 5",
+"summary": "Mordred and Rusalka appear again as they seek to destroy the core in Tlahas.\nPlus, we get a glimpse into the memories of Arthur and her friends.",
+"thumb": "album_block_thumbnail_2_005",
+"screen": "album_block_screen_2_005",
+"quest": "Sub_05_05_Normal_b",
+"scenes": [
+"sc_sub5_5_1",
+"sc_sub5_5_2"
+]
+},
+{
+"no": "Ch.6",
+"title": "Castle beyond the desert 1",
+"summary": "Memories of when Cleopatra and her friends were summoned. Before I realized it, everyone was under Cleopatra's control. Let's dance.",
+"thumb": "album_block_thumbnail_2_006",
+"screen": "album_block_screen_2_006",
+"quest": "Sub_06_01_Normal_b",
+"scenes": [
+"sc_sub6_1_1",
+"sc_sub6_1_3"
+]
+},
+{
+"no": "Ch.6",
+"title": "Castle beyond the desert 2",
+"summary": "Memories of when Cleopatra and her friends were summoned. Before I realized it, everyone was under Cleopatra's control. Let's dance.",
+"thumb": "album_block_thumbnail_2_006",
+"screen": "album_block_screen_2_006",
+"quest": "Sub_06_02_Normal_b",
+"scenes": [
+"sc_sub6_2_1",
+"sc_sub6_2_3"
+]
+},
+{
+"no": "Ch.6",
+"title": "Castle beyond the desert 3",
+"summary": "Memories of when Cleopatra and her friends were summoned. Before I realized it, everyone was under Cleopatra's control. Let's dance.",
+"thumb": "album_block_thumbnail_2_006",
+"screen": "album_block_screen_2_006",
+"quest": "Sub_06_03_Normal_b",
+"scenes": [
+"sc_sub6_3_1",
+"sc_sub6_3_3"
+]
+},
+{
+"no": "Ch.6",
+"title": "Castle beyond the desert 4",
+"summary": "Memories of when Cleopatra and her friends were summoned. Before I realized it, everyone was under Cleopatra's control. Let's dance.",
+"thumb": "album_block_thumbnail_2_006",
+"screen": "album_block_screen_2_006",
+"quest": "Sub_06_04_Normal_b",
+"scenes": [
+"sc_sub6_4_1",
+"sc_sub6_4_3"
+]
+},
+{
+"no": "Ch.6",
+"title": "Castle beyond the desert 5",
+"summary": "Memories of when Cleopatra and her friends were summoned. Before I realized it, everyone was under Cleopatra's control. Let's dance.",
+"thumb": "album_block_thumbnail_2_006",
+"screen": "album_block_screen_2_006",
+"quest": "Sub_06_05_Normal_b",
+"scenes": [
+"sc_sub6_5_1",
+"sc_sub6_5_3"
+]
+},
+{
+"no": "Ch.7",
+"title": "Each Night's Dream 1",
+"summary": "Hohenheim meets Mordred and Rusalka, and unintentionally becomes their ally. But was it really unintentional?",
+"thumb": "album_block_thumbnail_2_007",
+"screen": "album_block_screen_2_007",
+"quest": "Sub_07_01_Normal_b",
+"scenes": [
+"sc_sub7_1_1",
+"sc_sub7_1_2"
+]
+},
+{
+"no": "Ch.7",
+"title": "Each Night's Dream 2",
+"summary": "Hohenheim meets Mordred and Rusalka, and unintentionally becomes their ally. But was it really unintentional?",
+"thumb": "album_block_thumbnail_2_007",
+"screen": "album_block_screen_2_007",
+"quest": "Sub_07_02_Normal_b",
+"scenes": [
+"sc_sub7_2_1",
+"sc_sub7_2_3"
+]
+},
+{
+"no": "Ch.7",
+"title": "Each Night's Dream 3",
+"summary": "Hohenheim meets Mordred and Rusalka, and unintentionally becomes their ally. But was it really unintentional?",
+"thumb": "album_block_thumbnail_2_007",
+"screen": "album_block_screen_2_007",
+"quest": "Sub_07_03_Normal_b",
+"scenes": [
+"sc_sub7_3_1",
+"sc_sub7_3_2"
+]
+},
+{
+"no": "Ch.7",
+"title": "Each Night's Dream 4",
+"summary": "Hohenheim meets Mordred and Rusalka, and unintentionally becomes their ally. But was it really unintentional?",
+"thumb": "album_block_thumbnail_2_007",
+"screen": "album_block_screen_2_007",
+"quest": "Sub_07_04_Normal_b",
+"scenes": [
+"sc_sub7_4_1",
+"sc_sub7_4_3"
+]
+},
+{
+"no": "Ch.7",
+"title": "Each Night's Dream 5",
+"summary": "Hohenheim meets Mordred and Rusalka, and unintentionally becomes their ally. But was it really unintentional?",
+"thumb": "album_block_thumbnail_2_007",
+"screen": "album_block_screen_2_007",
+"quest": "Sub_07_05_Normal_b",
+"scenes": [
+"sc_sub7_5_1",
+"sc_sub7_5_3"
+]
+},
+{
+"no": "Ch.8",
+"title": "Parabola Part 1 1",
+"summary": "The tale of how Janet became Jeanne d'Arc. Neither Michael nor Jeanne understood how cruel fighting could be.",
+"thumb": "album_block_thumbnail_2_008",
+"screen": "album_block_screen_2_008",
+"quest": "Sub_08_01_Normal_b",
+"scenes": [
+"sc_sub8_1_1",
+"sc_sub8_1_3"
+]
+},
+{
+"no": "Ch.8",
+"title": "Parabola Part 1 2",
+"summary": "The tale of how Janet became Jeanne d'Arc. Neither Michael nor Jeanne understood how cruel fighting could be.",
+"thumb": "album_block_thumbnail_2_008",
+"screen": "album_block_screen_2_008",
+"quest": "Sub_08_02_Normal_b",
+"scenes": [
+"sc_sub8_2_1",
+"sc_sub8_2_2"
+]
+},
+{
+"no": "Ch.8",
+"title": "Parabola Part 1 3",
+"summary": "The tale of how Janet became Jeanne d'Arc. Neither Michael nor Jeanne understood how cruel fighting could be.",
+"thumb": "album_block_thumbnail_2_008",
+"screen": "album_block_screen_2_008",
+"quest": "Sub_08_03_Normal_b",
+"scenes": [
+"sc_sub8_3_1",
+"sc_sub8_3_3"
+]
+},
+{
+"no": "Ch.8",
+"title": "Parabola Part 1 4",
+"summary": "The tale of how Janet became Jeanne d'Arc. Neither Michael nor Jeanne understood how cruel fighting could be.",
+"thumb": "album_block_thumbnail_2_008",
+"screen": "album_block_screen_2_008",
+"quest": "Sub_08_04_Normal_b",
+"scenes": [
+"sc_sub8_4_1",
+"sc_sub8_4_3"
+]
+},
+{
+"no": "Ch.8",
+"title": "Parabola Part 1 5",
+"summary": "The tale of how Janet became Jeanne d'Arc. Neither Michael nor Jeanne understood how cruel fighting could be.",
+"thumb": "album_block_thumbnail_2_008",
+"screen": "album_block_screen_2_008",
+"quest": "Sub_08_05_Normal_b",
+"scenes": [
+"sc_sub8_5_1",
+"sc_sub8_5_3"
+]
+},
+{
+"no": "Ch.9",
+"title": "Parabola Part 2 1",
+"summary": "Michael had a revelation for Jeanne, but wasn't able to help her. But now she has the chance to protect her and make her happy. Fight!",
+"thumb": "album_block_thumbnail_2_009",
+"screen": "album_block_screen_2_009",
+"quest": "Sub_09_01_Normal_b",
+"scenes": [
+"sc_sub9_1_1",
+"sc_sub9_1_2"
+]
+},
+{
+"no": "Ch.9",
+"title": "Parabola Part 2 2",
+"summary": "Michael had a revelation for Jeanne, but wasn't able to help her. But now she has the chance to protect her and make her happy. Fight!",
+"thumb": "album_block_thumbnail_2_009",
+"screen": "album_block_screen_2_009",
+"quest": "Sub_09_02_Normal_b",
+"scenes": [
+"sc_sub9_2_1",
+"sc_sub9_2_3"
+]
+},
+{
+"no": "Ch.9",
+"title": "Parabola Part 2 3",
+"summary": "Michael had a revelation for Jeanne, but wasn't able to help her. But now she has the chance to protect her and make her happy. Fight!",
+"thumb": "album_block_thumbnail_2_009",
+"screen": "album_block_screen_2_009",
+"quest": "Sub_09_03_Normal_b",
+"scenes": [
+"sc_sub9_3_1",
+"sc_sub9_3_3"
+]
+},
+{
+"no": "Ch.9",
+"title": "Parabola Part 2 4",
+"summary": "Michael had a revelation for Jeanne, but wasn't able to help her. But now she has the chance to protect her and make her happy. Fight!",
+"thumb": "album_block_thumbnail_2_009",
+"screen": "album_block_screen_2_009",
+"quest": "Sub_09_04_Normal_b",
+"scenes": [
+"sc_sub9_4_2"
+]
+},
+{
+"no": "Ch.9",
+"title": "Parabola Part 2 5",
+"summary": "Michael had a revelation for Jeanne, but wasn't able to help her. But now she has the chance to protect her and make her happy. Fight!",
+"thumb": "album_block_thumbnail_2_009",
+"screen": "album_block_screen_2_009",
+"quest": "Sub_09_05_Normal_b",
+"scenes": [
+"sc_sub9_5_1",
+"sc_sub9_5_3"
+]
+},
+{
+"no": "Ch.10",
+"title": "All for this country 1",
+"summary": "Legends gather under Claudette. Will the Crusaders and the Knights of Valois finally fight?",
+"thumb": "album_block_thumbnail_2_010",
+"screen": "album_block_screen_2_010",
+"quest": "Sub_10_01_Normal_b",
+"scenes": [
+"sc_sub10_1_1",
+"sc_sub10_1_3"
+]
+},
+{
+"no": "Ch.10",
+"title": "All for this country 2",
+"summary": "Legends gather under Claudette. Will the Crusaders and the Knights of Valois finally fight?",
+"thumb": "album_block_thumbnail_2_010",
+"screen": "album_block_screen_2_010",
+"quest": "Sub_10_02_Normal_b",
+"scenes": [
+"sc_sub10_2_1",
+"sc_sub10_2_3"
+]
+},
+{
+"no": "Ch.10",
+"title": "All for this country 3",
+"summary": "Legends gather under Claudette. Will the Crusaders and the Knights of Valois finally fight?",
+"thumb": "album_block_thumbnail_2_010",
+"screen": "album_block_screen_2_010",
+"quest": "Sub_10_03_Normal_b",
+"scenes": [
+"sc_sub10_3_1",
+"sc_sub10_3_3"
+]
+},
+{
+"no": "Ch.10",
+"title": "All for this country 4",
+"summary": "Legends gather under Claudette. Will the Crusaders and the Knights of Valois finally fight?",
+"thumb": "album_block_thumbnail_2_010",
+"screen": "album_block_screen_2_010",
+"quest": "Sub_10_04_Normal_b",
+"scenes": [
+"sc_sub10_4_1",
+"sc_sub10_4_3"
+]
+},
+{
+"no": "Ch.10",
+"title": "All for this country 5",
+"summary": "Legends gather under Claudette. Will the Crusaders and the Knights of Valois finally fight?",
+"thumb": "album_block_thumbnail_2_010",
+"screen": "album_block_screen_2_010",
+"quest": "Sub_10_05_Normal_b",
+"scenes": [
+"sc_sub10_5_1",
+"sc_sub10_5_3"
+]
+},
+{
+"no": "Side Story 1",
+"title": "The Treasure and the Girl Awakened 1",
+"summary": "Even though I’ve known Sildra for quite a while, I don’t really know much about her past. Apparently, they have an unexpected connection with the Crusaders or something.",
+"thumb": "album_block_thumbnail_2_011",
+"screen": "album_block_screen_2_011",
+"quest": "Sub_11_01_Normal_b",
+"scenes": [
+"sc_sub11_1_1",
+"sc_sub11_1_2_koma",
+"sc_sub11_1_3"
+]
+},
+{
+"no": "Side Story 1",
+"title": "The Treasure and the Girl Awakened 2",
+"summary": "Even though I’ve known Sildra for quite a while, I don’t really know much about her past. Apparently, they have an unexpected connection with the Crusaders or something.",
+"thumb": "album_block_thumbnail_2_011",
+"screen": "album_block_screen_2_011",
+"quest": "Sub_11_02_Normal_b",
+"scenes": [
+"sc_sub11_2_1",
+"sc_sub11_2_2_koma",
+"sc_sub11_2_3"
+]
+},
+{
+"no": "Side Story 1",
+"title": "The Treasure and the Girl Awakened 3",
+"summary": "Even though I’ve known Sildra for quite a while, I don’t really know much about her past. Apparently, they have an unexpected connection with the Crusaders or something.",
+"thumb": "album_block_thumbnail_2_011",
+"screen": "album_block_screen_2_011",
+"quest": "Sub_11_03_Normal_b",
+"scenes": [
+"sc_sub11_3_1",
+"sc_sub11_3_2_koma",
+"sc_sub11_3_3"
+]
+},
+{
+"no": "Side Story 1",
+"title": "The Treasure and the Girl Awakened 4",
+"summary": "Even though I’ve known Sildra for quite a while, I don’t really know much about her past. Apparently, they have an unexpected connection with the Crusaders or something.",
+"thumb": "album_block_thumbnail_2_011",
+"screen": "album_block_screen_2_011",
+"quest": "Sub_11_04_Normal_b",
+"scenes": [
+"sc_sub11_4_1",
+"sc_sub11_4_2_koma",
+"sc_sub11_4_3"
+]
+},
+{
+"no": "Side Story 1",
+"title": "The Treasure and the Girl Awakened 5",
+"summary": "Even though I’ve known Sildra for quite a while, I don’t really know much about her past. Apparently, they have an unexpected connection with the Crusaders or something.",
+"thumb": "album_block_thumbnail_2_011",
+"screen": "album_block_screen_2_011",
+"quest": "Sub_11_05_Normal_b",
+"scenes": [
+"sc_sub11_5_1",
+"sc_sub11_5_2_koma",
+"sc_sub11_5_3"
+]
+},
+{
+"no": "Side Story 2",
+"title": "As you truly desire to be 1",
+"summary": "A world where everyone is “friends” is indeed peaceful. But we will no longer be able to rejoice in it. We have to stop that.",
+"thumb": "album_block_thumbnail_2_012",
+"screen": "album_block_screen_2_012",
+"quest": "Sub_12_01_Normal_b",
+"scenes": [
+"sc_sub12_1_1",
+"sc_sub12_1_2_koma",
+"sc_sub12_1_3"
+]
+},
+{
+"no": "Side Story 2",
+"title": "As you truly desire to be 2",
+"summary": "A world where everyone is “friends” is indeed peaceful. But we will no longer be able to rejoice in it. We have to stop that.",
+"thumb": "album_block_thumbnail_2_012",
+"screen": "album_block_screen_2_012",
+"quest": "Sub_12_02_Normal_b",
+"scenes": [
+"sc_sub12_2_1",
+"sc_sub12_2_2_koma",
+"sc_sub12_2_3"
+]
+},
+{
+"no": "Side Story 2",
+"title": "As you truly desire to be 3",
+"summary": "A world where everyone is “friends” is indeed peaceful. But we will no longer be able to rejoice in it. We have to stop that.",
+"thumb": "album_block_thumbnail_2_012",
+"screen": "album_block_screen_2_012",
+"quest": "Sub_12_03_Normal_b",
+"scenes": [
+"sc_sub12_3_1",
+"sc_sub12_3_2_koma",
+"sc_sub12_3_3"
+]
+},
+{
+"no": "Side Story 2",
+"title": "As you truly desire to be 4",
+"summary": "A world where everyone is “friends” is indeed peaceful. But we will no longer be able to rejoice in it. We have to stop that.",
+"thumb": "album_block_thumbnail_2_012",
+"screen": "album_block_screen_2_012",
+"quest": "Sub_12_04_Normal_b",
+"scenes": [
+"sc_sub12_4_1",
+"sc_sub12_4_2_koma",
+"sc_sub12_4_3"
+]
+},
+{
+"no": "Side Story 2",
+"title": "As you truly desire to be 5",
+"summary": "A world where everyone is “friends” is indeed peaceful. But we will no longer be able to rejoice in it. We have to stop that.",
+"thumb": "album_block_thumbnail_2_012",
+"screen": "album_block_screen_2_012",
+"quest": "Sub_12_05_Normal_b",
+"scenes": [
+"sc_sub12_5_1",
+"sc_sub12_5_2_koma",
+"sc_sub12_5_3"
+]
+}
+]
+}

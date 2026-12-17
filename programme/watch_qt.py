@@ -3,8 +3,10 @@
 Haken AUS = Clip entsteht nur voruebergehend, wird im Player angesehen und danach geloescht. Haken AN = Clip + Untertitel bleiben im Ausgabeordner.
 Ab 0.3.0: Ansehen schon waehrend des Renderns (Live-Wiedergabe ueber story_build --live); umgewandelte Dateien, Ablaufplaene und Live-Stuecke liegen je Szene nur in einem
 temporaeren Arbeitsordner und werden danach geloescht. Bleiben darf nur die fertige Szene: gespeichert (Haken AN) oder bis sie angesehen ist.
-Kein Sync, kein Import, kein Bot. Die Engine ist dieselbe wie im Studio (story\\story_build.py)."""
-__version__ = "0.6.0"
+Kein Sync, kein Import, kein Bot. Die Engine ist dieselbe wie im Studio (story\\story_build.py).
+0.7.0 (17.12.): new interface in the game's look (watch_pages: Title -> Char Story -> Story Theater / Reprint Events), texts from the master tables
+(watch_texts), pictures from the game files (watch_images), animated standing model (watch_figure), voices (watch_voice). Preparation/playback unchanged."""
+__version__ = "0.7.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -14,8 +16,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSpinBox, QTabBar, QVBoxLayout, QWidget)
-import ui_spiel as ui
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsScene, QGraphicsView, QLabel, QWidget
 from ui_lang import T, LANGS, lang, set_lang
 
 APP = Path(__file__).resolve().parent
@@ -192,262 +193,283 @@ class Vorbereitung(QObject):
         self.fertig.emit(n, erg)
 
 
-class Fenster(QWidget):
-    def __init__(self):
+class WatchWindow(QGraphicsView):
+    """Main window: one 1280x720 page at a time (game layout), scaled to the window like the game's CanvasScaler (aspect kept)."""
+    def __init__(self, images, data):
         super().__init__()
-        self.setWindowTitle("LegeClo Watch/Render %s" % __version__); self.resize(1060, 780)
-        self.cfg = QSettings("LegeClo", "WatchRender"); self.lauf = Lauf()
-        self.skin_ok = ui.skin_sicherstellen(self.cfg.value("res", "") or None)
-        if self.skin_ok:
-            self.setStyleSheet(ui.qss())
-        Taste, Haken = (ui.Taste, ui.Haken) if self.skin_ok else (_Schlicht, _SchlichtHaken)
-        wurzel = QVBoxLayout(self); wurzel.setContentsMargins(14, 8, 14, 12); wurzel.setSpacing(6)
-        if self.skin_ok:
-            wurzel.addWidget(ui.Kopf("LegeClo Watch/Render", T("Pick a scene - watch - save")))
-        L = QHBoxLayout(); wurzel.addLayout(L, 1); L.setSpacing(12)
-        links = (ui.Platte if self.skin_ok else QWidget)(); L.addWidget(links, 5)
-        lv = QVBoxLayout(links); lv.setContentsMargins(30, 28, 30, 30); lv.setSpacing(10)
-        self.tabs = QTabBar(); self.tabs.setExpanding(False); self._tab_keys = []
-        for k_, t_, _p in CATEGORIES + [("other", "Other", ())]: self.tabs.addTab(T(t_)); self._tab_keys.append(k_)
-        lv.addWidget(self.tabs)
-        self.suche = QLineEdit(); self.suche.setPlaceholderText(T("Search scene ..."))
-        self.liste = QListWidget(); self.liste.setSelectionMode(QListWidget.ExtendedSelection)
-        self.info_n = QLabel(""); lv.addWidget(self.suche); lv.addWidget(self.liste, 1); lv.addWidget(self.info_n)
-        rechts = (ui.Platte if self.skin_ok else QWidget)(); L.addWidget(rechts, 7)
-        rv = QVBoxLayout(rechts); rv.setContentsMargins(30, 26, 30, 28); rv.setSpacing(8)
-        g = QGridLayout(); g.setHorizontalSpacing(10); g.setVerticalSpacing(6); rv.addLayout(g)
-        self.res = self._pfad(g, 0, T("Source folder (resource)"), "res"); self.aus = self._pfad(g, 1, T("Output folder"), "aus")
-        self.speichern = Haken(T("Save clips  (off = watch only, delete afterwards)")); self.speichern.setChecked(self.cfg.value("speichern", "true") == "true"); rv.addWidget(self.speichern)
-        self.autoplay = Haken(T("Auto play  (after the selected scene, continue with the next scenes of this tab)")); self.autoplay.setChecked(self.cfg.value("autoplay", "false") == "true"); rv.addWidget(self.autoplay)
-        s = QGridLayout(); s.setHorizontalSpacing(10); s.setVerticalSpacing(4); rv.addLayout(s)
-        self.groesse = QComboBox(); self.groesse.addItems(GROESSEN); self.groesse.setEditable(True); self.groesse.setCurrentText(self.cfg.value("groesse", GROESSEN[0]))
-        self.fps = QSpinBox(); self.fps.setRange(10, 120); self.fps.setValue(int(self.cfg.value("fps", 60)))
-        self.qual = QComboBox(); self.qual.addItems(QUALITAET); self.qual.setCurrentText(self.cfg.value("qual", "large"))
-        self.sub = QComboBox()
-        for k, t in UNTERTITEL: self.sub.addItem(T(t), k)
-        self.sub.setCurrentIndex(max(0, self.sub.findData(self.cfg.value("sub", "sidecar"))))
-        self.name = QLineEdit(self.cfg.value("name", "the captain"))
-        self.vm = QSpinBox(); self.vs = QSpinBox(); self.ve = QSpinBox()
-        for w, k in ((self.vm, "vm"), (self.vs, "vs"), (self.ve, "ve")): w.setRange(0, 100); w.setValue(int(self.cfg.value(k, 50))); w.setSuffix(" %")
-        self.sprache = QComboBox()
-        for k_, t_ in LANGS: self.sprache.addItem(t_, k_)
-        self.sprache.setCurrentIndex(max(0, self.sprache.findData(lang())))
-        felder = [(T("Size"), self.groesse), (T("Frames/s"), self.fps), (T("Quality"), self.qual), (T("Subtitles"), self.sub), (T("Player name"), self.name), (T("Music"), self.vm), (T("Voice"), self.vs), (T("Effects"), self.ve), (T("Language (after restart)"), self.sprache)]
-        for i, (t, w) in enumerate(felder):
-            s.addWidget(QLabel(t), (i // 2) * 2, i % 2); s.addWidget(w, (i // 2) * 2 + 1, i % 2)
-        z = QHBoxLayout(); z.setSpacing(10); rv.addLayout(z)
-        self.b_start = Taste(T("Start"), "blau"); self.b_stop = Taste(T("Cancel"), "rot"); self.b_stop.setEnabled(False); self.b_ansehen = Taste(T("Watch"), "beige")
-        for b in (self.b_start, self.b_stop, self.b_ansehen): z.addWidget(b)
-        self.bar = ui.Balken() if self.skin_ok else _Leiste(); rv.addWidget(self.bar)
-        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMinimumHeight(90); rv.addWidget(self.log, 1)
-        self.info = QLabel("" if self.skin_ok else T("Skin package (programme\\skin) missing - plain interface")); rv.addWidget(self.info)
-        self.suche.textChanged.connect(self.filtern); self.res.editingFinished.connect(self.laden); self.tabs.currentChanged.connect(lambda _i: self.filtern())
-        self.b_start.clicked.connect(self.starten); self.b_stop.clicked.connect(self.lauf.abbrechen); self.b_ansehen.clicked.connect(self.ansehen)
-        self.liste.itemDoubleClicked.connect(lambda _i: self.ansehen())
-        self._prot = APP.parent / "Berichte" / "Watch_Protokoll.txt"
-        try: self._prot.parent.mkdir(exist_ok=True); self._prot.write_text("", encoding="utf-8")
-        except OSError: self._prot = None
-        self.lauf.zeile.connect(self._protokoll)
-        self.lauf.zeile.connect(self.log.appendPlainText); self.lauf.fortschritt.connect(self.bar.setValue); self.lauf.fertig.connect(self.fertig); self.lauf.ende.connect(self.alles_fertig)
-        self.lauf.live.connect(self.live_start); self._live = {}      # Name -> offener Live-Player
-        self.vor = Vorbereitung(); self.vor.zeile.connect(self.log.appendPlainText); self.vor.zeile.connect(self._protokoll); self.vor.fertig.connect(self.echtzeit_zeigen); self._warte = []
-        import kodierer; kodierer.starte_erkennung(self.lauf.zeile.emit)      # Video-Kodierer beim ersten Start erkennen (danach gemerkt)
-        self.alle = []; self.laden()
+        import watch_pages as wp
+        self.setWindowTitle("LegeClo Watch %s" % __version__); self.resize(1600, 900)
+        self.cfg = QSettings("LegeClo", "WatchRender"); self.lauf = Lauf(); self.vor = Vorbereitung()
+        self.images = images; self.image_cache = wp_cache(); wp.G.b = images
+        self.main, self.theater, self.reprint = data
+        self.option_forms = []; self._figures = {}; self._scenes = None; self._player = None; self._voice = None
+        self._waiting = []; self._ready = []; self._open = False; self._preparing = False; self._page = None
+        self.setScene(QGraphicsScene(0, 0, wp.W, wp.H, self)); self.setBackgroundBrush(Qt.black)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.setFrameShape(QGraphicsView.NoFrame)
+        self.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform | QPainter.TextAntialiasing)
+        self.pages = {}; self.proxies = {}
+        for k, cls in (("title", wp.TitlePage), ("char", wp.CharStoryPage), ("theater", wp.TheaterPage), ("reprint", wp.ReprintPage)):
+            pg = cls(self); self.pages[k] = pg; self.proxies[k] = self.scene().addWidget(pg); self.proxies[k].setVisible(False)
+        self._log_file = APP.parent / "Berichte" / "Watch_Protokoll.txt"
+        try:
+            self._log_file.parent.mkdir(exist_ok=True); self._log_file.write_text("", encoding="utf-8")
+        except OSError:
+            self._log_file = None
+        for sig in (self.lauf.zeile, self.vor.zeile):
+            sig.connect(self._log)
+        self.lauf.fertig.connect(self._saved); self.vor.fertig.connect(self._prepared)
+        import kodierer; kodierer.starte_erkennung(self._log)      # video encoder detection (as before)
+        self.show_page("title")
 
-    def paintEvent(self, _e):
-        if self.skin_ok:
-            p = QPainter(self); ui.hintergrund(p, self.rect())
+    # ---- layout ----
+    def resizeEvent(self, e):
+        super().resizeEvent(e); self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
 
-    def _pfad(self, grid, zeile, titel, key):
-        e = QLineEdit(self.cfg.value(key, "")); b = (ui.Taste if self.skin_ok else _Schlicht)("...", "beige"); b.setMinimumWidth(64); b.setMaximumWidth(70)
-        b.clicked.connect(lambda: self._waehle(e)); grid.addWidget(QLabel(titel), zeile * 2, 0, 1, 2); grid.addWidget(e, zeile * 2 + 1, 0); grid.addWidget(b, zeile * 2 + 1, 1)
-        grid.setColumnStretch(0, 1); return e
+    def showEvent(self, e):
+        super().showEvent(e); self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
 
-    def _waehle(self, e):
-        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), e.text() or "")
+    def show_page(self, key):
+        if self._page:
+            self.pages[self._page].on_leave(); self.proxies[self._page].setVisible(False)
+        for f in self._figures.values():
+            f.pause(True)
+        self._page = key; self.proxies[key].setVisible(True); self.pages[key].on_enter()
+
+    def page(self):
+        return self.pages[self._page]
+
+    # ---- settings (QSettings keys of the earlier Watch versions kept) ----
+    def opt_value(self, k, d=""):
+        return self.cfg.value(k, d)
+
+    def opt_bool(self, k):
+        return str(self.cfg.value(k, "true" if k == "speichern" else "false")) == "true"
+
+    def opt_res(self):
+        return self.cfg.value("res", "") or ""
+
+    def opt_set(self, k, v):
+        self.cfg.setValue(k, ("true" if v else "false") if isinstance(v, bool) else v)
+        if k == "res":
+            self._scenes = None
+        for f in self.option_forms:
+            f.reload()
+
+    def choose_folder(self, k):
+        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), self.opt_value(k, ""))
         if d:
-            e.setText(d); self.laden()
+            self.opt_set(k, d)
 
-    def laden(self):
-        self.alle = szenen_in(self.res.text()) if self.res.text() else []
-        if not self.skin_ok and self.res.text():
-            self.skin_ok = False
-        self.info_n.setText(T("%d scenes") % len(self.alle) if self.alle else T("Source folder is not a resource folder with adv\\scenario"))
-        self.filtern()
+    def open_export(self):
+        p = self.opt_value("aus", "")
+        if p and Path(p).is_dir() and os.name == "nt":
+            os.startfile(p)
+        elif p and Path(p).is_dir():
+            subprocess.Popen(["xdg-open", p])
+        else:
+            self.page().show_status(T("Export folder not set or missing"))
 
-    def tab_scenes(self):
-        """Scenes of the current tab in story order (natural sort)."""
-        k = self._tab_keys[self.tabs.currentIndex()] if self._tab_keys else None
-        return sorted((n for n in self.alle if category(n) == k), key=natural_key)
+    def settings(self):
+        """Render settings for story_build (values of the earlier Watch window; quality from the options)."""
+        g = self.cfg
+        return dict(resource=self.opt_res(), fps=int(g.value("fps", 60)), quality=g.value("qual", "large"), size=g.value("groesse", GROESSEN[0]), player=g.value("name", "the captain") or "the captain",
+                    subs=g.value("sub", "sidecar"), jobs=0, musik=int(g.value("vm", 50)), stimme=int(g.value("vs", 50)), effekt=int(g.value("ve", 50)))
 
-    def filtern(self):
-        q = self.suche.text().lower(); self.liste.clear()
-        for i_, k_ in enumerate(self._tab_keys):      # tab label with count
-            base_ = T(dict((a, b) for a, b, _p in CATEGORIES + [("other", "Other", ())])[k_]); n_ = sum(1 for n in self.alle if category(n) == k_)
-            self.tabs.setTabText(i_, "%s (%d)" % (base_, n_)); self.tabs.setTabVisible(i_, k_ != "other" or n_ > 0)
-        for n in self.tab_scenes():
-            if q in n.lower(): self.liste.addItem(QListWidgetItem(n))
+    # ---- scenes ----
+    def scene_available(self, name):
+        if self._scenes is None:
+            self._scenes = set(szenen_in(self.opt_res())) if self.opt_res() else set()
+        return name in self._scenes
 
-    def einstellungen(self):
-        return dict(resource=self.res.text(), fps=self.fps.value(), quality=self.qual.currentText(), size=self.groesse.currentText().strip(), player=self.name.text().strip() or "the captain",
-                    subs=self.sub.currentData(), jobs=0, musik=self.vm.value(), stimme=self.vs.value(), effekt=self.ve.value())
+    def play_character(self, ci, ei):
+        eps = [e["adv"] for e in self.main[ci]["episodes"]]
+        follow = eps[ei + 1:] + [e["adv"] for c in self.main[ci + 1:] for e in c["episodes"]]
+        self._play([eps[ei]], follow)
 
-    def merken(self):
-        for k, v in (("res", self.res.text()), ("aus", self.aus.text()), ("speichern", "true" if self.speichern.isChecked() else "false"), ("groesse", self.groesse.currentText()), ("fps", self.fps.value()),
-                     ("qual", self.qual.currentText()), ("sub", self.sub.currentData()), ("name", self.name.text()), ("vm", self.vm.value()), ("vs", self.vs.value()), ("ve", self.ve.value()), ("lang", self.sprache.currentData()), ("autoplay", "true" if self.autoplay.isChecked() else "false")):
-            self.cfg.setValue(k, v)
+    def play_theater(self, key, i):
+        l = self.theater.get(key, [])
+        self._play(l[i]["scenes"], [s for e in l[i + 1:] for s in e["scenes"]])
 
-    def starten(self):
-        namen = [i.text() for i in self.liste.selectedItems()]
-        if not namen or not self.res.text():
-            self.info.setText(T("Enter the source folder and select at least one scene")); return
-        if self.speichern.isChecked() and not self.aus.text():
-            self.info.setText(T("Please set an output folder to save clips")); return
-        self.merken(); self.log.clear(); self.bar.setValue(0)
-        # 16.12.: Ansehen in Echtzeit wie im Spiel (Engine zeichnet direkt ins Fenster); mit Haken "Clips speichern" entsteht das Video parallel im Hintergrund
-        self._warte = list(namen)
-        if self.autoplay.isChecked():      # auto play: after the last selected scene, the following scenes of this tab in story order (watch only; saving stays limited to the selection)
-            reihe_ = self.tab_scenes(); last_ = max((reihe_.index(n) for n in namen if n in reihe_), default=-1)
-            self._warte += [n for n in reihe_[last_ + 1:] if n not in namen]
-        self._naechste()
-        if self.speichern.isChecked():
-            self.b_start.setEnabled(False); self.b_stop.setEnabled(True)
-            self.lauf.start(self.einstellungen(), namen, self.aus.text(), True)
+    def play_reprint(self, year, i):
+        ys = list(self.reprint.keys()); l = self.reprint[year]
+        rest = [s for e in l[i + 1:] for s in e["scenes"]] + [s for y in ys[ys.index(year) + 1:] for e in self.reprint[y] for s in e["scenes"]]
+        self._play(l[i]["scenes"], rest)
 
-    def _naechste(self):
-        """Naechste Szene zeigen (schon vorbereitet) oder vorbereiten; waehrend eine Szene laeuft, wird die folgende schon vorbereitet."""
-        if getattr(self, "_offen", False): return
-        if getattr(self, "_bereit", None):
-            n, erg = self._bereit.pop(0); self._zeigen(n, erg); return
-        if self._warte and not getattr(self, "_vor_laeuft", False):
-            n = self._warte.pop(0); self._vor_laeuft = True; self.info.setText(T("%s: preparing ...") % n); self.vor.start(self.einstellungen(), n)
+    def _play(self, names, follow):
+        """Scenes of the chosen entry (in game order); with Auto play the following entries continue. Scenes missing in resource are skipped (log)."""
+        if not self.opt_res():
+            self.page().show_status(T("Set the import folder (resource) in the options")); return
+        if self.opt_bool("speichern") and not self.opt_value("aus", ""):
+            self.page().show_status(T("Please set an export folder to save videos")); return
+        have = [n for n in names if self.scene_available(n)]
+        for n in names:
+            if n not in have:
+                self._log(T("%s: not in resource\\adv\\scenario - skipped") % n)
+        if not have:
+            self.page().show_status(T("No scene of this entry is in the game data")); return
+        self._waiting = list(have) + ([n for n in follow if self.scene_available(n)] if self.opt_bool("autoplay") else [])
+        self._next()
+        if self.opt_bool("speichern"):
+            self.lauf.start(self.settings(), have, self.opt_value("aus", ""), True)
 
-    def _vorab(self):
-        if self._warte and not getattr(self, "_vor_laeuft", False) and not getattr(self, "_bereit", None):
-            n = self._warte.pop(0); self._vor_laeuft = True; self.vor.start(self.einstellungen(), n, niedrig=True)
+    def _next(self):
+        if self._open:
+            return
+        if self._ready:
+            n, r = self._ready.pop(0); self._show_scene(n, r); return
+        if self._waiting and not self._preparing:
+            n = self._waiting.pop(0); self._preparing = True; self.page().show_status(T("%s: preparing ...") % n); self.vor.start(self.settings(), n)
 
-    def echtzeit_zeigen(self, name, erg):
-        """Vorbereitung fertig: sofort zeigen, wenn gerade keine Szene laeuft, sonst merken bis zum Schliessen."""
-        self._vor_laeuft = False
-        self.__dict__.setdefault("_bereit", []).append((name, erg)); self._naechste()
+    def _prefetch(self):
+        if self._waiting and not self._preparing and not self._ready:
+            n = self._waiting.pop(0); self._preparing = True; self.vor.start(self.settings(), n, niedrig=True)
 
-    def _zeigen(self, name, erg):
-        """Vorbereitung fertig: Echtzeit-Fenster oeffnen; beim Schliessen Arbeitsordner loeschen und die naechste gewaehlte Szene vorbereiten."""
-        if erg.get("code") != 0:
-            self.info.setText(T("%s: cannot play (code %s) - see log") % (name, erg.get("code"))); self._weg(erg.get("arbeit")); self._naechste(); return
+    def _prepared(self, name, r):
+        self._preparing = False; self._ready.append((name, r)); self._next()
+
+    def _show_scene(self, name, r):
+        if r.get("code") != 0:
+            self.page().show_status(T("%s: cannot play (code %s) - see log") % (name, r.get("code"))); self._remove(r.get("arbeit")); self._next(); return
         try:
             from echtzeit_player import EchtzeitDialog
         except ImportError as ex:
-            self.lauf.zeile.emit(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._weg(erg.get("arbeit")); return
-        c = self.einstellungen(); W, H = [int(x) for x in c["size"].lower().split("x")]
-        cfg = dict(root=str(PROJEKT), export=erg["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], skript=erg["skript"], szene=erg.get("szene"), varianten=erg.get("varianten"))
-        d = EchtzeitDialog(name, cfg, erg["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
-        self._offen = True
-        d.destroyed.connect(lambda _=None, a=erg["arbeit"]: (setattr(self, "_offen", False), self._weg(a), self._naechste()))
-        d.ende.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.autoplay.isChecked() and (self._warte or getattr(self, "_bereit", None) or getattr(self, "_vor_laeuft", False)) else None)      # auto play: close at the end, the next scene starts
-        d.show(); self.info.setText(T("%s: real time") % name); self._vorab()
+            self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("arbeit")); return
+        c = self.settings(); W, H = [int(x) for x in c["size"].lower().split("x")]
+        cfg = dict(root=str(PROJEKT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], skript=r["skript"], szene=r.get("szene"), varianten=r.get("varianten"))
+        d = EchtzeitDialog(name, cfg, r["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
+        self._open = True
+        for f in self._figures.values():
+            f.pause(True)
+        d.destroyed.connect(lambda _=None, a=r["arbeit"]: self._closed(a))
+        d.ende.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.opt_bool("autoplay") and (self._waiting or self._ready or self._preparing) else None)
+        d.show(); self.page().show_status(""); self._prefetch()
 
-    def _protokoll(self, z):
-        """Jede Zeile auch nach Berichte\\Watch_Protokoll.txt (je Start neu), damit Fehler nachlesbar sind."""
-        if self._prot:
+    def _closed(self, arbeit):
+        self._open = False; self._remove(arbeit); self.page().on_enter(); self._next()
+
+    def _saved(self, code, name, datei, arbeit):
+        self._remove(arbeit)
+        self._log(T("Saved: %s") % datei if code == 0 and datei else T("%s: no clip (code %s) - see log") % (name, code))
+
+    @staticmethod
+    def _remove(folder):
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def _log(self, z):
+        if self._log_file:
             try:
-                with open(self._prot, "a", encoding="utf-8") as f: f.write(z + "\n")
-            except OSError: pass
+                with open(self._log_file, "a", encoding="utf-8") as f:
+                    f.write(z + "\n")
+            except OSError:
+                pass
 
-    def _player(self, pfad, live=False):
-        """Eingebauter Player (braucht PySide6-Addons fuer QtMultimedia); fehlt er: Meldung ins Protokoll, Rueckgabe None."""
+    # ---- standing model + voices ----
+    def show_figure(self, stand, view):
+        """Animated standing model of a character in a FigureView (one preview worker per view, the others paused)."""
+        import watch_figure
+        if not stand or not self.opt_res():
+            view.set_image(None); return
+        f = self._figures.get(id(view))
+        if f is None:
+            k = 1.5      # drawn at 1.5x the logical size: sharp when the window is larger than 1280x720
+            f = watch_figure.Figure(PROJEKT, self.opt_res(), int(view.width() * k), int(view.height() * k))
+            f.frame_ready.connect(view.set_image); f.message.connect(self._log); self._figures[id(view)] = f
+        for v, o in self._figures.items():
+            o.pause(v != id(view) or self._open)
+        f.show(stand)
+
+    def play_voice(self, vo, view):
+        """Voice like the game's voice list: parts 1..3 in order, face type of each part on the model, voice text in the balloon."""
         try:
-            from video_player import PlayerDialog
-            return PlayerDialog(pfad, self, live=live)
+            from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
         except ImportError as ex:
-            self.lauf.zeile.emit(T("Player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); return None
+            self.page().show_status(T("Audio not available (%s)") % ex); return
+        if self._player is None:
+            self._player = QMediaPlayer(self); self._audio = QAudioOutput(self); self._player.setAudioOutput(self._audio)
+            self._player.mediaStatusChanged.connect(self._voice_status)
+        self._audio.setVolume(max(0.0, min(1.0, int(self.cfg.value("vs", 50)) / 100.0 * 2)))      # Watch voice slider 50 % = full volume (game standard 0.5 x 2)
+        self._voice = dict(vo=vo, parts=list(vo["parts"]), sheet=vo["sheet"], view=view, f=self._figures.get(id(view)))
+        self._player.stop(); self._voice_next(); self._refresh_voice_buttons()
 
-    def live_start(self, name, m3u8):
-        """Erstes Live-Stueck ist da: Player auf der wachsenden Liste oeffnen (spaeter Wechsel auf das fertige Video)."""
-        if name in self._live:
-            return
-        d = self._player(m3u8, live=True)
-        if d is None:
-            return
-        d.setAttribute(Qt.WA_DeleteOnClose)
-        d.setWindowTitle(T("%s (LIVE - still rendering)") % name)
-        self._live[name] = d
-        d.destroyed.connect(lambda _=None, n=name: self._live.pop(n, None))
-        d.show(); self.info.setText(T("%s: live playback") % name)
+    def voice_playing(self, vo):
+        return bool(self._voice) and self._voice.get("vo") is vo
 
-    def fertig(self, code, name, datei, arbeit):
-        """Szene fertig. Temporaer ist alles ausser der fertigen Szene: der Arbeitsordner wird geloescht, sobald ihn kein Live-Player mehr braucht."""
-        d = self._live.get(name)
-        loeschen = not self.speichern.isChecked()
-        if code == 0 and datei:
-            self.info.setText(T("%s done") % name)
-            if d is not None:      # Live-Player laeuft: nahtlos auf das fertige Video wechseln (gleiche Stelle), danach braucht niemand mehr die Live-Stuecke
-                d.wechsel_zu(datei)
-                d.setWindowTitle(name)
-                if loeschen:
-                    d.destroyed.connect(lambda _=None, p=Path(datei): shutil.rmtree(p.parent, ignore_errors=True))
-                self._weg(arbeit)
-            else:
-                self._weg(arbeit)
-                self.lauf.zeile.emit(T("Saved: %s") % datei)      # angesehen wird in Echtzeit; das Video entsteht nur zum Speichern
-        else:
-            self.info.setText(T("%s: no clip (code %s) - see log") % (name, code))
-            if d is not None:      # Live-Stuecke werden noch abgespielt: Arbeitsordner erst mit dem Player weg
-                d.destroyed.connect(lambda _=None, a=arbeit: self._weg(a))
-            else:
-                self._weg(arbeit)
+    def _refresh_voice_buttons(self):
+        from PySide6.QtWidgets import QAbstractButton
+        w = self.pages["char"].content.widget()
+        for b in (w.findChildren(QAbstractButton) if w else []):
+            b.update()
 
-    def _weg(self, ordner):
-        if ordner:
-            shutil.rmtree(ordner, ignore_errors=True)
+    def _voice_next(self):
+        import watch_voice
+        from PySide6.QtCore import QUrl as _U
+        v = self._voice
+        if not v or not v["parts"]:
+            if v:
+                v["view"].voice_text = ""; v["view"].update()
+                if v["f"]:
+                    v["f"].face(1)
+            self._voice = None; self._refresh_voice_buttons(); return
+        p = v["parts"].pop(0)
+        try:
+            w = watch_voice.wav(self.opt_res(), v["sheet"], p["cue"])
+        except RuntimeError as ex:
+            self.page().show_status(str(ex)); self._log(str(ex)); v["parts"] = []; self._voice_next(); return
+        v["view"].voice_text = p["text"]; v["view"].update()
+        if v["f"]:
+            v["f"].face(p["face"] or 1)
+        self._player.setSource(_U.fromLocalFile(str(w))); self._player.play()
 
-    def alles_fertig(self):
-        self.b_start.setEnabled(True); self.b_stop.setEnabled(False)
-
-    def ansehen(self):
-        it = self.liste.currentItem()
-        if not it:
-            return
-        p = Path(self.aus.text()) / (it.text() + ".mp4")
-        if p.is_file():
-            self.abspielen(str(p), loeschen=False)
-        else:
-            self.info.setText(T("%s is not saved (check 'Save clips' + Start)") % it.text())
-
-    def abspielen(self, datei, loeschen):
-        d = self._player(datei)
-        if d is None:
-            if os.name == "nt": os.startfile(datei)      # Ersatz: System-Player; Datei bleibt dann liegen
-            return
-        d.setAttribute(Qt.WA_DeleteOnClose)
-        if loeschen:
-            d.destroyed.connect(lambda _=None, p=Path(datei): shutil.rmtree(p.parent, ignore_errors=True))      # temporaerer Ordner samt .ass/.srt
-        d.show()
+    def _voice_status(self, st):
+        from PySide6.QtMultimedia import QMediaPlayer
+        if st == QMediaPlayer.EndOfMedia:
+            self._voice_next()
 
     def closeEvent(self, e):
-        self.merken(); self.lauf.abbrechen(); super().closeEvent(e)
+        for f in self._figures.values():
+            f.stop()
+        self.lauf.abbrechen(); super().closeEvent(e)
 
 
-# --- schlichter Ersatz, falls das Skin-Paket fehlt (nur Bedienung, keine Spiel-Grafik) ---
-from PySide6.QtWidgets import QCheckBox as _CB, QProgressBar as _PB, QPushButton as _PBtn
+def wp_cache():
+    import watch_images
+    return watch_images.CACHE
 
 
-class _Schlicht(_PBtn):
-    def __init__(self, text="", farbe="blau", parent=None):
-        super().__init__(text, parent)
-
-
-class _SchlichtHaken(_CB):
-    pass
-
-
-class _Leiste(_PB):
-    pass
+def _prepare_data(log):
+    """Game pictures + master texts before the window opens (first start: sprites from the APK, texts from the master tables)."""
+    import json as _json
+    import watch_images, watch_texts
+    q = QSettings("LegeClo", "WatchRender")
+    images = watch_images.Images(PROJEKT, q.value("res", "") or None)
+    missing = images.build_sprites()
+    if missing:
+        log("UI sprites missing in %s: %s" % (images.du, ", ".join(missing)))
+    out = watch_texts.ensure()
+    if out is None:
+        log("Master texts missing: %s" % watch_texts.ZIP_DEFAULT)
+        return images, ([], {}, {})
+    rd = lambda n: _json.loads((out / n).read_text(encoding="utf-8"))
+    return images, (rd("watch_main.json"), rd("watch_theater.json"), rd("watch_reprint.json"))
 
 
 def main():
-    app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))      # English by default; other languages via the language selection
-    w = Fenster(); w.show(); sys.exit(app.exec())
+    app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))      # English by default
+    msg = QLabel(T("Preparing game graphics and texts ...")); msg.setAlignment(Qt.AlignCenter); msg.resize(420, 120); msg.setWindowTitle("LegeClo Watch"); msg.show(); app.processEvents()
+    notes = []
+    res = {}
+    th = threading.Thread(target=lambda: res.update(v=_prepare_data(notes.append)), daemon=True); th.start()
+    while th.is_alive():
+        app.processEvents(); th.join(0.05)
+    msg.close()
+    if "v" not in res:
+        sys.exit("Watch: game data could not be prepared")
+    images, data = res["v"]
+    w = WatchWindow(images, data)
+    for n in notes:
+        w._log(n)
+    w.show(); sys.exit(app.exec())
 
 
 if __name__ == "__main__":

@@ -591,12 +591,14 @@ class PrefabEffekt:
                 cur[ci:ci + cols] = val[:cols] if cols > 1 else val[0]; P[key] = cur
         return P
 
-    def draw(self, tt, fr, scale):
-        """Zeichnet alle Images in fr (float32, H x W x 3, RGB 0..1). scale = Pixel je Canvas-Einheit; Bildmitte = Mitte der Effekt-Ebene (1500 x 845)."""
+    def draw(self, tt, fr, scale, off=(0.0, 0.0)):
+        """Zeichnet alle Images in fr (float32, H x W x 3, RGB 0..1). scale = Pixel je Canvas-Einheit; Bildmitte = Mitte der Effekt-Ebene (1500 x 845).
+        off = (x, y) pixel offset of the whole effect layer (stage offset for shake / zoom edge, Scene._versatz); (0, 0) = unchanged."""
         H, W = fr.shape[:2]
         for im in self.imgs:
             w = im['w'] * scale; h = im['h'] * scale; rot = im.get('rot', 0.0)
             x0 = W / 2.0 + im['cx'] * scale - w / 2.0; y0 = H / 2.0 - im['cy'] * scale - h / 2.0     # obere linke Ecke in Pixeln
+            if off[0] or off[1]: x0 += off[0]; y0 += off[1]
             if abs(rot) > 1e-9:      # gedrehtes Rechteck: Umfassungsrechteck, Bildpunkt -> Objektsystem (Drehung zurueck) -> uv
                 c_, s_ = abs(math.cos(rot)), abs(math.sin(rot)); bw = w * c_ + h * s_; bh = w * s_ + h * c_; mx = x0 + w / 2.0; my = y0 + h / 2.0
                 xa = max(0, int(np.floor(mx - bw / 2.0))); xb = min(W, int(np.ceil(mx + bw / 2.0))); ya = max(0, int(np.floor(my - bh / 2.0))); yb = min(H, int(np.ceil(my + bh / 2.0)))

@@ -154,8 +154,8 @@ def _setu(pr, name, val):
     if name in pr: pr[name].value = val
 
 
-def draw(pf, tt, comp, scale):
-    """Wie PrefabEffekt.draw, aber auf der GPU (comp = raster_gl.Compositor; Arbeitsbild comp.out). Gleiche Rechteck-/UV-Rechnung wie dort.
+def draw(pf, tt, comp, scale, off=(0.0, 0.0)):
+    """Wie PrefabEffekt.draw, aber auf der GPU (comp = raster_gl.Compositor; Arbeitsbild comp.out). Gleiche Rechteck-/UV-Rechnung wie dort (off = pixel offset of the effect layer, as there).
     Erst werden alle Images vorbereitet (Pruefungen, Uebersetzung, Texturen), erst dann gezeichnet: wirft die Vorbereitung NichtUmgesetzt, bleibt das Bild unveraendert."""
     RG._init(); ctx = RG._ctx
     H, W = comp.H, comp.W
@@ -163,6 +163,7 @@ def draw(pf, tt, comp, scale):
     for im in pf.imgs:
         w = im['w'] * scale; h = im['h'] * scale
         x0 = W / 2.0 + im['cx'] * scale - w / 2.0; y0 = H / 2.0 - im['cy'] * scale - h / 2.0
+        if off[0] or off[1]: x0 += off[0]; y0 += off[1]
         xa = max(0, int(np.floor(x0))); xb = min(W, int(np.ceil(x0 + w))); ya = max(0, int(np.floor(y0))); yb = min(H, int(np.ceil(y0 + h)))
         if xb <= xa or yb <= ya: continue
         c = im['color']; col = (float(c['r']), float(c['g']), float(c['b']), float(c['a'])); mat = im['mat']
