@@ -19,3 +19,16 @@ Logs/
 config.json
 programme/kodierer_erkennung.json
 *.pyc
+# Studio working data (created on each PC)
+Daten/studio_state.json
+Daten/szenen_namen.txt
+Daten/Misch_fileInfo.json
+Daten/Skript_Pruefung.json
+Daten/bot_chars.json
+Daten/bot_log.txt
+Daten/bot_targets*.txt
+Daten/debug/
+Daten/EN_Pruefung/
+Daten/Main_Pruefung/
+bot_stop.flag
+sync_busy.flag
