@@ -1,9 +1,0 @@
-Window test 2026-12-16 16:15:45 (1280x720, 30 fps, 6.0 s from 0.0 s)
-cs_arthur_01: ok in 5.6 s
-cs_arthur_christmas_01: ok in 6.4 s
-cs_baphomet_01: ok in 4.5 s
-cs_baphomet_02: ok in 5.6 s
-cs_benkei_2nd_01: ok in 5.1 s
-cs_richard_i_mizugi_01: ok in 5.5 s
-cs_saji_valentine_02: ok in 6.4 s
-RESULT: ALL OK

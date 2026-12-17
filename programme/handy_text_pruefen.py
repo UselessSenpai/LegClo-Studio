@@ -11,6 +11,7 @@ import argparse, json, subprocess, sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 import adv_text_englisch as T
 
 APP = Path(__file__).resolve().parent
@@ -27,7 +28,7 @@ def adb_exe():
     import shutil
     p = shutil.which("adb")
     if p: return p
-    for c in (HERE / "tools" / "platform-tools" / "adb.exe", HERE.parent / "Export-Tool" / "StoryBot" / "tools" / "platform-tools" / "adb.exe", HERE.parent / "Export-Tool" / "tools" / "platform-tools" / "adb.exe"):
+    for c in (paths.TOOLS / "adb" / "platform-tools" / "adb.exe", paths.TOOLS / "adb" / "platform-tools" / "adb.exe", paths.TOOLS / "adb" / "platform-tools" / "adb.exe"):
         if c.exists(): return str(c)
     sys.exit("adb nicht gefunden. Starte einmal den StoryBot (er laedt platform-tools) oder lege platform-tools in <Studio>\\tools.")
 

@@ -16,6 +16,7 @@ import utf8fix  # noqa
 import argparse
 import json, time, re, shutil, subprocess, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 import numpy as np
 
 APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
@@ -28,7 +29,7 @@ def find(name):
     p = shutil.which(name)
     if p:
         return p
-    for d in (HERE / "tools", HERE.parent / "Export-Tool" / "tools"):
+    for d in (paths.TOOLS,):
         for f in d.rglob(name + ".exe"):
             return str(f)
     sys.exit(name + " nicht gefunden (Ordner tools).")

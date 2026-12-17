@@ -30,6 +30,7 @@ import urllib.request
 import zipfile
 from datetime import datetime
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 
 import cv2
 import numpy as np
@@ -176,18 +177,15 @@ def find_adb():
     p = shutil.which("adb")
     if p:
         return p
-    local = HERE / "tools" / "platform-tools" / "adb.exe"
+    local = paths.TOOLS / "adb" / "platform-tools" / "adb.exe"      # 17.12.: Tools of the install folder
     if local.exists():
         return str(local)
-    alt = HERE.parent / "Export-Tool" / "StoryBot" / "tools" / "platform-tools" / "adb.exe"
-    if alt.exists():
-        return str(alt)
     log("adb nicht gefunden - lade Google platform-tools (einmalig) ...")
-    (HERE / "tools").mkdir(exist_ok=True)
-    z = HERE / "tools" / "pt.zip"
+    (paths.TOOLS / "adb").mkdir(parents=True, exist_ok=True)
+    z = paths.TOOLS / "adb" / "pt.zip"
     urllib.request.urlretrieve("https://dl.google.com/android/repository/platform-tools-latest-windows.zip", z)
     with zipfile.ZipFile(z) as zf:
-        zf.extractall(HERE / "tools")
+        zf.extractall(paths.TOOLS / "adb")
     z.unlink(missing_ok=True)
     return str(local)
 

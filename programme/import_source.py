@@ -13,14 +13,15 @@ __version__ = "6.1.9"      # Programmversion, bei JEDER Änderung erhöhen (sieh
 import argparse, os, shutil, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 from fileinfo import Manifest  # noqa  (fileInfo = Wahrheit fuer die Ablage; auch von live_sync aus import_source importiert)
 
 APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 BUSY = HERE / "sync_busy.flag"
-TOOLS = HERE / "tools"
-TOOLS2 = HERE.parent / "Export-Tool" / "tools"
+TOOLS = paths.TOOLS
+TOOLS2 = paths.TOOLS
 SKIP_SUFFIX = (".tmp", ".part", ".download", ".crdownload", ".lock")
 
 
@@ -59,7 +60,7 @@ def exe_dirs():
         p = shutil.which(n)
         if p:
             d.add(str(Path(p).parent))
-    for base in (TOOLS, TOOLS2, HERE.parent / "Export-Tool" / "StoryBot" / "tools"):
+    for base in (TOOLS, TOOLS2, paths.TOOLS):
         if base.exists():
             for p in base.rglob("*.exe"):
                 if p.name.lower() in ("ffmpeg.exe", "ffprobe.exe", "vgmstream-cli.exe"):

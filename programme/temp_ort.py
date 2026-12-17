@@ -3,11 +3,12 @@ statt %TEMP% auf C: (16.12.: C: hatte nur noch 0,4 GB frei -> "No space left on 
 setze() stellt tempfile und TEMP/TMP (fuer Unterprozesse) darauf um."""
 import os, tempfile
 from pathlib import Path
-PROJEKT = Path(__file__).resolve().parent.parent.parent
+import paths
 
 
 def basis():
-    d = PROJEKT / '_Temp_LegeClo'; d.mkdir(exist_ok=True); return d
+    """17.12.: _Temp inside the install folder (before: _Temp_LegeClo in the project folder above it)."""
+    d = paths.TEMP; d.mkdir(exist_ok=True); return d
 
 
 def setze():

@@ -1,2 +1,0 @@
-Fernzugriff-Test von Claude (Handy-Sitzung), 11.12. 18:05
-Lesen und Schreiben im LegeClo-Ordner funktioniert. Datei darf geloescht werden.

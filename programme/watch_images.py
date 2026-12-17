@@ -1,8 +1,9 @@
 """Watch app: pictures straight from the game files (nothing drawn by hand).
 
-- UI sprites by name from the APK (legeclo-x_95/assets/bin/Data/data.unity3d), with the sprite's 9-slice border (m_Border).
+- UI sprites by name from the APK, with the sprite's 9-slice border (m_Border): shipped in programme/watch_assets (cut from
+  legeclo-x_95/assets/bin/Data/data.unity3d; rebuilt only if missing and the APK data lies in GameData/legeclo-x_95).
 - Textures from resource bundles (album thumbnails, event logos, backgrounds), found by the game's own file list (resource/fileInfo).
-Both are cached as PNG in programme/watch_cache/ (not published; rebuilt from the game files when missing).
+Resource textures are cached as PNG in programme/watch_cache/ (not published; rebuilt from the game files when missing).
 QImage only (thread-safe); the window turns them into QPixmap.
 """
 __version__ = "1.0.0"
@@ -13,7 +14,8 @@ from pathlib import Path
 from PySide6.QtGui import QImage
 
 APP = Path(__file__).resolve().parent
-CACHE = APP / "watch_cache"
+CACHE = APP / "watch_cache"           # textures from the user's resource folder (not published, rebuilt when missing)
+ASSETS = APP / "watch_assets"         # UI sprites cut from the APK (part of the program; rebuilt from data.unity3d only when missing)
 
 # every UI sprite the Watch pages use (names as in the game's atlases)
 SPRITES = """CommonButtonReturn CommonHeaderTitleLine CharaListPlate01_rep CharaStoryEpisodeListPlateA CharaStoryEpisodeListPlateB CharaStoryEpisodeListPlateC
@@ -35,9 +37,9 @@ class Images:
         self.meta = {}
         self.img = {}
         self._fi = None
-        (CACHE / "sprites").mkdir(parents=True, exist_ok=True)
+        (ASSETS / "sprites").mkdir(parents=True, exist_ok=True)
         (CACHE / "res").mkdir(parents=True, exist_ok=True)
-        mp = CACHE / "sprites.json"
+        mp = ASSETS / "sprites.json"
         if mp.is_file():
             try:
                 self.meta = json.loads(mp.read_text(encoding="utf-8"))
@@ -46,7 +48,7 @@ class Images:
 
     # ---- UI sprites (APK) ----
     def missing_sprites(self):
-        return [n for n in SPRITES if n not in self.meta or not (CACHE / "sprites" / (n + ".png")).is_file()]
+        return [n for n in SPRITES if n not in self.meta or not (ASSETS / "sprites" / (n + ".png")).is_file()]
 
     def build_sprites(self):
         """Missing sprites from data.unity3d into the cache (one pass over the APK data). Returns the names still missing."""
@@ -68,18 +70,18 @@ class Images:
                 if n not in missing:
                     continue
                 s = o.read()
-                s.image.save(str(CACHE / "sprites" / (n + ".png")))
+                s.image.save(str(ASSETS / "sprites" / (n + ".png")))
                 b = s.m_Border
                 self.meta[n] = {"l": b.x, "b": b.y, "r": b.z, "t": b.w}
                 missing.discard(n)
-        (CACHE / "sprites.json").write_text(json.dumps(self.meta), encoding="utf-8")
+        (ASSETS / "sprites.json").write_text(json.dumps(self.meta), encoding="utf-8")
         return sorted(missing)
 
     def sprite(self, name):
         """(QImage, border dict l/t/r/b) or (None, None) when the sprite is not in the cache."""
         k = "s:" + name
         if k not in self.img:
-            p = CACHE / "sprites" / (name + ".png")
+            p = ASSETS / "sprites" / (name + ".png")
             self.img[k] = QImage(str(p)) if p.is_file() else None
         im = self.img[k]
         return (im, self.meta.get(name)) if im is not None and not im.isNull() else (None, None)

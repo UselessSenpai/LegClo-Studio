@@ -1,0 +1,154 @@
+# LegeClo – User Guide
+
+LegeClo plays and saves the story scenes of the discontinued game *legend clover X* from **your own copy** of the game files.
+It has two programs:
+
+- **LegeClo Watch** (`Start_Watch_Render.bat`) – watch scenes in real time in an interface that looks like the game. Recommended for most users.
+- **LegeClo Studio** (`Start_Studio.bat`) – the full tool: library of all scenes, batch video production, phone sync and story bot.
+
+Both run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or anything else yourself.
+
+---
+
+## 1. Installation
+
+1. **Download this repository** – on GitHub: *Code → Download ZIP*, then unpack it, or `git clone` it.
+   Use a folder with a short path and enough free space (about 2 GB for the programs, plus space for your game data and videos),
+   for example `D:\LegeClo\`.
+2. **Copy your game data into `GameData`.** Take the game's data folder from your Android device or emulator,
+   for example `Android\data\com.dmm.johren.ntk.legeclo`, and copy the whole folder into `GameData`:
+
+   ```
+   GameData\com.dmm.johren.ntk.legeclo\files\resource\adv\...
+                                                  \characters\...
+                                                  \sound\...
+                                                  \fileInfo
+   ```
+
+   Other publisher versions (e.g. `com.dmm.johren.en.legeclo`) work the same way. Watch and Studio find the folder automatically.
+   The more of the game you had downloaded on the device, the more scenes can be played.
+3. **Start `Start_Watch_Render.bat`** (double-click). The first start runs the **setup**:
+   - A console window asks: *Download uv (Python manager) now? [Y/N]* – press **Y**.
+     It downloads Python 3.12 and the Python packages into the `Tools` folder (about 600 MB, a few minutes).
+   - Then a window lists the external programs that are still missing – **ffmpeg**, **vgmstream** and **Node.js** – with source, size and licence.
+     Click **Download**. (Studio also offers **adb** for the phone connection; it is optional.)
+   - When everything is there, Watch opens. Later starts work offline and skip the setup.
+
+Everything the setup downloads is stored only in `Tools\`. LegeClo never uses programs from anywhere else on your PC.
+To repair a broken tool, delete its sub folder in `Tools\` and start again – the setup downloads it again.
+
+### What is in the folder
+
+| Folder / file | Contents |
+|---|---|
+| `Start_Watch_Render.bat` | starts LegeClo Watch |
+| `Start_Studio.bat` | starts LegeClo Studio |
+| `GameData\` | **your** game data (you copy it here; never uploaded) |
+| `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
+| `Daten\Master\Master_Tabellen.zip` | the game's master tables (names, episode titles, Story Theater, events) |
+| `Daten\Watch_Texts\` | texts for Watch, built from the master tables |
+| `Daten\Handy_Text\` | English story scripts (used by Studio to replace non-English scripts) |
+| `programme\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\auswahl`, `story\kapitelkarte`) |
+| `Export\` | saved videos (default; can be changed) |
+| `Logs\` | `Watch_log.txt` – every step of Watch |
+| `_Temp\` | temporary work folders (removed automatically) |
+
+---
+
+## 2. LegeClo Watch
+
+### Pages
+
+**Title** – click **GAME START**.
+
+**Char Story** (main page)
+- Left: all characters, sorted by name (variants such as *(valentine)* in brackets). Pick one.
+- Middle: the character's standing model, animated like on the game's character page.
+- Right, tab **Episode**: the character story episodes. Click one to play it.
+- Tab **Voice**: the character's voice lines. Click one to hear it; the model shows the matching face and the line appears in a balloon.
+- Tab **Options**: settings (see below).
+- Below the tabs: the character's Legend Record text.
+- Bottom left: **Story Theater** and **Reprint Events**. **Back** returns to the title.
+
+**Story Theater** – tabs *Main Quest Pt.1*, *Main Quest Pt.2* and *Sub Quest*. Click a film strip to see its picture and summary,
+then the play button to watch it. A chapter plays like the game's album player: the scene before the quest, the komageki of its battle,
+then the scene after the quest. Battles themselves are not shown.
+
+**Reprint Events** – use **−** / **+** to choose the year, click an event to see its background, character and summary,
+then the play button (or double-click) to watch the event's story.
+
+On Story Theater and Reprint Events, the gear at the top right opens the options.
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| Import folder | The game's `resource` folder. Leave empty: the folder in `GameData` is used automatically |
+| Language | Interface language (applies after a restart) |
+| Auto play | After a scene, continue with the next ones (next episodes / chapters / events) |
+| Save video | Also save each chosen scene as a video in the export folder |
+| Quality | small, medium, large or lossless |
+| Export folder | Where saved videos go (default `Export\` in the LegeClo folder). **Open export folder** opens it |
+
+### Real-time player
+
+Space = pause, Left/Right = 5 s back/forward, F = fullscreen, S = subtitles on/off, Esc = leave fullscreen.
+A choice menu is answered in the player, like in the game.
+
+The player draws the scene live (about 60 fps at 1080p). Before a scene starts, its sound and subtitles are prepared – this takes a few seconds;
+the next scene is already prepared while the current one plays.
+
+---
+
+## 3. LegeClo Studio
+
+Start `Start_Studio.bat`. The game data in `GameData` is found automatically (otherwise set it under **Settings → resource**).
+
+| Page | What it does |
+|---|---|
+| Character Story / Story | Library of all scenes with their state (missing files, ready, produced, exported). Select a scene to see what it needs and to produce it |
+| Production | Produce all ready scenes as videos (in the background), retry failed ones |
+| Phone & Bot | Sync files from an Android phone over USB (adb) and let the story bot open missing scenes in the game so the device downloads them (optional) |
+| Settings | Paths (resource, export, video target), video size/quality, volumes; **Setup assistant** checks programs and paths |
+| Log | Everything the studio does |
+
+Studio writes its own data into `Daten\` (scene state, names) and `config.json` (settings), and reports into `Berichte\`.
+
+---
+
+## 4. Rules of the engine (why a scene may not play)
+
+- **Game data only.** Every picture, sound, timing and text comes from the game files. Nothing comes from the internet or a game server.
+- **Abort instead of guessing.** If a file or a piece of evidence is missing, the scene is not produced at all – the log names what is missing.
+  So a scene only plays when all of its files are in your `GameData`.
+
+---
+
+## 5. Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| "No game data found" at start | The folder `com.dmm.johren.*.legeclo` with `files\resource` inside is not in `GameData`. Copy it there (see Installation) |
+| A scene says "not in resource" | That scene's script is not in your game data (`resource\adv\scenario`). Open it once in the game on your device and copy the data again |
+| A scene stops with "cannot play – see log" | Open `Logs\Watch_log.txt`. A line *Fehlt: …* / *missing …* names the missing file (voice, figure, background). Same fix as above |
+| "Master texts missing" | `Daten\Master\Master_Tabellen.zip` was deleted – download the repository again |
+| No standing model | The character's files are missing in `resource\characters\<id>\avatar\standing` |
+| Setup download fails | Check the internet connection / proxy and start again. You can also delete the sub folder in `Tools\` and retry |
+| The console says "uv download failed" | Download `uv-x86_64-pc-windows-msvc.zip` from github.com/astral-sh/uv/releases and unpack `uv.exe` into `Tools\uv\` |
+| Want to move LegeClo | Move the whole folder; `Tools` and `GameData` move with it. Settings that point to old paths can be changed in the options |
+
+---
+
+## 6. Third-party programs
+
+The setup downloads these programs from their official sources. They keep their own licences:
+
+| Program | Source | Licence |
+|---|---|---|
+| uv / Python | github.com/astral-sh/uv, python-build-standalone | MIT / Apache-2.0, PSF |
+| ffmpeg | github.com/BtbN/FFmpeg-Builds (win64-gpl) | GPL |
+| vgmstream | github.com/vgmstream/vgmstream | ISC |
+| Node.js | nodejs.org | MIT |
+| adb (platform-tools) | dl.google.com (Android SDK) | Android SDK licence |
+
+*legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.

@@ -51,30 +51,23 @@ def DRAW(*a, **k):
             print("OpenGL nicht nutzbar - CPU-Rasterizer (langsamer):", ex, flush=True)
     return raster.draw(*a, **k)
 import os, shutil
+import sys as _sys
+_sys.path.insert(0, str(HERE.parent))      # programme/ (paths.py)
+import paths as _paths
+
+
 def find_node():
-    """node: PATH, sonst portable Kopie in programme/tools/node"""
-    n = shutil.which('node')
-    if n: return n
-    for c in (HERE.parent / 'tools' / 'node' / 'node.exe', HERE.parent / 'tools' / 'node' / 'bin' / 'node'):
-        if c.exists(): return str(c)
-    return 'node'
+    """node: only from Tools (downloaded by the first-start setup, 17.12.)."""
+    return _paths.tool('node') or 'node'
 NODE = find_node()
 
 
 def ensure_node():
-    """Node fuer die Spine-Posen sicherstellen: PATH, tools/node, sonst portable Kopie laden (einmalig, kein Admin). Nur beim echten Rendern aufrufen."""
+    """Node for the Spine poses: Tools/node (the setup downloads it). Missing: clear stop with the hint to run the setup."""
     global NODE
-    if shutil.which(NODE) or Path(NODE).exists():
-        return NODE
-    try:
-        import node_setup
-        n = node_setup.ensure_node()
-        if n:
-            NODE = n
-    except Exception as e:  # noqa: BLE001
-        print("Node.js konnte nicht geladen werden:", e, flush=True)
-    if not (shutil.which(NODE) or Path(NODE).exists()):
-        raise RuntimeError("Node.js fehlt und konnte nicht automatisch geladen werden (Internet?). Portable node.exe nach programme\\tools\\node legen.")
+    NODE = find_node()
+    if not Path(NODE).exists():
+        raise RuntimeError("Node.js missing in Tools\\node - start Start_Watch_Render.bat or Start_Studio.bat once (setup downloads it).")
     return NODE
 SPINE = str(HERE / 'spine_pose.bundle.js')
 
@@ -574,19 +567,8 @@ def _usm_bytes(src):
     return raw
 
 def _ffprobe():
-    """ffprobe: PATH, sonst die Tool-Ordner des Studios (programme/tools, Studio/tools, ../Export-Tool/tools, ../Export-Tool/StoryBot/tools) - Sperren_Pruefen.bat und andere Skripte laufen ohne diese Ordner im PATH."""
-    import shutil
-    fp = shutil.which('ffprobe')
-    if fp: return fp
-    base = HERE.parent.parent
-    for r in (HERE.parent / 'tools', base / 'tools', base.parent / 'Export-Tool' / 'tools', base.parent / 'Export-Tool' / 'StoryBot' / 'tools'):
-        try:
-            if r.exists():
-                hit = next(iter(sorted(list(r.rglob('ffprobe.exe')) + list(r.rglob('ffprobe')))), None)
-                if hit: return str(hit)
-        except Exception:
-            pass
-    return None
+    """ffprobe: only from Tools (first-start setup, 17.12.)."""
+    return _paths.tool('ffprobe')
 
 def _usm_info(name):
     """Originallaenge des Films (s) direkt aus der Spieldatei resource/adv/movie/<name>.usm*: Anzahl der Video-Bilder / Bildrate des USM-Containers (ffprobe zaehlt die Pakete, es wird nichts umkodiert).
@@ -640,7 +622,7 @@ def film_roh(name):
         if ok: return dst
         fp = _ffprobe()
         import shutil
-        ff = shutil.which('ffmpeg')
+        ff = _paths.tool('ffmpeg')
         if not ff and fp:
             for q in (Path(fp).with_name('ffmpeg.exe'), Path(fp).with_name('ffmpeg')):
                 if q.exists(): ff = str(q); break
@@ -1551,7 +1533,7 @@ class Scene:
         key = ('hid', cid, pat)
         if key in self.chars: return self.chars[key]
         out = None
-        f = next((q for q in (U / 'Spine_Test/Deko' / f"{cid:09d}.asset", U / 'com.dmm.johren.ntk.legeclo/files/resource/characters' / f"{cid:09d}" / 'avatar/standing/facialexpressiondataasset.asset') if q.exists()), None)
+        f = next((q for q in (U / 'Spine_Test/Deko' / f"{cid:09d}.asset", _res() / 'characters' / f"{cid:09d}" / 'avatar/standing/facialexpressiondataasset.asset') if q.exists()), None)      # 17.12.: the resource folder in use (was fixed to <root>/com.dmm.johren.ntk.legeclo)
         if f:
             try:
                 import UnityPy

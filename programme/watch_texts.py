@@ -1,6 +1,6 @@
 """Watch app: texts and scene lists from the game's master tables (nothing estimated, nothing typed in by hand).
 
-Input : Daten/Master_Dump/Master_Tabellen.zip (424 CSV tables of the game's master data; first data row = English header)
+Input : Daten/Master/Master_Tabellen.zip (424 CSV tables of the game's master data; first data row = English header)
 Output: Daten/Watch_Texts/watch_main.json, watch_theater.json, watch_reprint.json
 
 Sources (table -> what it gives):
@@ -28,8 +28,10 @@ import zipfile
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
-ZIP_DEFAULT = APP.parent / "Daten" / "Master_Dump" / "Master_Tabellen.zip"
-OUT_DEFAULT = APP.parent / "Daten" / "Watch_Texts"
+sys.path.insert(0, str(APP))
+import paths
+ZIP_DEFAULT = paths.MASTER_ZIP      # 17.12.: master tables are part of the program (Daten/Master); the personal save data is not
+OUT_DEFAULT = paths.DATA / "Watch_Texts"
 FILES = ("watch_main.json", "watch_theater.json", "watch_reprint.json")
 
 

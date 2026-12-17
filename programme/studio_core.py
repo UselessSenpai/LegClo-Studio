@@ -15,7 +15,8 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
-BASE = HERE.parent                      # D:\Download\LegeClo Project
+BASE = HERE.parent                      # folder above the install folder (only for old settings; nothing is taken from there any more)
+import paths      # 17.12.: GameData / Tools / Temp inside the install folder
 BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 DAT = HERE / "Daten"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
 def _d(n):
@@ -25,8 +26,8 @@ PKG = "com.dmm.johren.ntk.legeclo"
 CFG_FILE = Path(os.environ.get("LEGECLO_CONFIG", str(HERE / "config.json")))
 
 DEFAULTS = {
-    "resource": str(BASE / PKG / "files" / "resource"),
-    "export": str(BASE / "Export"),
+    "resource": str(paths.resource_dir() or (paths.GAME_DATA / PKG / "files" / "resource")),
+    "export": str(HERE / "Export"),
     "jobs": max(2, (os.cpu_count() or 4) // 2),
     "workers": 2,            # Videos, die gleichzeitig produziert werden
     "cycle_on": False,       # Rundlauf (Import -> Kabel -> IP nacheinander) automatisch starten
@@ -180,6 +181,9 @@ def load_config():
         cfg["auto_v2"] = True
     except (OSError, ValueError):
         pass
+    r = paths.resource_dir(cfg.get("resource"))      # 17.12.: stored folder missing/invalid -> the game data in GameData
+    if r:
+        cfg["resource"] = str(r)
     cfg["_export_fixed"] = ""
     ex = str(cfg.get("export", "")).replace("\\", "/").rstrip("/")
     for tail in ("/Video_Szene_Voll", "/Video_Climax_Blend", "/Video", "/Bild"):        # Export-Ordner zeigt versehentlich auf einen Unterordner
@@ -206,21 +210,8 @@ def save_config(cfg):
 
 # ------------------------------------------------------------------ Werkzeuge
 def tool_dirs():
-    """Ordner mit ffmpeg / ffprobe / vgmstream-cli / adb (Studio-tools und Export-Tool-tools)."""
-    out = []
-    roots = [HERE / "tools", BASE / "Export-Tool" / "tools", BASE / "Export-Tool" / "StoryBot" / "tools"]
-    for name in ("ffmpeg", "ffprobe", "vgmstream-cli", "adb"):
-        if shutil.which(name):
-            continue
-        for r in roots:
-            if not r.exists():
-                continue
-            hit = next(iter(r.rglob(name + ".exe")), None)
-            if hit:
-                out.append(str(hit.parent))
-                break
-    return sorted(set(out))
-
+    """Folders of the external programs: only Tools/ of the install folder (downloaded by the first-start setup), adb included."""
+    return paths.tool_dirs()
 
 def translations_dir(cfg):
     return Path(cfg["export"]) / "Text" / "translations"
@@ -243,7 +234,7 @@ def proc_env():
 
 
 def find_adb():
-    p = shutil.which("adb")
+    p = paths.tool("adb")
     if p:
         return p
     for d in tool_dirs():

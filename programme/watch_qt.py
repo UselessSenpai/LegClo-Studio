@@ -20,7 +20,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsScene, QGraphi
 from ui_lang import T, LANGS, lang, set_lang
 
 APP = Path(__file__).resolve().parent
-PROJEKT = APP.parent.parent      # Projektordner (Stumme_Cues.json usw.); umgewandelte Spieldateien liegen je Szene im temporaeren Arbeitsordner (--export)
+import paths
+PROJEKT = paths.GAME_DATA      # 17.12.: root for the engine = GameData (the game folder is dropped there); converted files go to the work folder of each scene (--export)
 GROESSEN = ["1920x1080", "2424x1080", "1280x720", "3840x2160"]
 QUALITAET = ["large", "medium", "small", "lossless"]
 UNTERTITEL = [("sidecar", "file next to the video (.ass)"), ("burn", "burn into the picture"), ("embed", "embed into the video"), ("srt", "file next to the video (.srt)"), ("none", "none")]
@@ -107,8 +108,7 @@ class Lauf(QObject):
                 out = Path(tempfile.mkdtemp(prefix="legeclo_watch_")) / (n + ".mp4")
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
             (arbeit / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(arbeit / "tmp")      # Ablaufplan und andere Zwischendateien von story_build landen im Arbeitsordner
-            tools = [str(APP / "tools")] + [str(p) for p in (APP / "tools").glob("*") if p.is_dir()]
-            env["PATH"] = os.pathsep.join(tools) + os.pathsep + env.get("PATH", "")
+            env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
             self.zeile.emit("== %s (%d/%d) ==" % (n, i + 1, len(namen)))      # 16.12. Eric: keine Live-Stuecke mehr (kein --live), stattdessen den Hauptlauf schnell machen
             self.proc = subprocess.Popen(baue_befehl(cfg, evsc, out, arbeit), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -163,7 +163,7 @@ class Vorbereitung(QObject):
         try:
             evsc = skript_bereitstellen(cfg["resource"], arbeit, n); cfg["subs"] = "sidecar"
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (arbeit / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(arbeit / "tmp")
-            tools = [str(APP / "tools")] + [str(p) for p in (APP / "tools").glob("*") if p.is_dir()]; env["PATH"] = os.pathsep.join(tools) + os.pathsep + env.get("PATH", "")
+            env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
             self.zeile.emit(T("== %s: preparing real-time playback ==") % n)
             fl_ = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if niedrig else 0)      # waehrend eine Szene laeuft: naechste mit niedriger Prioritaet (kein Ruckeln)
             vars_ = Vorbereitung.varianten(evsc)      # 16.12.: Auswahlmenue (BRANCH_DISP) -> je Wahl-Variante Ton + Untertitel; die Wahl trifft der Zuschauer in Echtzeit
@@ -210,7 +210,7 @@ class WatchWindow(QGraphicsView):
         self.pages = {}; self.proxies = {}
         for k, cls in (("title", wp.TitlePage), ("char", wp.CharStoryPage), ("theater", wp.TheaterPage), ("reprint", wp.ReprintPage)):
             pg = cls(self); self.pages[k] = pg; self.proxies[k] = self.scene().addWidget(pg); self.proxies[k].setVisible(False)
-        self._log_file = APP.parent / "Berichte" / "Watch_Protokoll.txt"
+        self._log_file = paths.INSTALL / "Logs" / "Watch_log.txt"
         try:
             self._log_file.parent.mkdir(exist_ok=True); self._log_file.write_text("", encoding="utf-8")
         except OSError:
@@ -240,13 +240,18 @@ class WatchWindow(QGraphicsView):
 
     # ---- settings (QSettings keys of the earlier Watch versions kept) ----
     def opt_value(self, k, d=""):
-        return self.cfg.value(k, d)
+        v = self.cfg.value(k, d)
+        if k == "aus" and not v:      # 17.12.: default export folder = Export in the install folder (fresh install can play at once)
+            v = str(paths.INSTALL / "Export"); Path(v).mkdir(exist_ok=True)
+        return v
 
     def opt_bool(self, k):
         return str(self.cfg.value(k, "true" if k == "speichern" else "false")) == "true"
 
     def opt_res(self):
-        return self.cfg.value("res", "") or ""
+        """Game resource folder: GameData first (automatic), else the folder set in the options."""
+        r = paths.resource_dir(self.cfg.value("res", "") or None)
+        return str(r) if r else ""
 
     def opt_set(self, k, v):
         self.cfg.setValue(k, ("true" if v else "false") if isinstance(v, bool) else v)
@@ -442,7 +447,8 @@ def _prepare_data(log):
     import json as _json
     import watch_images, watch_texts
     q = QSettings("LegeClo", "WatchRender")
-    images = watch_images.Images(PROJEKT, q.value("res", "") or None)
+    r = paths.resource_dir(q.value("res", "") or None)
+    images = watch_images.Images(PROJEKT, str(r) if r else None)
     missing = images.build_sprites()
     if missing:
         log("UI sprites missing in %s: %s" % (images.du, ", ".join(missing)))
@@ -456,6 +462,10 @@ def _prepare_data(log):
 
 def main():
     app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))      # English by default
+    import setup_tools      # 17.12.: first-start setup (external programs into Tools), then only Tools is used
+    if setup_tools.missing() and not setup_tools.gui():
+        sys.exit("LegeClo Watch: required programs missing (setup cancelled)")
+    os.environ["PATH"] = os.pathsep.join(paths.tool_dirs() + [os.environ.get("PATH", "")])
     msg = QLabel(T("Preparing game graphics and texts ...")); msg.setAlignment(Qt.AlignCenter); msg.resize(420, 120); msg.setWindowTitle("LegeClo Watch"); msg.show(); app.processEvents()
     notes = []
     res = {}
@@ -469,7 +479,11 @@ def main():
     w = WatchWindow(images, data)
     for n in notes:
         w._log(n)
-    w.show(); sys.exit(app.exec())
+    w.show()
+    if not w.opt_res():      # 17.12.: no game folder found -> tell where it belongs
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(w, "LegeClo Watch", T("No game data found.\n\nCopy your folder com.dmm.johren.ntk.legeclo (with files\\resource inside) into\n%s\nand start Watch again (or choose the resource folder in the options).") % paths.GAME_DATA)
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":
