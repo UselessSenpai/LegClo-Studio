@@ -1,5 +1,7 @@
 # LegeClo Studio 6.4.0-test
 
+!!!!CAUTION! This IS a Prototype and will likely Not Work without extensive Setup and knowlesege of the Game Files. Please Wait for Updates!!!!
+
 A Windows tool (Python, Qt/PySide6) for preserving and replaying the story scenes of the discontinued game **legend clover X**.
 The studio reads the game files (the game's `resource` folder), converts them itself and re-draws every scene with its own engine.
 Scenes are drawn the way the game draws them: backgrounds, Spine characters, effects, fades, camera, sound, voices and subtitles.
