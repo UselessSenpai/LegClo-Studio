@@ -13,8 +13,13 @@ Both run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or
 ## 1. Installation
 
 1. **Download this repository** – on GitHub: *Code → Download ZIP*, then unpack it, or `git clone` it.
-   Use a folder with a short path and enough free space (about 2 GB for the programs, plus space for your game data and videos),
-   for example `D:\LegeClo\`.
+   Where to put it:
+   - a folder **you can write to** with a **short path**, for example `D:\LegeClo\` or `C:\LegeClo\`
+   - enough free space: about 2 GB for the programs, plus your game data and saved videos
+   - **not** in `C:\Program Files` (no write access), **not** in a OneDrive/cloud-synced folder (Desktop and Documents often are),
+     not on a network drive; best without special characters (ä, ö, ü, …) in the path
+   - spaces in the path are fine
+   If Windows shows *"Windows protected your PC"* when you start a `.bat` file from the downloaded ZIP: *More info → Run anyway*.
 2. **Copy your game data into `GameData`.** Take the game's data folder from your Android device or emulator,
    for example `Android\data\com.dmm.johren.ntk.legeclo`, and copy the whole folder into `GameData`:
 
