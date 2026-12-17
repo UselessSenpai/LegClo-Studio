@@ -1,6 +1,6 @@
 # LegeClo Studio 6.4.0-test
 
-!!!!CAUTION! This IS a Prototype and will likely Not Work without extensive Setup and knowlesege of the Game Files. Please Wait for Updates!!!!
+> **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
 A Windows tool (Python, Qt/PySide6) for preserving and replaying the story scenes of the discontinued game **legend clover X**.
 The studio reads the game files (the game's `resource` folder), converts them itself and re-draws every scene with its own engine.
@@ -17,7 +17,9 @@ Scenes are drawn the way the game draws them: backgrounds, Spine characters, eff
 
 See **[USER_GUIDE.md](USER_GUIDE.md)** for the full installation and user guide. In short:
 
-1. Download this repository.
+**Requirements:** Windows 10/11 (64-bit), internet for the first start, about 2 GB free space plus your game data. Nothing else has to be installed.
+
+1. Download this repository (*Code → Download ZIP*) and unpack it to a short path you can write to, e.g. `D:\LegeClo\` (not *Program Files*, not a OneDrive folder).
 2. Copy your game folder (e.g. `com.dmm.johren.ntk.legeclo` with `files\resource` inside) into `GameData\`.
 3. Double-click `Start_Watch_Render.bat` (or `Start_Studio.bat`). The first start asks before it downloads Python, the Python packages,
    ffmpeg, vgmstream and Node.js into `Tools\`. LegeClo uses external programs only from that folder.
@@ -26,12 +28,22 @@ See **[USER_GUIDE.md](USER_GUIDE.md)** for the full installation and user guide.
 |---|---|
 | `Start_Watch_Render.bat` | LegeClo Watch: watch scenes in real time in a game-style interface; optionally save them as videos |
 | `Start_Studio.bat` | Full studio: library, batch production, phone sync, story bot |
+| `Extras/LegeClo_BlueStacks_Export.bat` | Copies the game data from BlueStacks into your Downloads folder (for people who played on BlueStacks) |
+
+### Where the game data comes from
+
+The game data is the folder `Android/data/com.dmm.johren.…legeclo/files/resource` of the device or emulator the game ran on.
+- **BlueStacks:** switch on *Settings → Advanced → Android Debug Bridge (ADB)*, start `Extras/LegeClo_BlueStacks_Export.bat`. It finds the game folder itself and copies only the game files (no account or save data) to `Downloads\LegeClo_GameData\`.
+- **Phone / other emulator:** copy the folder with a file manager or `adb pull`.
+
+Then put the package folder (e.g. `com.dmm.johren.ntk.legeclo`) into `GameData\`.
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
 | `GameData/` | your game data (not in the repository) |
+| `Extras/` | helper tools (BlueStacks export) |
 | `Tools/` | external programs, downloaded by the setup (not in the repository) |
 | `Daten/` | game master tables (`Master/`), Watch texts, English scripts (`Handy_Text/`), bot templates |
 | `programme/` | Studio, Watch, setup (`setup_tools.py`, `bootstrap.cmd`), central paths (`paths.py`), conversion, audio, player, UI graphics (`watch_assets/`) |
@@ -61,4 +73,6 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
 - Version: studio `6.4.0-test` (test build). Each program carries its own `__version__`.
-- Existing file and tool names are German. New files are named in English.
+- Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
+- External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
+- *legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.
