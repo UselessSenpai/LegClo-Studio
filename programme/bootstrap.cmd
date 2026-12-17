@@ -21,7 +21,8 @@ echo  (uv from github.com/astral-sh/uv, Python 3.12 and packages, together about
 echo  Nothing is installed in Windows.
 echo.
 set "LC_ANSW="
-set /p "LC_ANSW=Download now? [Y/N] "
+if defined LC_YES set "LC_ANSW=Y"
+if not defined LC_YES set /p "LC_ANSW=Download now? [Y/N] "
 if /i not "%LC_ANSW%"=="Y" if /i not "%LC_ANSW%"=="J" (
   echo Cancelled - LegeClo cannot start without Python.
   exit /b 1
