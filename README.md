@@ -28,13 +28,11 @@ See **[USER_GUIDE.md](USER_GUIDE.md)** for the full installation and user guide.
 |---|---|
 | `Start_Watch_Render.bat` | LegeClo Watch: watch scenes in real time in a game-style interface; optionally save them as videos |
 | `Start_Studio.bat` | Full studio: library, batch production, phone sync, story bot |
-| `Extras/LegeClo_BlueStacks_Export.bat` | Copies the game data from BlueStacks into your Downloads folder (for people who played on BlueStacks) |
 
 ### Where the game data comes from
 
 The game data is the folder `Android/data/com.dmm.johren.…legeclo/files/resource` of the device or emulator the game ran on.
-- **BlueStacks:** switch on *Settings → Advanced → Android Debug Bridge (ADB)*, start `Extras/LegeClo_BlueStacks_Export.bat`. It finds the game folder itself and copies only the game files (no account or save data) to `Downloads\LegeClo_GameData\`.
-- **Phone / other emulator:** copy the folder with a file manager or `adb pull`.
+Copy it from your phone or emulator with a file manager or `adb pull`.
 
 Then put the package folder (e.g. `com.dmm.johren.ntk.legeclo`) into `GameData\`.
 
@@ -43,7 +41,6 @@ Then put the package folder (e.g. `com.dmm.johren.ntk.legeclo`) into `GameData\`
 | Folder | Contents |
 |---|---|
 | `GameData/` | your game data (not in the repository) |
-| `Extras/` | helper tools (BlueStacks export) |
 | `Tools/` | external programs, downloaded by the setup (not in the repository) |
 | `Daten/` | game master tables (`Master/`), Watch texts, English scripts (`Handy_Text/`), bot templates |
 | `programme/` | Studio, Watch, setup (`setup_tools.py`, `bootstrap.cmd`), central paths (`paths.py`), conversion, audio, player, UI graphics (`watch_assets/`) |

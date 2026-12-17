@@ -30,10 +30,6 @@ Both run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or
                                                   \fileInfo
    ```
 
-   **Played on BlueStacks?** In BlueStacks switch on *Settings → Advanced → Android Debug Bridge (ADB)* (then *Save changes* and restart BlueStacks),
-   start BlueStacks and run `Extras\LegeClo_BlueStacks_Export.bat`. It finds the game folder, copies only the game files
-   (no account or save data) to `Downloads\LegeClo_GameData\<package>\files\resource` and opens that folder. Copy the `<package>` folder into `GameData`.
-
    Other publisher versions (e.g. `com.dmm.johren.en.legeclo`) work the same way. Watch and Studio find the folder automatically.
    The more of the game you had downloaded on the device, the more scenes can be played.
 3. **Start `Start_Watch_Render.bat`** (double-click). The first start runs the **setup**:
@@ -52,7 +48,6 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 |---|---|
 | `Start_Watch_Render.bat` | starts LegeClo Watch |
 | `Start_Studio.bat` | starts LegeClo Studio |
-| `Extras\LegeClo_BlueStacks_Export.bat` | copies the game data from BlueStacks to your Downloads folder |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
 | `Daten\Master\Master_Tabellen.zip` | the game's master tables (names, episode titles, Story Theater, events) |
