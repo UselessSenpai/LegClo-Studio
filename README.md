@@ -45,6 +45,9 @@ Settings (path to the `resource` folder, output, resolution, frame rate, volumes
 
 ### Real-time playback (Watch)
 
+Since 0.7.0 Watch looks like the game's own screens: Title, Char Story (characters, episodes, voices, animated standing model), Story Theater and Reprint Events. Texts come from the game's master tables, pictures from the game files.
+See [USER_GUIDE_Watch.md](USER_GUIDE_Watch.md) for a step-by-step user guide.
+
 Watch draws the scene straight into the window like the game does (`programme/echtzeit_player.py`), about 60 fps at 1080p. Only audio and subtitles are prepared beforehand.
 At a choice menu the viewer picks an option and the chosen branch continues.
 In a saved video the menu is shown as in the game (graphics and font from the game data, `auswahl_bild.py`). It stays for 3 s, then the first option is taken.

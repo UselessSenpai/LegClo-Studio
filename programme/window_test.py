@@ -25,7 +25,7 @@ def main():
             tools = [str(W.APP / 'tools')] + [str(p) for p in (W.APP / 'tools').glob('*') if p.is_dir()]; env['PATH'] = os.pathsep.join(tools) + os.pathsep + env.get('PATH', '')
             mp4 = work / (n + '.mp4'); t_b = time.time()
             r = subprocess.run(W.baue_befehl(cfg, evsc, mp4, work) + ['--t0', '%.3f' % a.t0, '--t1', '%.3f' % (a.t0 + a.seconds)], capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
-            hints = [z for z in (r.stdout or '').splitlines() if 'Hinweis' in z][:5]
+            hints = [z for z in (r.stdout or '').splitlines() if 'Hinweis' in z][:5] + [z for z in (r.stdout or '').splitlines() if 'Kamera-Probe' in z][:4]
             if r.returncode != 0 or not mp4.is_file():
                 L.append('%s: FAILED (code %s)' % (n, r.returncode)); L += ['    ' + z for z in (r.stdout or '').splitlines()[-8:]]; ok_all = False; continue
             ffx = next((z.split(':', 1)[1].strip() for z in (r.stdout or '').splitlines() if z.startswith('ffmpeg gefunden:')), None) or shutil.which('ffmpeg', path=env['PATH']) or 'ffmpeg'

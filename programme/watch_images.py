@@ -1,0 +1,139 @@
+"""Watch app: pictures straight from the game files (nothing drawn by hand).
+
+- UI sprites by name from the APK (legeclo-x_95/assets/bin/Data/data.unity3d), with the sprite's 9-slice border (m_Border).
+- Textures from resource bundles (album thumbnails, event logos, backgrounds), found by the game's own file list (resource/fileInfo).
+Both are cached as PNG in programme/watch_cache/ (not published; rebuilt from the game files when missing).
+QImage only (thread-safe); the window turns them into QPixmap.
+"""
+__version__ = "1.0.0"
+import json
+import threading
+from pathlib import Path
+
+from PySide6.QtGui import QImage
+
+APP = Path(__file__).resolve().parent
+CACHE = APP / "watch_cache"
+
+# every UI sprite the Watch pages use (names as in the game's atlases)
+SPRITES = """CommonButtonReturn CommonHeaderTitleLine CharaListPlate01_rep CharaStoryEpisodeListPlateA CharaStoryEpisodeListPlateB CharaStoryEpisodeListPlateC
+NormalVoicePlate ActiveVoicePlate
+ui_tab_white_02 ui_tab_red_02 ui_icon_episode_on ui_icon_episode_off ui_font_episode_on ui_font_episode_off ui_icon_voice_on ui_icon_voice_off
+ui_font_voice_on ui_font_voice_off ButtonConfigIcon ui_Album_btn reprint_event_list_button ui_tab_legend_01 ui_icon_legend_on ui_font_legend01_on
+ui_window_legend ui_decoration_legend_01 CommonScrollBarPlateL2 CommonScrollBarL2 CommonSelectButton
+ui_Album_curtain_L ui_Album_curtain_R ui_Album_main_1st_on ui_Album_main_1st_off ui_Album_main_2nd_on ui_Album_main_2nd_off ui_Album_sub_on ui_Album_sub_off
+ui_Album_button ui_Album_Block_Btn ui_Album_dai ui_Album_Edge ui_Album_line ui_Album_Film_01 ui_Album_film_on ui_Album_button_Plate
+reprint_pattern dot_pattern_side reevent_title_plate reprint_detail_icon masterrank_page_mask_01 reprint_event_baloon reprint_littly
+reprint_littly_wing_left reprint_littly_wing_right reprint_label CommonPlateWhite CommonSubPlateC02 TitleLogo TitleFont buttongamestart""".split()
+
+
+class Images:
+    def __init__(self, project, resource):
+        self.du = Path(project) / "legeclo-x_95" / "assets" / "bin" / "Data" / "data.unity3d"
+        self.res = Path(resource) if resource else None
+        self.lock = threading.Lock()
+        self.meta = {}
+        self.img = {}
+        self._fi = None
+        (CACHE / "sprites").mkdir(parents=True, exist_ok=True)
+        (CACHE / "res").mkdir(parents=True, exist_ok=True)
+        mp = CACHE / "sprites.json"
+        if mp.is_file():
+            try:
+                self.meta = json.loads(mp.read_text(encoding="utf-8"))
+            except ValueError:
+                self.meta = {}
+
+    # ---- UI sprites (APK) ----
+    def missing_sprites(self):
+        return [n for n in SPRITES if n not in self.meta or not (CACHE / "sprites" / (n + ".png")).is_file()]
+
+    def build_sprites(self):
+        """Missing sprites from data.unity3d into the cache (one pass over the APK data). Returns the names still missing."""
+        missing = set(self.missing_sprites())
+        if not missing:
+            return []
+        if not self.du.is_file():
+            return sorted(missing)
+        import UnityPy
+        env = UnityPy.load(str(self.du))
+        for f in env.assets:
+            for _pid, o in f.objects.items():
+                if o.type.name != "Sprite" or not missing:
+                    continue
+                try:
+                    n = o.peek_name()
+                except Exception:      # noqa: BLE001
+                    n = None
+                if n not in missing:
+                    continue
+                s = o.read()
+                s.image.save(str(CACHE / "sprites" / (n + ".png")))
+                b = s.m_Border
+                self.meta[n] = {"l": b.x, "b": b.y, "r": b.z, "t": b.w}
+                missing.discard(n)
+        (CACHE / "sprites.json").write_text(json.dumps(self.meta), encoding="utf-8")
+        return sorted(missing)
+
+    def sprite(self, name):
+        """(QImage, border dict l/t/r/b) or (None, None) when the sprite is not in the cache."""
+        k = "s:" + name
+        if k not in self.img:
+            p = CACHE / "sprites" / (name + ".png")
+            self.img[k] = QImage(str(p)) if p.is_file() else None
+        im = self.img[k]
+        return (im, self.meta.get(name)) if im is not None and not im.isNull() else (None, None)
+
+    # ---- resource bundles ----
+    def fileinfo(self):
+        if self._fi is None:
+            self._fi = {}
+            try:
+                for x in json.load(open(self.res / "fileInfo", encoding="utf-8"))["List"]:
+                    n = x["Name"]; self._fi.setdefault(n.rsplit("/", 1)[-1].lower(), []).append(n)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return self._fi
+
+    def find(self, rid, folder=None, suffixes=(".png", ".mat")):
+        """Path (relative to resource) of a resource id, from fileInfo; ordner = preferred folder prefix."""
+        fi = self.fileinfo()
+        for e in suffixes:
+            hits = fi.get(rid.lower() + e, [])
+            if folder:
+                hits = sorted(hits, key=lambda h: not h.startswith(folder))
+            if hits:
+                return hits[0]
+        return None
+
+    def res_image(self, rel):
+        """First texture of a resource bundle as QImage (cached as PNG). None if missing/unreadable."""
+        if not rel or not self.res:
+            return None
+        k = "r:" + rel
+        with self.lock:
+            if k in self.img:
+                return self.img[k]
+        out = CACHE / "res" / (rel.replace("/", "__") + ".png")
+        im = None
+        if out.is_file():
+            im = QImage(str(out))
+        else:
+            src = self.res / rel
+            if src.is_file():
+                try:
+                    import UnityPy
+                    env = UnityPy.load(str(src))
+                    tex = [o for o in env.objects if o.type.name == "Texture2D"]
+                    spr = [o for o in env.objects if o.type.name == "Sprite"]
+                    obj = (spr or tex)[0] if (spr or tex) else None
+                    if obj is not None:
+                        obj.read().image.save(str(out))
+                        im = QImage(str(out))
+                except Exception:      # noqa: BLE001  (unreadable bundle: no picture)
+                    im = None
+        if im is not None and im.isNull():
+            im = None
+        with self.lock:
+            self.img[k] = im
+        return im

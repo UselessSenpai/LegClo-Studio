@@ -3,7 +3,7 @@
 Abspielzeit direkt ins Fenster, der Ton (fertig gemischte Szenen-Tonspur von story_build --audio-only) laeuft dazu. Gleiche Engine und gleiche Daten
 wie beim Rendern; ist ein Bild nicht rechtzeitig fertig, wird es uebersprungen (Ton und Bild bleiben gleichzeitig, wie im Spiel).
 Bedienung: Leertaste Pause | Links/Rechts 5 s | F Vollbild | S Untertitel | Esc Vollbild beenden."""
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 import sys, threading, time
 from pathlib import Path
 
@@ -29,13 +29,44 @@ class Uhr:
             self.t0 = float(t); self.p0 = time.perf_counter() if laeuft else None
 
 
-class Zeichner(QThread):
-    """Eigener Faden mit eigenem OpenGL-Kontext: legt die Szene an und zeichnet laufend das Bild zur Uhrzeit."""
+_GL_JOBS = None      # 17.12.: one drawing thread for the whole program (see Zeichner)
+
+
+def _gl_worker(q):
+    while True:
+        job = q.get()
+        try:
+            job()
+        except Exception:      # noqa: BLE001  (the job reports its own errors through its signals)
+            pass
+
+
+class Zeichner(QObject):
+    """Legt die Szene an und zeichnet laufend das Bild zur Uhrzeit - im OpenGL-Faden des Programms.
+    17.12.: before, every scene had its own QThread, but raster_gl keeps ONE OpenGL context, which is current only in the thread that created it:
+    from the 2nd scene of a Watch session on, every texture failed ("cannot create texture", Werkzeuge GL_Thread_Test). Now all scenes are drawn,
+    one after the other, in the same long-lived thread; start()/wait() behave like the QThread methods used here."""
     bereit = Signal(float); bild = Signal(QImage, float); fehler = Signal(str); menue = Signal(list, float)      # menue: Texte, Zeit (Auswahl wie im Spiel)
 
     def __init__(self, cfg, uhr):
         super().__init__(); self.cfg = cfg; self.uhr = uhr; self.halt = False; self.n = 0; self.ms = 0.0
-        self.szenen = {}; self.aktiv = (); self.gewaehlt = []; self._gemeldet = None
+        self.szenen = {}; self.aktiv = (); self.gewaehlt = []; self._gemeldet = None; self._fertig = threading.Event()
+
+    def start(self):
+        global _GL_JOBS
+        if _GL_JOBS is None:
+            import queue
+            _GL_JOBS = queue.Queue(); threading.Thread(target=_gl_worker, args=(_GL_JOBS,), daemon=True, name="legeclo-gl").start()
+        self._fertig.clear(); _GL_JOBS.put(self._job)
+
+    def _job(self):
+        try:
+            self.run()
+        finally:
+            self._fertig.set()
+
+    def wait(self, ms=None):
+        return self._fertig.wait(None if ms is None else ms / 1000.0)
 
     def menues(self):
         sc = self.szenen.get(self.aktiv)
@@ -100,6 +131,8 @@ class Zeichner(QThread):
 
 
 class EchtzeitDialog(QDialog):
+    ende = Signal()      # scene played to the end (once)
+
     def __init__(self, name, cfg, wav, parent=None):
         super().__init__(parent)
         from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -140,7 +173,9 @@ class EchtzeitDialog(QDialog):
         self.t_now.setText(fmt_zeit(t * 1000))
         if self.subs and self.cbsub.isChecked(): self.sub.setText(untertitel_bei(self.subs, t))
         if self.z.n % 60 == 0: self.info.setText(T("Real time - engine %.1f ms per frame") % (self.z.ms / max(self.z.n, 1)))
-        if t >= self.total - 0.05 and self.total > 0: self.uhr.setze(self.total, False); self.btn.setText(T("Play"))
+        if t >= self.total - 0.05 and self.total > 0:
+            self.uhr.setze(self.total, False); self.btn.setText(T("Play"))
+            if not getattr(self, "_ende_gemeldet", False): self._ende_gemeldet = True; self.ende.emit()
 
     def _menue(self, texte, t):
         """Auswahlmenue (BRANCH_DISP): Ton und Uhr halten, Wahl-Knoepfe ueber dem Bild (Bedienelement des Players, keine Spielgrafik)."""

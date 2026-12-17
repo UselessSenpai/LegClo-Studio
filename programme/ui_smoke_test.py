@@ -17,7 +17,11 @@ def main():
         ui_lang.set_lang(lg); w = W.Fenster()
         txt = sorted({x.text() for x in w.findChildren(QLabel) + w.findChildren(QAbstractButton) if x.text()} | {x.placeholderText() for x in w.findChildren(QLineEdit) if x.placeholderText()}
                      | {x.itemText(i) for x in w.findChildren(QComboBox) for i in range(x.count())})
-        L.append('== %s ==' % lg); L += ['  ' + t for t in txt]; w.close()
+        L.append('== %s ==' % lg); L += ['  ' + t for t in txt]
+        L.append('  tabs: ' + ', '.join(w.tabs.tabText(i) for i in range(w.tabs.count()) if w.tabs.isTabVisible(i)))
+        for i in range(w.tabs.count()):
+            w.tabs.setCurrentIndex(i); sc_ = w.tab_scenes(); L.append('  tab %s: %d scenes, first %s ... last %s' % (w._tab_keys[i], len(sc_), sc_[:4], sc_[-2:]))
+        w.close()
     try:
         import echtzeit_player  # noqa
         L.append('echtzeit_player import ok (version %s)' % echtzeit_player.__version__)
