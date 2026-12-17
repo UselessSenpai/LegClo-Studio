@@ -9,6 +9,7 @@ __version__ = "6.3.1"      # Programmversion, bei JEDER Änderung erhöhen (sieh
 import argparse, os, re, shutil, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 import sys as _sys0
 _sys0.path.insert(0, str(Path(__file__).resolve().parent)); _sys0.path.insert(0, str(Path(__file__).resolve().parent / "story"))
 import resource_regeln as RR      # Regeln (11.12.): JP-Fassung / Global-Fassung / Skripte englisch + JP-Ablauf
@@ -18,13 +19,13 @@ HERE = APP.parent                                 # Studio-Ordner (Einstellungen
 BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 FLAG = HERE / "sync_now.flag"
 BUSY = HERE / "sync_busy.flag"
-TOOLS = HERE / "tools"
-TOOLS2 = HERE.parent / "Export-Tool" / "tools"
+TOOLS = paths.TOOLS
+TOOLS2 = paths.TOOLS
 PKG = "com.dmm.johren.ntk.legeclo"
 PHONE_DIR = f"/sdcard/Android/data/{PKG}/files/resource"
 BASE = HERE.parent
-DEF_LOCAL = BASE / PKG / "files" / "resource"
-DEF_OUT = BASE / "Export"
+DEF_LOCAL = paths.resource_dir() or (paths.GAME_DATA / PKG / "files" / "resource")
+DEF_OUT = HERE / "Export"
 
 
 def log(s):
@@ -35,7 +36,7 @@ def find_adb():
     p = shutil.which("adb")
     if p:
         return p
-    for c in (HERE / "tools" / "platform-tools" / "adb.exe", HERE.parent / "Export-Tool" / "StoryBot" / "tools" / "platform-tools" / "adb.exe"):
+    for c in (paths.TOOLS / "adb" / "platform-tools" / "adb.exe", paths.TOOLS / "adb" / "platform-tools" / "adb.exe"):
         if c.exists():
             return str(c)
     sys.exit("adb nicht gefunden (platform-tools). Einmal den StoryBot im Studio starten, dann laedt er adb.")

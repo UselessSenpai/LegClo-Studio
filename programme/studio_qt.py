@@ -2676,6 +2676,10 @@ def main():
     except Exception:
         pass
     app.setStyleSheet(QSS)
+    import paths, setup_tools      # 17.12.: first-start setup (external programs into Tools), then only Tools is used
+    if setup_tools.missing() and not setup_tools.gui(studio=True):
+        sys.exit("LegeClo Studio: required programs missing (setup cancelled)")
+    os.environ["PATH"] = os.pathsep.join(paths.tool_dirs() + [os.environ.get("PATH", "")])
     try:      # Voruebergehendes (Teilvideos, Ablaufplaene) auf das Projektlaufwerk statt C:\\...\\Temp
         import temp_ort; temp_ort.setze()
     except Exception as _ex:

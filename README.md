@@ -15,26 +15,29 @@ Scenes are drawn the way the game draws them: backgrounds, Spine characters, eff
 
 ## Getting started
 
-Requirement: Windows with Python 3. The start scripts set up `uv` themselves. After the first run, all packages load offline from the cache.
+See **[USER_GUIDE.md](USER_GUIDE.md)** for the full installation and user guide. In short:
+
+1. Download this repository.
+2. Copy your game folder (e.g. `com.dmm.johren.ntk.legeclo` with `files\resource` inside) into `GameData\`.
+3. Double-click `Start_Watch_Render.bat` (or `Start_Studio.bat`). The first start asks before it downloads Python, the Python packages,
+   ffmpeg, vgmstream and Node.js into `Tools\`. LegeClo uses external programs only from that folder.
 
 | File | Purpose |
 |---|---|
-| `Start_Studio.bat` | Full studio: library, conversion, story renderer, bot control |
-| `Start_Watch_Render.bat` | Lean version: pick a scene and watch it in real time; with "Clips speichern" (save clips) checked, the video is rendered in parallel in the background |
-
-Settings (path to the `resource` folder, output, resolution, frame rate, volumes) live in `config.json` or in the programs.
+| `Start_Watch_Render.bat` | LegeClo Watch: watch scenes in real time in a game-style interface; optionally save them as videos |
+| `Start_Studio.bat` | Full studio: library, batch production, phone sync, story bot |
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `programme/` | Studio, Watch, conversion (`game_extract.py`, `fileinfo.py`), audio (`scene_audio.py`), player |
+| `GameData/` | your game data (not in the repository) |
+| `Tools/` | external programs, downloaded by the setup (not in the repository) |
+| `Daten/` | game master tables (`Master/`), Watch texts, English scripts (`Handy_Text/`), bot templates |
+| `programme/` | Studio, Watch, setup (`setup_tools.py`, `bootstrap.cmd`), central paths (`paths.py`), conversion, audio, player, UI graphics (`watch_assets/`) |
 | `programme/story/` | Story engine: script reading (`evsc.py`, `skript_vm.py`), timeline and drawing (`story_render.py`, `raster_gl.py`), build (`story_build.py`), evidence, checks |
-| `programme/tools/` | Bundled tools (node for Spine poses, vgmstream for audio) |
-| `programme/old/` | Backup of every file before every change (`<file>.vor_<reason>`) |
-| `Werkzeuge/` | Start scripts for tests and checks; each writes a report to `Berichte/` |
-| `Berichte/` | Reports of checks and tests |
-| `Daten/` | Studio working data (bot, check lists, templates) |
+
+Development material (test tools, reports, change log, backups) is kept outside this repository.
 
 ## Engine overview
 
@@ -48,32 +51,14 @@ Settings (path to the `resource` folder, output, resolution, frame rate, volumes
 ### Real-time playback (Watch)
 
 Since 0.7.0 Watch looks like the game's own screens: Title, Char Story (characters, episodes, voices, animated standing model), Story Theater and Reprint Events. Texts come from the game's master tables, pictures from the game files.
-See [USER_GUIDE_Watch.md](USER_GUIDE_Watch.md) for a step-by-step user guide.
+See [USER_GUIDE.md](USER_GUIDE.md) for a step-by-step user guide.
 
 Watch draws the scene straight into the window like the game does (`programme/echtzeit_player.py`), about 60 fps at 1080p. Only audio and subtitles are prepared beforehand.
 At a choice menu the viewer picks an option and the chosen branch continues.
 In a saved video the menu is shown as in the game (graphics and font from the game data, `auswahl_bild.py`). It stays for 3 s, then the first option is taken.
 
-## Working rules for changes
-
-- Before any change, back the file up to `programme/old/<file>.vor_<reason>`.
-- Log every change at the top of `Aenderungen.txt` (date, time, what, why, evidence).
-- Rendering is only changed when the result is proven identical in picture and sound to the previous state (e.g. `Werkzeuge/Engine_Gleich_*.bat`). Otherwise the change ships as "ready, untested" and is off by default.
-- `Stumme_Cues.json` is never written automatically.
-
-## Key check tools (selection)
-
-| Tool | Checks |
-|---|---|
-| `Engine_Clips_Pruefen.bat` | all scenes completely (resumable), result `engine_fehler.txt` |
-| `Engine_Blocker_Pruefen.bat` | which scenes fail and why |
-| `Engine_Gleich_*.bat` | new render path against the old one, frame by frame |
-| `Echtzeit_Test.bat` | real-time playback: fps, dropped frames, wait time |
-| `VM_Pruefen.bat`, `Wahl_Test.bat` | script VM and choice menus |
-| `Stand_Pruefen.bat`, `Main_Story_Pruefen.bat` | language state (EN/JP) of the scripts |
-
 ## Notes
 
-- The game data itself (the `resource` folder, the APK) is not part of this repository. The studio needs it locally.
+- Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
 - Version: studio `6.4.0-test` (test build). Each program carries its own `__version__`.
 - Existing file and tool names are German. New files are named in English.

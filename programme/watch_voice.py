@@ -14,16 +14,8 @@ VOICE_CACHE = APP / "watch_cache" / "stimmen"
 
 
 def _vgm():
-    import os
-    try:
-        import studio_core
-        path = os.pathsep.join(studio_core.tool_dirs()) + os.pathsep + os.environ.get("PATH", "")
-    except Exception:      # noqa: BLE001
-        path = os.environ.get("PATH", "")
-    tools = APP / "tools"
-    if tools.is_dir():
-        path = os.pathsep.join([str(tools)] + [str(p) for p in tools.glob("*") if p.is_dir()]) + os.pathsep + path
-    return shutil.which("vgmstream-cli", path=path)
+    import paths
+    return paths.tool("vgmstream-cli")      # only from Tools (first-start setup)
 
 
 def acb_path(resource, sheet):
@@ -48,7 +40,7 @@ def wav(resource, sheet, cue):
         raise RuntimeError("cue %s is not in %s" % (cue, acb.name))
     vg = _vgm()
     if not vg:
-        raise RuntimeError("vgmstream-cli not found (programme\\tools)")
+        raise RuntimeError("vgmstream-cli missing in Tools\\vgmstream - run the setup (start Watch again)")
     out.parent.mkdir(parents=True, exist_ok=True)
     raw = out.parent / (sheet + ".acb")      # the resource file is a Unity bundle (TextAsset): the ACB inside it, as vgmstream reads it
     if not raw.is_file():

@@ -127,15 +127,9 @@ def main(argv=None):
     except ValueError: sys.exit('--size muss BxH sein, z. B. 1920x1080')
     if (_bw, _bh) != (s.P['W'], s.P['H']): s.set_size(_bw, _bh); print('Ausgabegroesse: %dx%d' % (_bw, _bh), flush=True)
     s.ensure_node()
-    import shutil as _shw
-    if not _shw.which('ffmpeg'):      # nicht im PATH (z. B. eine neue cmd ohne die Start-Bat): Tool-Ordner des Studios suchen und vorn in den PATH setzen
-        _b = Path(__file__).resolve().parent.parent.parent
-        for _r in (_b / 'programme' / 'tools', _b / 'tools', _b.parent / 'Export-Tool' / 'tools', _b.parent / 'Export-Tool' / 'StoryBot' / 'tools'):
-            try:
-                _h = next(iter(sorted(list(_r.rglob('ffmpeg.exe')))), None) if _r.exists() else None
-            except OSError: _h = None
-            if _h: os.environ['PATH'] = str(_h.parent) + os.pathsep + os.environ.get('PATH', ''); print('ffmpeg gefunden:', _h, flush=True); break
-        else: sys.exit('ffmpeg nicht gefunden (weder im PATH noch in den Tool-Ordnern des Studios)')
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import paths as _paths      # 17.12.: external programs only from Tools
+    os.environ['PATH'] = os.pathsep.join(_paths.tool_dirs() + [os.environ.get('PATH', '')])
+    if not _paths.tool('ffmpeg'): sys.exit('ffmpeg missing in Tools\\ffmpeg - start Start_Watch_Render.bat or Start_Studio.bat once (setup downloads it)')
     if not a.no_extract:
         import story_assets
         for m in story_assets.ensure(a.scene, s.ROOT, a.resource or '', lambda x: print(x, flush=True)): print('Fehlt:', m, flush=True)

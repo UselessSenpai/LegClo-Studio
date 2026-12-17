@@ -268,11 +268,11 @@ def run_checks(cfg):
                     ("numpy", "NumPy"), ("cv2", "OpenCV (Bot-Bilderkennung)")):
         ok = importlib.util.find_spec(mod) is not None
         out.append(("ok" if ok else "bad", nm, "installiert" if ok else "fehlt", "Start über Start_Studio.bat installiert alles automatisch"))
-    tools = {"ffmpeg": "Videos bauen", "ffprobe": "Videos prüfen", "vgmstream-cli": "Stimmen/Musik umwandeln", "adb": "Handy-Verbindung"}
-    dirs = core.tool_dirs()
+    import paths
+    tools = {"ffmpeg": "build videos", "ffprobe": "check videos", "vgmstream-cli": "convert voices/music", "node": "story engine (Spine)", "adb": "phone connection"}
     for t, why in tools.items():
-        found = shutil.which(t) or any((Path(d) / (t + ".exe")).exists() for d in dirs)
-        out.append(("ok" if found else "bad", t, "gefunden" if found else "nicht gefunden", f"nötig für: {why}. Ordner 'tools' neben dem Studio oder im PATH"))
+        found = paths.tool(t)      # 17.12.: only the central Tools folder counts
+        out.append(("ok" if found else "bad", t, "found" if found else "not found", f"needed for: {why}. Missing programs are downloaded by the setup at the next start (Tools folder: {paths.TOOLS})"))
     for k, nm in (("resource", "Quellordner resource"), ("export", "Export-Ordner"), ("export_dir", "Ziel für fertige Videos")):
         lv, msg = validate_path(k, cfg.get(k, ""))
         out.append((lv, nm, msg, "unter Einstellungen ändern"))

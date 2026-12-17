@@ -1,0 +1,84 @@
+{
+ "quelle": "resources.assets Prefab AdvUIView (GO 5585 StoryChoiceButton1, 5804 StoryChoiceButton2, 5563 UIText), Sprite 4980 AdvChoicePlate;\nsharedassets0.assets TMP_FontAsset 1104 (FOT-HummingStd-B Group1), Atlas-Textur 39, Material 4 (Outline1); CanvasScaler von AdvCanvas (1280x720, Expand).",
+ "canvas": [
+  1280,
+  720
+ ],
+ "knopf": [
+  {
+   "pos": [
+    0.0,
+    54.0
+   ],
+   "groesse": [
+    720.0,
+    72.0
+   ]
+  },
+  {
+   "pos": [
+    0.0,
+    -55.0
+   ],
+   "groesse": [
+    720.0,
+    72.0
+   ]
+  }
+ ],
+ "text_groesse": [
+  710.0,
+  65.0
+ ],
+ "platte": {
+  "rand_links": 40.0,
+  "rand_rechts": 40.0,
+  "rand_oben": 0.0,
+  "rand_unten": 0.0,
+  "px_je_einheit": 100.0,
+  "art": "Sliced"
+ },
+ "schrift": {
+  "groesse": 24.0,
+  "farbe": [
+   0.4000000059604645,
+   0.4000000059604645,
+   0.4000000059604645,
+   1.0
+  ],
+  "ausrichtung": "Mitte/Mitte",
+  "umbruch": false
+ },
+ "material": {
+  "_GradientScale": 5.0,
+  "_ScaleRatioA": 0.800000011920929,
+  "_ScaleRatioC": 0.6499999761581421,
+  "_FaceDilate": 0.0,
+  "_WeightNormal": 0.0,
+  "_OutlineWidth": 0.10000000149011612,
+  "_OutlineSoftness": 0.0,
+  "_Sharpness": 0.0,
+  "_UnderlayDilate": 1.0,
+  "_UnderlaySoftness": 0.0,
+  "_UnderlayOffsetX": 0.0,
+  "_UnderlayOffsetY": 0.0,
+  "_FaceColor": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "_OutlineColor": [
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "_UnderlayColor": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ }
+}

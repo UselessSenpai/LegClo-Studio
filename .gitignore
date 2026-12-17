@@ -1,6 +1,4 @@
 
-# Game assets extracted from the APK (choice-menu font atlas and button sprite) - not published; regenerate with programme/story/auswahl_auszug.py
-programme/story/auswahl/
 __pycache__/
 
 # Server dumps / personal save data (contain login tokens) - never publish
@@ -8,3 +6,16 @@ Daten/Master_Dump/
 
 # Watch: interface pictures copied from the game files on first start (rebuilt when missing)
 programme/watch_cache/
+
+# Install folder: user's game data, downloaded programs, temporary and generated files (17.12.)
+GameData/*
+!GameData/README.txt
+Tools/*
+!Tools/README.txt
+_Temp/
+Export/
+Berichte/
+Logs/
+config.json
+programme/kodierer_erkennung.json
+*.pyc
