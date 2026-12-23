@@ -45,3 +45,6 @@ Data/Main_Pruefung/
 Daten/Main_Pruefung/
 bot_stop.flag
 sync_busy.flag
+
+# Drawing library: only the Windows files are part of the program
+programme/story/soft/*.so

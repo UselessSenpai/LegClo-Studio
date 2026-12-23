@@ -6,7 +6,7 @@ decoration pattern 1 (AdvPattern01 = standard, FacialExpressionDataAsset), anima
 Poses come from the same Spine pose server as the scenes (story_render.pose_daten); drawing uses its own copy of raster_gl
 (own OpenGL context in the preview thread, so it never shares the context of the real-time player).
 """
-__version__ = "0.1.0"
+__version__ = "0.1.3"
 import importlib.util
 import os
 import sys
@@ -161,7 +161,13 @@ class Figure(QObject):
                 time.sleep(0.004); continue
             try:
                 if gl is None: gl = _gl()
-                if view is None: view = gl.Preview(self.w, self.h)
+                if view is None:
+                    if gl.soft is None:
+                        try: gl._init()
+                        except Exception:      # noqa: BLE001  (no OpenGL)
+                            if not gl.use_processor(): raise
+                    if gl.soft is None and (os.environ.get("LEGECLO_DRAW") == "processor" or os.environ.get("LEGECLO_DRAW") != "opengl" and gl.software()): gl.use_processor()
+                    view = (gl.soft or gl).Preview(self.w, self.h)
                 pics = view.draw(ps[fi], tex, scale, cur["ox"], cur["oy"])
             except Exception:      # noqa: BLE001  (no OpenGL: CPU raster, same result)
                 import raster

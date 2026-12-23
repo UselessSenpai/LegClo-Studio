@@ -1607,10 +1607,15 @@ class Scene:
         c = self.char(s.get('model')); an = self.anim_name(s.get('model'), s['expr'], s.get('fpat', 0)); tt = s['ao'] + (t - s['a0'])
         d_ = anim_dauern(c['dir'], c['stem']).get(an, 0.0)
         return tt % d_ if d_ > 0 else tt
+    def _umlauf(self, c, an):
+        """Real time: number of pictures after which a looping animation repeats itself (its length is a whole number of pictures), otherwise 0. The poses of one round are
+        then used again; before, every round of a scene was calculated anew (the main load of the processor while a figure stood on the stage)."""
+        if not getattr(self, '_vorausladen', False): return 0
+        n = anim_dauern(c['dir'], c['stem']).get(an, 0.0) * float(P['SPR_FPS']); return int(round(n)) if n >= 1 and abs(n - round(n)) < 1e-3 else 0
     def sprite(self, cid, expr, tt, att=0, fpat=0):
         c = self.char(cid); hide = self.hidden_slots(cid, att + 1); show = self.shown_attachments(cid, att + 1)    # Spiel: Muster = gespeicherte ID + 1 (AdvPattern01 = Standard)
         an = self.anim_name(cid, expr, fpat)
-        fi = int(tt * P['SPR_FPS'] + 1e-6); key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
+        fi = int(tt * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
         if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_OLD=1)
             n_ = 48; fps_ = float(P['SPR_FPS'])
             for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
@@ -1621,9 +1626,9 @@ class Scene:
             if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // 48) * 48)] = time.perf_counter()
         if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
-            st_ = self._stapel_ab.get((cid, an, att)); nk_ = (cid, an, (st_ or 0) + 48, att)
-            if st_ is not None and fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
-                th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, st_ + 48, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
+            st_ = (fi // 48) * 48; nb_ = st_ + 48 if not um_ or st_ + 48 < um_ else 0; nk_ = (cid, an, nb_, att)
+            if fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
+                th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, nb_, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
         return self.cache[key]
     def trim_poses(self, keep=64, idle=10.0):
         """Real time (Watch): forget the pose batches (48 poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory."""
@@ -1642,7 +1647,8 @@ class Scene:
         return d
     def _pose_stapel(self, c, cid, an, att, fi, hide, show):
         """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
-        n_ = 48; fps_ = float(P['SPR_FPS'])
+        n_ = 48; fps_ = float(P['SPR_FPS']); um_ = self._umlauf(c, an)
+        if um_: n_ = max(1, min(n_, um_ - fi))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
         self._stapel_ab[(cid, an, att)] = fi
@@ -1656,7 +1662,7 @@ class Scene:
                 mid = s.get('model', cid); c = self.char(mid)
                 if not c: continue
                 att = st['att'].get(cid, 0); hide = self.hidden_slots(mid, att + 1); show = self.shown_attachments(mid, att + 1); an = self.anim_name(mid, s['expr'], s.get('fpat', 0))
-                fi = int((s['ao'] + (t - s['a0'])) * P['SPR_FPS'] + 1e-6); b_ = (fi // 48) * 48; k = (mid, an, b_, att)
+                fi = int((s['ao'] + (t - s['a0'])) * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (mid, an, b_, att)
                 if (mid, an, b_, att) not in self.cache and k not in self._voraus:
                     th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
             except Exception: pass  # noqa: BLE001
@@ -1892,6 +1898,7 @@ class Scene:
             r = self._effekt_gpu(e, t, W, H, hinten)
             if r[0] == 'skip': continue
             _h0 = time.perf_counter()
+            if r[0] == 'prefab' and getattr(comp, 'soft', False): r = ('cpu',)      # processor draws alone: no OpenGL programs
             if r[0] == 'prefab':      # UI-Prefab: dasselbe DXBC-Pixelprogramm wie auf der CPU, nach GLSL uebersetzt (ui_shader_gl); Vorbereitung vor dem Zeichnen, bei Ablehnung CPU-Weg (gleiche Meldung wie bisher)
                 try:
                     import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (GPU)', _h0); continue

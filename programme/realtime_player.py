@@ -4,7 +4,7 @@ playing time straight into the window (window_gl.py; without a copy through the 
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
-__version__ = "0.1.1"
+__version__ = "0.1.3"
 import sys, threading, time
 from pathlib import Path
 
@@ -71,10 +71,10 @@ class Renderer(QObject):
     from the 2nd scene of a Watch session on, every texture failed ("cannot create texture"). Now all scenes are drawn,
     one after the other, in the same long-lived thread; start()/wait() behave like the QThread methods used here."""
     ready = Signal(float); picture = Signal(QImage, float); error = Signal(str); menu = Signal(list, float)      # menu: texts, time (choice as in the game)
-    direct = Signal(); not_direct = Signal(); tick = Signal(float); text_box = Signal(bool)      # text_box: the scene's text is part of the picture; direct: pictures go straight to the surface; tick: time shown (about 15 per second)
+    soft = Signal(); direct = Signal(); not_direct = Signal(); tick = Signal(float); text_box = Signal(bool)      # text_box: the scene's text is part of the picture; direct: pictures go straight to the surface; tick: time shown (about 15 per second)
 
     def __init__(self, cfg, clock, surface=None):
-        super().__init__(); self.surface = surface; self.is_direct = False; self.stats = None; self.cfg = cfg; self.clock = clock; self.halt = False; self.n = 0; self.ms = 0.0
+        super().__init__(); self.surface = surface; self.is_direct = self.is_soft = False; self.view = None; self.stats = None; self.cfg = cfg; self.clock = clock; self.halt = False; self.n = 0; self.ms = 0.0
         self.scenes = {}; self.active = (); self.chosen = []; self._reported = None; self._done = threading.Event(); self.boxes = []; self.box_on = True; self.opacity = None; self._box_changed = False
 
     def start(self):
@@ -153,7 +153,8 @@ class Renderer(QObject):
             self.way = window_gl.attach(RG)
             if self.surface is None and self.way == "direct": self.way = "copy"
             self.is_direct = self.way == "direct"
-            if self.way == "processor": s._gl_ok[0] = False      # story_render draws with the processor
+            self.is_soft = self.way == "processor" and RG.soft is not None      # raster_soft: the processor draws the same picture with all cores
+            if self.way == "processor" and not self.is_soft: s._gl_ok[0] = False      # story_render draws with the processor (slow way)
             s.set_root(c["root"]); s.set_export(c["export"]); s.set_res(c["resource"])
             W, H = c["W"], c["H"]; s.set_size(W, H); s.ensure_node(); s.P["SPR_FPS"] = c["fps"]
             vars_ = c.get("variants") or [dict(choice=[], scene=c.get("scene"))]      # one scene per choice variant (choice menu); exactly one without a menu
@@ -166,9 +167,9 @@ class Renderer(QObject):
                 self.scenes[tuple(v_["choice"])] = sc
             self.active = tuple(vars_[0]["choice"]); sc = self.scenes[self.active]; fps = float(c["fps"])
             self.stats = perf_log.Stats(Path(str(c["script"])).stem, W, H, fps, RG._ctx.info if RG._ctx is not None else {}, self.way, window_gl.reason())
-            comp = RG.get_comp(W, H) if self.way != "processor" else None
-            for x_ in self.scenes.values(): x_._hyb = {}; x_._direct = self.is_direct
-            if self.way != "processor":
+            comp = RG.get_comp(W, H) if self.way != "processor" or self.is_soft else None
+            for x_ in self.scenes.values(): x_._hyb = {}; x_._direct = self.is_direct or self.is_soft
+            if comp is not None:
                 import text_window
                 for x_ in self.scenes.values():
                     b_ = text_window.TextWindow(x_.ev, s.CHAR_FRAMES, s.UPDATE_FPS, c.get("player") or "the captain"); miss_ = b_.prepare(); self.boxes.append((x_, b_))
@@ -177,6 +178,9 @@ class Renderer(QObject):
                 self._apply_box()
             self.text_box.emit(bool(self.boxes))
             if self.is_direct: self.direct.emit()
+            if self.is_soft:
+                import numpy as np
+                full = np.empty((H, W, 4), np.uint8); self.soft.emit()
             self.ready.emit(float(sc.total))
         except Exception as ex:  # noqa: BLE001
             self.error.emit("%s: %s" % (type(ex).__name__, ex)); return
@@ -199,6 +203,9 @@ class Renderer(QObject):
                 if self.surface.dirty: last = -1
                 if not self.surface.shown:      # minimised or covered: nothing to draw, only the time goes on
                     self.tick.emit(fi / fps); last = -1; shown = -1; time.sleep(0.05); continue
+            if self.is_soft and self.view is not None:
+                if self.view.dirty: last = -1
+                if not self.view.shown: self.tick.emit(fi / fps); last = -1; shown = -1; time.sleep(0.05); continue
             if self._box_changed: self._box_changed = False; self._apply_box(); last = -1
             if fi == last:
                 time.sleep(0.001); continue
@@ -226,6 +233,13 @@ class Renderer(QObject):
                         self.is_direct = False; self.way = self.stats.way = "copy"; window_gl.release(); last = -1
                         for x_ in self.scenes.values(): x_._direct = False; x_._ruhe = (None, None)
                         self.not_direct.emit(); continue
+                    if self.n % 4 == 0 or tq >= sc.total - 0.05: self.tick.emit(tq)
+                elif self.is_soft:
+                    before = sc._ruhe[0]; b = s.Scene.frame8(sc, tq)
+                    if b is None: comp.begin_f(np.ascontiguousarray(s.Scene.frame(sc, tq)[0], np.float32)); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
+                    if self.view is not None and (before is None or sc._ruhe[0] != before or self.view.dirty): self.view.show_picture(comp, full)
+                    cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu
+                    if not same: self.stats.add(tq, cpu, 0.0)
                     if self.n % 4 == 0 or tq >= sc.total - 0.05: self.tick.emit(tq)
                 else:
                     b = s.Scene.frame8(sc, tq)
@@ -279,7 +293,7 @@ class RealtimeDialog(QDialog):
         self.surface = None
         if window_gl.prepare():
             self.surface = window_gl.Surface(self.keyPressEvent, self._mouse, self.toggle_full); self.picture.setAttribute(Qt.WA_NativeWindow)      # the surface must lie inside the picture area, not behind it
-        self.z = Renderer(cfg, self.clock, self.surface); self.z.direct.connect(self._direct); self.z.not_direct.connect(lambda: self.surface.hide()); self.z.tick.connect(self._tick); self.z.text_box.connect(self._text_box); self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.z.ready.connect(self._ready); self.z.picture.connect(self._picture); self.z.error.connect(self._error); self.z.menu.connect(self._menu); self.z.start()
+        self.z = Renderer(cfg, self.clock, self.surface); self.z.direct.connect(self._direct); self.z.soft.connect(self._soft); self.z.not_direct.connect(lambda: self.surface.hide()); self.z.tick.connect(self._tick); self.z.text_box.connect(self._text_box); self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.z.ready.connect(self._ready); self.z.picture.connect(self._picture); self.z.error.connect(self._error); self.z.menu.connect(self._menu); self.z.start()
         self._pm = None; self._in_picture = False; self._mouse_at = None; self._over = False; self.picture.setMouseTracking(True); self.picture.installEventFilter(self); self.bar.installEventFilter(self)
         self.hide_timer = QTimer(self); self.hide_timer.setSingleShot(True); self.hide_timer.setInterval(self.HIDE_AFTER); self.hide_timer.timeout.connect(self._hide_bar)
         self.mouse_timer = QTimer(self); self.mouse_timer.setInterval(100); self.mouse_timer.timeout.connect(lambda: self._mouse(QCursor.pos()))      # full screen: also notice the mouse when the window system reports no movement
@@ -345,6 +359,12 @@ class RealtimeDialog(QDialog):
         self.picture.setText(""); self.surface.show_in(self.picture)
         self.choice_box.setAttribute(Qt.WA_NativeWindow); self.choice_box.setStyleSheet("QFrame{background:#14161c;} QPushButton{font-size:17px;padding:10px 28px;}")
 
+    def _soft(self):
+        """The processor draws everything: its own picture area, which gets finished pictures in the size of the window."""
+        from soft_view import SoftView
+        self.picture.setText(""); self.view = SoftView(self.picture); self.view.sleep(self.isMinimized()); self.z.view = self.view
+        if self.surface is not None: self.surface.hide()
+
     def _picture(self, img, t):
         self._pm = QPixmap.fromImage(img); self._show_picture(); self._tick(t)
 
@@ -398,6 +418,7 @@ class RealtimeDialog(QDialog):
         super().changeEvent(e)
         if e.type() != QEvent.WindowStateChange or not hasattr(self, "hide_timer"): return
         if self.surface is not None: self.surface.sleep(self.isMinimized())
+        if getattr(self, "view", None) is not None: self.view.sleep(self.isMinimized())
         if not self.isMinimized(): self._set_over(self.isFullScreen())
 
     def _error(self, msg):

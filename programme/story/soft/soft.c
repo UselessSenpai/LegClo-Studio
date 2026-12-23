@@ -1,0 +1,438 @@
+/* Drawing by the processor alone: the same picture as raster_gl.Compositor (OpenGL), for computers without a usable graphics card.
+   The orders of one picture are collected and then carried out in strips of BAND rows, shared between all processor cores: everything a strip
+   needs stays in the processor's cache. Figures are drawn with 2 x 2 samples per picture point like on the graphics card.
+   Numbers: 16 bit whole numbers, ONE (= 255 * 64) stands for 1.0, order R G B A, premultiplied; values up to 2.0 fit (light effects).
+   Built for SSSE3 (every x64 processor since 2006), AVX2 and ARM (NEON) by build.py. */
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#define API __declspec(dllexport)
+typedef CRITICAL_SECTION Mutex; typedef CONDITION_VARIABLE Cond;
+#define m_init(m) InitializeCriticalSection(m)
+#define m_lock(m) EnterCriticalSection(m)
+#define m_unlock(m) LeaveCriticalSection(m)
+#define c_init(c) InitializeConditionVariable(c)
+#define c_wait(c, m) SleepConditionVariableCS(c, m, INFINITE)
+#define c_all(c) WakeAllConditionVariable(c)
+#else
+#include <pthread.h>
+#define API __attribute__((visibility("default")))
+typedef pthread_mutex_t Mutex; typedef pthread_cond_t Cond;
+#define m_init(m) pthread_mutex_init(m, 0)
+#define m_lock(m) pthread_mutex_lock(m)
+#define m_unlock(m) pthread_mutex_unlock(m)
+#define c_init(c) pthread_cond_init(c, 0)
+#define c_wait(c, m) pthread_cond_wait(c, m)
+#define c_all(c) pthread_cond_broadcast(c)
+#endif
+#define INL static inline __attribute__((always_inline))
+#define ONE 16320
+#define BAND 8
+
+/* ---- vectors: NP = picture points (4 x 16 bit) per vector ---- */
+#if defined(__AVX2__)
+#include <immintrin.h>
+#define NP 4
+typedef __m256i V;
+INL V ld(const void *p) { return _mm256_loadu_si256((const V *)p); }
+INL void st(void *p, V a) { _mm256_storeu_si256((V *)p, a); }
+INL V add(V a, V b) { return _mm256_adds_epi16(a, b); }
+INL V sub(V a, V b) { return _mm256_sub_epi16(a, b); }
+INL V mul(V a, V b) { return _mm256_mulhrs_epi16(a, b); }      /* a * b / 32768, rounded */
+INL V vmin(V a, V b) { return _mm256_min_epi16(a, b); }
+INL V vmax(V a, V b) { return _mm256_max_epi16(a, b); }
+INL V avg(V a, V b) { return _mm256_avg_epu16(a, b); }
+INL V shl(V a, int n) { return _mm256_slli_epi16(a, n); }
+INL V shr(V a, int n) { return _mm256_srai_epi16(a, n); }
+INL V set(int x) { return _mm256_set1_epi16((short)x); }
+INL V set4(int r, int g, int b, int a) { return _mm256_setr_epi16(r, g, b, a, r, g, b, a, r, g, b, a, r, g, b, a); }
+INL V alpha(V a) { return _mm256_shufflehi_epi16(_mm256_shufflelo_epi16(a, 0xFF), 0xFF); }
+INL V and_(V a, V b) { return _mm256_and_si256(a, b); }
+INL V andnot(V a, V b) { return _mm256_andnot_si256(a, b); }
+INL V sel(V m, V a, V b) { return _mm256_blendv_epi8(b, a, m); }
+INL int zero(V a) { return _mm256_testz_si256(a, a); }
+INL int full(V a) { return _mm256_movemask_epi8(_mm256_cmpeq_epi16(a, _mm256_set1_epi16(ONE))) == -1; }
+INL V from8(const uint8_t *p) { return _mm256_slli_epi16(_mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i *)p)), 6); }
+INL V sum2(V a, V b) { V l = _mm256_unpacklo_epi64(a, b), h = _mm256_unpackhi_epi64(a, b); return _mm256_permute4x64_epi64(_mm256_avg_epu16(l, h), 0xD8); }      /* means of neighbouring points */
+#define NP8 8
+INL void to8(uint8_t *d, const int16_t *s, int bgr) {      /* 8 points */
+  V r = _mm256_set1_epi16(32), a = _mm256_srai_epi16(_mm256_adds_epi16(ld(s), r), 6), b = _mm256_srai_epi16(_mm256_adds_epi16(ld(s + 16), r), 6);
+  V p = _mm256_permute4x64_epi64(_mm256_packus_epi16(a, b), 0xD8);
+  if (bgr) p = _mm256_shuffle_epi8(p, _mm256_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15, 2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15));
+  st(d, _mm256_or_si256(p, _mm256_set1_epi32((int)0xFF000000))); }
+typedef __m128i Pos;      /* positions of NP samples, 16.16 fixed point */
+INL Pos pos(int32_t a, int32_t d) { return _mm_add_epi32(_mm_set1_epi32(a), _mm_mullo_epi32(_mm_set1_epi32(d), _mm_setr_epi32(0, 1, 2, 3))); }
+INL Pos posn(const int32_t *p) { return _mm_loadu_si128((const __m128i *)p); }
+INL Pos next(Pos a, int32_t d) { return _mm_add_epi32(a, _mm_set1_epi32(d * 4)); }
+INL Pos at(int32_t a, Pos steps) { return _mm_add_epi32(_mm_set1_epi32(a), steps); }
+INL Pos within(Pos a, int32_t m) { return _mm_min_epi32(_mm_max_epi32(a, _mm_setzero_si128()), _mm_set1_epi32(m)); }
+INL V fetch(const uint8_t *t, int pitch, Pos uu, Pos vv) {
+  int32_t o[4];
+  _mm_storeu_si128((__m128i *)o, _mm_add_epi32(_mm_mullo_epi32(_mm_srai_epi32(vv, 16), _mm_set1_epi32(pitch)), _mm_slli_epi32(_mm_srai_epi32(uu, 16), 2)));
+  const uint8_t *a = t + o[0], *b = t + o[1], *c = t + o[2], *d = t + o[3];
+#define Q(x) (*(const long long *)(x))
+  /* two neighbouring points per sample as bytes R R' G G' ...; weights 1/128 as unsigned bytes, colours shifted to -128..127 -> one multiplication does the whole horizontal step */
+  const V il = _mm256_setr_epi8(0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15, 0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15), bias = _mm256_set1_epi8((char)0x80);
+  V T = _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_set_epi64x(Q(b), Q(a))), _mm_set_epi64x(Q(d), Q(c)), 1), B = _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_set_epi64x(Q(b + pitch), Q(a + pitch))), _mm_set_epi64x(Q(d + pitch), Q(c + pitch)), 1);
+#undef Q
+  T = _mm256_xor_si256(_mm256_shuffle_epi8(T, il), bias); B = _mm256_xor_si256(_mm256_shuffle_epi8(B, il), bias);
+  const V sp = _mm256_setr_epi8(0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9, 0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9);
+  __m128i f7 = _mm_and_si128(_mm_srli_epi32(uu, 9), _mm_set1_epi32(127)); f7 = _mm_add_epi32(_mm_sub_epi32(_mm_slli_epi32(f7, 8), f7), _mm_set1_epi32(128));      /* fx * 256 + (128 - fx) */
+  V wx = _mm256_shuffle_epi8(_mm256_cvtepu32_epi64(f7), sp), wy = _mm256_shuffle_epi8(_mm256_cvtepu32_epi64(_mm_srli_epi32(_mm_and_si128(vv, _mm_set1_epi32(0xFF00)), 1)), sp);
+  T = _mm256_maddubs_epi16(wx, T); B = _mm256_maddubs_epi16(wx, B);
+  return _mm256_add_epi16(_mm256_srai_epi16(_mm256_add_epi16(T, mul(_mm256_sub_epi16(B, T), wy)), 1), _mm256_set1_epi16(8192)); }
+/* the same for samples close together (figures are drawn enlarged in the 2 x 2 grid): one 16 byte load per texture row; near = steps small enough, otherwise fetch() */
+INL V fetch_near(const uint8_t *t, int pitch, Pos uu, Pos vv) {
+  __m128i iu = _mm_srai_epi32(uu, 16), iv = _mm_srai_epi32(vv, 16);
+  if (_mm_movemask_epi8(_mm_cmpeq_epi32(iv, _mm_shuffle_epi32(iv, 0))) != 0xFFFF) return fetch(t, pitch, uu, vv);
+  int a = _mm_cvtsi128_si32(iu), b = _mm_extract_epi32(iu, 3); if (b < a) a = b;
+  const uint8_t *p = t + (ptrdiff_t)_mm_cvtsi128_si32(iv) * pitch + (ptrdiff_t)a * 4;
+  const V rep = _mm256_setr_epi8(0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8), il = _mm256_setr_epi8(0, 4, 1, 5, 2, 6, 3, 7, 0, 4, 1, 5, 2, 6, 3, 7, 0, 4, 1, 5, 2, 6, 3, 7, 0, 4, 1, 5, 2, 6, 3, 7);
+  V ctl = _mm256_add_epi8(_mm256_shuffle_epi8(_mm256_cvtepu32_epi64(_mm_slli_epi32(_mm_sub_epi32(iu, _mm_set1_epi32(a)), 2)), rep), il);
+  const V bias = _mm256_set1_epi8((char)0x80), sp = _mm256_setr_epi8(0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9, 0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9);
+  V T = _mm256_xor_si256(_mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i *)p)), ctl), bias), B = _mm256_xor_si256(_mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i *)(p + pitch))), ctl), bias);
+  __m128i f7 = _mm_and_si128(_mm_srli_epi32(uu, 9), _mm_set1_epi32(127)); f7 = _mm_add_epi32(_mm_sub_epi32(_mm_slli_epi32(f7, 8), f7), _mm_set1_epi32(128));
+  V wx = _mm256_shuffle_epi8(_mm256_cvtepu32_epi64(f7), sp), wy = _mm256_shuffle_epi8(_mm256_cvtepu32_epi64(_mm_srli_epi32(_mm_and_si128(vv, _mm_set1_epi32(0xFF00)), 1)), sp);
+  T = _mm256_maddubs_epi16(wx, T); B = _mm256_maddubs_epi16(wx, B);
+  return _mm256_add_epi16(_mm256_srai_epi16(_mm256_add_epi16(T, mul(_mm256_sub_epi16(B, T), wy)), 1), _mm256_set1_epi16(8192)); }
+INL void pairs(const int16_t *s, const int32_t *i, V *l, V *r) {      /* NP points and their right neighbours */
+#define Q(k) _mm_loadu_si128((const __m128i *)(s + (ptrdiff_t)i[k] * 4))
+  V a = _mm256_inserti128_si256(_mm256_castsi128_si256(Q(0)), Q(2), 1), b = _mm256_inserti128_si256(_mm256_castsi128_si256(Q(1)), Q(3), 1); *l = _mm256_unpacklo_epi64(a, b); *r = _mm256_unpackhi_epi64(a, b); }
+#undef Q
+static const int64_t MASK[8] = {-1, -1, -1, -1, 0, 0, 0, 0};
+INL V first(int n) { return ld(MASK + 4 - n); }
+#elif defined(__SSSE3__)
+#include <tmmintrin.h>
+#define NP 2
+typedef __m128i V;
+INL V ld(const void *p) { return _mm_loadu_si128((const V *)p); }
+INL void st(void *p, V a) { _mm_storeu_si128((V *)p, a); }
+INL V add(V a, V b) { return _mm_adds_epi16(a, b); }
+INL V sub(V a, V b) { return _mm_sub_epi16(a, b); }
+INL V mul(V a, V b) { return _mm_mulhrs_epi16(a, b); }
+INL V vmin(V a, V b) { return _mm_min_epi16(a, b); }
+INL V vmax(V a, V b) { return _mm_max_epi16(a, b); }
+INL V avg(V a, V b) { return _mm_avg_epu16(a, b); }
+INL V shl(V a, int n) { return _mm_slli_epi16(a, n); }
+INL V shr(V a, int n) { return _mm_srai_epi16(a, n); }
+INL V set(int x) { return _mm_set1_epi16((short)x); }
+INL V set4(int r, int g, int b, int a) { return _mm_setr_epi16(r, g, b, a, r, g, b, a); }
+INL V alpha(V a) { return _mm_shufflehi_epi16(_mm_shufflelo_epi16(a, 0xFF), 0xFF); }
+INL V and_(V a, V b) { return _mm_and_si128(a, b); }
+INL V andnot(V a, V b) { return _mm_andnot_si128(a, b); }
+INL V sel(V m, V a, V b) { return _mm_or_si128(_mm_and_si128(m, a), _mm_andnot_si128(m, b)); }
+INL int zero(V a) { return _mm_movemask_epi8(_mm_cmpeq_epi16(a, _mm_setzero_si128())) == 0xFFFF; }
+INL int full(V a) { return _mm_movemask_epi8(_mm_cmpeq_epi16(a, _mm_set1_epi16(ONE))) == 0xFFFF; }
+INL V from8(const uint8_t *p) { return _mm_slli_epi16(_mm_unpacklo_epi8(_mm_loadl_epi64((const V *)p), _mm_setzero_si128()), 6); }
+INL V sum2(V a, V b) { return _mm_avg_epu16(_mm_unpacklo_epi64(a, b), _mm_unpackhi_epi64(a, b)); }
+#define NP8 4
+INL void to8(uint8_t *d, const int16_t *s, int bgr) {
+  V r = _mm_set1_epi16(32), p = _mm_packus_epi16(_mm_srai_epi16(_mm_adds_epi16(ld(s), r), 6), _mm_srai_epi16(_mm_adds_epi16(ld(s + 8), r), 6));
+  if (bgr) p = _mm_shuffle_epi8(p, _mm_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15));
+  st(d, _mm_or_si128(p, _mm_set1_epi32((int)0xFF000000))); }
+typedef struct { int32_t p[2]; } Pos;
+INL Pos pos(int32_t a, int32_t d) { Pos p = {{a, a + d}}; return p; }
+INL Pos posn(const int32_t *q) { Pos p = {{q[0], q[1]}}; return p; }
+INL Pos at(int32_t a, Pos s) { Pos p = {{a + s.p[0], a + s.p[1]}}; return p; }
+INL Pos next(Pos a, int32_t d) { Pos p = {{a.p[0] + d * 2, a.p[1] + d * 2}}; return p; }
+INL Pos within(Pos a, int32_t m) { for (int i = 0; i < 2; i++) a.p[i] = a.p[i] < 0 ? 0 : a.p[i] > m ? m : a.p[i]; return a; }
+INL V fetch(const uint8_t *t, int pitch, Pos uu, Pos vv) {
+  const int32_t *u = uu.p, *v = vv.p;
+  const uint8_t *a = t + (ptrdiff_t)(v[0] >> 16) * pitch + (u[0] >> 16) * 4, *b = t + (ptrdiff_t)(v[1] >> 16) * pitch + (u[1] >> 16) * 4;
+#define Q(x) _mm_loadl_epi64((const V *)(x))
+  const V il = _mm_setr_epi8(0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15), bias = _mm_set1_epi8((char)0x80);
+  V T = _mm_xor_si128(_mm_shuffle_epi8(_mm_unpacklo_epi64(Q(a), Q(b)), il), bias), B = _mm_xor_si128(_mm_shuffle_epi8(_mm_unpacklo_epi64(Q(a + pitch), Q(b + pitch)), il), bias);
+#undef Q
+  int f0 = (u[0] >> 9) & 127, f1 = (u[1] >> 9) & 127; const V sp = _mm_setr_epi8(0, 1, 0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 2, 3);
+  V wx = _mm_shuffle_epi8(_mm_cvtsi32_si128((f0 * 255 + 128) | (f1 * 255 + 128) << 16), sp), wy = _mm_shuffle_epi8(_mm_cvtsi32_si128((v[0] & 0xFF00) >> 1 | ((v[1] & 0xFF00) >> 1) << 16), sp);
+  T = _mm_maddubs_epi16(wx, T); B = _mm_maddubs_epi16(wx, B);
+  return _mm_add_epi16(_mm_srai_epi16(_mm_add_epi16(T, mul(_mm_sub_epi16(B, T), wy)), 1), _mm_set1_epi16(8192)); }
+#define fetch_near fetch
+INL void pairs(const int16_t *s, const int32_t *i, V *l, V *r) { V a = ld(s + (ptrdiff_t)i[0] * 4), b = ld(s + (ptrdiff_t)i[1] * 4); *l = _mm_unpacklo_epi64(a, b); *r = _mm_unpackhi_epi64(a, b); }
+static const int64_t MASK[4] = {-1, -1, 0, 0};
+INL V first(int n) { return ld(MASK + 2 - n); }
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+#define NP 2
+typedef int16x8_t V;
+INL V ld(const void *p) { return vreinterpretq_s16_u8(vld1q_u8((const uint8_t *)p)); }
+INL void st(void *p, V a) { vst1q_u8((uint8_t *)p, vreinterpretq_u8_s16(a)); }
+INL V add(V a, V b) { return vqaddq_s16(a, b); }
+INL V sub(V a, V b) { return vsubq_s16(a, b); }
+INL V mul(V a, V b) { return vqrdmulhq_s16(a, b); }
+INL V vmin(V a, V b) { return vminq_s16(a, b); }
+INL V vmax(V a, V b) { return vmaxq_s16(a, b); }
+INL V avg(V a, V b) { return vreinterpretq_s16_u16(vrhaddq_u16(vreinterpretq_u16_s16(a), vreinterpretq_u16_s16(b))); }
+INL V shl(V a, int n) { return vshlq_s16(a, vdupq_n_s16((int16_t)n)); }
+INL V shr(V a, int n) { return vshlq_s16(a, vdupq_n_s16((int16_t)-n)); }
+INL V set(int x) { return vdupq_n_s16((int16_t)x); }
+INL V set4(int r, int g, int b, int a) { int16_t q[8] = {r, g, b, a, r, g, b, a}; return vld1q_s16(q); }
+INL V alpha(V a) { return vcombine_s16(vdup_laneq_s16(a, 3), vdup_laneq_s16(a, 7)); }
+INL V and_(V a, V b) { return vandq_s16(a, b); }
+INL V andnot(V a, V b) { return vbicq_s16(b, a); }
+INL V sel(V m, V a, V b) { return vbslq_s16(vreinterpretq_u16_s16(m), a, b); }
+INL int zero(V a) { return vmaxvq_u16(vreinterpretq_u16_s16(a)) == 0; }
+INL int full(V a) { return vminvq_u16(vceqq_s16(a, vdupq_n_s16(ONE))) == 0xFFFF; }
+INL V from8(const uint8_t *p) { return vreinterpretq_s16_u16(vshll_n_u8(vld1_u8(p), 6)); }
+INL V lo64(V a, V b) { return vcombine_s16(vget_low_s16(a), vget_low_s16(b)); }
+INL V hi64(V a, V b) { return vcombine_s16(vget_high_s16(a), vget_high_s16(b)); }
+INL V sum2(V a, V b) { return avg(lo64(a, b), hi64(a, b)); }
+#define NP8 4
+INL void to8(uint8_t *d, const int16_t *s, int bgr) {
+  uint8x16_t p = vcombine_u8(vqrshrun_n_s16(vld1q_s16(s), 6), vqrshrun_n_s16(vld1q_s16(s + 8), 6)); static const uint8_t k[16] = {2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15};
+  if (bgr) p = vqtbl1q_u8(p, vld1q_u8(k));
+  vst1q_u8(d, vorrq_u8(p, vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u)))); }
+typedef struct { int32_t p[2]; } Pos;
+INL Pos pos(int32_t a, int32_t d) { Pos p = {{a, a + d}}; return p; }
+INL Pos posn(const int32_t *q) { Pos p = {{q[0], q[1]}}; return p; }
+INL Pos at(int32_t a, Pos s) { Pos p = {{a + s.p[0], a + s.p[1]}}; return p; }
+INL Pos next(Pos a, int32_t d) { Pos p = {{a.p[0] + d * 2, a.p[1] + d * 2}}; return p; }
+INL Pos within(Pos a, int32_t m) { for (int i = 0; i < 2; i++) a.p[i] = a.p[i] < 0 ? 0 : a.p[i] > m ? m : a.p[i]; return a; }
+INL V fetch(const uint8_t *t, int pitch, Pos uu, Pos vv) {
+  const int32_t *u = uu.p, *v = vv.p;
+  const uint8_t *a = t + (ptrdiff_t)(v[0] >> 16) * pitch + (u[0] >> 16) * 4, *b = t + (ptrdiff_t)(v[1] >> 16) * pitch + (u[1] >> 16) * 4;
+  V t0 = from8(a), t1 = from8(b), b0 = from8(a + pitch), b1 = from8(b + pitch);
+  V fx = vcombine_s16(vdup_n_s16((u[0] & 0xFF00) >> 1), vdup_n_s16((u[1] & 0xFF00) >> 1)), fy = vcombine_s16(vdup_n_s16((v[0] & 0xFF00) >> 1), vdup_n_s16((v[1] & 0xFF00) >> 1));
+  V L = lo64(t0, t1), R = hi64(t0, t1), P = lo64(b0, b1), S = hi64(b0, b1);
+  V x = add(L, mul(sub(R, L), fx)), y = add(P, mul(sub(S, P), fx)); return add(x, mul(sub(y, x), fy)); }
+#define fetch_near fetch
+INL void pairs(const int16_t *s, const int32_t *i, V *l, V *r) { V a = ld(s + (ptrdiff_t)i[0] * 4), b = ld(s + (ptrdiff_t)i[1] * 4); *l = lo64(a, b); *r = hi64(a, b); }
+static const int64_t MASK[4] = {-1, -1, 0, 0};
+INL V first(int n) { return ld(MASK + 2 - n); }
+#else
+#error "needs SSSE3, AVX2 or NEON"
+#endif
+INL int covered(V a) { return full(alpha(a)); }
+INL V unit(V a) { return vmin(add(add(a, a), shr(a, 7)), set(32767)); }      /* 0..ONE -> 0..32767, factor for mul() */
+INL int k15(double x) { int v = (int)lrint(x * 32768.0); return v < 0 ? 0 : v > 32767 ? 32767 : v; }
+
+/* ---- orders ---- */
+enum { O_BG = 1, O_MIXBG, O_FLOAT, O_FULL, O_SPRITE, O_COVER, O_ROWS, O_COLS, O_OVER, O_GRAY, O_CLAMP, O_ZOOM, O_SHIFT, O_PATCH };
+typedef struct { float x[3], y[3]; double ux, uy, u0, vx, vy, v0, s02, s01, s12; int32_t run; int32_t y0, y1, in; } Tri;
+typedef struct { int add, tint; int16_t c[4]; float cf[4]; } Run;
+typedef struct { int32_t op; int32_t i[6]; double f[12]; const void *p, *q; int64_t tw, th;
+  Tri *tri; int ntri; Run *run; int *bin, *bstart; int x0, x1; } Order;
+typedef struct Job Job;
+typedef struct { int16_t *ss; int *lo, *hi; int16_t *row; int h0[BAND * 2], h1[BAND * 2]; } Local;      /* h0..h1: samples of a row that a later opaque piece (text box) covers completely */
+#define MAXO 256
+struct Job { int W, H, n; Order o[MAXO]; int16_t *full, *other; uint8_t *out; int bgr, keep, c0, c1, b0; Local loc[64]; int bands; };
+
+static struct { Mutex m; Cond go, done; int threads, started, gen, running; volatile int next; Job *job; } P;
+
+/* ---- figures ---- */
+INL int up(double x) { return 16384 - (int)(16384.5 - x); }      /* first sample whose middle lies at or behind x */
+
+/* Figures are drawn from the front to the back: a new part only shows through what is not yet covered (same result as back to front, but hidden points cost nothing). */
+INL void put(int16_t *d, V b, V s, int addb, V m, int masked) {
+  if (addb) s = and_(s, set4(-1, -1, -1, 0));
+  if (masked) s = and_(s, m);
+  if (!zero(b)) s = sub(s, mul(s, unit(alpha(b))));
+  st(d, add(b, s)); }
+
+static V magic(V s, const double *f, V tint) {      /* ColorConvert (HSV) of the magic effects, see magic_colour.py: f = 3 x 3 matrix, a, b, s */
+  int16_t q[NP * 4]; st(q, mul(s, tint));
+  for (int i = 0; i < NP; i++) { float r[3], x[3]; for (int k = 0; k < 3; k++) r[k] = q[i * 4 + k] / (float)ONE;
+    for (int k = 0; k < 3; k++) x[k] = (float)(f[9] * (f[k * 3] * r[0] + f[k * 3 + 1] * r[1] + f[k * 3 + 2] * r[2]) + f[10]);
+    float L = x[0] * 0.39f + x[1] * 0.59f + x[2] * 0.11f;
+    for (int k = 0; k < 3; k++) { float y = L + (float)f[11] * (x[k] - L); y = y < 0 ? 0 : y > 1 ? 1 : y; q[i * 4 + k] = (int16_t)lrintf(y * ONE); } }
+  return ld(q); }
+
+/* row of a triangle with positions outside the texture or with a magic colour: every position is limited, one step at a time */
+static void slow_row(const Order *o, const Run *r, int16_t *d, int n, double u, double v, double ux, double vx) {
+  const uint8_t *t = (const uint8_t *)o->q; int pitch = (int)o->tw * 4; double w = (double)(o->i[4]) - 1e-3, h = (double)(o->i[5]) - 1e-3; int32_t U[NP], Z[NP]; V tint = set4(r->c[0], r->c[1], r->c[2], r->c[3]);
+  for (int x = 0; x < n; x += NP) { int m = n - x < NP ? n - x : NP;
+    for (int i = 0; i < NP; i++) { double a = u + ux * (x + i), b = v + vx * (x + i); a = a < 0 ? 0 : a > w ? w : a; b = b < 0 ? 0 : b > h ? h : b; U[i] = (int32_t)(a * 65536.0); Z[i] = (int32_t)(b * 65536.0); }
+    V s = fetch(t, pitch, posn(U), posn(Z));
+    if (o->i[3]) s = magic(s, o->f, tint); else if (r->tint) s = mul(s, tint);
+    put(d + x * 4, ld(d + x * 4), s, r->add, first(m), m < NP); } }
+
+/* all rows of one triangle inside a strip; addb and tinted are constants in every use, so each case gets its own fast loop */
+INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int a, int e, int W2, int C0, int C1, int pt, int addb, int tinted, int close_) {
+  const uint8_t *tex = (const uint8_t *)o->q; const int pitch = (int)o->tw * 4; const V tint = set4(r->c[0], r->c[1], r->c[2], r->c[3]); const int fast = t->in && !o->i[3];
+  const int32_t du = (int32_t)(t->ux * 65536.0), dv = (int32_t)(t->vx * 65536.0), mu = o->i[4] * 65536 - 64, mv = o->i[5] * 65536 - 64;      /* the steps are cut to 1/65536 texel: over 4000 samples less than 1/16 texel */
+  const Pos su = pos(0, du), sv = pos(0, dv); const double lim2 = W2 + 1.0; const V rgb = set4(-1, -1, -1, 0);
+  /* first the limits and start positions of all rows (the processor calculates several at once and knows the row lengths early), then the points */
+  int X0[BAND * 2], N[BAND * 2]; double US[BAND * 2], VS[BAND * 2]; const int cnt = e - a;
+  const double ax = t->x[0], ay = t->y[0], bx = t->x[1], by = t->y[1], s02 = t->s02, s01 = t->s01, s12 = t->s12, u00 = t->u0, v00 = t->v0, ux = t->ux, uy = t->uy, vx = t->vx, vy = t->vy;
+  for (int k = 0; k < cnt; k++) { double yc = a + k + 0.5, xa = ax + (yc - ay) * s02, p = ax + (yc - ay) * s01, q = bx + (yc - by) * s12, xb = yc < by ? p : q, lo = xa < xb ? xa : xb, hi = xa < xb ? xb : xa;
+    lo = lo < -1.0 ? -1.0 : lo; lo = lo > lim2 ? lim2 : lo; hi = hi < -1.0 ? -1.0 : hi; hi = hi > lim2 ? lim2 : hi;
+    int x0 = up(lo), x1 = up(hi); x0 = x0 < C0 ? C0 : x0; x1 = x1 > C1 ? C1 : x1; const int h0 = l->h0[a + k - y0], h1 = l->h1[a + k - y0]; x1 = x0 >= h0 && x1 <= h1 ? x0 : x0 < h0 && x1 > h0 && x1 <= h1 ? h0 : x1; x0 = x0 >= h0 && x0 < h1 && x1 > h1 ? h1 : x0;
+    X0[k] = x0; N[k] = x1 - x0;
+    double xc = x0 + 0.5; US[k] = u00 + ux * xc + uy * yc; VS[k] = v00 + vx * xc + vy * yc; }
+  for (int k = 0; k < cnt; k++) { int n = N[k], x0 = X0[k], i = a + k - y0; if (n <= 0) continue;
+    int16_t *d = l->ss + (size_t)i * pt + (size_t)x0 * 4; double u = US[k], v = VS[k];
+    l->lo[i] = x0 < l->lo[i] ? x0 : l->lo[i]; l->hi[i] = x0 + n > l->hi[i] ? x0 + n : l->hi[i];
+    if (!fast) { slow_row(o, r, d, n, u, v, ux, vx); continue; }
+    Pos U = at((int32_t)(u * 65536.0), su), Z = at((int32_t)(v * 65536.0), sv);
+    for (int x = 0; x < n; x += NP, U = next(U, du), Z = next(Z, dv)) { V b = ld(d + x * 4); if (covered(b)) continue;
+      V s = close_ ? fetch_near(tex, pitch, within(U, mu), within(Z, mv)) : fetch(tex, pitch, within(U, mu), within(Z, mv));
+      if (tinted) s = mul(s, tint);
+      if (addb) s = and_(s, rgb);
+      s = and_(s, first(n - x < NP ? n - x : NP));      /* no case distinctions for row ends and transparent points: a wrongly guessed jump costs more than the calculation */
+      st(d + x * 4, add(b, sub(s, mul(s, unit(alpha(b)))))); } } }
+
+static void sprite_band(Job *J, Order *o, Local *l, int16_t *fr, int b) {
+  int W2 = J->W * 2, y0 = b * BAND * 2, y1 = y0 + BAND * 2, H2 = J->H * 2, pt = (W2 + 16) * 4; if (y1 > H2) y1 = H2;
+  if (o->bstart[b] == o->bstart[b + 1]) return;
+  for (int i = 0; i < BAND * 2; i++) { l->lo[i] = 1 << 30; l->hi[i] = -1; l->h0[i] = l->h1[i] = 1 << 30; }
+  for (const Order *q = o + 1; q < J->o + J->n; q++) if (q->op == O_PATCH && q->q && q->f[0] >= 0.99999) { const int32_t *h = (const int32_t *)q->q;
+    for (int i = 0; i < BAND; i++) { int y = b * BAND + i - q->i[1]; if (y < 0 || y >= q->i[3] || h[y * 2 + 1] <= h[y * 2]) continue; l->h0[i * 2] = l->h0[i * 2 + 1] = (h[y * 2] + q->i[0]) * 2; l->h1[i * 2] = l->h1[i * 2 + 1] = (h[y * 2 + 1] + q->i[0]) * 2; }
+    break; }
+  for (int k = o->bstart[b + 1] - 1; k >= o->bstart[b]; k--) { const Tri *t = &o->tri[o->bin[k]]; const Run *r = &o->run[t->run];
+    int a = t->y0 > y0 ? t->y0 : y0, e = t->y1 < y1 ? t->y1 : y1;
+    int close_ = fabs(t->ux) * 3 < 1.99;      /* first and last of 4 samples less than 2 texels apart: at most 4 neighbouring texels are needed */
+#define ROWS_(A, T) do { if (close_) rows(o, t, r, l, y0, a, e, W2, J->c0, J->c1, pt, A, T, 1); else rows(o, t, r, l, y0, a, e, W2, J->c0, J->c1, pt, A, T, 0); } while (0)
+    if (r->add) { if (r->tint) ROWS_(1, 1); else ROWS_(1, 0); } else if (r->tint) ROWS_(0, 1); else ROWS_(0, 0); }
+#undef ROWS_
+  /* mean of 2 x 2 samples, then into the picture */
+  int mode = o->i[0]; float a = (float)o->i[1] / 1e6f, tone = (float)o->i[2] / 1e6f; V Vk = set4(k15(a), k15(a), k15(a), k15(a)), lim = set(ONE); int unita = a >= 0.99999f;
+  for (int i = 0; i < y1 - y0; i += 2) { int lo = l->lo[i] < l->lo[i + 1] ? l->lo[i] : l->lo[i + 1], hi = l->hi[i] > l->hi[i + 1] ? l->hi[i] : l->hi[i + 1]; if (hi < 0) continue;
+    int x0 = lo >> 1, x1 = (hi + 1) >> 1; int16_t *p = l->ss + (size_t)i * pt, *q = p + pt, *d = fr + (size_t)(i >> 1) * J->W * 4; int yy = b * BAND + (i >> 1); (void)yy;
+    if (mode == 0 || mode == 3 || mode == 4) { V T = set4(k15(tone), k15(tone), k15(tone), 32767); int tt = tone < 0.99999f; int16_t tmp[NP * 4];
+      for (int x = x0; x < x1; x += NP) {
+        V c = vmin(sum2(avg(ld(p + x * 8), ld(q + x * 8)), avg(ld(p + x * 8 + NP * 4), ld(q + x * 8 + NP * 4))), lim); if (zero(c)) continue;
+        int m = J->W - x; int16_t *D = d + x * 4; if (m < NP) { memcpy(tmp, D, m * 8); D = tmp; }
+        if (mode == 4 || (mode == 0 && unita && !tt && covered(c))) st(D, c);
+        else if (mode == 0) { V al = alpha(c); if (!unita) al = mul(al, Vk); V f = unit(al); V rgb = mul(c, f); if (tt) rgb = mul(rgb, T); V b0 = ld(D); st(D, add(rgb, sub(b0, mul(b0, f)))); }
+        else { V b0 = ld(D); st(D, vmin(add(c, sub(b0, mul(b0, unit(alpha(c))))), lim)); }
+        if (m < NP) memcpy(d + x * 4, tmp, m * 8); } }
+    else { const float *mk = (const float *)o->p; float S = (float)o->f[0], fill = (float)o->f[1]; if (x1 > J->W) x1 = J->W;
+      for (int x = x0; x < x1; x++) { float c[4]; for (int k = 0; k < 4; k++) { float z = (p[x * 8 + k] + p[x * 8 + 4 + k] + q[x * 8 + k] + q[x * 8 + 4 + k]) * (0.25f / ONE); c[k] = z > 1 ? 1 : z; }
+        float r[4];
+        if (mode == 1) { float kk = mk[(size_t)yy * J->W + x], f = a - kk > 0 ? a - kk : 0; for (int k = 0; k < 3; k++) r[k] = c[k] * tone * c[3] * f; r[3] = c[3] * a - kk > 0 ? c[3] * a - kk : 0; }
+        else { float cv = c[3] * a, z[3]; for (int k = 0; k < 3; k++) z[k] = c[k] * tone * cv; float L = z[0] * 0.3f + z[1] * 0.6f + z[2] * 0.1f - 0.04f; if (L < 0) L = 0;
+          float g0 = L + S * cv, g2 = L - S * cv; if (g0 > 1) g0 = 1; if (g2 < 0) g2 = 0; r[0] = g0 * fill + z[0] * (1 - fill); r[1] = L * fill + z[1] * (1 - fill); r[2] = g2 * fill + z[2] * (1 - fill); r[3] = cv; }
+        for (int k = 0; k < 3; k++) { float z = d[x * 4 + k] * (1 - r[3]) + r[k] * ONE; d[x * 4 + k] = (int16_t)lrintf(z > 32767 ? 32767 : z); } } }
+  }
+  for (int i = 0; i < y1 - y0; i++) if (l->hi[i] >= 0) memset(l->ss + (size_t)i * pt + l->lo[i] * 4, 0, (size_t)(l->hi[i] - l->lo[i]) * 8); }
+
+/* ---- one strip of the picture ---- */
+static void band(Job *J, int b, Local *l) {
+  int W = J->W, y0 = b * BAND, y1 = y0 + BAND < J->H ? y0 + BAND : J->H, n = (y1 - y0) * W; int16_t *fr = J->keep ? J->full + (size_t)y0 * W * 4 : l->row;
+  for (int k = 0; k < J->n; k++) { Order *o = &J->o[k];
+    switch (o->op) {
+    case O_BG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, from8(s + x * 4)); for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] = s[x * 4 + c] * 64; break; }
+    case O_MIXBG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; V f = set(k15(o->f[0])); int kk = k15(o->f[0]), x = 0;
+      for (; x + NP <= n; x += NP) { V a = ld(fr + x * 4); st(fr + x * 4, add(a, mul(sub(from8(s + x * 4), a), f))); }
+      for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] += (int16_t)(((s[x * 4 + c] * 64 - fr[x * 4 + c]) * (kk >> 1) + 8192) >> 14); break; }
+    case O_FLOAT: { const float *s = (const float *)o->p + (size_t)y0 * W * 3; for (int x = 0; x < n; x++) { for (int c = 0; c < 3; c++) { float z = s[x * 3 + c] * ONE; fr[x * 4 + c] = (int16_t)(z < 0 ? 0 : z > 32000 ? 32000 : z + 0.5f); } fr[x * 4 + 3] = ONE; } break; }
+    case O_FULL: if (!J->keep) memcpy(fr, J->full + (size_t)y0 * W * 4, (size_t)n * 8); break;
+    case O_SPRITE: sprite_band(J, o, l, fr, b); break;
+    case O_COVER: { V c = set4((int)lrint(o->f[0] * ONE), (int)lrint(o->f[1] * ONE), (int)lrint(o->f[2] * ONE), 0), f = set(k15(o->f[3])); int x = 0; int all = o->f[3] >= 0.99999;
+      for (; x + NP <= n; x += NP) { V a = ld(fr + x * 4); st(fr + x * 4, all ? c : add(c, sub(a, mul(a, f)))); }
+      for (; x < n; x++) for (int q = 0; q < 3; q++) fr[x * 4 + q] = (int16_t)lrint(o->f[q] * ONE + fr[x * 4 + q] * (1 - o->f[3])); break; }
+    case O_ROWS: { const float *al = (const float *)o->p; for (int y = y0; y < y1; y++) { float a = al[y]; if (a <= 0) continue; int16_t *d = fr + (size_t)(y - y0) * W * 4; V c = set4((int)lrint(o->f[0] * a * ONE), (int)lrint(o->f[1] * a * ONE), (int)lrint(o->f[2] * a * ONE), 0), f = set(k15(a)); int x = 0;
+        for (; x + NP <= W; x += NP) { V z = ld(d + x * 4); st(d + x * 4, add(c, sub(z, mul(z, f)))); }
+        for (; x < W; x++) for (int q = 0; q < 3; q++) d[x * 4 + q] = (int16_t)lrint(o->f[q] * a * ONE + d[x * 4 + q] * (1 - a)); } break; }
+    case O_COLS: { const float *al = (const float *)o->p; for (int y = y0; y < y1; y++) { int16_t *d = fr + (size_t)(y - y0) * W * 4; for (int x = 0; x < W; x++) { float a = al[x]; for (int q = 0; q < 3; q++) d[x * 4 + q] = (int16_t)(o->f[q] * a * ONE + d[x * 4 + q] * (1 - a) + 0.5f); } } break; }
+    case O_OVER: { const float *s = (const float *)o->p + (size_t)y0 * W * 4; for (int x = 0; x < n; x++) { float a = s[x * 4 + 3]; if (a == 0 && s[x * 4] == 0 && s[x * 4 + 1] == 0 && s[x * 4 + 2] == 0) continue; for (int q = 0; q < 3; q++) { float z = s[x * 4 + q] * ONE + fr[x * 4 + q] * (1 - a) + 0.5f; fr[x * 4 + q] = (int16_t)(z < 0 ? 0 : z > 32767 ? 32767 : z); } } break; }
+    case O_GRAY: { float S = (float)o->f[0], fill = (float)o->f[1]; for (int x = 0; x < n; x++) { float r = fr[x * 4] / (float)ONE, g = fr[x * 4 + 1] / (float)ONE, bl = fr[x * 4 + 2] / (float)ONE, L = r * 0.3f + g * 0.6f + bl * 0.1f - 0.04f; if (L < 0) L = 0; float g0 = L + S, g2 = L - S; if (g0 > 1) g0 = 1; if (g2 < 0) g2 = 0;
+        fr[x * 4] = (int16_t)((g0 * fill + r * (1 - fill)) * ONE + 0.5f); fr[x * 4 + 1] = (int16_t)((L * fill + g * (1 - fill)) * ONE + 0.5f); fr[x * 4 + 2] = (int16_t)((g2 * fill + bl * (1 - fill)) * ONE + 0.5f); } break; }
+    case O_CLAMP: { V m = set(ONE), z = set(0); int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, vmax(vmin(ld(fr + x * 4), m), z)); for (; x < n * 1; x++) for (int q = 0; q < 4; q++) if (fr[x * 4 + q] > ONE) fr[x * 4 + q] = ONE; break; }
+    case O_ZOOM: case O_SHIFT: { const int16_t *S = J->other; int zoom = o->op == O_ZOOM, H = J->H; double zk = zoom ? o->f[0] : 1.0, cx = zoom ? o->f[1] : W / 2.0 - o->f[0], cy = zoom ? o->f[2] : H / 2.0 - o->f[1], step = 1.0 / zk, sx = (0 - W / 2.0) / zk + cx;
+      int16_t *T = l->ss + 8;      /* one row, already mixed from two rows of the source, with a border point on each side; cleared again at the end */
+      for (int y = y0; y < y1; y++) { double sy = (y - H / 2.0) / zk + cy; int iy = (int)floor(sy); V fy = set(k15(sy - iy)); int ya = iy, yb = iy + 1;
+        if (zoom) { ya = ya < 0 ? 0 : ya >= H ? H - 1 : ya; yb = yb < 0 ? 0 : yb >= H ? H - 1 : yb; } int oa = ya >= 0 && ya < H, ob = yb >= 0 && yb < H;
+        const int16_t *A = S + (size_t)(oa ? ya : 0) * W * 4, *B = S + (size_t)(ob ? yb : 0) * W * 4;
+        for (int x = 0; x < W; x += NP) { V a = oa ? ld(A + x * 4) : set(0), b = ob ? ld(B + x * 4) : set(0); st(T + x * 4, add(a, mul(sub(b, a), fy))); }
+        if (zoom) { memcpy(T - 4, T, 8); memcpy(T + W * 4, T + (W - 1) * 4, 8); memcpy(T + W * 4 + 4, T + (W - 1) * 4, 8); } else { memset(T - 4, 0, 8); memset(T + W * 4, 0, 16); }
+        int16_t *d = fr + (size_t)(y - y0) * W * 4; int16_t last[NP * 4];
+        for (int x = 0; x < W; x += NP) { int32_t ix[NP]; int16_t w[NP * 4]; for (int k = 0; k < NP; k++) { double q = sx + (x + k) * step; int f = (int)(q + 16384.0) - 16384, g = k15(q - f); if (f < -1) { f = -1; g = 0; } if (f > W - 1) { f = W; g = 0; } ix[k] = f; for (int c = 0; c < 4; c++) w[k * 4 + c] = (int16_t)g; }
+          V L, R; pairs(T, ix, &L, &R); L = add(L, mul(sub(R, L), ld(w))); if (x + NP <= W) st(d + x * 4, L); else { st(last, L); memcpy(d + x * 4, last, (size_t)(W - x) * 8); } } }
+      memset(l->ss, 0, (size_t)(W + 8) * 8); break; }
+    case O_PATCH: { int px = o->i[0], py = o->i[1], pw = o->i[2], ph = o->i[3], f = k15(o->f[0]); const int16_t *S = (const int16_t *)o->p; V F = set(f); int all = o->f[0] >= 0.99999;      /* finished premultiplied piece (text box) with opacity f */
+      int xa = px < 0 ? 0 : px, xb = px + pw > W ? W : px + pw;
+      for (int y = y0 > py ? y0 : py; y < y1 && y < py + ph; y++) { const int16_t *s = S + (size_t)(y - py) * pw * 4 + (size_t)(xa - px) * 4; int16_t *d = fr + (size_t)(y - y0) * W * 4 + (size_t)xa * 4; int n2 = xb - xa, x = 0; int16_t A[NP * 4], B[NP * 4];
+        for (; x < n2; x += NP) { int m = n2 - x; const int16_t *sp = s + x * 4; int16_t *dp = d + x * 4; if (m < NP) { memset(A, 0, sizeof A); memcpy(A, sp, m * 8); memcpy(B, dp, m * 8); sp = A; dp = B; }
+          V c = ld(sp); if (zero(c)) continue; if (!all) c = mul(c, F); V b0 = ld(dp); st(dp, add(c, sub(b0, mul(b0, unit(alpha(c)))))); if (m < NP) memcpy(d + x * 4, B, m * 8); } } break; }
+    default: break; } }
+  if (J->out && J->bgr == 2) { uint8_t *d = J->out + (size_t)y0 * W * 4, *g = d + (size_t)J->H * W * 4;      /* figure page: B G R A limited to the opacity, and the light above it */
+    for (int x = 0; x < n; x++) { int v[4]; for (int c = 0; c < 4; c++) { v[c] = (fr[x * 4 + c] + 32) >> 6; v[c] = v[c] < 0 ? 0 : v[c] > 255 ? 255 : v[c]; }
+      for (int c = 0; c < 3; c++) { int z = v[2 - c]; d[x * 4 + c] = (uint8_t)(z < v[3] ? z : v[3]); g[x * 4 + c] = (uint8_t)(z > v[3] ? z - v[3] : 0); } d[x * 4 + 3] = (uint8_t)v[3]; g[x * 4 + 3] = 0; } }
+  else if (J->out) { { uint8_t *d = J->out + (size_t)y0 * W * 4; int x = 0; for (; x + NP8 <= n; x += NP8) to8(d + x * 4, fr + x * 4, J->bgr);
+      for (; x < n; x++) { for (int c = 0; c < 3; c++) { int v = (fr[x * 4 + c] + 32) >> 6; d[x * 4 + (J->bgr ? 2 - c : c)] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); } d[x * 4 + 3] = 255; } } } }
+
+static void work(int id) { Job *J = P.job; for (;;) { int b = __atomic_fetch_add(&P.next, 1, __ATOMIC_RELAXED); if (b >= J->bands) return; band(J, b, &J->loc[id]); } }
+#if defined(_WIN32)
+static DWORD WINAPI helper(LPVOID a)
+#else
+static void *helper(void *a)
+#endif
+{ int id = (int)(intptr_t)a, seen = 0;
+  for (;;) { m_lock(&P.m); while (P.gen == seen) c_wait(&P.go, &P.m); seen = P.gen; m_unlock(&P.m);
+    work(id);
+    m_lock(&P.m); if (--P.running == 0) c_all(&P.done); m_unlock(&P.m); }
+  return 0; }
+
+API int soft_threads(int n) {      /* once per program */
+  if (P.started) return P.threads;
+  if (n < 1) n = 1;
+  if (n > 64) n = 64;
+  m_init(&P.m); c_init(&P.go); c_init(&P.done); P.threads = n; P.started = 1;
+  for (int i = 1; i < n; i++) {
+#if defined(_WIN32)
+    HANDLE h = CreateThread(0, 0, helper, (LPVOID)(intptr_t)i, 0, 0); if (h) CloseHandle(h); else { P.threads = i; break; }
+#else
+    pthread_t h; if (pthread_create(&h, 0, helper, (void *)(intptr_t)i)) { P.threads = i; break; } pthread_detach(h);
+#endif
+  }
+  return P.threads; }
+
+API Job *soft_new(int W, int H) { Job *J = (Job *)calloc(1, sizeof(Job)); if (!J) return 0; J->W = W; J->H = H; J->bands = (H + BAND - 1) / BAND; J->full = (int16_t *)calloc((size_t)W * H + 16, 8); J->other = (int16_t *)calloc((size_t)W * H + 16, 8);
+  for (int i = 0; i < P.threads; i++) { Local *l = &J->loc[i]; l->ss = (int16_t *)calloc((size_t)(W * 2 + 16) * BAND * 2 + 16, 8); l->row = (int16_t *)calloc((size_t)W * BAND + 16, 8); l->lo = (int *)calloc(BAND * 2, 4); l->hi = (int *)calloc(BAND * 2, 4); if (!l->ss || !l->row || !l->lo || !l->hi) return 0; }
+  return J->full && J->other ? J : 0; }
+static void clean(Job *J) { for (int k = 0; k < J->n; k++) { Order *o = &J->o[k]; free(o->tri); free(o->run); free(o->bin); free(o->bstart); } memset(J->o, 0, sizeof(Order) * J->n); J->n = 0; }
+API void soft_free(Job *J) { if (!J) return; clean(J); for (int i = 0; i < 64; i++) { free(J->loc[i].ss); free(J->loc[i].row); free(J->loc[i].lo); free(J->loc[i].hi); } free(J->full); free(J->other); free(J); }
+API void soft_drop(Job *J) { clean(J); }
+
+/* keep = 1: the working picture stays complete in memory (needed before zoom and shift, or to read it) */
+API void soft_run(Job *J, uint8_t *out, int bgr, int keep, const int *clip) {      /* clip: x0, y0, x1, y1 of the part that is needed, or 0 */
+  int all = J->bands; J->c0 = 0; J->c1 = J->W * 2; J->b0 = 0;
+  if (clip) { J->c0 = clip[0] < 0 ? 0 : clip[0] * 2; J->c1 = clip[2] > J->W ? J->W * 2 : clip[2] * 2; J->b0 = clip[1] < 0 ? 0 : clip[1] / BAND; if (clip[3] < J->H) J->bands = (clip[3] + BAND - 1) / BAND; }
+  J->out = out; J->bgr = bgr; J->keep = keep; P.job = J; P.next = J->b0;
+  if (P.threads > 1) { m_lock(&P.m); P.running = P.threads - 1; P.gen++; c_all(&P.go); m_unlock(&P.m); }
+  work(0);
+  if (P.threads > 1) { m_lock(&P.m); while (P.running) c_wait(&P.done, &P.m); m_unlock(&P.m); }
+  J->bands = all; clean(J); }
+
+API int soft_op(Job *J, int op, const void *p, const double *f, int nf) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n++]; o->op = op; o->p = p; for (int i = 0; i < nf && i < 12; i++) o->f[i] = f[i];
+  if (op == O_ZOOM || op == O_SHIFT) { int16_t *t = J->full; J->full = J->other; J->other = t; } return 0; }
+API int soft_patch(Job *J, const int16_t *p, int x, int y, int w, int h, double f, const int32_t *opaque) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n++]; o->op = O_PATCH; o->p = p; o->i[0] = x; o->i[1] = y; o->i[2] = w; o->i[3] = h; o->f[0] = f; o->q = opaque; return 0; }
+/* longest completely opaque part of every row of a piece: start, end */
+API void soft_opaque(const int16_t *p, int w, int h, int32_t *out) { for (int y = 0; y < h; y++) { int best = 0, at = 0, s = 0; for (int x = 0; x <= w; x++) if (x == w || p[((size_t)y * w + x) * 4 + 3] < ONE) { if (x - s > best) { best = x - s; at = s; } s = x + 1; } out[y * 2] = at; out[y * 2 + 1] = at + best; } }
+API int16_t *soft_full(Job *J) { return J->full; }
+
+/* texture with a border of one repeated point on each side; the caller frees nothing, dst has (w + 2) * (h + 2) * 4 + 16 bytes */
+API void soft_texture(const uint8_t *s, int w, int h, uint8_t *d) { size_t pt = (size_t)(w + 2) * 4;
+  for (int y = 0; y < h; y++) { uint8_t *q = d + (y + 1) * pt; memcpy(q + 4, s + (size_t)y * w * 4, (size_t)w * 4); memcpy(q, q + 4, 4); memcpy(q + (size_t)(w + 1) * 4, q + (size_t)w * 4, 4); }
+  memcpy(d, d + pt, pt); memcpy(d + (h + 1) * pt, d + h * pt, pt); }
+
+/* figure: vt = x y u v per corner, ix = triangles, runs = count, add, r g b a per group; tr = scale, x, y (picture points x 2); page = size the texture positions refer to */
+API int soft_sprite(Job *J, const float *vt, int nv, const uint32_t *ix, const double *runs, int nr, const double *tr, const uint8_t *tex, int w, int h, double pw, double ph, int mode, double a, double tone, const void *mask, const double *f, int hsv) {
+  if (J->n >= MAXO) return 1;
+  Order *o = &J->o[J->n]; memset(o, 0, sizeof *o); int nt = 0; for (int i = 0; i < nr; i++) nt += (int)runs[i * 6] / 3;
+  o->tri = (Tri *)malloc(sizeof(Tri) * (nt + 1)); o->run = (Run *)malloc(sizeof(Run) * (nr + 1)); o->bstart = (int *)calloc(J->bands + 2, sizeof(int)); if (!o->tri || !o->run || !o->bstart) return 2;
+  o->op = O_SPRITE; o->p = mask; o->q = tex; o->tw = w + 2; o->th = h + 2; o->i[0] = mode; o->i[1] = (int)lrint(a * 1e6); o->i[2] = (int)lrint(tone * 1e6); o->i[3] = hsv; o->i[4] = w; o->i[5] = h; for (int i = 0; i < 12; i++) o->f[i] = f ? f[i] : 0;
+  double kx = w / pw, ky = h / ph; int W2 = J->W * 2, H2 = J->H * 2, n = 0; const uint32_t *t = ix; (void)nv;
+  for (int g = 0; g < nr; g++) { Run *r = &o->run[g]; const double *q = runs + g * 6; r->add = q[1] != 0; double cf[4] = {q[2] * q[5], q[3] * q[5], q[4] * q[5], q[5]}; r->tint = 0; for (int c = 0; c < 4; c++) { r->cf[c] = (float)cf[c]; r->c[c] = (int16_t)k15(cf[c]); if (cf[c] < 0.99999) r->tint = 1; }
+    for (int m = (int)q[0] / 3; m > 0; m--, t += 3) { Tri *T = &o->tri[n]; double x[3], y[3], u[3], v[3]; int s[3] = {0, 1, 2};
+      for (int c = 0; c < 3; c++) { const float *p = vt + (size_t)t[c] * 4; x[c] = floor((p[0] * tr[0] + tr[1]) * 256.0 + 0.5) / 256.0; y[c] = floor((p[1] * tr[0] + tr[2]) * 256.0 + 0.5) / 256.0; u[c] = p[2] * kx + 0.5; v[c] = p[3] * ky + 0.5; }      /* + 1 (border) - 0.5 (middle) */
+      double D = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (D == 0) continue;
+      T->ux = ((u[1] - u[0]) * (y[2] - y[0]) - (u[2] - u[0]) * (y[1] - y[0])) / D; T->uy = ((u[2] - u[0]) * (x[1] - x[0]) - (u[1] - u[0]) * (x[2] - x[0])) / D; T->u0 = u[0] - T->ux * x[0] - T->uy * y[0];
+      T->vx = ((v[1] - v[0]) * (y[2] - y[0]) - (v[2] - v[0]) * (y[1] - y[0])) / D; T->vy = ((v[2] - v[0]) * (x[1] - x[0]) - (v[1] - v[0]) * (x[2] - x[0])) / D; T->v0 = v[0] - T->vx * x[0] - T->vy * y[0];
+      if (y[s[0]] > y[s[1]]) { int z = s[0]; s[0] = s[1]; s[1] = z; } if (y[s[1]] > y[s[2]]) { int z = s[1]; s[1] = s[2]; s[2] = z; } if (y[s[0]] > y[s[1]]) { int z = s[0]; s[0] = s[1]; s[1] = z; }
+      for (int c = 0; c < 3; c++) { T->x[c] = (float)x[s[c]]; T->y[c] = (float)y[s[c]]; }
+      double mn = fmin(x[0], fmin(x[1], x[2])), mx = fmax(x[0], fmax(x[1], x[2])); T->y0 = up(fmin(fmax(y[s[0]], -1), H2 + 1)); T->y1 = up(fmin(fmax(y[s[2]], -1), H2 + 1)); if (T->y0 < 0) T->y0 = 0; if (T->y1 > H2) T->y1 = H2; if (T->y1 <= T->y0 || mx < 0 || mn > W2) continue;
+      T->s02 = (double)(T->x[2] - T->x[0]) / (T->y[2] - T->y[0]); T->s01 = T->y[1] > T->y[0] ? (double)(T->x[1] - T->x[0]) / (T->y[1] - T->y[0]) : 0; T->s12 = T->y[2] > T->y[1] ? (double)(T->x[2] - T->x[1]) / (T->y[2] - T->y[1]) : 0;
+      T->in = 1; for (int c = 0; c < 3; c++) if (!(u[c] >= 0 && v[c] >= 0 && u[c] <= w && v[c] <= h)) T->in = 0;
+      T->run = g; for (int b = T->y0 / (BAND * 2); b <= (T->y1 - 1) / (BAND * 2); b++) o->bstart[b + 1]++; n++; } }
+  o->ntri = n; for (int b = 0; b < J->bands; b++) o->bstart[b + 1] += o->bstart[b];
+  int *at = (int *)malloc(sizeof(int) * (J->bands + 1)); o->bin = (int *)malloc(sizeof(int) * (o->bstart[J->bands] + 1)); if (!at || !o->bin) return 2; memcpy(at, o->bstart, sizeof(int) * J->bands);
+  for (int k = 0; k < n; k++) for (int b = o->tri[k].y0 / (BAND * 2); b <= (o->tri[k].y1 - 1) / (BAND * 2); b++) o->bin[at[b]++] = k;
+  free(at); J->n++; return 0; }
+API int soft_version(void) { return 1; }
