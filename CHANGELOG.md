@@ -2,6 +2,14 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.14-beta (23 December 2026)
+
+### Fixed
+- **Jerky characters on the page Reprint Events:** the animated event pictures took the number of poses per second from the scene prepared last. In a fresh session that was the old default of 12, and it changed while a scene was being prepared. The page now always uses 60.
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.13-beta (23 December 2026)
 
 ### Fixed
