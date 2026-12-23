@@ -1,4 +1,4 @@
-# LegeClo Studio 6.4.0-test
+# LegeClo Studio 0.1.0-beta
 
 > **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
@@ -42,7 +42,7 @@ Then put the package folder (e.g. `com.dmm.johren.ntk.legeclo`) into `GameData\`
 |---|---|
 | `GameData/` | your game data (not in the repository) |
 | `Tools/` | external programs, downloaded by the setup (not in the repository) |
-| `Daten/` | game master tables (`Master/`), Watch texts, English scripts (`Handy_Text/`), bot templates |
+| `Data/` | game master tables (`Master/`), Watch texts, English scripts (`Phone_Text/`), bot templates |
 | `programme/` | Studio, Watch, setup (`setup_tools.py`, `bootstrap.cmd`), central paths (`paths.py`), conversion, audio, player, UI graphics (`watch_assets/`) |
 | `programme/story/` | Story engine: script reading (`evsc.py`, `skript_vm.py`), timeline and drawing (`story_render.py`, `raster_gl.py`), build (`story_build.py`), evidence, checks |
 
@@ -62,14 +62,14 @@ Development material (test tools, reports, change log, backups) is kept outside 
 Since 0.7.0 Watch looks like the game's own screens: Title, Char Story (characters, episodes, voices, animated standing model), Story Theater and Reprint Events. Texts come from the game's master tables, pictures from the game files.
 See [USER_GUIDE.md](USER_GUIDE.md) for a step-by-step user guide.
 
-Watch draws the scene straight into the window like the game does (`programme/echtzeit_player.py`), about 60 fps at 1080p. Only audio and subtitles are prepared beforehand.
+Watch draws the scene straight into the window like the game does (`programme/realtime_player.py`), about 60 fps at 1080p. Only audio and subtitles are prepared beforehand.
 At a choice menu the viewer picks an option and the chosen branch continues.
 In a saved video the menu is shown as in the game (graphics and font from the game data, `auswahl_bild.py`). It stays for 3 s, then the first option is taken.
 
 ## Notes
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
-- Version: studio `6.4.0-test` (test build). Each program carries its own `__version__`.
+- Version: `0.1.0-beta` for Studio and Watch. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
 - *legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.

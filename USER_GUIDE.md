@@ -50,10 +50,10 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `Start_Studio.bat` | starts LegeClo Studio |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
-| `Daten\Master\Master_Tabellen.zip` | the game's master tables (names, episode titles, Story Theater, events) |
-| `Daten\Watch_Texts\` | texts for Watch, built from the master tables |
-| `Daten\Handy_Text\` | English story scripts (used by Studio to replace non-English scripts) |
-| `programme\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\auswahl`, `story\kapitelkarte`) |
+| `Data\Master\Master_Tables.zip` | the game's master tables (names, episode titles, Story Theater, events) |
+| `Data\Watch_Texts\` | texts for Watch, built from the master tables |
+| `Data\Phone_Text\` | English story scripts (used by Studio to replace non-English scripts) |
+| `programme\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\choice_menu`, `story\chapter_card_data`) |
 | `Export\` | saved videos (default; can be changed) |
 | `Logs\` | `Watch_log.txt` – every step of Watch |
 | `_Temp\` | temporary work folders (removed automatically) |
@@ -117,7 +117,7 @@ Start `Start_Studio.bat`. The game data in `GameData` is found automatically (ot
 | Settings | Paths (resource, export, video target), video size/quality, volumes; **Setup assistant** checks programs and paths |
 | Log | Everything the studio does |
 
-Studio writes its own data into `Daten\` (scene state, names) and `config.json` (settings), and reports into `Berichte\`.
+Studio writes its own data into `Data\` (scene state, names) and `config.json` (settings), and reports into `Reports\`.
 
 ---
 
@@ -136,7 +136,7 @@ Studio writes its own data into `Daten\` (scene state, names) and `config.json` 
 | "No game data found" at start | The folder `com.dmm.johren.*.legeclo` with `files\resource` inside is not in `GameData`. Copy it there (see Installation) |
 | A scene says "not in resource" | That scene's script is not in your game data (`resource\adv\scenario`). Open it once in the game on your device and copy the data again |
 | A scene stops with "cannot play – see log" | Open `Logs\Watch_log.txt`. A line *Fehlt: …* / *missing …* names the missing file (voice, figure, background). Same fix as above |
-| "Master texts missing" | `Daten\Master\Master_Tabellen.zip` was deleted – download the repository again |
+| "Master texts missing" | `Data\Master\Master_Tables.zip` was deleted – download the repository again |
 | No standing model | The character's files are missing in `resource\characters\<id>\avatar\standing` |
 | Setup download fails | Check the internet connection / proxy and start again. You can also delete the sub folder in `Tools\` and retry |
 | The console says "uv download failed" | Download `uv-x86_64-pc-windows-msvc.zip` from github.com/astral-sh/uv/releases and unpack `uv.exe` into `Tools\uv\` |

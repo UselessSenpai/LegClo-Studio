@@ -1,7 +1,7 @@
 """UI language for the new apps (Watch, real-time player): English is the default and the source language of every string.
 T("English text") returns the text in the selected language; missing translations fall back to English.
 Language is stored per app in QSettings ("lang"); set_lang() is called once at start-up."""
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 LANGS = [("en", "English"), ("de", "Deutsch")]
 _lang = "en"
 

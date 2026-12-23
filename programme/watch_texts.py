@@ -1,7 +1,7 @@
 """Watch app: texts and scene lists from the game's master tables (nothing estimated, nothing typed in by hand).
 
-Input : Daten/Master/Master_Tabellen.zip (424 CSV tables of the game's master data; first data row = English header)
-Output: Daten/Watch_Texts/watch_main.json, watch_theater.json, watch_reprint.json
+Input : Data/Master/Master_Tables.zip (424 CSV tables of the game's master data; first data row = English header)
+Output: Data/Watch_Texts/watch_main.json, watch_theater.json, watch_reprint.json
 
 Sources (table -> what it gives):
   Story/StoryList.csv            StoryName + AdvResourceID (cs_<character>_NN) -> character story episodes; ButtonType 1..3 = plate A..C
@@ -15,9 +15,9 @@ Sources (table -> what it gives):
   Event/Event.csv + Event/ReEventGroup.csv    Reprint events (name, release text, summary, logo, background, event character)
 Scene order of one album entry = the game's album player (AlbumPlayerPageBehaviour): before-ADV list, komageki list, after-ADV list.
 
-Usage: python watch_texte.py [Master_Tabellen.zip] [output folder]
+Usage: python watch_texts.py [Master_Tables.zip] [output folder]
 """
-__version__ = "1.1.0"
+__version__ = "0.1.0"
 import collections
 import csv
 import io
@@ -30,7 +30,7 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP))
 import paths
-ZIP_DEFAULT = paths.MASTER_ZIP      # 17.12.: master tables are part of the program (Daten/Master); the personal save data is not
+ZIP_DEFAULT = paths.MASTER_ZIP      # 17.12.: master tables are part of the program (Data/Master); the personal save data is not
 OUT_DEFAULT = paths.DATA / "Watch_Texts"
 FILES = ("watch_main.json", "watch_theater.json", "watch_reprint.json")
 

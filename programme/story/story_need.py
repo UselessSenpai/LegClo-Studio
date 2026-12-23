@@ -52,15 +52,15 @@ def _stimmen(s, stem, ev, export, resource):
     """Stimmen so, wie sie der Renderer findet: je Cue-Sheet (Szenen-ACB laut Skript, Figuren-ACB nach Reparatur von Skript-Tippfehlern) -> [("Stimme", Sheet, 'ok'|'hol'|'fehlt')].
     ok = WAV schon umgewandelt, hol = ACB im Spielordner (wird beim Rendern umgewandelt), fehlt = Cue nirgends zu finden."""
     if resource: s.set_res(resource)
-    CL = s._VoiceLen(stem); rang = {"ok": 0, "hol": 1, "fehlt": 2}; sh = {}
+    CL = s._VoiceLen(stem); rang = {"ok": 0, "hol": 1, "missing": 2}; sh = {}
     cues = {e["voice"] for e in ev if e["k"] == "text" and e["voice"]} | {e["cue"] for e in ev if e["k"] == "voice" and e.get("cue")}
     for v in sorted(cues):
         name = CL.sheet_of(v)
         if CL.wav(v) is not None: z = "ok"
         elif CL.cue(v) is not None and _vgm(): z = "hol"
-        else: z = "fehlt"
+        else: z = "missing"
         if name not in sh or rang[z] > rang[sh[name]]: sh[name] = z
-    return [("Stimme", n_, z_) for n_, z_ in sorted(sh.items())]
+    return [("Voice", n_, z_) for n_, z_ in sorted(sh.items())]
 
 
 def clear_index():
@@ -199,16 +199,16 @@ def _kg_parts(export, stem, ev, resource):
         b = export / "Bild/characters" / sub / "avatar/sd"
         al = (sorted(a.rglob("sd_*.atlas")) or sorted(a.rglob("*.atlas"))) if a.exists() else []      # wie komageki._sd: Skelett meist sd_<name>, sonst das einzige (902900300 = tresurebox)
         ok = bool(al) and (len({x.stem for x in al}) == 1 or al[0].stem.startswith("sd_")) and b.exists() and any(b.rglob(al[0].stem + ".png"))
-        out.append(("SD-Figur", sub, ok))
+        out.append(("SD character", sub, ok))
     for eid in sorted({int(e["a"][2]) for e in kg if e["cmd"] == "PLAY_EFFECT"}):
         n = K.EFFECTS.get(eid)
         if n is None:
-            out.append(("Kampfeffekt", str(eid), False)); continue
+            out.append(("Battle effect", str(eid), False)); continue
         ok = (export / "Spine/effectspine" / n / (n + "_skeletondata") / (n + ".skel")).exists() and (export / "Bild/effectspine" / n / (n + "_skeletondata") / (n + ".png")).exists()
-        out.append(("Kampfeffekt", n, ok))
+        out.append(("Battle effect", n, ok))
     m = K.MAPS.get(stem, "forest_2")
     res = Path(resource) if resource else None
-    out.append(("Kampfkarte", m, bool(res and (res / "battle/simulationmap" / m / (m + ".png")).exists())))
+    out.append(("Battle card", m, bool(res and (res / "battle/simulationmap" / m / (m + ".png")).exists())))
     return out
 
 
@@ -217,7 +217,7 @@ def missing(export, stem, resource=None):
     export = Path(export)
     sp = export / "Text/adv/scenario" / (stem + ".evsc")
     if not sp.exists():
-        return [f"Skript {stem}"]
+        return [f"Script {stem}"]
     key = (str(sp), sp.stat().st_mtime, str(export), str(resource))
     if key in _cache:
         return _cache[key]
@@ -228,32 +228,32 @@ def missing(export, stem, resource=None):
     try:
         ev, _ = s.compile_script(str(sp), lengths=False)
     except Exception as e:  # noqa: BLE001
-        _cache[key] = [f"Skript {stem} nicht umsetzbar: " + str(e).split(" - es wird")[0].split(", es wird")[0][:140]]
+        _cache[key] = [f"Script {stem} cannot be implemented: " + str(e).split(" - no clip")[0].split(", no clip")[0][:140]]
         return _cache[key]
     adv = export / "Sound/sound/native/adv"
     import re as _re
     for g_, n_, z_ in _stimmen(s, stem, ev, export, resource):      # Stimmen wie der Renderer sie findet (Cue-Sheet laut Skript, Tippfehler-Reparatur)
-        if z_ == "fehlt": miss.append(f"Figuren-Stimme {n_}" if n_.startswith("chc") else f"Sprache {n_}")
+        if z_ == "missing": miss.append(f"Character voice {n_}" if n_.startswith("chc") else f"Language {n_}")
     for n in sorted({e["args"][0] for e in ev if e["k"] == "audio" and e["op"] == "SE_START"}):
         if not (adv / f"{n}_1.wav").exists() and not _res_has(resource, "se", n):
             pass  # Effektton nicht im Spielordner (nie heruntergeladen): kein Pflichtteil, Szene laeuft ohne ihn
     for e in ev:
         if e["k"] == "audio" and e["op"] == "BGM_START" and not (export / "Sound/sound/native/bgm" / f"{e['args'][0]}_1.wav").exists() and not _res_has(resource, "bgm", e["args"][0]):
-            miss.append(f"Musik {e['args'][0]}")
+            miss.append(f"Music {e['args'][0]}")
         elif e["k"] == "bg" and e["name"] not in ("ab_997_black", "ab_998_white", "ab_999_clear") and not _has_prefix(export / "Bild/adv/back", e["name"]) and not _res_has(resource, "bg", e["name"]):
-            miss.append(f"Hintergrund {e['name']}")
+            miss.append(f"Background {e['name']}")
         elif e["k"] == "still" and not (export / "Bild/adv/still" / e["name"]).exists() and not _res_has(resource, "still", e["name"]):
-            miss.append(f"Standbild {e['name']}")
+            miss.append(f"Still {e['name']}")
     vids = _movies(export)
     for nm in sorted({e["name"] for e in ev if e["k"] == "movie"}):
         if nm not in vids and not _res_has(resource, "movie", nm):
             miss.append(f"Film {nm}")
     for cid in sorted({e.get("model", e["id"]) for e in ev if e["k"] == "show" and e.get("model", e["id"]) % 1000 != 999 and e.get("model", e["id"]) != 0}):      # Modell = charaID (2. Argument von CHARA_DISP_REGISTRATION); e["id"] ist nur die Skript-Kennung (z. B. 888)
         if not _find_char(s, cid) and not _res_has(resource, "figure", f"{cid:09d}"):
-            miss.append(f"Figur {cid:09d}")
+            miss.append(f"Character {cid:09d}")
     for nm in sorted({str(e["args"][1]) for e in ev if e["k"] == "effect"}):
         if not _effekt_ok(export, nm, resource):
-            miss.append(f"Effekt-Prefab {nm}" if _effekt_art(nm) in (1, 2) else f"Effekt {nm}")
+            miss.append(f"Effect prefab {nm}" if _effekt_art(nm) in (1, 2) else f"Effect {nm}")
     for g_, n_, ok_ in _kg_parts(export, stem, ev, resource):
         if not ok_:
             miss.append(f"{g_} {n_}")
@@ -271,7 +271,7 @@ def sprache_text(data):
     t = data.decode("utf-8", "ignore")
     lat = sum(len(m) for m in re.findall(r"[A-Za-z][A-Za-z0-9 ',.!?;:\-\u2019\u2026\"()]{24,}", t) if m.count(" ") >= 3)
     kana = len(re.findall("[\u3040-\u30ff\uff66-\uff9f]", t)); han = len(re.findall("[\u3400-\u4dbf\u4e00-\u9fff]", t)); cjk = kana + han
-    if lat == 0 and cjk == 0: return "leer"
+    if lat == 0 and cjk == 0: return "empty"
     if cjk == 0 or lat >= 3 * cjk: return "en"
     if cjk >= 3 * lat: return "ja" if kana > han * 0.05 else "zh"
     return "gemischt"
@@ -314,7 +314,7 @@ def checklist(export, stem, resource=None):
     """Vollstaendige Detail-Checkliste: [(Gruppe, Name, Zustand)], Zustand 'ok' | 'hol' (liegt im Spielordner, wird beim Rendern geholt) | 'fehlt'."""
     export = Path(export)
     sp = export / "Text/adv/scenario" / (stem + ".evsc")
-    out = [("Skript", stem, "ok" if sp.exists() else "fehlt")]
+    out = [("Script", stem, "ok" if sp.exists() else "missing")]
     if not sp.exists():
         return out
     os.environ["LEGECLO_ROOT"] = str(export.parent)
@@ -323,35 +323,35 @@ def checklist(export, stem, resource=None):
     try:
         ev, _ = s.compile_script(str(sp), lengths=False)
     except Exception as e:  # noqa: BLE001      # Skript ist da, enthaelt aber Befehle, die der Renderer nicht belegt umsetzt (Abbruch statt Schaetzung) - Grund nennen, nicht 'fehlt'
-        return [("Skript nicht umsetzbar", f"{stem}: " + str(e).split(" - es wird")[0].split(", es wird")[0][:140], "fehlt")]
+        return [("Script cannot be implemented", f"{stem}: " + str(e).split(" - no clip")[0].split(", no clip")[0][:140], "missing")]
 
     def st(have, kind, name):
-        return "ok" if have else ("hol" if _res_has(resource, kind, name) else "fehlt")
+        return "ok" if have else ("hol" if _res_has(resource, kind, name) else "missing")
     adv = export / "Sound/sound/native/adv"
     import re as _re
     for g_, n_, z_ in _stimmen(s, stem, ev, export, resource):
         out.append((g_, n_, z_))
     for n in sorted({e["args"][0] for e in ev if e["k"] == "audio" and e["op"] == "SE_START" and e["args"][0] == e["args"][0].strip()}):      # Name mit Leerzeichen am Rand: das Spiel uebergibt ihn unveraendert (procCommand_UserInstructionSeStart 0x238d080 -> seStart, kein Trim) -> kein Cue-Sheet dieses Namens, kein Ton, nichts zu holen
-        out.append(("Effektton", n, st((adv / f"{n}_1.wav").exists(), "se", n)))
+        out.append(("Sound effect", n, st((adv / f"{n}_1.wav").exists(), "se", n)))
     seen = set()
     for e in ev:
         if e["k"] == "audio" and e["op"] == "BGM_START":
             n = e["args"][0]
-            if ("Musik", n) not in seen:
-                seen.add(("Musik", n)); out.append(("Musik", n, st((export / "Sound/sound/native/bgm" / f"{n}_1.wav").exists(), "bgm", n)))
+            if ("Music", n) not in seen:
+                seen.add(("Music", n)); out.append(("Music", n, st((export / "Sound/sound/native/bgm" / f"{n}_1.wav").exists(), "bgm", n)))
     for e in ev:
-        if e["k"] == "bg" and e["name"] not in ("ab_997_black", "ab_998_white", "ab_999_clear") and ("Hintergrund", e["name"]) not in seen:
-            seen.add(("Hintergrund", e["name"])); out.append(("Hintergrund", e["name"], st(_has_prefix(export / "Bild/adv/back", e["name"]), "bg", e["name"])))
-        elif e["k"] == "still" and ("Standbild", e["name"]) not in seen:
-            seen.add(("Standbild", e["name"])); out.append(("Standbild", e["name"], st((export / "Bild/adv/still" / e["name"]).exists(), "still", e["name"])))
-        elif e["k"] == "movie" and ("Film", e["name"]) not in seen:
-            seen.add(("Film", e["name"])); out.append(("Film", e["name"], st(e["name"] in _movies(export), "movie", e["name"])))
+        if e["k"] == "bg" and e["name"] not in ("ab_997_black", "ab_998_white", "ab_999_clear") and ("Background", e["name"]) not in seen:
+            seen.add(("Background", e["name"])); out.append(("Background", e["name"], st(_has_prefix(export / "Bild/adv/back", e["name"]), "bg", e["name"])))
+        elif e["k"] == "still" and ("Still", e["name"]) not in seen:
+            seen.add(("Still", e["name"])); out.append(("Still", e["name"], st((export / "Bild/adv/still" / e["name"]).exists(), "still", e["name"])))
+        elif e["k"] == "movie" and ("Movie", e["name"]) not in seen:
+            seen.add(("Movie", e["name"])); out.append(("Movie", e["name"], st(e["name"] in _movies(export), "movie", e["name"])))
     for cid in sorted({e.get("model", e["id"]) for e in ev if e["k"] == "show" and e.get("model", e["id"]) % 1000 != 999 and e.get("model", e["id"]) != 0}):      # Modell = charaID, nicht die Skript-Kennung
-        out.append(("Figur", f"{cid:09d}", st(bool(_find_char(s, cid)), "figure", f"{cid:09d}")))
+        out.append(("Character", f"{cid:09d}", st(bool(_find_char(s, cid)), "figure", f"{cid:09d}")))
     for nm in sorted({str(e["args"][1]) for e in ev if e["k"] == "effect"}):
-        out.append(("Effekt-Prefab" if _effekt_art(nm) in (1, 2) else "Effekt", nm, "ok" if _effekt_ok(export, nm, resource) else "fehlt"))
+        out.append(("Effect prefab" if _effekt_art(nm) in (1, 2) else "Effect", nm, "ok" if _effekt_ok(export, nm, resource) else "missing"))
     for g_, n_, ok_ in _kg_parts(export, stem, ev, resource):
-        out.append((g_, n_, "ok" if ok_ else "fehlt"))
+        out.append((g_, n_, "ok" if ok_ else "missing"))
     return out
 
 

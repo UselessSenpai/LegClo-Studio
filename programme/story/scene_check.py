@@ -1,19 +1,19 @@
 """Universelle Pruefung fuer JEDE Story-Szene / jeden "Von Anfang An"-Schnipsel (Skript cs_*.evsc / sc_*.evsc).
-Eine Engine (story_render.Scene), Ausgabe-Aufwand nach den Anforderungen der Szene (Stufe 1..4 aus befehle.py).
+Eine Engine (story_render.Scene), Ausgabe-Aufwand nach den Anforderungen der Szene (Stufe 1..4 aus commands.py).
 Die Pruefung kennt keine Sonderfaelle einer bestimmten Szene; sie leitet alles aus dem Skript ab:
-  1. Befehle      jeder Skriptbefehl muss im Register (befehle.py) stehen und Status B haben - sonst gesperrt
-  2. Belege       jeder dafuer noetige Wert muss in belege.py B sein (sonst Abbruch statt Schaetzung)
+  1. Befehle      jeder Skriptbefehl muss im Register (commands.py) stehen und Status B haben - sonst gesperrt
+  2. Belege       jeder dafuer noetige Wert muss in evidence.py B sein (sonst Abbruch statt Schaetzung)
   3. Dateien      alle gebrauchten Teile (Stimmen-Cues, Figuren, Hintergruende, Standbilder, Filme, Effekte, Musik, Kampfkarte)
   4. Zeitachse    Skriptzeit laeuft vorwaerts, jede Stimme hat eine Laenge (ACB-Cue), Layout-Konflikte (LayoutNichtBelegt) = gesperrt
   5. Abgleich     (nur auf Wunsch) Aufnahme gegen Zeitachse ueber die Stimmzeilen - NUR Kontrolle, nie Produktionswert
-Aufruf:   python pruefung.py <szene|alle> [--aufnahme video.mp4] [--bericht ordner]
+Aufruf:   python scene_check.py <szene|alle> [--aufnahme video.mp4] [--bericht ordner]
 """
 import os, sys, json, re
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent))
 
-STUFEN = {1: 'Stufe 1 - Text/Ton/Blenden', 2: 'Stufe 2 - mit Figuren/Standbildern/Film', 3: 'Stufe 3 - mit Effekten/Kamera/Bewegung', 4: 'Stufe 4 - mit Kampfkarte'}
+STUFEN = {1: 'Stage 1 - text/sound/fades', 2: 'Stage 2 - with characters/stills/movie', 3: 'Stage 3 - with effects/camera/movement', 4: 'Stage 4 - with battle card'}
 
 
 def _sr(export):
@@ -29,35 +29,35 @@ def pruefe(export, stem, resource=None):
     sp = export / 'Text/adv/scenario' / (stem + '.evsc')
     r = dict(stem=stem, bereit=False, gruende=[], stufe=0, befehle=[], nicht_behandelt=[], offen=[], dateien=[], dauer=0.0, zeilen=0)
     if not sp.exists():
-        r['gruende'].append('Skript fehlt'); return r
+        r['gruende'].append('Script missing'); return r
     try:
         sc = s.Scene(str(sp))
     except s.LayoutNichtBelegt as e:
-        r['gruende'].append('Layout nicht belegt: %s' % e); return r
+        r['gruende'].append('Layout without evidence: %s' % e); return r
     except Exception as e:  # noqa: BLE001
-        r['gruende'].append('Skript nicht auswertbar: %s: %s' % (type(e).__name__, e)); return r
+        r['gruende'].append('Script cannot be evaluated: %s: %s' % (type(e).__name__, e)); return r
     r.update(stufe=sc.stufe, befehle=sc.befehle, nicht_behandelt=sc.nicht_behandelt, offen=sc.offen, dauer=sc.total, zeilen=sum(1 for e in sc.ev if e['k'] == 'text'))
-    if sc.nicht_behandelt: r['gruende'].append('Befehle nicht umgesetzt: ' + ', '.join(sc.nicht_behandelt))
-    import belege
-    for n in sc.offen: r['gruende'].append('Beleg offen: %s' % n)
+    if sc.nicht_behandelt: r['gruende'].append('Commands not implemented: ' + ', '.join(sc.nicht_behandelt))
+    import evidence
+    for n in sc.offen: r['gruende'].append('Evidence open: %s' % n)
     # Zeitachse: monoton, Stimmenlaengen
     last = -1.0
     for e in sc.ev:
-        if e['t'] < last - 1e-9: r['gruende'].append('Zeitachse laeuft rueckwaerts bei %.2f s (%s)' % (e['t'], e['k'])); break
+        if e['t'] < last - 1e-9: r['gruende'].append('Timeline runs backwards at %.2f s (%s)' % (e['t'], e['k'])); break
         last = e['t']
     try:
         s.compile_script(str(sp), lengths=True)
     except s.LayoutNichtBelegt as e:
-        r['gruende'].append('Stimmen-/Layoutlaenge nicht belegt: %s' % e)
+        r['gruende'].append('Voice/layout length without evidence: %s' % e)
     # Dateien (Spieldaten)
     import story_need
     try:
         for g, n, z in story_need.checklist(export, stem, resource):
             r['dateien'].append((g, n, z))
-            if z == 'fehlt': r['gruende'].append('Datei fehlt: %s %s' % (g, n))
+            if z == 'missing': r['gruende'].append('File missing: %s %s' % (g, n))
     except Exception as e:  # noqa: BLE001
-        r['gruende'].append('Dateipruefung fehlgeschlagen: %s' % e)
-    r['bereit'] = not r['gruende']
+        r['gruende'].append('File check failed: %s' % e)
+    r['ready'] = not r['gruende']
     return r
 
 
@@ -67,13 +67,13 @@ def alle(export, resource=None):
 
 
 def bericht_md(res):
-    L = ['# Pruefbericht %s' % res['stem'], '', '- Ergebnis: **%s**' % ('BEREIT' if res['bereit'] else 'GESPERRT (kein Clip)'),
-         '- Aufwand: %s' % STUFEN.get(res['stufe'], '-'), '- Dauer laut Skript: %.1f s, %d Textzeilen' % (res['dauer'], res['zeilen']),
-         '- Befehle: %s' % ', '.join(res['befehle'])]
+    L = ['# Check report %s' % res['stem'], '', '- Result: **%s**' % ('READY' if res['ready'] else 'BLOCKED (no clip)'),
+         '- Effort: %s' % STUFEN.get(res['stufe'], '-'), '- Length according to the script: %.1f s, %d text lines' % (res['dauer'], res['zeilen']),
+         '- Commands: %s' % ', '.join(res['befehle'])]
     if res['gruende']:
-        L += ['', '## Gruende', ''] + ['- ' + g for g in res['gruende']]
+        L += ['', '## Reasons', ''] + ['- ' + g for g in res['gruende']]
     if res['dateien']:
-        L += ['', '## Dateien', ''] + ['- %s %s: %s' % x for x in res['dateien']]
+        L += ['', '## Files', ''] + ['- %s %s: %s' % x for x in res['dateien']]
     return '\n'.join(L) + '\n'
 
 
@@ -133,26 +133,26 @@ def abgleich(export, stem, aufnahme, suche=(0.0, 180.0), min_korr=0.9, schwelle=
 
 
 def abgleich_md(a):
-    L = ['# Abgleich %s (nur Kontrolle)' % a['stem'], '', '- Stimmzeilen sicher gefunden: %d von %d' % (a['sicher'], len(a['zeilen'])),
-         '- Versatz Aufnahme-Modell: Anfang %s s, Ende %s s' % (('%.2f' % a['versatz_start']) if a['versatz_start'] is not None else '-', ('%.2f' % a['versatz_ende']) if a['versatz_ende'] is not None else '-'), '',
-         '## Spruenge >= Schwelle zwischen aufeinanderfolgenden Zeilen', '']
+    L = ['# Comparison %s (control only)' % a['stem'], '', '- Voice lines found with certainty: %d of %d' % (a['sicher'], len(a['zeilen'])),
+         '- Offset recording-model: start %s s, end %s s' % (('%.2f' % a['versatz_start']) if a['versatz_start'] is not None else '-', ('%.2f' % a['versatz_ende']) if a['versatz_ende'] is not None else '-'), '',
+         '## Jumps >= threshold between consecutive lines', '']
     for x in a['sprunge']:
-        L.append('- %.2f s -> %.2f s: %+.2f s   dazwischen: %s' % (x['von'], x['bis'], x['delta'], ', '.join(x['dazwischen']) or '-'))
-    L += ['', '## Zeilen', '', 'Modellzeit | Aufnahme | Versatz | Korr. | Stimme']
+        L.append('- %.2f s -> %.2f s: %+.2f s   in between: %s' % (x['from'], x['to'], x['delta'], ', '.join(x['dazwischen']) or '-'))
+    L += ['', '## Lines', '', 'Model time | Recording | Offset | Corr. | Voice']
     for r in a['zeilen']: L.append('%.2f | %.2f | %+.2f | %.2f | %s' % (r['t'], r['rec'], r['off'], r['korr'], r['voice']))
     return '\n'.join(L) + '\n'
 
 
 if __name__ == '__main__':
     import argparse
-    ap = argparse.ArgumentParser(); ap.add_argument('szene'); ap.add_argument('--export', default=None); ap.add_argument('--aufnahme'); ap.add_argument('--bericht')
+    ap = argparse.ArgumentParser(); ap.add_argument('szene'); ap.add_argument('--export', default=None); ap.add_argument('--recording', '--aufnahme', dest='aufnahme', metavar="RECORDING"); ap.add_argument('--report', '--bericht', dest='bericht', metavar="REPORT")
     a = ap.parse_args()
     exp = Path(a.export) if a.export else Path(os.environ.get('LEGECLO_ROOT', '/mnt/user-data/uploads/LegeClo Project')) / 'Export'
     res = alle(exp) if a.szene == 'alle' else [pruefe(exp, a.szene)]
     for r in res:
-        print('%-28s %-8s %s  %s' % (r['stem'], 'BEREIT' if r['bereit'] else 'GESPERRT', STUFEN.get(r['stufe'], '-')[:8], '; '.join(r['gruende'])[:150]))
+        print('%-28s %-8s %s  %s' % (r['stem'], 'READY' if r['ready'] else 'BLOCKED', STUFEN.get(r['stufe'], '-')[:8], '; '.join(r['gruende'])[:150]))
         if a.bericht:
-            Path(a.bericht).mkdir(parents=True, exist_ok=True); (Path(a.bericht) / (r['stem'] + '_pruefung.md')).write_text(bericht_md(r), encoding='utf-8')
+            Path(a.bericht).mkdir(parents=True, exist_ok=True); (Path(a.bericht) / (r['stem'] + '_check.md')).write_text(bericht_md(r), encoding='utf-8')
     if a.aufnahme and a.szene != 'alle':
         ab = abgleich(exp, a.szene, a.aufnahme); md = abgleich_md(ab)
         print(md[:1500])

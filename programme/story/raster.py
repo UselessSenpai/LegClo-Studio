@@ -1,6 +1,6 @@
 import json,numpy as np,cv2,sys,subprocess
 def render_sprite(*a, **k):
-    raise NotImplementedError('veraltet - Posen kommen aus story_render.Scene.sprite')
+    raise NotImplementedError('outdated - poses come from story_render.Scene.sprite')
 def _old_render_sprite(skeldir,name,anim,t,tex,out_h,ss=2,node='render.js'):
     r=subprocess.run(['node',node,skeldir,name,anim,str(t)],capture_output=True,text=True,check=True)
     return json.loads(r.stdout)
@@ -38,9 +38,9 @@ def draw(data,tex,H,W,scale,ox,oy,ss=2):
             mask_all[y0:y1,x0:x1]=np.maximum(mask_all[y0:y1,x0:x1],mf[...,0])
         cov=mask_all[...,None]*col[3]
         fp=data.get('farbe')
-        if fp:      # Zauber-Effekte (mahou_farbe.py): Farbe je Bildpunkt wie das ColorConvert-Programm, dann Abdeckung
-            import mahou_farbe
-            prgb=mahou_farbe.wandeln(layer[...,:3]*np.array(col[:3],np.float32)*np.float32(col[3]),fp)*mask_all[...,None]
+        if fp:      # Zauber-Effekte (magic_colour.py): Farbe je Bildpunkt wie das ColorConvert-Programm, dann Abdeckung
+            import magic_colour
+            prgb=magic_colour.wandeln(layer[...,:3]*np.array(col[:3],np.float32)*np.float32(col[3]),fp)*mask_all[...,None]
         else: prgb=layer[...,:3]*np.array(col[:3],np.float32)*cov
         al=layer[...,3:4]*cov
         reg=canvas[ey0:ey1,ex0:ex1]

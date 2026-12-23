@@ -10,7 +10,7 @@ Erst wenn alle drei Quellen durch sind, endet der Rundlauf und das Studio prueft
 Nur Quellen, die vorhanden und erreichbar sind, werden bearbeitet; die anderen werden uebersprungen. ADB ueber das Internet wird NICHT abgefragt.
 Beenden: Datei cycle_stop.flag (vom Studio geschrieben) oder Strg+C. Sofort loslegen: Datei cycle_now.flag.
 """
-__version__ = "6.3.0"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
@@ -74,11 +74,11 @@ def run_step(name, cmd, done_text=None, max_min=MAX_MIN):
     t0 = time.time()
     while p.poll() is None:
         if stopping():
-            log(f"--- {name}: wird abgebrochen (Stop)")
+            log(f"--- {name}: being stopped (stop)")
             kill_tree(p)
             break
         if time.time() - t0 > max_min * 60:
-            log(f"--- {name}: nach {max_min} Minuten abgebrochen (haengt?)")
+            log(f"--- {name}: stopped after {max_min} minutes (stuck?)")
             kill_tree(p)
             break
         touch_cycle()
@@ -90,7 +90,7 @@ def run_step(name, cmd, done_text=None, max_min=MAX_MIN):
     except OSError:
         pass
     ok = p.returncode == 0 and not stopping()
-    log(f"--- {name}: " + ("fertig" if ok else f"beendet (Code {p.returncode})"))
+    log(f"--- {name}: " + ("done" if ok else f"ended (code {p.returncode})"))
     return ok, seen["done"]
 
 
@@ -131,11 +131,11 @@ def sync_cmd(cfg, serial):
 
 
 def sync_step(name, cmd):
-    ok, done = run_step(name, cmd, "nichts mehr offen")
+    ok, done = run_step(name, cmd, "nothing open")
     if ok and done:
-        log(f"{name}: abgeschlossen - alles geholt, einsortiert und exportiert")
+        log(f"{name}: finished - everything fetched, sorted and exported")
     elif not stopping():
-        log(f"{name}: NICHT vollstaendig abgeschlossen (Fehler/Abbruch) - beim naechsten Rundlauf erneut")
+        log(f"{name}: NOT completely finished (error/stop) - again in the next sync cycle")
     return ok and done
 
 
@@ -149,7 +149,7 @@ def one_cycle(cfg):
         return
     # 3b. JP-Ordner: was in resource FEHLT und es im JP-Ordner gibt (JP-Regel: Bilder/Videos/Stimmen/Ablauf), von dort auffuellen (schnell: nur Fehlendes, keine MD5-Pruefung).
     # Danach muss das Neue nach Export umgewandelt werden.
-    ok_jp, neu_jp = run_step("JP-Ordner: Fehlendes auffuellen", [sys.executable, "-u", str(core.APP / "resource_abgleich.py"), "--anwenden", "--nur-fehlende"], "Anwenden:")
+    ok_jp, neu_jp = run_step("JP folder: fill in missing files", [sys.executable, "-u", str(core.APP / "resource_compare.py"), "--apply", "--missing-only"], "Apply:")
     if neu_jp:
         state["convert_needed"] = True
     if stopping():
@@ -158,13 +158,13 @@ def one_cycle(cfg):
     # Frisch geholte Dateien wandelt jeder Schritt selbst sofort um; das hier holt den Altbestand und Fehlschlaege nach. Ein Durchlauf ueber
     # den ganzen Spielordner ist aufwendig - darum nur beim ersten Rundlauf und nach einem Rundlauf mit unvollstaendigem Schritt.
     if state["convert_needed"] or not ok_all:
-        ok, _ = run_step("Fehlendes umwandeln (Spielordner -> Export)", core.cmd_convert_all(cfg), max_min=CONVERT_MAX_MIN)
+        ok, _ = run_step("Convert missing files (game folder -> Export)", core.cmd_convert_all(cfg), max_min=CONVERT_MAX_MIN)
         state["convert_needed"] = not ok
         if ok:
-            log("Umwandeln: abgeschlossen - alles aus dem Spielordner ist umgewandelt")
+            log("Converting: finished - everything from the game folder is converted")
         print("@@CYCLE recheck", flush=True)               # Studio: Bibliothek danach neu pruefen (Status 'Anfang noch nicht ausgepackt' etc. aktualisieren)
     else:
-        log("Umwandeln: nichts nachzuholen (alle Schritte sauber fertig)")
+        log("Converting: nothing to catch up on (all steps finished cleanly)")
 
 
 def _sources(cfg):
@@ -176,19 +176,19 @@ def _sources(cfg):
         # Der Import ist wiederholbar (ergaenzt nur Fehlendes). Erst wenn ein Durchlauf "Nichts zu ergaenzen." meldet, ist wirklich alles
         # kopiert, einsortiert und exportiert - sonst noch einmal (hoechstens MAX_PASSES).
         for n in range(1, MAX_PASSES + 1):
-            ok, done = run_step(f"Import-Ordner (Durchgang {n})", core.cmd_import(cfg), "Nichts zu ergaenzen")
+            ok, done = run_step(f"Import folder (pass {n})", core.cmd_import(cfg), "Nothing to add")
             if stopping():
                 return False
             if done:
-                log("Import-Ordner: abgeschlossen - nichts mehr zu ergaenzen")
+                log("Import folder: finished - nothing more to add")
                 break
             if not ok:
-                log("Import-Ordner: Durchgang mit Fehler beendet - wird wiederholt" if n < MAX_PASSES else "Import-Ordner: Fehler")
+                log("Import folder: pass ended with an error - is repeated" if n < MAX_PASSES else "Import folder: error")
         else:
             ok_all = False
-            log(f"Import-Ordner: nach {MAX_PASSES} Durchgaengen noch nicht alles ergaenzt (uebersprungene Dateien?) - weiter mit den Handys, beim naechsten Rundlauf erneut")
+            log(f"Import folder: after {MAX_PASSES} passes not everything added yet (skipped files?) - continuing with the phones, again in the next sync cycle")
     elif src:
-        log(f"Import-Ordner nicht erreichbar, uebersprungen: {src}")
+        log(f"Import folder not reachable, skipped: {src}")
     if stopping():
         return False
     # 2. Kabel
@@ -198,11 +198,11 @@ def _sources(cfg):
             if stopping():
                 return False
             if readable(ser):
-                ok_all = sync_step(f"Kabel {ser}", sync_cmd(cfg, ser)) and ok_all
+                ok_all = sync_step(f"Cable {ser}", sync_cmd(cfg, ser)) and ok_all
             else:
-                log(f"Kabel {ser}: Spiel-Ordner nicht lesbar (Handy gesperrt? Spiel nie gestartet?), uebersprungen")
+                log(f"Cable {ser}: game folder not readable (phone locked? game never started?), skipped")
         if not usb:
-            log("Kabel: kein Handy per USB erreichbar, uebersprungen")
+            log("Cable: no phone reachable via USB, skipped")
         if stopping():
             return False
         # 3. IP (BlueStacks / Netzwerk-ADB mit festem Eintrag)
@@ -214,14 +214,14 @@ def _sources(cfg):
                     ok_all = sync_step(f"IP {ip}", sync_cmd(cfg, ip)) and ok_all
                 finally:
                     adb("disconnect", ip, timeout=20)
-                    log(f"IP {ip}: getrennt")
+                    log(f"IP {ip}: disconnected")
             else:
-                log(f"IP {ip}: nicht erreichbar, uebersprungen")
+                log(f"IP {ip}: not reachable, skipped")
                 adb("disconnect", ip, timeout=20)
         else:
-            log("IP: kein Eintrag mit Port in den Einstellungen (adb_serial), uebersprungen")
+            log("IP: no entry with a port in the settings (adb_serial), skipped")
     else:
-        log("adb nicht gefunden - Kabel und IP uebersprungen")
+        log("adb not found - cable and IP skipped")
     return ok_all
 
 
@@ -230,7 +230,7 @@ def main():
         STOP.unlink()
     except OSError:
         pass
-    log(f"Rundlauf gestartet (Import -> Kabel -> IP, jeweils nacheinander) - Version {__version__}")
+    log(f"Sync cycle started (import -> cable -> IP, one after the other) - version {__version__}")
     try:
         while not stopping():
             cfg = core.load_config()
@@ -248,8 +248,8 @@ def main():
                 print("@@CYCLE done", flush=True)
             if stopping():
                 break
-            log(f"Rundlauf fertig - alle Quellen geprueft ({time.time() - t0:.0f} s) - naechster in {mins} Minuten")
-            print("@@P 100 Pause bis zum naechsten Rundlauf", flush=True)
+            log(f"Sync cycle done - all sources checked ({time.time() - t0:.0f} s) - next in {mins} minutes")
+            print("@@P 100 Pause until the next sync cycle", flush=True)
             end = time.time() + mins * 60
             while time.time() < end and not stopping():
                 if NOW.exists():
@@ -257,12 +257,12 @@ def main():
                         NOW.unlink()
                     except OSError:
                         pass
-                    log("Rundlauf sofort angefordert")
+                    log("Sync cycle requested now")
                     break
                 time.sleep(1)
     except KeyboardInterrupt:
         pass
-    log("Rundlauf beendet.")
+    log("Sync cycle ended.")
     for f in (CYC, STOP):
         try:
             f.unlink()

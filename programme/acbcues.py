@@ -1,6 +1,6 @@
 """Liest aus einer .acb(.bytes) die Cue-Namen und ordnet jeder Cue-Nummer (z. B. voice_s3_idaten_0031_01 -> 31) die Nummer der WAV-Datei zu (vgmstream: Subsong-Reihenfolge).
 Wichtig bei Szenen, in denen eine Cue-Nummer ausgelassen wird: dann ist WAV-Nummer != Cue-Nummer."""
-__version__ = "6.0.1"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import json, re, struct
 from pathlib import Path
 
@@ -207,7 +207,7 @@ def hca_loop(path):
             wid = int(wf[0]["MemoryAwbId"]); ids = [struct.unpack_from("<H", aw, 16 + 2 * i)[0] for i in range(n)]
             k = ids.index(wid); o0 = struct.unpack_from("<I" if osz == 4 else "<H", aw, 16 + 2 * n + osz * k)[0]
             a = (o0 + al - 1) // al * al
-            if struct.unpack_from(">I", aw, a)[0] & 0x7f7f7f7f != 0x48434100: raise ValueError("kein HCA")
+            if struct.unpack_from(">I", aw, a)[0] & 0x7f7f7f7f != 0x48434100: raise ValueError("not HCA")
             hs = struct.unpack_from(">H", aw, a + 6)[0]; hh = aw[a:a + hs]; pos = 8
             while pos + 4 <= hs:
                 nm = (struct.unpack_from(">I", hh, pos)[0] & 0x7f7f7f7f).to_bytes(4, "big")

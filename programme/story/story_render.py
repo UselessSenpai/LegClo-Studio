@@ -1,4 +1,4 @@
-"""Story-Szenen (sc_*.evsc) -> Zeitleiste -> Einzelbild/Video. Alle Werte stehen mit Quelle in belege.py (Spielcode/-daten, libil2cpp, resources.assets);
+"""Story-Szenen (sc_*.evsc) -> Zeitleiste -> Einzelbild/Video. Alle Werte stehen mit Quelle in evidence.py (Spielcode/-daten, libil2cpp, resources.assets);
 Aufnahmen des Originalvideos dienen nur der Kontrolle, nie als Produktionswert. Fehlt ein Beleg, entsteht kein Clip."""
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
@@ -32,7 +32,7 @@ def _uv_auf_atlasseite(a):
     th, tw = tex.shape[:2]
     if tw == pw and th == ph: return a
     if (pw, ph, tw, th) not in _UVW:
-        _UVW.add((pw, ph, tw, th)); print('Hinweis: Textur %dx%d weicht von der Atlas-Seite %dx%d ab - UVs werden auf die Atlas-Seite normiert' % (tw, th, pw, ph), flush=True)
+        _UVW.add((pw, ph, tw, th)); print('Note: texture %dx%d differs from the atlas page %dx%d - UVs are normalised to the atlas page' % (tw, th, pw, ph), flush=True)
     fx, fy = tw / float(pw), th / float(ph)
     d2 = dict(data); d2['draw'] = [dict(e, uvs=[u * (fx if i % 2 == 0 else fy) for i, u in enumerate(e['uvs'])]) for e in data['draw']]
     return (d2,) + tuple(a[1:])
@@ -40,7 +40,7 @@ def DRAW(*a, **k):
     """GPU (OpenGL) wenn moeglich, sonst CPU-Rasterizer"""
     a = _uv_auf_atlasseite(a)
     if _gl_strict[0] and raster_gl is None:
-        raise RuntimeError("OpenGL-Modul (raster_gl) nicht verfuegbar")
+        raise RuntimeError("OpenGL module (raster_gl) not available")
     if _gl_ok[0]:
         try:
             return raster_gl.draw(*a, **k)
@@ -48,7 +48,7 @@ def DRAW(*a, **k):
             if _gl_strict[0]:
                 raise
             _gl_ok[0] = False
-            print("OpenGL nicht nutzbar - CPU-Rasterizer (langsamer):", ex, flush=True)
+            print("OpenGL not usable - CPU rasterizer (slower):", ex, flush=True)
     return raster.draw(*a, **k)
 import os, shutil
 import sys as _sys
@@ -72,7 +72,7 @@ def ensure_node():
 SPINE = str(HERE / 'spine_pose.bundle.js')
 
 _POSE_NOTES = set()
-_POSE_ALT = os.environ.get('LEGECLO_POSE_ALT') == '1'
+_POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
 _PS = [None]; _PS_LOCK = threading.Lock()
 def _pose_server(args, env, binaer=False):
@@ -106,8 +106,8 @@ def _pose_server(args, env, binaer=False):
     return subprocess.CompletedProcess([NODE, SPINE, 'pose'] + list(args), 0, out, '\n'.join(h.get('notes') or []))
 
 def pose_daten(args, env=None):
-    """Posen eines Stapels als Liste: binaer ueber den Pose-Server (LEGECLO_POSE_BINAER=0 schaltet ab), sonst JSON wie bisher."""
-    if os.environ.get('LEGECLO_POSE_BINAER', '1') != '0':      # am PC belegt (Engine_Gleich_Binaer 16.12.: 3 Szenen x 1800 Bilder + Ton gleich)
+    """Posen eines Stapels als Liste: binaer ueber den Pose-Server (LEGECLO_POSE_BINARY=0 schaltet ab), sonst JSON wie bisher."""
+    if os.environ.get('LEGECLO_POSE_BINARY', '1') != '0':      # am PC belegt (Engine_Gleich_Binaer 16.12.: 3 Szenen x 1800 Bilder + Ton gleich)
         d = _pose_server(args, env, True)
         if d is not None: return d
     return json.loads(run_pose(args, env).stdout)
@@ -121,7 +121,7 @@ def run_pose(args, env=None):
             if ln.strip() and ln not in _POSE_NOTES: _POSE_NOTES.add(ln); print(ln, flush=True)      # jede Meldung nur einmal je Prozess (nicht je 48-Zeiten-Stapel)
         return r
     err = (r.stderr or '').strip().splitlines()
-    msg = next((x.strip() for x in reversed(err) if x.strip().startswith('Error')), err[-1].strip() if err else 'keine Meldung (Code %s)' % r.returncode)
+    msg = next((x.strip() for x in reversed(err) if x.strip().startswith('Error')), err[-1].strip() if err else 'no message (code %s)' % r.returncode)
     ts = args[3].split(',')
     if len(ts) > 1:
         for t_ in ts:
@@ -129,8 +129,8 @@ def run_pose(args, env=None):
             if r1.returncode != 0:
                 e1 = (r1.stderr or '').strip().splitlines()
                 msg = next((x.strip() for x in reversed(e1) if x.strip().startswith('Error')), e1[-1].strip() if e1 else msg)
-                raise RuntimeError('Spine-Pose fehlgeschlagen (%s / %s, Zeit %s s): %s' % (args[1], args[2], t_, msg))
-    raise RuntimeError('Spine-Pose fehlgeschlagen (%s / %s): %s' % (args[1], args[2], msg))
+                raise RuntimeError('Spine pose failed (%s / %s, time %s s): %s' % (args[1], args[2], t_, msg))
+    raise RuntimeError('Spine pose failed (%s / %s): %s' % (args[1], args[2], msg))
 U = Path(os.environ.get('LEGECLO_ROOT', "/mnt/user-data/uploads/LegeClo Project")); ROOT = U / "Export"
 def set_size(w, h):
     """Ausgabegroesse waehlen (vor dem Anlegen einer Szene aufrufen). Alle Layout-Werte folgen aus Breite/Hoehe wie im Spiel (CanvasScaler 1280x720, Expand: min(W/1280, H/720) Pixel je Canvas-Einheit; Hintergrund 'cover' mit BGZ; Figurengroesse nach Hoehe)."""
@@ -157,7 +157,7 @@ def find_char(i):
             tex = next(iter((ROOT / "Bild/characters" / sub / "avatar/standing/export").glob("*/" + stem + ".png")), None)
             tex = tex or (U / "Spine_Test" / f"{stem}.png")
             if not Path(tex).exists():
-                print('Textur fehlt (Figur wird uebersprungen):', stem, flush=True)
+                print('Texture missing (character is skipped):', stem, flush=True)
                 return None
             return dict(dir=str(d), stem=stem, tex=str(tex))
     return None
@@ -201,7 +201,7 @@ def blende_alpha(u, zeigen, W):
     """Deckkraft je Bildspalte (W Spalten) der Wisch-Blende bei Fortschritt u (0..1)."""
     if not _BL:
         import json as _j
-        d = _j.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blende_alpha.json'), encoding='utf-8'))
+        d = _j.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fade_alpha.json'), encoding='utf-8'))
         for k, v in d.items(): _BL[k] = np.asarray(v, dtype=np.float32) / 255.0
     if not zeigen and u >= 1.0: return np.zeros(W, dtype=np.float32)      # Verbergen fertig -> Bild ausgeblendet
     D = BLENDE_REF_W                                                       # x GetScreenRatio (16:9 = 1)
@@ -465,12 +465,12 @@ def eff_dur(name):
     """Laenge der Spine-Effektanimation Nr. 0 (Export/Spine/effectspine/adventure/<name>/<name>_skeletondata). Sie bestimmt NUR, wie lange ein nicht-schleifender Effekt sichtbar ist;
     das Skript wartet nicht darauf (Beleg EFF_ABLAUF). Fehlt Skeleton/Animation, gibt es keine Schaetzung (Abbruch statt Ersatzwert)."""
     d = ROOT / 'Spine/effectspine/adventure' / name / (name + '_skeletondata')
-    from belege import NichtBelegt
+    from evidence import NichtBelegt
     try:
         out = subprocess.run([NODE, SPINE, 'anims', str(d), name], capture_output=True, text=True).stdout.split()
         return float(out[0].split(':')[1])
     except Exception:
-        raise NichtBelegt('Kein Datenbeleg: Effekt-Animationslaenge von %s nicht lesbar (Skeleton/Animation fehlt) - kein Ersatzwert' % name)
+        raise NichtBelegt('No data evidence: effect animation length of %s not readable (skeleton/animation missing) - no substitute value' % name)
 
 _EFFTYP = None
 def effekt_typ(name):
@@ -479,7 +479,7 @@ def effekt_typ(name):
     if _EFFTYP is None:
         _EFFTYP = {e['effect']: e for e in json.load(open(HERE / 'effect_types.json', encoding='utf-8'))}
     if name not in _EFFTYP:
-        raise LayoutNichtBelegt('Effekt %s steht nicht in der AdvEffectTypeList - Verhalten nicht belegt, es wird kein Clip erzeugt' % name)
+        raise LayoutNichtBelegt('Effect %s is not in the AdvEffectTypeList - behaviour without evidence, no clip is created' % name)
     return _EFFTYP[name]
 
 def _mahou(nm):
@@ -498,55 +498,55 @@ def prefab_effekt(name, voll=False):
     k = (name, voll)
     if k not in _PREFAB:
         p = _res() / 'battle/map/effect' / name / (name + '.prefab')
-        if not p.exists(): raise LayoutNichtBelegt('Effekt %s: Prefab fehlt (%s) - es wird kein Clip erzeugt' % (name, p))
+        if not p.exists(): raise LayoutNichtBelegt('Effect %s: prefab missing (%s) - no clip is created' % (name, p))
         try:
             _PREFAB[k] = ui_shader.PrefabEffekt(p) if voll else ui_shader.pruefen(p)
         except ui_shader.NichtUmgesetzt as ex:
-            raise LayoutNichtBelegt('Effekt %s: %s - es wird kein Clip erzeugt' % (name, ex))
+            raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
     return _PREFAB[k]
 
-_LINIEN = ('ae_shuutyuusen_white_all', 'ae_shuutyuusen_black_all')      # Shuriken-Effekte (Konzentrationslinien), Beleg PARTIKEL_LINIEN s. partikel_linien.py / belege.py
+_LINIEN = ('ae_shuutyuusen_white_all', 'ae_shuutyuusen_black_all')      # Shuriken-Effekte (Konzentrationslinien), Beleg PARTIKEL_LINIEN s. particles_lines.py / evidence.py
 _LIN = {}
 def linien_effekt(name):
-    import partikel_linien as PL
+    import particles_lines as PL
     if name not in _LIN:
         p = _res() / 'particleeffect/prefabs/adv' / (name + '.prefab')
-        if not p.exists(): raise LayoutNichtBelegt('Effekt %s: Prefab fehlt (%s) - es wird kein Clip erzeugt' % (name, p))
+        if not p.exists(): raise LayoutNichtBelegt('Effect %s: prefab missing (%s) - no clip is created' % (name, p))
         try: _LIN[name] = PL.Linien(p, _res())
-        except PL.NichtUmgesetzt as ex: raise LayoutNichtBelegt('Effekt %s: %s - es wird kein Clip erzeugt' % (name, ex))
+        except PL.NichtUmgesetzt as ex: raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
     return _LIN[name]
 
-_SHURIKEN = ('ae_sunaarashi_all', 'ae_yuki_all', 'ae_fubuki_all')      # Shuriken-Hintergrundeffekte (Sandsturm, Schnee, Blizzard), Beleg PARTIKEL_SHURIKEN s. partikel_shuriken.py / belege.py
+_SHURIKEN = ('ae_sunaarashi_all', 'ae_yuki_all', 'ae_fubuki_all')      # Shuriken-Hintergrundeffekte (Sandsturm, Schnee, Blizzard), Beleg PARTIKEL_SHURIKEN s. particles_shuriken.py / evidence.py
 _SHU = {}
 def shuriken_effekt(name):
-    import partikel_shuriken as PSH
+    import particles_shuriken as PSH
     if name not in _SHU:
         p = _res() / 'particleeffect/prefabs/adv' / (name + '.prefab')
-        if not p.exists(): raise LayoutNichtBelegt('Effekt %s: Prefab fehlt (%s) - es wird kein Clip erzeugt' % (name, p))
+        if not p.exists(): raise LayoutNichtBelegt('Effect %s: prefab missing (%s) - no clip is created' % (name, p))
         try: _SHU[name] = PSH.Shuriken(p, _res())
-        except PSH.NichtUmgesetzt as ex: raise LayoutNichtBelegt('Effekt %s: %s - es wird kein Clip erzeugt' % (name, ex))
+        except PSH.NichtUmgesetzt as ex: raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
     return _SHU[name]
 
 def mahou_pruefen(nm_, ty_):
-    """Zauber-Effekt (AdvEffectType._spineMahouEffectType): Spiel spielt das Skelett ae_mahou_hatsudou_blue mit Material-Farbe (Beleg MAHOU_FARBE, s. mahou_farbe.py); abweichende Daten = Abbruch."""
-    import mahou_farbe as MF
-    if ty_['kind'] != 0 or ty_.get('mat') not in MF.FARBEN: raise LayoutNichtBelegt('Effekt %s: Zauber-Effekt mit Art %s / Material %s nicht belegt - es wird kein Clip erzeugt' % (nm_, ty_['kind'], ty_.get('mat')))
+    """Zauber-Effekt (AdvEffectType._spineMahouEffectType): Spiel spielt das Skelett ae_mahou_hatsudou_blue mit Material-Farbe (Beleg MAHOU_FARBE, s. magic_colour.py); abweichende Daten = Abbruch."""
+    import magic_colour as MF
+    if ty_['kind'] != 0 or ty_.get('mat') not in MF.FARBEN: raise LayoutNichtBelegt('Effect %s: magic effect with kind %s / material %s without evidence - no clip is created' % (nm_, ty_['kind'], ty_.get('mat')))
     try: MF.pruefen(_res(), ty_['mat'])
-    except Exception as ex: raise LayoutNichtBelegt('Effekt %s: Zauber-Farbe nicht belegt (%s) - es wird kein Clip erzeugt' % (nm_, ex))
+    except Exception as ex: raise LayoutNichtBelegt('Effect %s: magic colour without evidence (%s) - no clip is created' % (nm_, ex))
 
 def effekt_skelett(nm_):
     """Name des Spine-Skeletts, das das Spiel fuer den Effekt spielt (Zauber-Effekte: ae_mahou_hatsudou_blue, sonst der Effektname)."""
     try: ty_ = effekt_typ(nm_)
     except LayoutNichtBelegt: return nm_
     if ty_.get('mahou'):
-        import mahou_farbe as MF
+        import magic_colour as MF
         return MF.SKELETT
     return nm_
 
 def effekt_pruefen(nm_, ty_):
     """Alle Effektarten pruefen; nur Spine (0) und UI-Prefab (2), vorn und hinten, sind umgesetzt."""
-    if ty_['kind'] == 1 and nm_ not in _LINIEN and nm_ not in _SHURIKEN: raise LayoutNichtBelegt('Effekt %s ist ein Shuriken-Effekt (AdvEffectType.Kind 1) - nicht umgesetzt, es wird kein Clip erzeugt' % nm_)
-    if ty_['kind'] not in (0, 1, 2): raise LayoutNichtBelegt('Effekt %s: Art %s nicht umgesetzt' % (nm_, ty_['kind']))
+    if ty_['kind'] == 1 and nm_ not in _LINIEN and nm_ not in _SHURIKEN: raise LayoutNichtBelegt('Effect %s is a Shuriken effect (AdvEffectType.Kind 1) - not implemented, no clip is created' % nm_)
+    if ty_['kind'] not in (0, 1, 2): raise LayoutNichtBelegt('Effect %s: kind %s not implemented' % (nm_, ty_['kind']))
     if ty_['mahou']: mahou_pruefen(nm_, ty_)
     if ty_['kind'] == 2: prefab_effekt(nm_)
     if ty_['kind'] == 1: (shuriken_effekt if nm_ in _SHURIKEN else linien_effekt)(nm_)
@@ -650,7 +650,7 @@ def movie_timing(name):
     try: r = _usm_info(name)
     except Exception: r = None
     if not r or r[0] <= 0 or r[1] <= 0 or r[2] <= 0:
-        raise FilmLaengeFehlt('Film %s: Bilderzahl/Bildrate nicht aus resource/adv/movie lesbar - ohne Beleg wird kein Clip erzeugt' % name)
+        raise FilmLaengeFehlt('Movie %s: frame count/frame rate not readable from resource/adv/movie - no clip is created without evidence' % name)
     return r[1] / float(r[2]), int(r[0])
 
 
@@ -665,12 +665,12 @@ def movie_len(name):
         pass
     p = ROOT / 'Video/adv/movie_voll' / (name + '.mp4')
     try:
-        if not p.exists(): raise OSError('Datei fehlt')
+        if not p.exists(): raise OSError('File missing')
         c = cv2.VideoCapture(str(p)); d = c.get(cv2.CAP_PROP_FRAME_COUNT) / max(c.get(cv2.CAP_PROP_FPS), 1); c.release()
         if d > 0: return float(d)
     except Exception:
         pass
-    raise FilmLaengeFehlt('Film %s: Laenge weder aus resource/adv/movie (ffprobe/USM) noch aus Export/Video/adv/movie_voll lesbar - das Skript wartet im Spiel bis zum Filmende, es wird kein Clip erzeugt' % name)
+    raise FilmLaengeFehlt('Movie %s: length readable neither from resource/adv/movie (ffprobe/USM) nor from Export/Video/adv/movie_voll - in the game the script waits until the movie ends, no clip is created' % name)
 
 def _fig_by_voice(voice, ids):
     """Figur (aus den gezeigten) zum Stimmnamen, z. B. voice_tuto4_jeanne_0002_01 -> st_jeanne, chc_ammon_0003 -> st_ammon.
@@ -693,16 +693,16 @@ JINGLE_CUE = 'se_jingle_0001'      # QuestIntroAdvPageBehaviour.OnEnterTitleCall
 def card_len():
     """Dauer der Kapitelkarte = Laenge des Animator-Clips QuestIntroTitleCall (QuestIntroTitleCall.IsPlaying = Animator-Zustand normalizedTime < 1; danach OnEnterPrepareAdvState -> StartAdv): erst die Karte, DANN das Abenteuer."""
     import json
-    from belege import NichtBelegt
+    from evidence import NichtBelegt
     d = _card_dir()
     try: v = float(json.loads((d / 'clip.json').read_text(encoding='utf-8'))['stop'])
     except Exception: v = 0.0
-    if v <= 0: raise NichtBelegt('Kein Datenbeleg: Laenge des Kapitelkarten-Clips (kapitelkarte/clip.json) nicht lesbar - kein Ersatzwert')
+    if v <= 0: raise NichtBelegt('No data evidence: length of the chapter card clip (chapter_card_data/clip.json) not readable - no substitute value')
     return v
 
 def jingle_wav(cue=JINGLE_CUE):
     """Kartenton: Cue 'se_jingle_0001' aus se_jingle.acb -> (WAV-Datei, Laenge in s); fehlt ein Beleg, wird kein Clip erzeugt"""
-    from belege import NichtBelegt
+    from evidence import NichtBelegt
     import acbcues, acblen
     acb = _res() / 'sound/native/se/se_jingle.acb.bytes'
     nm = acbcues.name_map(acb) or {}
@@ -711,13 +711,13 @@ def jingle_wav(cue=JINGLE_CUE):
     except Exception: pass
     f = ROOT / ('Sound/sound/native/se/se_jingle_%s.wav' % nm.get(cue, '?'))
     if cue not in nm or cue not in ln or not f.exists():
-        raise NichtBelegt('Kein Datenbeleg: Kartenton %s (se_jingle.acb / WAV) nicht lesbar - kein Clip' % cue)
+        raise NichtBelegt('No data evidence: card sound %s (se_jingle.acb / WAV) not readable - no clip' % cue)
     return f, ln[cue]
 
 
 def _card_dir():
     """Ordner mit den aus den Spieldateien gelesenen Kartendaten (programme/story/kapitelkarte; sonst <Export>/Kapitelkarte)"""
-    for d in (HERE / 'kapitelkarte', ROOT / 'Kapitelkarte'):
+    for d in (HERE / 'chapter_card_data', ROOT / 'Chapter card'):
         if (d / 'tree.json').exists(): return d
     return None
 
@@ -734,7 +734,7 @@ class _NoLen:
 def _effpos(a3, nm_):
     """Effekt-Lage: Platz-Nr. (GetPosition) oder Koordinate (x, y) aus EFFECT_ANIMATION_COORDINATE (Tuple)."""
     if isinstance(a3, tuple): return a3
-    if not str(a3).lstrip('-').isdigit() or int(a3) not in SLOTPOS: raise LayoutNichtBelegt('Effekt %s: Platz %s unbekannt' % (nm_, a3))
+    if not str(a3).lstrip('-').isdigit() or int(a3) not in SLOTPOS: raise LayoutNichtBelegt('Effect %s: place %s unknown' % (nm_, a3))
     return SLOTPOS[int(a3)]
 
 
@@ -865,20 +865,20 @@ MENUE_VIDEO_WAHL = 0
 
 
 def skript_ablauf(path, wahl=None):
-    """Ausgefuehrte Datensaetze (Indizes in parse()-Reihenfolge) + Auswahlmenues, laut Skript-VM (skript_vm.py, Belege dort); None = Skript ohne VM-Befehle."""
-    import skript_vm as V
+    """Ausgefuehrte Datensaetze (Indizes in parse()-Reihenfolge) + Auswahlmenues, laut Skript-VM (script_vm.py, Belege dort); None = Skript ohne VM-Befehle."""
+    import script_vm as V
     d, h, r, p = parse(path)
     if not V.hat_vm(d): return None
     auto = wahl is None; w_ = [] if auto else list(wahl)
     while True:
         try: aus, men, R = V.ablauf(d, w_, lambda v: S(d, p, v)); break
         except V.WahlFehlt as ex:
-            if not auto: raise LayoutNichtBelegt('%s - Wahl fehlt' % ex)
+            if not auto: raise LayoutNichtBelegt('%s - choice missing' % ex)
             w_.append(MENUE_VIDEO_WAHL)      # Video: feste Wahl (s. MENUE_VIDEO_WAHL)
-        except V.VMFehler as ex: raise LayoutNichtBelegt('Skript-VM: %s - es wird kein Clip erzeugt' % ex)
+        except V.VMFehler as ex: raise LayoutNichtBelegt('Script VM: %s - no clip is created' % ex)
     for m_ in men: m_['auto'] = auto
     if len(R) != len(r) or any(R[i][1] == 0 and R[i][2] != r[i][0] for i in range(len(r))):
-        raise LayoutNichtBelegt('Skript-VM: Datensaetze passen nicht zum Skript-Leser - es wird kein Clip erzeugt')
+        raise LayoutNichtBelegt('Script VM: records do not match the script reader - no clip is created')
     return aus, men
 
 
@@ -905,7 +905,7 @@ def compile_script(path, lengths=True, wahl=None):
             # CAMERA_MOVE, PLAY_EFFECT, CHARA_OUT, CHARA_ANIME, CHARA_DIR, CHARA_IN legen keinen offenen Eintrag an -> kein Warten.
             if v[0] == 'CHARA_MOVE': kg_pend = max(kg_pend, t + v[4] / 1000.0)
             elif v[0] == 'REFLECT': t = max(t, kg_pend)
-            elif v[0] == 'PLAY_BATTLE': raise LayoutNichtBelegt('PLAY_BATTLE (Kampf in der Kampfkarte) ist nicht belegt')
+            elif v[0] == 'PLAY_BATTLE': raise LayoutNichtBelegt('PLAY_BATTLE (battle in the battle card) has no evidence')
             prev = nm; continue      # Kampfkarte: Befehle mit Skriptzeit (Darstellung: komageki.py); Zeit laeuft nur ueber WAIT_WORK/BLACK_IN usw.
         if vext and nm != 'MESSAGE_WINDOW_DISP_SWITCH': t += vext; vext = 0.0
         if nm == 'BG_DISP': pbg = bg_zuordnung(v[0])      # (BG): AdvCommandExecution.bgDispRegistration -> AdvStageScreen.setBgChangeTexture merkt nur die ID (libil2cpp 0x25fe9a0); der Hintergrund wechselt erst beim naechsten DISP_EXECUTION (executionChangeTexture 0x25fd9ec -> AdvBG.setChangeTexture mit Frames/Uebergang)
@@ -918,10 +918,10 @@ def compile_script(path, lengths=True, wahl=None):
             anim = int(v[0]); fr_ = ms2fr(v[1]); ms = fr_ / float(UPDATE_FPS); nowait = len(v) > 2 and int(v[2]) != 0      # 3. Argument != 0: Skript wartet nicht (procCommand_UserInstructionDispExecution)
             if pbg is not None:      # Hintergrundwechsel: AdvBGAnimationController.StartTransition kennt nur Typ 1-9 (0 und 10-17: ProgressReplacementTransitionNone = sofort)
                 old_ = next((e_['name'] for e_ in reversed(ev) if e_['k'] == 'bg'), 'ab_997_black')      # Start-Hintergrund der Szene = ab_997_black (story_build)
-                if fr_ > 0 and anim == 3: raise LayoutNichtBelegt('Hintergrund-Uebergang Typ 3 (FlipOver) ist nicht belegt: hinter dem schrumpfenden Hintergrund erscheint die Kamerafarbe der ADV-Szene (Kameras ClearFrameBuffer schwarz/weiss, Main Camera ...) - welche aktiv ist, steht nicht fest; es wird kein Clip erzeugt')
+                if fr_ > 0 and anim == 3: raise LayoutNichtBelegt('Background transition type 3 (FlipOver) has no evidence: behind the shrinking background the camera colour of the ADV scene appears (cameras ClearFrameBuffer black/white, Main Camera ...) - which one is active is not certain; no clip is created')
                 if fr_ > 0 and 2 <= anim <= 9:      # deckende, vollflaechige Hintergruende noetig: durchsichtig (ab_999_clear) oder Episodenbilder (ab_ep_*, andere Groesse) -> nicht belegt
                     for n_ in (old_, pbg):
-                        if n_ == 'ab_999_clear' or n_.startswith('ab_ep_'): raise LayoutNichtBelegt('Hintergrund-Uebergang Typ %d mit durchsichtigem/Episoden-Hintergrund (%s) ist nicht belegt - es wird kein Clip erzeugt' % (anim, n_))
+                        if n_ == 'ab_999_clear' or n_.startswith('ab_ep_'): raise LayoutNichtBelegt('Background transition type %d with a transparent/episode background (%s) has no evidence - no clip is created' % (anim, n_))
                 ev.append(dict(t=t, k='bg', name=pbg, trans=anim, fade=(fr_ / float(UPDATE_FPS) if (2 <= anim <= 9 or anim == 1) and fr_ > 0 else 0.0))); pbg = None
             for cid, st in pend.items(): ev.append(dict(t=t, k='show', id=cid, anim=anim, dur=ms if ms > 0 else 0.0, **st)); cpos[cid] = SLOTPOS.get(int(st['pos']), (0.0, 0.0))      # Anfangsposition = Platz (AdvCharacter.setInitData: GetPosition)
             seen.update(pend); newfig += [c_ for c_ in pend if c_ not in newfig]
@@ -948,8 +948,8 @@ def compile_script(path, lengths=True, wahl=None):
             # AdvCharacterManager.setAlphaMask (0x2515238): Figur in einer der 3 Listen gefunden -> AdvAnimationController.setAlphaMask, NICHT gefunden -> Rueckkehr ohne Wirkung (0x25152c8).
             # Richtung (AdvMaskDirectionType): 0 LEFT = alpha_L, 1 BOTH = alpha_LR, 2 RIGHT = alpha_R, 99 UPPER = alpha_LRU (makeAdvAlphaMaskImageAssetDataPath 0x2803528 + cctor 0x280361c); Rate = clamp(Fuellung,0,1).
             kd_ = int(v[1]); fr_ = ms2fr(v[3]); rt_ = min(1.0, max(0.0, float(v[2])))
-            if kd_ not in (0, 1, 2, 99): raise LayoutNichtBelegt('CHARA_MASK: Richtung %d ist keine AdvMaskDirectionType (0/1/2/99) - es wird kein Clip erzeugt' % kd_)
-            if fr_ > 0: raise LayoutNichtBelegt('CHARA_MASK mit Dauer %d ms: der Verlauf der Maskenfuellung (AdvCharacterAnimationController.alphamask) ist nicht belegt - es wird kein Clip erzeugt' % int(v[3]))
+            if kd_ not in (0, 1, 2, 99): raise LayoutNichtBelegt('CHARA_MASK: direction %d is not an AdvMaskDirectionType (0/1/2/99) - no clip is created' % kd_)
+            if fr_ > 0: raise LayoutNichtBelegt('CHARA_MASK with duration %d ms: the course of the mask fill (AdvCharacterAnimationController.alphamask) has no evidence - no clip is created' % int(v[3]))
             if v[0] in pend: mk_plan[v[0]] = (kd_, rt_)
             elif v[0] in vis:
                 ev.append(dict(t=t, k='cmask', id=v[0], kind=kd_, rate=rt_))
@@ -966,7 +966,7 @@ def compile_script(path, lengths=True, wahl=None):
         elif nm in ('COLOR_OUT', 'COLOR_IN'):      # (ms, R, G, B, Alpha %, Flag): procCommand_UserInstructionColorFadeOut/In (0x2390308 / 0x2390104) -> startFadeOutColor/InColor (0x251821c / 0x25181c4) -> AdvStageScreen.startFadeIn/OutColorArrange: Farbe = Wert/255, maxAlpha = Alpha/100 -> AdvFadeView.playShowing/HidingAnimation (wie BLACK_/WHITE_, belege BLENDE); Flag != 0 = kein Warten
             fr_ = ms2fr(v[0]); d_ = fr_ / float(UPDATE_FPS); c3_ = np.array([np.float32(int(x_)) / np.float32(255.0) for x_ in v[1:4]], np.float32)
             pv_ = _fv_alpha(fv_last[0], t) if fv_last[0] else 0.0
-            if pv_ > 0 and not np.allclose(np.broadcast_to(np.asarray(fv_last[0]['col'], np.float32), (3,)), c3_, atol=1e-6): raise LayoutNichtBelegt('%s: Blende mit anderer Farbe, waehrend die vorige noch sichtbar ist - Farbwechsel nicht belegt - es wird kein Clip erzeugt' % nm)
+            if pv_ > 0 and not np.allclose(np.broadcast_to(np.asarray(fv_last[0]['col'], np.float32), (3,)), c3_, atol=1e-6): raise LayoutNichtBelegt('%s: fade with a different colour while the previous one is still visible - colour change without evidence - no clip is created' % nm)
             ev_c = dict(t=t, k='cover', col=c3_, dir=('out' if nm.endswith('OUT') else 'in'), dur=d_, wipe=False, fv=True, n=fr_, prev=pv_, mx=float(np.float32(int(v[4])) / np.float32(100.0))); fv_last[0] = ev_c; ev.append(ev_c)
             if not (int(v[5] if len(v) > 5 else 0) != 0): t += d_
         elif nm in ('BLACK_OUT', 'WHITE_OUT', 'COLOR_OUT_H', 'BLACK_IN', 'WHITE_IN', 'COLOR_IN_H'):      # (ms, Flag[, ...]): Frames = Round(ms*60/1000); Flag != 0 = Skript wartet nicht (procCommand_UserInstructionBlackOut)
@@ -975,26 +975,26 @@ def compile_script(path, lengths=True, wahl=None):
             ev_c = dict(t=t, k='cover', col=col_, dir=('out' if '_OUT' in nm else 'in'), dur=d_, wipe=wipe_)
             if not wipe_:      # BLACK_/WHITE_: AdvFadeView-Modell (_fv_alpha); prev = zuletzt geschriebene Deckkraft zu diesem Zeitpunkt
                 pv_ = _fv_alpha(fv_last[0], t) if fv_last[0] else 0.0
-                if pv_ > 0 and fv_last[0].get('mx') is not None and not np.allclose(np.broadcast_to(np.asarray(fv_last[0]['col'], np.float32), (3,)), np.float32(col_), atol=1e-6): raise LayoutNichtBelegt('%s: andere Farbe, waehrend die vorige Farbblende noch sichtbar ist - nicht belegt - es wird kein Clip erzeugt' % nm)
+                if pv_ > 0 and fv_last[0].get('mx') is not None and not np.allclose(np.broadcast_to(np.asarray(fv_last[0]['col'], np.float32), (3,)), np.float32(col_), atol=1e-6): raise LayoutNichtBelegt('%s: different colour while the previous colour fade is still visible - without evidence - no clip is created' % nm)
                 ev_c.update(fv=True, n=fr_, prev=pv_); fv_last[0] = ev_c
             ev.append(ev_c)
             if not (int(v[2] if wipe_ else (v[1] if len(v) > 1 else 0)) != 0): t += d_
         elif nm == 'MOVIE_PLAY':
             # (Film, Art[, Flag]): procCommand_UserInstructionMoviePlay (libil2cpp 0x238d860): Art = AdvMovieKind (0 OneShot, 1 Loop, 2 OneShotSkippable); spielt der Film, endet der Befehl sofort bei Art 1 (Schleife)
             # bzw. bei Flag != 0; bei Art 0/2 mit Flag 0 wartet das Skript, bis isPlayMovie false ist (= Filmende, volle Laenge). Fehlendes Argument liest 0 (getInstructionArgumentAtNumberS64: kein Argument -> 0)
-            if len(v) < 2 or int(v[1]) not in (0, 1, 2): raise LayoutNichtBelegt('MOVIE_PLAY %s: Art %s ausserhalb des belegten Bereichs (0/1/2) - es wird kein Clip erzeugt' % (v[0], v[1:2]))
+            if len(v) < 2 or int(v[1]) not in (0, 1, 2): raise LayoutNichtBelegt('MOVIE_PLAY %s: kind %s outside the range with evidence (0/1/2) - no clip is created' % (v[0], v[1:2]))
             fl_ = int(v[2]) if len(v) > 2 else 0
             ev.append(dict(t=t, k='movie', name=v[0], loop=int(v[1]), wait=(int(v[1]) in (0, 2) and fl_ == 0)))
             if int(v[1]) in (0, 2) and fl_ == 0 and lengths: t += movie_len(v[0])
         elif nm == 'STOP_MOVIE': ev.append(dict(t=t, k='movie_stop'))
         elif nm == 'STILL_DISP_REGISTRATION': pst[str(v[0])] = (v[1], int(v[2]) if len(v) > 2 else 0)      # (Platz, Standbild, Prioritaet): AdvCommandExecution.stillDispRegistratio(id, still, dispPos=0, directionType=0, priority=Arg 3) (libil2cpp 0x238f26c); gleiche Platz-ID ueberschreibt (StillInitData-Dictionary set_Item); hoehere Prioritaet liegt oben (resetSetPriority sortiert aufsteigend, 0x26036c4), bei gleicher Prioritaet das zuerst angelegte unten
         elif nm == 'STILL_OUT':      # (Platz, Frames, Flag): AdvStillManager.stillOut(Frames); in allen Skripten 0 Frames (sofort) - Ausblendzeit > 0 ist nicht umgesetzt
-            if len(v) > 1 and int(v[1]) != 0: raise LayoutNichtBelegt('STILL_OUT mit Ausblendzeit %s ms ist nicht umgesetzt - es wird kein Clip erzeugt' % v[1])
+            if len(v) > 1 and int(v[1]) != 0: raise LayoutNichtBelegt('STILL_OUT with fade-out time %s ms is not implemented - no clip is created' % v[1])
             ev.append(dict(t=t, k='stillout', slot=str(v[0])))
         elif nm == 'STILL_DELETE': ev.append(dict(t=t, k='stillout', slot=str(v[0])))      # (Platz): AdvStillManager.deleteStill -> AdvStill.release + RemoveAt, sofort ohne Ausblenden, Skript wartet nicht
         elif nm == 'VOICE_START':      # (Cue-Sheet, Cue, Flag): AdvCommandExecution.voiceStart; Flag 0 = Skript wartet, bis isPlayVoice false (Stimme zu Ende), sonst kein Warten; Text/Untertitel gibt es dazu nicht
             note_sheet(Path(path).stem, v[0], v[1]); vl_ = CL.get(v[1])
-            if lengths and vl_ is None: raise LayoutNichtBelegt("Stimmenlaenge (ACB-Cue) nicht gefunden: %s" % v[1])
+            if lengths and vl_ is None: raise LayoutNichtBelegt("Voice length (ACB cue) not found: %s" % v[1])
             ev.append(dict(t=t, k='voice', cue=v[1], len=vl_ or 0.0))
             if int(v[2]) == 0 and vl_: t += math.ceil(vl_ * UPDATE_FPS - 1e-9) / float(UPDATE_FPS)
         elif nm == 'VOICE_STOP':      # (Cue): AdvCommandExecution.voiceStop, sofort, Skript wartet nicht; kuerzt eine noch laufende Stimme
@@ -1004,17 +1004,17 @@ def compile_script(path, lengths=True, wahl=None):
                     break
         elif nm in ('DARK_EFFECT_ON', 'DARK_EFFECT_OFF'):      # (ms, Flag): AdvDarkEffectView, Frames = changeMillisecToFrame; Flag != 0 = Skript wartet nicht
             fr_ = ms2fr(v[0]); on_ = nm.endswith('_ON')
-            if not on_ and not any(e_['k'] == 'dark' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('DARK_EFFECT_OFF ohne vorheriges DARK_EFFECT_ON - Anfangszustand nicht belegt, es wird kein Clip erzeugt')
+            if not on_ and not any(e_['k'] == 'dark' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('DARK_EFFECT_OFF without DARK_EFFECT_ON before - initial state without evidence, no clip is created')
             ev.append(dict(t=t, k='dark', on=on_, frames=fr_))
             if int(v[1]) == 0: t += fr_ / float(UPDATE_FPS)
         elif nm in ('BLACK_FRAME_ON', 'BLACK_FRAME_OFF'):      # (ms, Flag): AdvStageScreen.startShow/HideBlackFrame -> AdvBlackFrameView.playShowing/HidingAnimation (Frames = changeMillisecToFrame, Farbe weiss); Flag != 0 = Skript wartet nicht
             fr_ = ms2fr(v[0]); on_ = nm.endswith('_ON')
-            if not on_ and not any(e_['k'] == 'bframe' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('BLACK_FRAME_OFF ohne vorheriges BLACK_FRAME_ON - Anfangszustand nicht belegt, es wird kein Clip erzeugt')
+            if not on_ and not any(e_['k'] == 'bframe' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('BLACK_FRAME_OFF without BLACK_FRAME_ON before - initial state without evidence, no clip is created')
             ev.append(dict(t=t, k='bframe', on=on_, frames=fr_))
             if int(v[1]) == 0: t += fr_ / float(UPDATE_FPS)
         elif nm == 'GRAY_SCALE':      # (Ebene, Typ, Staerke, ms, Flag): procCommand_UserInstructionSetGrayScale (libil2cpp 0x238ea30) -> AdvGrayScaleManager.setGrayScale (Typ sofort, Fuellwert linear ueber Frames = changeMillisecToFrame, Frames 0 = sofort); Ebene 3 = alle drei Ebenen
             # Flag 0: das Skript wartet, bis isEndGrayScale (bei Ebene 3 alle drei Ebenen) true ist, Flag != 0: kein Warten
-            if int(v[0]) not in (0, 1, 2, 3) or int(v[1]) not in (0, 1) or not math.isfinite(float(v[2])): raise LayoutNichtBelegt('GRAY_SCALE: Argumente %s ausserhalb des belegten Bereichs (Ebene 0-3, Typ 0/1)' % (v,))      # Staerke > 1 ist erlaubt: der Manager laeuft bis zum Wert, AdvBGView/AdvStillView/AdvCharacterView.setGrayScaleParam klemmen die Anzeige auf 0..1
+            if int(v[0]) not in (0, 1, 2, 3) or int(v[1]) not in (0, 1) or not math.isfinite(float(v[2])): raise LayoutNichtBelegt('GRAY_SCALE: arguments %s outside the range with evidence (layer 0-3, type 0/1)' % (v,))      # Staerke > 1 ist erlaubt: der Manager laeuft bis zum Wert, AdvBGView/AdvStillView/AdvCharacterView.setGrayScaleParam klemmen die Anzeige auf 0..1
             fr_ = ms2fr(v[3]); ramps_ = {}; wait_ = 0
             for lay_ in ((0, 1, 2) if int(v[0]) == 3 else (int(v[0]),)):
                 g_ = gray_c.get(lay_); prev_ = 0.0 if g_ is None else (g_['fill'] if not g_['vals'] else (g_['vals'][min(int(math.floor((t - g_['t']) * UPDATE_FPS + 1e-6)), len(g_['vals'])) - 1] if int(math.floor((t - g_['t']) * UPDATE_FPS + 1e-6)) >= 1 else g_['prev']))
@@ -1069,7 +1069,7 @@ def compile_script(path, lengths=True, wahl=None):
         elif nm in ('BGM_START', 'BGM_STOP', 'SE_START'): ev.append(dict(t=t, k='audio', op=nm, args=v))
         elif nm == 'SE_STOP': ev.append(dict(t=t, k='audio', op=nm, args=v))      # (Name, Ausblendzeit ms): procCommand_UserInstructionSeStop -> AdvCommandExecution.seStop, Rueckgabe sofort 1 = Befehl fertig; die ms sind nur die Ausblendzeit des Tons, das Skript wartet NICHT (libil2cpp 0x238cf70; SE_START/BGM_START/BGM_STOP ebenso)
         elif nm == 'CHARA_DELETE':      # (talkCharaId): AdvCommandExecution.charaDelete -> AdvStageScreen.deleteCharacter (0x25fe348) -> AdvCharacterManager.deleteCharacter (0x251397c): Figur suchen, aus der Liste entfernen, AdvCharacter.release - sofort, ohne Ausblenden; Befehl gibt 1 zurueck (kein Warten)
-            if v[0] in pend: raise LayoutNichtBelegt('CHARA_DELETE einer nur registrierten (noch nicht angezeigten) Figur %s: Wirkung auf die Registrierung nicht belegt - es wird kein Clip erzeugt' % v[0])
+            if v[0] in pend: raise LayoutNichtBelegt('CHARA_DELETE of a character that is only registered (not shown yet) %s: effect on the registration without evidence - no clip is created' % v[0])
             if v[0] in vis:
                 mk_act.discard(v[0]); vis.discard(v[0]); ev.append(dict(t=t, k='hide', id=v[0], anim=0, dur=0.0, dist=0.0, deleted=True))      # deleted: AdvCharacter released (no object left)
         elif nm == 'BRANCH_DISP':      # Watch (Wahl gegeben): Zeitleiste ohne Wartezeit, der Player haelt hier bis zur Wahl; Video (keine Wahl): Menue MENUE_VIDEO_S sichtbar, dann feste Wahl
@@ -1106,7 +1106,7 @@ def compile_script(path, lengths=True, wahl=None):
                 stumm_ = v[5]; v = list(v[:5]) + ['']
             vl = CL.get(v[5]) if len(v) > 5 else None
             dur = (CHAR_FRAMES * len(text) + AUTO_FRAMES) / float(UPDATE_FPS)      # Schreibmaschine + Auto-Wartezeit (AdvMessage.SetDisplayText / readMessageByAuto)
-            if lengths and len(v) > 5 and v[5] and vl is None: raise LayoutNichtBelegt("Stimmenlaenge (ACB-Cue) nicht gefunden: %s" % v[5])
+            if lengths and len(v) > 5 and v[5] and vl is None: raise LayoutNichtBelegt("Voice length (ACB cue) not found: %s" % v[5])
             if vl: dur = max(dur, math.ceil(vl * UPDATE_FPS - 1e-9) / float(UPDATE_FPS))      # Befehl endet erst, wenn Text UND Stimme fertig sind (AdvCommandExecution.isEndVoice); Pruefung je Frame
             ev.append(dict(t=t, k='text', spk=v[0].replace("<name></name>", "the captain"), text=text, dur=dur, voice=v[5] if len(v) > 5 else '', **(dict(stumm=stumm_) if stumm_ else {}))); t += dur; last_end = t
         prev = nm
@@ -1277,20 +1277,20 @@ class Scene:
         if kg:
             import komageki
             self.kg = komageki.Komageki(sys.modules[__name__], Path(path).stem, kg); self.kg.vorpruefung()
-        import belege, befehle
+        import evidence, commands
         d_, h_, r_, p_ = parse(path)
         _vm = skript_ablauf(path, wahl if wahl is not None else WAHL.get(self.name))
-        self.befehle = sorted({befehle.befehlsname(r_[i_][0], OPN) for i_ in (_vm[0] if _vm is not None else range(len(r_)))} | ({'END'} if _vm is not None else set()))      # mit Skript-VM: nur ausgefuehrte Benutzerbefehle (Systembefehle/Werte rechnet skript_vm)
-        self.nicht_behandelt, self.stufe, bel_ = befehle.pruefe_befehle(self.befehle)      # Befehlsregister: unbekannter/nicht umgesetzter Befehl sperrt die Szene (nie still ueberspringen)
-        self.offen = sorted(belege.offen_liste(benoetigte_belege(self.ev, bool(kg)) | bel_))
+        self.befehle = sorted({commands.befehlsname(r_[i_][0], OPN) for i_ in (_vm[0] if _vm is not None else range(len(r_)))} | ({'END'} if _vm is not None else set()))      # mit Skript-VM: nur ausgefuehrte Benutzerbefehle (Systembefehle/Werte rechnet skript_vm)
+        self.nicht_behandelt, self.stufe, bel_ = commands.pruefe_befehle(self.befehle)      # Befehlsregister: unbekannter/nicht umgesetzter Befehl sperrt die Szene (nie still ueberspringen)
+        self.offen = sorted(evidence.offen_liste(benoetigte_belege(self.ev, bool(kg)) | bel_))
         for e_ in self.ev:      # Effekt-Art/-Ebene aus AdvEffectTypeList: nicht umgesetzte Arten sperren die Szene schon bei der Pruefung
             if e_['k'] != 'effect': continue
             nm_ = str(e_['args'][1]); ty_ = effekt_typ(nm_)
             effekt_pruefen(nm_, ty_)
         if pruefen:
-            if self.nicht_behandelt and not belege.NAEHERUNG:
-                raise belege.NichtBelegt('Befehl(e) nicht umgesetzt: ' + ', '.join(self.nicht_behandelt))
-            belege.braucht(*self.offen)        # Regel: ohne Datenbeleg kein Clip (LEGECLO_NAEHERUNG=1 nur zum Annaehern)
+            if self.nicht_behandelt and not evidence.NAEHERUNG:
+                raise evidence.NichtBelegt('Command(s) not implemented: ' + ', '.join(self.nicht_behandelt))
+            evidence.braucht(*self.offen)        # Regel: ohne Datenbeleg kein Clip (LEGECLO_APPROXIMATE=1 nur zum Annaehern)
     def vorwaermen(self, faeden=6):
         """Echtzeit (Watch): was beim ersten Auftreten Zeit kostet, vorab laden - Figuren-Texturen, Hintergruende (auch ganz, fuer Versatz/Uebergaenge), Standbilder.
         Dieselben Lade-Funktionen wie beim Zeichnen, nur frueher; Fehler werden hier nicht gemeldet (sie kommen beim Zeichnen wie bisher)."""
@@ -1386,15 +1386,15 @@ class Scene:
         elif typ == 7: n = int(round(p * sh)); out = o_.copy(); put(out, n_, 0, -int(round(sh * (1 - p))), 0, sw, sh - n, sh)
         elif typ == 8: out = n_.copy(); put(out, o_, int(round(p * sw)), 0, 0, int(round((1 - p) * sw)), 0, sh)
         elif typ == 9: out = n_.copy(); put(out, o_, 0, int(round(p * sh)), 0, sw, 0, int(round((1 - p) * sh)))
-        else: raise LayoutNichtBelegt('Hintergrund-Uebergang Typ %d nicht belegt' % typ)
+        else: raise LayoutNichtBelegt('Background transition type %d without evidence' % typ)
         return out[y0:y0 + H, x0:x0 + W]
     def menue_bild(self, e):
         """Auswahlmenue (vormultipliziertes RGBA, gemerkt je Texte/Groesse)."""
         k = (tuple(e['texte']), P['W'], P['H']); c = self.__dict__.setdefault('_menue_c', {})
         if k not in c:
-            import auswahl_bild as AB
+            import choice_menu_image as AB
             c[k] = np.ascontiguousarray(AB.bild(list(e['texte']), P['W'], P['H']), np.float32)
-            if AB.fehlende_zeichen(): print('Hinweis Auswahlmenue: Zeichen ohne Glyphe in der Spielschrift ausgelassen: %s' % ' '.join('U+%04X' % ord(x) for x in AB.fehlende_zeichen()), flush=True)
+            if AB.fehlende_zeichen(): print('Note choice menu: characters without a glyph in the game font left out: %s' % ' '.join('U+%04X' % ord(x) for x in AB.fehlende_zeichen()), flush=True)
         return c[k]
     def card_frame(self, e, an):
         import chapter_card as CC
@@ -1477,7 +1477,7 @@ class Scene:
             self.bgc[name] = self._cover(_imread(str(f))) if f else None
         return self.bgc[name]
     def movie_path(self, name):
-        if os.environ.get('LEGECLO_FILM_ROH', '1') != '0':      # Rohquelle (USM) statt der verlustbehafteten mp4-Umwandlung, siehe film_roh
+        if os.environ.get('LEGECLO_MOVIE_RAW', '1') != '0':      # Rohquelle (USM) statt der verlustbehafteten mp4-Umwandlung, siehe film_roh
             pr = film_roh(name)
             if pr: return pr
         pv = ROOT / 'Video/adv/movie_voll' / (name + '.mp4')
@@ -1543,9 +1543,9 @@ class Scene:
                             if di['decorationPatternType'] == pat:
                                 out = [x['slotName'] for x in di['slotInfoArray'] if (not x['enabled'] or not x['activeAttachmentName']) and not x['slotName'].startswith('face_')]    # Gesichts-Slots steuert die Animation selb
                                 self.chars[('show', cid, pat)] = [x['slotName'] + '=' + x['activeAttachmentName'] for x in di['slotInfoArray'] if x['enabled'] and x['activeAttachmentName'] and not x['slotName'].startswith('face_')]    # Muster setzt das Attachment des Slots (Pose-Skript laesst animationsgesteuerte Slots aus)st
-            except Exception as ex: print('FacialExpressionDataAsset nicht lesbar:', f.name, ex, flush=True)
+            except Exception as ex: print('FacialExpressionDataAsset not readable:', f.name, ex, flush=True)
         if out is None:
-            print('Hinweis: keine Dekorationsdaten fuer', cid, '- Ausruestungs-Slots (AT_*) bleiben verdeckt (Annahme)', flush=True)
+            print('Note: no decoration data for', cid, '- equipment slots (AT_*) stay hidden (assumption)', flush=True)
             out = ['AT_*']
         self.chars[key] = out
         return out
@@ -1580,7 +1580,7 @@ class Scene:
         if key not in self.bgc:
             p = self.movie_path(mv['name']); cap = cv2.VideoCapture(str(p)) if p else None
             fps_, n_ = movie_timing(mv['name']); cnt_ = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap else 0
-            if cap and cnt_ < n_: raise FilmLaengeFehlt('Film %s: mp4 hat nur %d Bilder, die Spieldatei %d - Zuordnung nicht belegt, es wird kein Clip erzeugt' % (mv['name'], cnt_, n_))
+            if cap and cnt_ < n_: raise FilmLaengeFehlt('Movie %s: mp4 has only %d frames, the game file %d - assignment without evidence, no clip is created' % (mv['name'], cnt_, n_))
             self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None)
         return self.bgc[key]
     def _muster_weg(self, cid):
@@ -1588,13 +1588,13 @@ class Scene:
         c = self.char(cid); return bool(c) and len(c.get('pat') or []) > 1
     def anim_name(self, cid, expr, fpat=0):
         c = self.char(cid)
-        if not c: raise LayoutNichtBelegt('Szene %s: Figur %s: Skeleton oder Textur nicht gefunden - es wird kein Clip erzeugt' % (self.name, cid))
+        if not c: raise LayoutNichtBelegt('Scene %s: character %s: skeleton or texture not found - no clip is created' % (self.name, cid))
         names = c['names']; pat = c.get('pat') or []
         if fpat:
-            if fpat >= len(pat) or not (0 < expr <= 13) or not pat[fpat][expr - 1]: raise LayoutNichtBelegt('Figur %s: Gesichts-Muster %d / Ausdruck %d gibt es im Skeleton nicht - es wird kein Clip erzeugt' % (cid, fpat, expr))
+            if fpat >= len(pat) or not (0 < expr <= 13) or not pat[fpat][expr - 1]: raise LayoutNichtBelegt('Character %s: face pattern %d / expression %d does not exist in the skeleton - no clip is created' % (cid, fpat, expr))
             an = pat[fpat][expr - 1]
         elif len(pat) > 1:
-            if not (0 < expr <= 13) or not pat[0][expr - 1]: raise LayoutNichtBelegt('Figur %s: Ausdruck %d fehlt im Muster 0 - es wird kein Clip erzeugt' % (cid, expr))
+            if not (0 < expr <= 13) or not pat[0][expr - 1]: raise LayoutNichtBelegt('Character %s: expression %d is missing in pattern 0 - no clip is created' % (cid, expr))
             an = pat[0][expr - 1]
         else: an = names[expr - 1] if 0 < expr <= len(names) else names[1]
         return an
@@ -1607,7 +1607,7 @@ class Scene:
         c = self.char(cid); hide = self.hidden_slots(cid, att + 1); show = self.shown_attachments(cid, att + 1)    # Spiel: Muster = gespeicherte ID + 1 (AdvPattern01 = Standard)
         an = self.anim_name(cid, expr, fpat)
         fi = int(tt * P['SPR_FPS'] + 1e-6); key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
-        if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_ALT=1)
+        if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_OLD=1)
             n_ = 48; fps_ = float(P['SPR_FPS'])
             for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
         if key not in self.cache:
@@ -1684,7 +1684,7 @@ class Scene:
                 if q.exists(): png = q; break
             if png is None and ROOT.exists(): png = next(iter(ROOT.rglob(name + '.png')), None)
             if not d.exists() or png is None:
-                raise LayoutNichtBelegt('Effekt %s: Skeleton oder Textur nicht gefunden - der Effekt waere im Video unsichtbar, es wird kein Clip erzeugt' % name)
+                raise LayoutNichtBelegt('Effect %s: skeleton or texture not found - the effect would be invisible in the video, no clip is created' % name)
             else:
                 self.chars[k] = dict(dir=str(d), stem=name, an=(anim_names(str(d), name) or ['animation'])[0], tex=cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA))
         return self.chars[k]
@@ -1697,7 +1697,7 @@ class Scene:
                 if q.exists(): png = q; break
             if png is None and ROOT.exists(): png = next(iter(ROOT.rglob(name + '.png')), None)
             if not d.exists() or png is None:
-                raise LayoutNichtBelegt('Effekt %s: Skeleton oder Textur nicht gefunden - der Effekt waere im Video unsichtbar, es wird kein Clip erzeugt' % name)
+                raise LayoutNichtBelegt('Effect %s: skeleton or texture not found - the effect would be invisible in the video, no clip is created' % name)
             else:
                 self.chars[k] = dict(dir=str(d), stem=name, an=(anim_names(str(d), name) or ['animation'])[0], tex=cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA))
         c = self.chars[k]
@@ -1818,11 +1818,11 @@ class Scene:
         W, H = P['W'], P['H']
         if name in ('ab_997_black', 'ab_999_clear'): return np.zeros((H, W, 3), np.float32)
         if name == 'ab_998_white': return np.ones((H, W, 3), np.float32)
-        if name.startswith('ab_ep_'): raise LayoutNichtBelegt('Szene %s: Episodenbild %s bei verschobener Buehne - Groesse/Rand nicht belegt, es wird kein Clip erzeugt' % (self.name, name))
+        if name.startswith('ab_ep_'): raise LayoutNichtBelegt('Scene %s: episode picture %s with a moved stage - size/edge without evidence, no clip is created' % (self.name, name))
         full = self.bg_full(name); sh, sw = full.shape[:2]
         x0, y0 = (sw - W) // 2, (sh - H) // 2; ax, ay = x0 - o[0], y0 - o[1]      # Bildpunkt u der Ausgabe zeigt Hintergrund-Bildpunkt u + ax
         if ax < -1e-6 or ay < -1e-6 or ax + W > sw + 1e-6 or ay + H > sh + 1e-6:
-            raise LayoutNichtBelegt('Szene %s: Buehne um (%.1f, %.1f) px verschoben - Ausschnitt reicht ueber den Hintergrund %s (%dx%d px) hinaus, dort ist nichts belegt, es wird kein Clip erzeugt' % (self.name, o[0], o[1], name, sw, sh))
+            raise LayoutNichtBelegt('Scene %s: stage moved by (%.1f, %.1f) px - the view reaches beyond the background %s (%dx%d px), there is no evidence for that area, no clip is created' % (self.name, o[0], o[1], name, sw, sh))
         if float(ax).is_integer() and float(ay).is_integer(): return full[int(ay):int(ay) + H, int(ax):int(ax) + W].copy()
         return cv2.warpAffine(full, np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
@@ -1873,15 +1873,15 @@ class Scene:
             _h0 = time.perf_counter()
             if r[0] == 'prefab':      # UI-Prefab: dasselbe DXBC-Pixelprogramm wie auf der CPU, nach GLSL uebersetzt (ui_shader_gl); Vorbereitung vor dem Zeichnen, bei Ablehnung CPU-Weg (gleiche Meldung wie bisher)
                 try:
-                    import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effekt Prefab (GPU)', _h0); continue
+                    import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (GPU)', _h0); continue
                 except Exception as ex_:
                     if not isinstance(ex_, LayoutNichtBelegt) and ex_.__class__.__name__ != 'NichtUmgesetzt':
-                        _UI_GL[0] = False; print('[Zeit] Hinweis: Prefab-Effekt auf der GPU nicht moeglich (%s: %s) - CPU-Weg' % (type(ex_).__name__, ex_), flush=True)
+                        _UI_GL[0] = False; print('[Time] note: prefab effect not possible on the GPU (%s: %s) - CPU way' % (type(ex_).__name__, ex_), flush=True)
                 r = ('cpu',)
             if r[0] == 'cpu':
-                comp.begin_f(np.ascontiguousarray(self._effekt_eins(comp.read_f(), e, t, W, H, hinten), np.float32)); self._hy('Effekt CPU (Prefab/Partikel/Zauber-Farbe)', _h0)
+                comp.begin_f(np.ascontiguousarray(self._effekt_eins(comp.read_f(), e, t, W, H, hinten), np.float32)); self._hy('Effect CPU (prefab/particles/magic colour)', _h0)
             else:
-                a_ = _uv_auf_atlasseite((r[0], r[1], H, W, r[2], r[3], r[4])); comp.sprite(a_[0], a_[1], a_[4], a_[5], a_[6], 1.0, 1.0, ('effekt',)); comp.clamp01(); self._hy('Effekt Spine (GPU)', _h0)
+                a_ = _uv_auf_atlasseite((r[0], r[1], H, W, r[2], r[3], r[4])); comp.sprite(a_[0], a_[1], a_[4], a_[5], a_[6], 1.0, 1.0, ('effekt',)); comp.clamp01(); self._hy('Effect Spine (GPU)', _h0)
     def _effekt_gpu(self, e, t, W, H, hinten):
         """GPU-Weg (frame8): ('skip',) = Effekt hier nicht aktiv/auf anderer Ebene, ('cpu',) = nur auf der CPU (Prefab, Partikel, Zauber-Farbe), sonst (daten, textur, scale, ox, oy) fuer Compositor.sprite - gleiche Pruefungen/Abbrueche wie _effekt_eins"""
         nm_ = str(e['args'][1]); typ_ = effekt_typ(nm_); _eo = getattr(self, '_eo', (0.0, 0.0))
@@ -1896,7 +1896,7 @@ class Scene:
         if not r_: return ('skip',)
         c_, d_ = r_; sc_ = P['K'] * H / 1080.0
         if typ_['mahou']:      # Zauber-Farbe wie in _effekt_eins
-            import mahou_farbe as MF
+            import magic_colour as MF
             d_ = dict(d_, draw=[dict(q_, blend=0) for q_ in d_['draw']], farbe=MF.params(typ_['mat']))
         sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
         return (d_, c_['tex'], sc_, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1])
@@ -1905,17 +1905,17 @@ class Scene:
             nm_ = str(e['args'][1]); typ_ = effekt_typ(nm_); _eo = getattr(self, '_eo', (0.0, 0.0))
             effekt_pruefen(nm_, typ_)
             if bool(typ_['back']) != hinten: return fr      # Ebene: hinten (AnimationEffectBackNode in AdvMaskView: ueber BG, unter Abdunklung/Standbild/Figuren) oder vorn (AnimationEffectNode ueber allen)
-            if typ_['kind'] == 2 and isinstance(e['args'][3], tuple): raise LayoutNichtBelegt('Effekt %s: UI-Prefab mit Koordinate (EFFECT_ANIMATION_COORDINATE) - Lage des Prefabs nicht belegt - es wird kein Clip erzeugt' % nm_)
+            if typ_['kind'] == 2 and isinstance(e['args'][3], tuple): raise LayoutNichtBelegt('Effect %s: UI prefab with coordinate (EFFECT_ANIMATION_COORDINATE) - position of the prefab without evidence - no clip is created' % nm_)
             if typ_['kind'] == 2:      # UI-Prefab: ohne eigene Dauer, aktiv von CHARA_EFFECT_ANIMATION bis EFFECT_ANIMATION_STOP (AnimationEffect.Stop = SetActive(false)); Mitte der Effekt-Ebene (1500 x 845 Einheiten x BGZ)
                 fr = np.ascontiguousarray(fr, np.float32); prefab_effekt(nm_, True).draw(t - e['t'], fr, P['BGZ'] * W / P['W'], _eo); return fr      # 16.12.: stage offset like Spine effects (EffectTypeCasePrefab 0x2bbf23c -> PlayPrefabEffect under frontGo/backGo = the same effect nodes)
-            if typ_['kind'] == 1 and nm_ in _SHURIKEN:      # Shuriken-Hintergrundeffekt (Beleg PARTIKEL_SHURIKEN, s. partikel_shuriken.py): das Spiel spielt Shuriken-Effekte immer als Schleife (PlayShurikenEffect: isLoop = true) bis EFFECT_ANIMATION_STOP
-                import partikel_shuriken as PSH
+            if typ_['kind'] == 1 and nm_ in _SHURIKEN:      # Shuriken-Hintergrundeffekt (Beleg PARTIKEL_SHURIKEN, s. particles_shuriken.py): das Spiel spielt Shuriken-Effekte immer als Schleife (PlayShurikenEffect: isLoop = true) bis EFFECT_ANIMATION_STOP
+                import particles_shuriken as PSH
                 sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
                 fr = np.ascontiguousarray(fr, np.float32); fr = shuriken_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PSH.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui'))); return fr
-            if typ_['kind'] == 1:      # Partikel-Linien (Beleg PARTIKEL_LINIEN, s. partikel_linien.py): Welt-Einheit = RT-Pixel 108 (Kamera ortho. Groesse 5, RT 1080 hoch) x Canvas-Pixel (RT-Bild 1,5-fach auf 1280x720)
+            if typ_['kind'] == 1:      # Partikel-Linien (Beleg PARTIKEL_LINIEN, s. particles_lines.py): Welt-Einheit = RT-Pixel 108 (Kamera ortho. Groesse 5, RT 1080 hoch) x Canvas-Pixel (RT-Bild 1,5-fach auf 1280x720)
                 # Looping (16.12.): the game plays every Kind-1 effect via PlayShurikenEffect (0x2BBFC2C) with EffectController.Play(name, isLoop=true) -> ParticleSystem.main.loop = true,
-                # independent of the script's loop flag; it runs until EFFECT_ANIMATION_STOP (SetActive(false)) - see partikel_linien.particles_looped
-                import partikel_linien as PL
+                # independent of the script's loop flag; it runs until EFFECT_ANIMATION_STOP (SetActive(false)) - see particles_lines.particles_looped
+                import particles_lines as PL
                 sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
                 fr = np.ascontiguousarray(fr, np.float32); fr = linien_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PL.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui')), loop=True); return fr
             sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
@@ -1924,8 +1924,8 @@ class Scene:
             r_ = self.effect(sk_, tt_)
             if r_:
                 c_, d_ = r_; sc_ = P['K'] * H / 1080.0
-                if typ_['mahou']:      # Zauber-Farbe: alle Slots normal gemischt, Farbe je Bildpunkt wie ColorConvert-HSV (mahou_farbe.py)
-                    import mahou_farbe as MF
+                if typ_['mahou']:      # Zauber-Farbe: alle Slots normal gemischt, Farbe je Bildpunkt wie ColorConvert-HSV (magic_colour.py)
+                    import magic_colour as MF
                     d_ = dict(d_, draw=[dict(q_, blend=0) for q_ in d_['draw']], farbe=MF.params(typ_['mat']))
                 sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)      # Spiel: animationPosition = AdvCharacterPositionUtility.GetPosition(Platz) = Lage des RawImage im Front-Objekt; Effekt-Ursprung = Mitte der Render-Textur (Position (0,0,0), Skalierung 1)
                 sp = DRAW(d_, c_['tex'], H, W, sc_, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1])
@@ -1936,7 +1936,7 @@ class Scene:
         s = st['ch'][cid]; mid = s.get('model', cid); c = self.char(mid)      # Modell = charaID, Steuerung = talkCharaId
         if not c:
             if s['hide'] and _u_fertig(s['hide']['t'], s['hide']['dur'], t): return None      # Figur ist schon wieder weg: nichts zu zeichnen
-            raise LayoutNichtBelegt('Szene %s: Figur %s: Skeleton oder Textur nicht gefunden - die Figur waere im Video unsichtbar, es wird kein Clip erzeugt' % (self.name, mid))
+            raise LayoutNichtBelegt('Scene %s: character %s: skeleton or texture not found - the character would be invisible in the video, no clip is created' % (self.name, mid))
         a = 1.0; dx = 0.0; dy = 0.0
         PXU = min(W / 1280.0, H / 720.0)      # CanvasScaler 1280x720 (Expand): Pixel je Canvas-Einheit
         def _u(t0, dur):      # Fortschritt in ganzen Spiel-Frames (60/s), linear (AdvFadeView / setMove)
@@ -1966,7 +1966,7 @@ class Scene:
         W, H = P['W'], P['H']; st = self.state(t); masks = {}; self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
         fd_ = self._film_deckt(st, t, W, H)
         if (st['ov'] or (self.kg is not None and self.kg.active(t))) and self.schuettel_px(t, W, H) != (0.0, 0.0) and not fd_:
-            raise LayoutNichtBelegt('Szene %s: SHAKE zusammen mit Standbild/Film/Kampfkarte - Rand/Zusammenspiel nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
+            raise LayoutNichtBelegt('Scene %s: SHAKE together with still/movie/battle card - edge/interaction without evidence from game data, no clip is created' % self.name)
         V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         fr = self._bg_off(st['bg'], ob) if om else self.bg(st['bg']).copy()
         if st['bgx']:
@@ -1977,18 +1977,18 @@ class Scene:
             fr = self.kg.frame(t)       # Kampfkarte statt Hintergrund (bis zum naechsten deckenden BG_DISP; ab_999_clear = durchsichtig, Karte bleibt sichtbar)
         gy = st['gray']; gbg = gy.get(1, (0, 0.0)); gch = gy.get(0, (0, 0.0)); gst = gy.get(2, (0, 0.0))
         if gbg[1] > 0:
-            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Szene %s: GRAY_SCALE auf dem Hintergrund waehrend der Kampfkarte - Ebene nicht belegt, es wird kein Clip erzeugt' % self.name)
+            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Scene %s: GRAY_SCALE on the background during the battle card - layer without evidence, no clip is created' % self.name)
             fr = gray_regular(fr, gbg[0], gbg[1])      # AdvBGView: Farbfilter auf dem Hintergrund
         if om: self._eo = ob
         fr = self._effekte(fr, t, W, H, True)      # hintere Effekte (AnimationEffectBackNode): Reihenfolge in AdvMaskView = BGViewRoot, AnimationEffectBackNode, DarkEffectNode, AdvStillViewRoot, AdvCharacterViewRoot
         dk = dark_factor(st['dark'], t)
         if dk > 0:      # Abdunklung: ueber Hintergrund, unter Standbild/Figuren (AdvMaskView-Reihenfolge)
-            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Szene %s: DARK_EFFECT waehrend der Kampfkarte - Ebene nicht belegt, es wird kein Clip erzeugt' % self.name)
-            if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Szene %s: DARK_EFFECT waehrend eines Films - Ebene des Films nicht belegt, es wird kein Clip erzeugt' % self.name)
+            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Scene %s: DARK_EFFECT during the battle card - layer without evidence, no clip is created' % self.name)
+            if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Scene %s: DARK_EFFECT during a movie - layer of the movie without evidence, no clip is created' % self.name)
             if om and ob[0] != 0.0: fr = fr * (1.0 - dark_overlay_2d(H, W, ob[0], ob[1])[..., None] * dk)      # waagerechter Versatz: Streifen ohne Abdunklung am Rand
             else: fr = fr * (1.0 - (dark_overlay_off(H, W, ob[1]) if om else dark_overlay(H, W)) * dk)
         if st['ov']:
-            if gst[1] > 0 and st['ov'][0] != 'still': raise LayoutNichtBelegt('Szene %s: GRAY_SCALE auf der Standbild-Ebene waehrend eines Films - Ebene des Films nicht belegt, es wird kein Clip erzeugt' % self.name)
+            if gst[1] > 0 and st['ov'][0] != 'still': raise LayoutNichtBelegt('Scene %s: GRAY_SCALE on the still layer during a movie - layer of the movie without evidence, no clip is created' % self.name)
             im = self.still(st['ov'][1]) if st['ov'][0] == 'still' else self.movie_frame(st['ov'][1], t)
             if im is not None: fr = gray_regular(im, gst[0], gst[1]).copy() if gst[1] > 0 else im.copy()      # AdvStillView: Farbfilter auf dem Standbild
         self._eo = (0.0, 0.0); self._co = ob if om else (0.0, 0.0)
@@ -1998,7 +1998,7 @@ class Scene:
             s = pp['s']; a = pp['a']; dx = pp['dx']; dy = pp['dy']; cx = pp['cx']; cy_slot = pp['cy_slot']; PXU = pp['PXU']
             sp = DRAW(pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             tone = 1.0 if (st['spk'] is None or cid in st['spk']) and not dim_all else P['DIM']   # TALK_BRIGHTNESS ohne Figur (Gedanken/Erzaehler) = alle gedimmt; vor dem ersten Befehl = alle hell
-            if gch[1] > 0 and st['cmask'].get(cid) and st['cmask'][cid][1] > 0: raise LayoutNichtBelegt('Szene %s: CHARA_MASK zusammen mit GRAY_SCALE auf der Figur - Zusammenwirken (Graustufen-Mischung nach der Maske) nicht umgesetzt, es wird kein Clip erzeugt' % self.name)
+            if gch[1] > 0 and st['cmask'].get(cid) and st['cmask'][cid][1] > 0: raise LayoutNichtBelegt('Scene %s: CHARA_MASK together with GRAY_SCALE on the character - interaction (greyscale blending after the mask) not implemented, no clip is created' % self.name)
             if gch[1] > 0:      # AdvCharacterView (Render-Textur-Shader): Farbfilter auf vormultiplizierter Farbe, Deckkraft = Alpha x Einblendung
                 cov_ = sp[..., 3:4] * a; pm_ = gray_premult(sp[..., :3] * tone * cov_, cov_, gch[0], gch[1]); fr = pm_ + fr * (1 - cov_)
             elif st['cmask'].get(cid) and st['cmask'][cid][1] > 0:      # AdvUIImageAlphaMask (RenderTexture-Shader, Blend One/SrcAlpha): k = (1-m)*Rate; RGB = Figur(vormultipliziert)*Farbe*(Deckkraft - k), Alpha = min(1, 1 - Figur*Deckkraft + k)
@@ -2013,10 +2013,10 @@ class Scene:
         shx = shy = 0.0      # Verschiebung der Buehne (MaskViewRoot) vor dem Zoom, in Bildpunkten der ungezoomten Buehne
         if sdx or sdy:
             if st['ov'] or (self.kg is not None and self.kg.active(t)):
-                raise LayoutNichtBelegt('Szene %s: SHAKE zusammen mit Standbild/Film/Kampfkarte - Rand/Zusammenspiel nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
+                raise LayoutNichtBelegt('Scene %s: SHAKE together with still/movie/battle card - edge/interaction without evidence from game data, no clip is created' % self.name)
             if cam_:
                 gr_ = self.shake_zoom_grund(t)
-                if gr_: raise LayoutNichtBelegt('Szene %s: %s - es wird kein Clip erzeugt' % (self.name, gr_))
+                if gr_: raise LayoutNichtBelegt('Scene %s: %s - no clip is created' % (self.name, gr_))
                 shx, shy = sdx / zk, sdy / zk      # localPosition der Buehne steht im Elternraum (nicht mitskaliert): Bildschirmversatz = Versatz; vor dem Zoom gerechnet = Versatz / Skala
             else: shx, shy = sdx, sdy
             fr = cv2.warpAffine(fr, np.float32([[1, 0, shx], [0, 1, shy]]), (W, H), borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
@@ -2025,17 +2025,17 @@ class Scene:
         self._eo = (0.0, 0.0)
         if cam_:            # Kamera-Zoom (AdvZoomControl.GetZoomMatrix: Matrix = Skala * Verschiebung(-Blickpunkt) um die Mitte des MaskViewRoot): p' = Skala * (p - (x, y)), Einheiten x 1,5 px
             PXZ = min(W / 1280.0, H / 720.0)
-            if st['ov'] and st['ov'][0] != 'still' and not fd_: raise LayoutNichtBelegt('Szene %s: Kamera-Zoom zusammen mit einem Film - die Film-Ebene (MoviePlayNode, Geschwister von MaskViewRoot) gehoert nicht zu den gezoomten Ebenen, das Zusammenspiel ist nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
+            if st['ov'] and st['ov'][0] != 'still' and not fd_: raise LayoutNichtBelegt('Scene %s: camera zoom together with a movie - the movie layer (MoviePlayNode, sibling of MaskViewRoot) is not one of the zoomed layers, the interaction has no evidence from game data, no clip is created' % self.name)
             cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
-            if not om and not fd_ and self._zoom_rand_alt(t, W, H): raise LayoutNichtBelegt('Szene %s: Kamera-Zoom zeigt Bereich ausserhalb des Bildes - Rand nicht aus Spieldaten belegt, es wird kein Clip erzeugt' % self.name)
+            if not om and not fd_ and self._zoom_rand_alt(t, W, H): raise LayoutNichtBelegt('Scene %s: camera zoom shows an area outside the picture - edge without evidence from game data, no clip is created' % self.name)
             cxc, cyc = (cxp + V['of'][0], cyp + V['of'][1]) if om else (cxp, cyp)      # Mitte des Ausschnitts im (verschobenen) Arbeitsbild; Blenden-Umkehr unten nutzt weiter cxp
             if not fd_:      # film covers the zoomed layers: film frame stays as it is (fade root below is still zoomed)
                 M = np.float32([[zk, 0, W / 2 - zk * cxc], [0, zk, H / 2 - zk * cyc]])
                 fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
         if bfk > 0:      # BLACK_FRAME: eigene Canvas (Sortierung Basis*256 + 2) ueber der Buehne (BG/Figuren/Standbild/Effekte), unter Blende (3) und Textfenster (4)
-            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Szene %s: BLACK_FRAME waehrend der Kampfkarte - Ebene nicht belegt, es wird kein Clip erzeugt' % self.name)
-            if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Szene %s: BLACK_FRAME waehrend eines Films - Ebene des Films nicht belegt, es wird kein Clip erzeugt' % self.name)
+            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during the battle card - layer without evidence, no clip is created' % self.name)
+            if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during a movie - layer of the movie without evidence, no clip is created' % self.name)
             al_, col_ = bframe_rows(H, W); al_ = al_ * bfk
             fr = fr * (1.0 - al_) + col_ * al_
         cv = st['cover']
@@ -2048,7 +2048,7 @@ class Scene:
                     a_row = np.interp(xo_, np.arange(W, dtype=np.float32), a_row).astype(np.float32)
                 a = np.repeat(a_row[None, :, None], H, 0)
             else:
-                if cv.get('fv'): a = _fv_alpha(cv, t)      # BLACK_/WHITE_ OUT/IN: AdvFadeView (belege.py BLENDE)
+                if cv.get('fv'): a = _fv_alpha(cv, t)      # BLACK_/WHITE_ OUT/IN: AdvFadeView (evidence.py BLENDE)
                 else:
                     a = u
                     if cv['dir'] == 'in': a = 1 - a
@@ -2098,42 +2098,42 @@ class Scene:
         Auf der Grafikkarte: Hintergrund, Standbild/Film, Graustufe/Sepia (Hintergrund, Standbild, Figur), Abdunklung, Figuren (auch mit Maske), Schuetteln, Kamera-Zoom, BLACK_FRAME, Blenden (auch Wisch-Blende), Kapitelkarte.
         Was nur auf der CPU gerechnet wird (Hintergrund-Uebergaenge, Kampfkarte, Effekte, Figuren mit Farbdaten), wird als Hybrid eingeschoben: Arbeitsbild auslesen -> CPU-Schritt -> wieder hochladen; der Rest bleibt auf der GPU.
         None nur, wenn Scene.frame fuer diesen Fall mit Abbruch antwortet (LayoutNichtBelegt: der Aufrufer nimmt frame() und bekommt dort dieselbe Meldung), bei fehlendem OpenGL und bei nicht bestandener Kamera-Probe."""
-        if raster_gl is None or not _gl_ok[0] or not hasattr(raster_gl, 'get_comp'): return self._nein('kein OpenGL')
+        if raster_gl is None or not _gl_ok[0] or not hasattr(raster_gl, 'get_comp'): return self._nein('no OpenGL')
         self._gl_nein = None
-        W, H = P['W'], P['H']; _h0 = time.perf_counter(); st = self.state(t); ov = st['ov']; self._hy('Zustand (Skript)', _h0)
+        W, H = P['W'], P['H']; _h0 = time.perf_counter(); st = self.state(t); ov = st['ov']; self._hy('State (script)', _h0)
         kg_on = self.kg is not None and self.kg.active(t)
         gy = st['gray']; gbg = gy.get(1, (0, 0.0)); gch = gy.get(0, (0, 0.0)); gst = gy.get(2, (0, 0.0))
         dk = dark_factor(st['dark'], t)
         bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
         film = bool(ov) and ov[0] != 'still'
         # Faelle, in denen Scene.frame mit Abbruch antwortet -> GPU-Weg gibt None (frame() meldet den Grund)
-        if gbg[1] > 0 and kg_on: return self._nein('Grau auf Hintergrund + Kampfkarte (Abbruch in frame)')
-        if dk > 0 and (kg_on or film): return self._nein('Abdunklung + Kampfkarte/Film (Abbruch in frame)')
-        if ov and gst[1] > 0 and film: return self._nein('Grau auf Standbild-Ebene + Film (Abbruch in frame)')
-        if bfk > 0 and (kg_on or film): return self._nein('BLACK_FRAME + Kampfkarte/Film (Abbruch in frame)')
+        if gbg[1] > 0 and kg_on: return self._nein('Grey on background + battle card (stops in frame)')
+        if dk > 0 and (kg_on or film): return self._nein('Darkening + battle card/movie (stops in frame)')
+        if ov and gst[1] > 0 and film: return self._nein('Grey on still layer + movie (stops in frame)')
+        if bfk > 0 and (kg_on or film): return self._nein('BLACK_FRAME + battle card/movie (stops in frame)')
         self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
         V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         zk, zx, zy = self.camera(t); kam = None
-        rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_BILD_WIEDERHOLEN', '1') != '0') else None
+        rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_REPEAT_FRAME', '1') != '0') else None
         if rk_ is not None and getattr(self, '_ruhe', (None, None))[0] == rk_:
-            self._hy('Bild wiederholt (S1)', time.perf_counter()); return self._ruhe[1]
+            self._hy('Frame repeated (S1)', time.perf_counter()); return self._ruhe[1]
         if abs(zk - 1.0) > 1e-6 or zx or zy:      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
             import os as _os
-            if _os.environ.get('LEGECLO_KAMERA_GPU', '1') == '0': return self._nein('Kamera')
-            if getattr(self, '_kam_ok', None) is False: return self._nein('Kamera (GPU-Probe nicht bestanden)')
-            if film: return self._nein('Kamera + Film')
+            if _os.environ.get('LEGECLO_CAMERA_GPU', '1') == '0': return self._nein('Camera')
+            if getattr(self, '_kam_ok', None) is False: return self._nein('Camera (GPU trial not passed)')
+            if film: return self._nein('Camera + movie')
             PXZ = min(W / 1280.0, H / 720.0); cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
-            if not om and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Kamera (Rand)')      # Scene.frame bricht hier ab (kein Clip)
+            if not om and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
             kam = (zk, cxp, cyp)
         sdx, sdy = self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
-        if om and (ov or kg_on): return self._nein('Schuetteln + Standbild/Film/Kampfkarte (Abbruch in frame)')
+        if om and (ov or kg_on): return self._nein('Shake + still/movie/battle card (stops in frame)')
         if om: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
         shx = shy = 0.0
         if sdx or sdy:
-            if ov or kg_on: return self._nein('Schuetteln + Standbild/Film/Kampfkarte (Abbruch in frame)')
+            if ov or kg_on: return self._nein('Shake + still/movie/battle card (stops in frame)')
             if kam:
                 gr_ = self.shake_zoom_grund(t)
-                if gr_: return self._nein('Schuetteln + Zoom (Abbruch in frame)')
+                if gr_: return self._nein('Shake + zoom (stops in frame)')
                 shx, shy = sdx / kam[0], sdy / kam[0]
             else: shx, shy = sdx, sdy
         comp = raster_gl.get_comp(W, H)
@@ -2141,7 +2141,7 @@ class Scene:
         im8 = None; okey = None
         if ov:      # Standbild/Film im Vollbild ersetzt den Hintergrund (wie in frame); gibt es kein Bild, bleibt der Hintergrund
             if ov[0] == 'still': im8 = self.still8(ov[1]); okey = 'still:' + ov[1]
-            else: _h0 = time.perf_counter(); im8 = self.movie_frame(ov[1], t, u8=True); self._hy('Film lesen', _h0)
+            else: _h0 = time.perf_counter(); im8 = self.movie_frame(ov[1], t, u8=True); self._hy('Reading movie', _h0)
         if im8 is not None:
             comp.begin_u8(okey, im8)
             if gst[1] > 0: comp.gray(GRAY_STRENGTH[int(gst[0])], gst[1])
@@ -2162,7 +2162,7 @@ class Scene:
                         oc_[ok_] = u8_
                         while len(oc_) > (96 if getattr(self, '_vorausladen', False) else 24): oc_.pop(next(iter(oc_)))      # hoechstens 24 (Echtzeit 96) Bilder merken (zuletzt benutzte bleiben)
                     comp.begin_u8(None, u8_)
-                self._hy('Hintergrund verschoben', _h0)
+                self._hy('Background moved', _h0)
             elif st['bgx'] and not kg_bg and st['bgx'][2] in (1, 2): comp.begin(st['bgx'][0], self.bg(st['bgx'][0])); comp.blend_bg(st['bg'], self.bg(st['bg']), st['bgx'][1])      # Typ 1/2: Ueberblendung auf der GPU (wie fr = alt*(1-p) + neu*p)
             elif st['bgx'] or kg_bg:      # Hybrid: Hintergrund-Uebergang bzw. Kampfkarte werden auf der CPU gerechnet und als Grundbild hochgeladen
                 _h0 = time.perf_counter(); fr = self.bg(st['bg']).copy()
@@ -2170,28 +2170,28 @@ class Scene:
                     ob_, p_, ty_ = st['bgx']
                     fr = self.bg(ob_) * (1.0 - p_) + fr * p_ if ty_ in (1, 2) else self.bg_trans(ob_, st['bg'], ty_, p_)
                 if kg_bg: fr = self.kg.frame(t)
-                comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Kampfkarte' if kg_bg else 'Hintergrund-Uebergang', _h0)
+                comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Battle card' if kg_bg else 'Background transition', _h0)
             else: comp.begin(st['bg'], self.bg(st['bg']))
             if gbg[1] > 0: comp.gray(GRAY_STRENGTH[int(gbg[0])], gbg[1])
             if om: self._eo = ob
             if self._eff_aktiv(t, True): self._effekte_gpu(comp, t, W, H, True)
             self._eo = (0.0, 0.0)      # hintere Effekte (Spine auf der GPU, Prefab/Partikel/Zauber-Farbe Hybrid)
             if dk > 0 and om and ob[0] != 0.0:      # waagerechter Versatz: 2D-Deckkraft als CPU-Schritt (Hybrid)
-                _h0 = time.perf_counter(); f_ = comp.read_f(); comp.begin_f(np.ascontiguousarray(f_ * (1.0 - dark_overlay_2d(H, W, ob[0], ob[1])[..., None] * dk), np.float32)); self._hy('Abdunklung verschoben (CPU)', _h0)
+                _h0 = time.perf_counter(); f_ = comp.read_f(); comp.begin_f(np.ascontiguousarray(f_ * (1.0 - dark_overlay_2d(H, W, ob[0], ob[1])[..., None] * dk), np.float32)); self._hy('Darkening moved (CPU)', _h0)
             elif dk > 0: comp.cover_lines(0.0, (dark_overlay_off(H, W, ob[1]) if om else dark_overlay(H, W))[:, 0, 0] * dk, 1)
         # ---- Figuren ----------------------------------------------------------------------------------------------------------------
         self._co = ob if om else (0.0, 0.0)
         for cid in sorted(st['ch'], key=lambda q: st['ch'][q]['z']):
-            _h0 = time.perf_counter(); pp = self._char_params(st, cid, t, dim_all, W, H); self._hy('Figur-Pose (CPU)', _h0)
+            _h0 = time.perf_counter(); pp = self._char_params(st, cid, t, dim_all, W, H); self._hy('Character pose (CPU)', _h0)
             if pp is None: continue
             cm = st['cmask'].get(cid); mon = bool(cm and cm[1] > 0)
-            if gch[1] > 0 and mon: return self._nein('Figuren-Maske + Grau (Abbruch in frame)')
+            if gch[1] > 0 and mon: return self._nein('Character mask + grey (stops in frame)')
             args = _uv_auf_atlasseite((pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy']))
             extra = None
             if gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
             elif mon:      # AdvUIImageAlphaMask: k = (1 - Maske) x Rate je Bildpunkt (Maske auf das RT-Bild gespannt, s. cmask_field)
                 extra = ('mask', ((1.0 - cmask_field(cm[0], pp['cx'] + pp['dx'], H / 2.0 + pp['cy_slot'] + pp['dy'], H, W, pp['PXU'])) * cm[1])[..., 0])
-            _h0 = time.perf_counter(); comp.sprite(args[0], args[1], args[4], args[5], args[6], pp['a'], pp['tone'], extra); self._hy('Figur zeichnen (GPU)', _h0)
+            _h0 = time.perf_counter(); comp.sprite(args[0], args[1], args[4], args[5], args[6], pp['a'], pp['tone'], extra); self._hy('Drawing character (GPU)', _h0)
         self._co = (0.0, 0.0)
         if shx or shy: comp.shift(shx, shy)
         if om: self._eo = V['of']
@@ -2217,14 +2217,14 @@ class Scene:
         for e in self.ev:      # Kapitelkarte (Prefab-Animation, ueber allem)
             if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: comp.overlay_pm(self.menue_bild(e))
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len(): comp.overlay_pm(np.ascontiguousarray(self.card_frame(e, t - e['t']), np.float32))
-        _h0 = time.perf_counter(); out = comp.finish(getattr(self, '_asynchron', False)); self._hy('GPU fertig + auslesen', _h0)
+        _h0 = time.perf_counter(); out = comp.finish(getattr(self, '_asynchron', False)); self._hy('GPU finish + read back', _h0)
         if kam:      # Probe: die ersten Kamerabilder (und jedes mit deutlich anderem Zoom, hoechstens 4) werden gegen den CPU-Weg (Scene.frame) verglichen; weicht der GPU-Zoom ab, bleibt diese Szene beim CPU-Weg
             pr_ = getattr(self, '_kam_probe', [])
             if len(pr_) < 4 and all(abs(zk - q) > 0.05 for q in pr_):
-                _h0 = time.perf_counter(); f_ = self.frame(t, dim_all)[0]; self._hy('Kamera-Probe (CPU-Bild)', _h0); c8 = np.clip(f_ * 255.0 + 0.5, 0, 255).astype(np.uint8); g8 = np.frombuffer(out.holen() if hasattr(out, 'holen') else out, np.uint8).reshape(H, W, 3)
+                _h0 = time.perf_counter(); f_ = self.frame(t, dim_all)[0]; self._hy('Camera trial (CPU picture)', _h0); c8 = np.clip(f_ * 255.0 + 0.5, 0, 255).astype(np.uint8); g8 = np.frombuffer(out.holen() if hasattr(out, 'holen') else out, np.uint8).reshape(H, W, 3)
                 d_ = np.abs(g8.astype(np.int16) - c8.astype(np.int16)); mx_ = int(d_.max()); mn_ = float(d_.mean())
                 self._kam_probe = pr_ + [zk]
-                print('[Kamera-Probe] t=%.2f s Zoom %.3f: GPU gegen CPU max %d Stufen, mittel %.3f -> %s' % (t, zk, mx_, mn_, 'GPU-Zoom wird genutzt' if (mx_ <= 3 and mn_ <= 0.6) else 'ABWEICHUNG, CPU-Weg'), flush=True)
-                if mx_ > 3 or mn_ > 0.6: self._kam_ok = False; return self._nein('Kamera (GPU-Probe nicht bestanden)')
+                print('[Camera trial] t=%.2f s zoom %.3f: GPU against CPU max %d levels, mean %.3f -> %s' % (t, zk, mx_, mn_, 'GPU zoom is used' if (mx_ <= 3 and mn_ <= 0.6) else 'DEVIATION, CPU way'), flush=True)
+                if mx_ > 3 or mn_ > 0.6: self._kam_ok = False; return self._nein('Camera (GPU trial not passed)')
         self._ruhe = (rk_, out) if rk_ is not None else (None, None)
         return out

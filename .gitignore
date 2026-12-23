@@ -2,6 +2,7 @@
 __pycache__/
 
 # Server dumps / personal save data (contain login tokens) - never publish
+Data/Master_Dump/
 Daten/Master_Dump/
 
 # Watch: interface pictures copied from the game files on first start (rebuilt when missing)
@@ -14,21 +15,33 @@ Tools/*
 !Tools/README.txt
 _Temp/
 Export/
+Reports/
 Berichte/
 Logs/
 config.json
+programme/encoder_detection.json
 programme/kodierer_erkennung.json
 *.pyc
 # Studio working data (created on each PC)
+Data/studio_state.json
 Daten/studio_state.json
+Data/scene_titles.txt
 Daten/szenen_namen.txt
+Data/Mixed_fileInfo.json
 Daten/Misch_fileInfo.json
+Data/Script_Check.json
 Daten/Skript_Pruefung.json
+Data/bot_chars.json
 Daten/bot_chars.json
+Data/bot_log.txt
 Daten/bot_log.txt
+Data/bot_targets*.txt
 Daten/bot_targets*.txt
+Data/debug/
 Daten/debug/
+Data/EN_Pruefung/
 Daten/EN_Pruefung/
+Data/Main_Pruefung/
 Daten/Main_Pruefung/
 bot_stop.flag
 sync_busy.flag

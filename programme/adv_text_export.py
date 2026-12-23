@@ -8,7 +8,7 @@ Ziel   : <export>\\Text\\adv\\scenario\\<name>.evsc      (Inhalt des TextAssets,
 Ablauf : Je Buendel wird der Text gelesen; ist die Zieldatei anders oder fehlt sie, wird sie geschrieben. Die alte Zieldatei wird vorher nach
          Sicherung_Export_Text_<Zeit>\\Export\\Text\\adv\\scenario kopiert. Gleiche Dateien bleiben unberuehrt. Nichts wird geloescht, resource bleibt unveraendert.
 Aufruf : adv_text_export.py [--zaehlen]     (--zaehlen: nur zaehlen/Bericht, nichts schreiben)"""
-__version__ = "1.1.1"
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -17,11 +17,11 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from adv_text_englisch import sprache, text_von_buendel
+from adv_text_english import sprache, text_von_buendel
 
 APP = Path(__file__).resolve().parent
 HERE = APP.parent
-BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
+BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 
 
 def log(s):
@@ -42,20 +42,20 @@ def _unterordner(basis, *teile):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--zaehlen", action="store_true")
+    ap.add_argument("--count", "--zaehlen", dest="zaehlen", action="store_true")
     a = ap.parse_args()
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
     res, exp = Path(cfg["resource"]), Path(cfg["export"])
     src = _unterordner(res, "adv", "scenario")
-    if src is None: sys.exit(f"{res}\\adv\\scenario nicht gefunden")
+    if src is None: sys.exit(f"{res}\\adv\\scenario not found")
     dst = _unterordner(exp, "Text", "adv", "scenario")
-    if dst is None: sys.exit(f"{exp}\\Text\\adv\\scenario nicht gefunden (Export nie angelegt?) - nichts getan")
-    log(f"Quelle: {src}"); log(f"Ziel  : {dst}")
+    if dst is None: sys.exit(f"{exp}\\Text\\adv\\scenario not found (export never created?) - nothing done")
+    log(f"Source: {src}"); log(f"Target: {dst}")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     sich = HERE.parent / f"Sicherung_Export_Text_{stamp}" / "Export" / "Text" / "adv" / "scenario"
     files = sorted(p for p in src.iterdir() if p.is_file() and p.name.lower().endswith(".evsc.bytes"))
-    log(f"{len(files)} Buendel in resource")
-    zaehl = Counter(); neu_sprache = Counter(); listen = {k: [] for k in ("geschrieben", "neu_angelegt", "gleich", "fehler")}
+    log(f"{len(files)} bundles in resource")
+    zaehl = Counter(); neu_sprache = Counter(); listen = {k: [] for k in ("written", "neu_angelegt", "gleich", "fehler")}
     nicht_en = []        # Skripte ohne englischen Text (keine englische Fassung in resource)
     busy = HERE / "sync_busy.flag"
     if not a.zaehlen:
@@ -70,7 +70,7 @@ def main():
             try:
                 e, o, t, data = text_von_buendel(f)
                 if o is None:
-                    listen["fehler"].append(stem + " (kein TextAsset im Buendel)"); continue
+                    listen["fehler"].append(stem + " (no TextAsset in the bundle)"); continue
                 sp_ = sprache(data)[0]
                 zaehl[sp_] += 1
                 if sp_ != "en": nicht_en.append((stem, sp_))
@@ -80,7 +80,7 @@ def main():
                     listen["gleich"].append(stem); continue
                 neu_sprache[sprache(data)[0]] += 1
                 if a.zaehlen:
-                    listen["geschrieben" if vorhanden else "neu_angelegt"].append(stem); continue
+                    listen["written" if vorhanden else "neu_angelegt"].append(stem); continue
                 if vorhanden:
                     sich.mkdir(parents=True, exist_ok=True)
                     k = sich / ziel.name
@@ -101,8 +101,8 @@ def main():
                     except OSError: pass
                     raise err
                 if ziel.read_bytes() != data:
-                    listen["fehler"].append(stem + " (Gegenprobe fehlgeschlagen)"); continue
-                listen["geschrieben" if vorhanden else "neu_angelegt"].append(stem)
+                    listen["fehler"].append(stem + " (cross-check failed)"); continue
+                listen["written" if vorhanden else "neu_angelegt"].append(stem)
             except Exception as ex:  # noqa: BLE001
                 listen["fehler"].append(f"{stem}: {type(ex).__name__}: {ex}")
             if i % 400 == 0: log(f"  {i}/{len(files)}")
@@ -111,11 +111,11 @@ def main():
             try:
                 if busy.exists(): busy.unlink()
             except OSError: pass
-    rep = BER / "Adv_Text_Export_Bericht.txt"
+    rep = BER / "Adv_Text_Export_Report.txt"
     with open(rep, "w", encoding="utf-8") as fh:
-        fh.write(f"Adv_Text_Export {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  ({'nur gezaehlt' if a.zaehlen else 'angewendet'})\nQuelle: {src}\nZiel: {dst}\n")
-        if not a.zaehlen and (listen["geschrieben"]): fh.write(f"Alte Export-Dateien gesichert in: {sich.parent.parent.parent.parent}\n")
-        fh.write(f"\nSprache der Buendel in resource: {dict(zaehl)}\nSprache der geaenderten/neuen Export-Dateien: {dict(neu_sprache)}\n")
+        fh.write(f"Adv_Text_Export {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  ({'only counted' if a.zaehlen else 'applied'})\nSource: {src}\nZiel: {dst}\n")
+        if not a.zaehlen and (listen["written"]): fh.write(f"Old export files backed up in: {sich.parent.parent.parent.parent}\n")
+        fh.write(f"\nLanguage of the bundles in resource: {dict(zaehl)}\nLanguage of the changed/new export files: {dict(neu_sprache)}\n")
         for k, v in listen.items():
             fh.write(f"\n=== {k}: {len(v)} ===\n")
             if k != "gleich":
@@ -128,24 +128,24 @@ def main():
             fig.setdefault(gr[3:].split("_")[0], {}).setdefault(gr, []).append((stem[len(gr) + 1:], sp_))
         else:
             szn.setdefault("_".join(stem.split("_")[:2]), []).append((stem, sp_))
-    lst = BER / "Fehlende_Englische_Texte.txt"
+    lst = BER / "Missing_English_Texts.txt"
     with open(lst, "w", encoding="utf-8") as fh:
-        fh.write(f"Skripte OHNE englischen Text in resource ({len(nicht_en)} von {len(files)}), Stand {datetime.now():%Y-%m-%d %H:%M:%S}\n")
-        fh.write("Sprache je Skript: ja = japanisch, zh = chinesisch, gemischt/leer = nicht eindeutig\n")
+        fh.write(f"Scripts WITHOUT English text in resource ({len(nicht_en)} of {len(files)}), Stand {datetime.now():%Y-%m-%d %H:%M:%S}\n")
+        fh.write("Language per script: ja = Japanese, zh = Chinese, mixed/empty = not clear\n")
         n_cs = sum(1 for st, _ in nicht_en if st.startswith("cs_"))
-        fh.write(f"\n=== CHARAKTER-GESCHICHTEN (cs_): {n_cs} Skripte, {len(fig)} Figuren ===\n")
+        fh.write(f"\n=== CHARACTER STORIES (cs_): {n_cs} scripts, {len(fig)} characters ===\n")
         for f_ in sorted(fig):
             n_ = sum(len(v) for v in fig[f_].values())
-            fh.write(f"\n{f_}  ({n_} Skripte)\n")
+            fh.write(f"\n{f_}  ({n_} scripts)\n")
             for gr, parts in sorted(fig[f_].items()):
-                fh.write(f"  {gr}: Teile {', '.join(p_ for p_, _ in parts)}  [{'/'.join(sorted({x for _, x in parts}))}]\n")
-        fh.write(f"\n=== SZENEN (sc_ u. a.): {len(nicht_en) - n_cs} Skripte, {len(szn)} Folgen ===\n")
+                fh.write(f"  {gr}: parts {', '.join(p_ for p_, _ in parts)}  [{'/'.join(sorted({x for _, x in parts}))}]\n")
+        fh.write(f"\n=== SCENES (sc_ and others): {len(nicht_en) - n_cs} scripts, {len(szn)} episodes ===\n")
         for k_ in sorted(szn):
             fh.write(f"{k_}: {', '.join(st[len(k_) + 1:] for st, _ in szn[k_])}\n")
-    log(f"Fehlende englische Texte: {len(nicht_en)} Skripte, Liste: {lst}")
-    log(f"Buendel-Sprache: {dict(zaehl)}")
-    log(f"{'Zu schreiben' if a.zaehlen else 'Geschrieben'}: {len(listen['geschrieben'])};  neu angelegt: {len(listen['neu_angelegt'])};  schon gleich: {len(listen['gleich'])};  Fehler: {len(listen['fehler'])}")
-    log(f"Bericht: {rep}")
+    log(f"Missing English texts: {len(nicht_en)} scripts, list: {lst}")
+    log(f"Bundle language: {dict(zaehl)}")
+    log(f"{'To write' if a.zaehlen else 'Written'}: {len(listen['written'])};  newly created: {len(listen['neu_angelegt'])};  already the same: {len(listen['gleich'])};  errors: {len(listen['fehler'])}")
+    log(f"Report: {rep}")
 
 
 if __name__ == "__main__":

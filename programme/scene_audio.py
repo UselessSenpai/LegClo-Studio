@@ -1,7 +1,7 @@
 """Szenen-Skript (evsc) -> Zeitleiste, Sprachspur und Untertitel (ASS) fuer die Szenen-Videos.
 Nachbildung des Spielablaufs: jede Sprachzeile wird einmal komplett abgespielt, Pausen/Lesezeiten nach dem Aufnahme-Modell:
   Sprache -> Sprache: 0,1 s; Erzaehltext: 1,8 s + 0,052 s je Zeichen; vor einer Sprachzeile nach Text: 0,19 s."""
-__version__ = "6.0.2"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -252,14 +252,14 @@ def loop_sequence(b, info, skip, need, what):
     Die exportierte WAV enthaelt Einleitung + 2 Schleifen + 10 s Ausblenden (vgmstream) - nur die ersten 'end' Samples sind das Original, der Rest darf nie benutzt werden.
     Ohne Schleife (LoopFlag != 2): einmal, danach Stille (Rueckgabe kuerzer als need). Ohne lesbare Schleifendaten kein Schaetzen -> Abbruch."""
     import numpy as np
-    if info is None: raise RuntimeError("%s: Schleifenpunkte nicht lesbar (ACB/HCA-Kopf fehlt) - es wird kein Clip erzeugt" % what)
+    if info is None: raise RuntimeError("%s: loop points not readable (ACB/HCA header missing) - no clip is created" % what)
     n_end = int(info["end"]) if info.get("loop") else int(info["total"])
-    if len(b) < n_end: raise RuntimeError("%s: WAV kuerzer als die Wellenform laut ACB (%d < %d Samples) - es wird kein Clip erzeugt" % (what, len(b), n_end))
+    if len(b) < n_end: raise RuntimeError("%s: WAV shorter than the waveform in the ACB (%d < %d samples) - no clip is created" % (what, len(b), n_end))
     head = b[:n_end]
     if not info.get("loop") or skip + need <= len(head):
         return head[skip:skip + need]
     lp = b[int(info["start"]):n_end]
-    if len(lp) == 0: raise RuntimeError("%s: leere Schleife laut ACB - es wird kein Clip erzeugt" % what)
+    if len(lp) == 0: raise RuntimeError("%s: empty loop in the ACB - no clip is created" % what)
     seq = np.concatenate([head] + [lp] * ((skip + need - len(head)) // len(lp) + 1))
     return seq[skip:skip + need]
 
@@ -277,7 +277,7 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
         return x.reshape(-1, ch) if ch > 1 else x
     # 16.12.: alle benoetigten Dateien vorab gleichzeitig dekodieren (je Datei ein ffmpeg wie bisher); gemischt wird danach in derselben Reihenfolge -> gleiche Summe
     _vorab = {}
-    if os.environ.get("LEGECLO_TON_PARALLEL", "1") != "0":      # am PC belegt (Engine_Gleich_Ton 16.12.: 3 Szenen, Bild + Ton gleich)
+    if os.environ.get("LEGECLO_SOUND_PARALLEL", "1") != "0":      # am PC belegt (Engine_Gleich_Ton 16.12.: 3 Szenen, Bild + Ton gleich)
         from concurrent.futures import ThreadPoolExecutor
         _jobs = [(e["wav"], 1) for e in events if e["kind"] == "voiced" and e["wav"]] + [(b_[0], 2) for b_ in (bgm or [])] + [(s_[0], 2) for s_ in (se or [])]
         _jobs = list(dict.fromkeys((str(p_), c_) for p_, c_ in _jobs))
@@ -316,7 +316,7 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
             continue
         skip = int(max(t_off - t0, 0) * SR)              # Musik lief schon vor dem Ausschnitt: an der richtigen Stelle der Schleife weiter
         import acbcues
-        seg = loop_sequence(b, acbcues.hca_loop(_acb_of_wav(path, res)), skip, need, "Musik " + str(path)) * vol      # CRI-Schleife (Start-/Endpunkt aus dem HCA-Kopf), keine ganze Datei neu starten
+        seg = loop_sequence(b, acbcues.hca_loop(_acb_of_wav(path, res)), skip, need, "Music " + str(path)) * vol      # CRI-Schleife (Start-/Endpunkt aus dem HCA-Kopf), keine ganze Datei neu starten
         need = len(seg)
         if need == 0: continue
         z = a + need
@@ -339,7 +339,7 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
         import acbcues
         inf_ = acbcues.hca_loop(_acb_of_wav(path, res))
         if inf_ is not None or loop:      # gleiche CRI-Schleife wie bei der Musik (Export-WAV = Einleitung + 2 Schleifen + Ausblenden darf nicht als Ganzes wiederholt werden)
-            x = loop_sequence(x, inf_, 0, need, "Effektton " + str(path))
+            x = loop_sequence(x, inf_, 0, need, "Sound effect " + str(path))
             if len(x) < need: need = len(x); z = a + need      # einmaliger Ton endet von selbst (kein Schleifen, kein Ausblenden)
         elif len(x) < need:
             need = len(x); z = a + need

@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""LegeClo Watch/Render - die schlanke Fassung des Studios: Szene waehlen, Render-Einstellungen, Quellpfad (resource), Ausgabeordner, Haken 'Clips speichern'.
-Haken AUS = Clip entsteht nur voruebergehend, wird im Player angesehen und danach geloescht. Haken AN = Clip + Untertitel bleiben im Ausgabeordner.
-Ab 0.3.0: Ansehen schon waehrend des Renderns (Live-Wiedergabe ueber story_build --live); umgewandelte Dateien, Ablaufplaene und Live-Stuecke liegen je Szene nur in einem
-temporaeren Arbeitsordner und werden danach geloescht. Bleiben darf nur die fertige Szene: gespeichert (Haken AN) oder bis sie angesehen ist.
-Kein Sync, kein Import, kein Bot. Die Engine ist dieselbe wie im Studio (story\\story_build.py).
-0.7.0 (17.12.): new interface in the game's look (watch_pages: Title -> Char Story -> Story Theater / Reprint Events), texts from the master tables
-(watch_texts), pictures from the game files (watch_images), animated standing model (watch_figure), voices (watch_voice). Preparation/playback unchanged."""
-__version__ = "0.7.0"
+"""LegeClo Watch - the slim version of the Studio: choose a scene, watch it in real time, save it as a video if wanted.
+Save clips OFF = watch only. ON = clip + subtitles are also written to the export folder. Converted files and scene plans are kept only in a temporary
+work folder per scene and deleted afterwards. No sync, no import, no bot. Same engine as the Studio (story\\story_build.py).
+Interface in the game's look (watch_pages: Title -> Char Story -> Story Theater / Reprint Events), texts from the master tables (watch_texts),
+pictures from the game files (watch_images), animated standing model (watch_figure), voices (watch_voice)."""
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
 import os, re, shutil, subprocess, sys, tempfile, threading
-import temp_ort; temp_ort.setze()      # Voruebergehendes auf das Projektlaufwerk (<Projekt>\\_Temp_LegeClo), nicht C:\\...\\Temp
+import paths as _paths; _paths.migrate()      # data folders of versions before 0.1.0
+import temp_folder; temp_folder.activate()      # temporary files in _Temp of the install folder, not in C:\\...\\Temp
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
@@ -20,11 +19,11 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsScene, QGraphi
 from ui_lang import T, LANGS, lang, set_lang
 
 APP = Path(__file__).resolve().parent
-import paths
-PROJEKT = paths.GAME_DATA      # 17.12.: root for the engine = GameData (the game folder is dropped there); converted files go to the work folder of each scene (--export)
-GROESSEN = ["1920x1080", "2424x1080", "1280x720", "3840x2160"]
-QUALITAET = ["large", "medium", "small", "lossless"]
-UNTERTITEL = [("sidecar", "file next to the video (.ass)"), ("burn", "burn into the picture"), ("embed", "embed into the video"), ("srt", "file next to the video (.srt)"), ("none", "none")]
+import paths, version
+PROJECT = paths.GAME_DATA      # 17.12.: root for the engine = GameData (the game folder is dropped there); converted files go to the work folder of each scene (--export)
+SIZES = ["1920x1080", "2424x1080", "1280x720", "3840x2160"]
+QUALITIES = ["large", "medium", "small", "lossless"]
+SUBTITLE_MODES = [("sidecar", "file next to the video (.ass)"), ("burn", "burn into the picture"), ("embed", "embed into the video"), ("srt", "file next to the video (.srt)"), ("none", "none")]
 # Scene tabs (16 Dec): category by script name prefix (cs_ = character story, sc_main = main story, sc_sub = sub story, sc_event = event story)
 CATEGORIES = [("character", "Character Story", ("cs_",)), ("main", "Main Story", ("sc_main",)), ("sub", "Sub Story", ("sc_sub",)), ("event", "Event", ("sc_event",))]
 
@@ -44,153 +43,162 @@ PROG = re.compile(r"^@@P (\d+)")
 LIVE = re.compile(r"^@@LIVE (.+\.m3u8)\s*$")
 
 
-def szenen_in(resource):
-    """Szenen laut resource\\adv\\scenario (Unity-Buendel <name>.evsc.bytes)."""
+def scenes_in(resource):
+    """Scenes in resource\\adv\\scenario (Unity bundles <name>.evsc.bytes)."""
     d = Path(resource) / "adv" / "scenario"
     if not d.is_dir():
         return []
     return sorted(p.name[:-len(".evsc.bytes")] for p in d.iterdir() if p.is_file() and p.name.lower().endswith(".evsc.bytes"))
 
 
-def skript_bereitstellen(resource, arbeit, name):
-    """Skript-Text (TextAsset) aus resource nach <arbeit>\\Export\\Text\\adv\\scenario\\<name>.evsc, nur wenn neu/anders. Rueckgabe Pfad. Fehlt das Buendel: Abbruch (kein Ersatz)."""
-    from adv_text_englisch import text_von_buendel
+def provide_script(resource, work, name):
+    """Script text (TextAsset) from resource to <work>\\Export\\Text\\adv\\scenario\\<name>.evsc, written only if new or changed. Returns the path. Bundle missing: stop (no substitute)."""
+    from adv_text_english import text_von_buendel
     src = Path(resource) / "adv" / "scenario" / (name + ".evsc.bytes")
     if not src.is_file():
-        raise FileNotFoundError("Skript-Buendel fehlt: %s" % src)
+        raise FileNotFoundError("Script bundle missing: %s" % src)
     e, o, t, data = text_von_buendel(src)
     if o is None:
-        raise RuntimeError("%s: kein TextAsset im Buendel - kein Clip" % name)
-    ziel = Path(arbeit) / "Export" / "Text" / "adv" / "scenario" / (name + ".evsc")
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    if not (ziel.is_file() and ziel.read_bytes() == data):
-        tmp = ziel.with_suffix(".tmp"); tmp.write_bytes(data); os.replace(tmp, ziel)
-    return ziel
+        raise RuntimeError("%s: no TextAsset in the bundle - no clip" % name)
+    target = Path(work) / "Export" / "Text" / "adv" / "scenario" / (name + ".evsc")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not (target.is_file() and target.read_bytes() == data):
+        tmp = target.with_suffix(".tmp"); tmp.write_bytes(data); os.replace(tmp, target)
+    return target
 
 
-def baue_befehl(cfg, ziel_evsc, out_mp4, arbeit, live=None):
-    """Kommandozeile fuer story_build (wie im Studio); cfg = Dict der Einstellungen; live = Ordner fuer die Live-Wiedergabe."""
-    c = [sys.executable, "-u", str(APP / "story" / "story_build.py"), str(ziel_evsc), str(out_mp4), "--root", str(PROJEKT), "--export", str(Path(arbeit) / "Export"), "--resource", str(cfg["resource"]),
+def build_command(cfg, script_file, out_mp4, work, live=None):
+    """Command line for story_build (as in the Studio); cfg = settings; live = folder for live playback."""
+    c = [sys.executable, "-u", str(APP / "story" / "story_build.py"), str(script_file), str(out_mp4), "--root", str(PROJECT), "--export", str(Path(work) / "Export"), "--resource", str(cfg["resource"]),
          "--fps", str(cfg["fps"]), "--quality", cfg["quality"], "--size", cfg["size"], "--player", cfg["player"], "--subs", cfg["subs"], "--jobs", str(cfg["jobs"]),
-         "--musik-prozent", str(cfg["musik"]), "--stimme-prozent", str(cfg["stimme"]), "--effekt-prozent", str(cfg["effekt"])]
+         "--music-percent", str(cfg["music"]), "--voice-percent", str(cfg["voice"]), "--effects-percent", str(cfg["effects"])]
     if live:
         c += ["--live", str(live)]
     return c
 
 
-class Lauf(QObject):
-    zeile = Signal(str); fortschritt = Signal(int); fertig = Signal(int, str, str, str); ende = Signal(); live = Signal(str, str)      # fertig: Code, Name, Ausgabedatei, Arbeitsordner; live: Name, live.m3u8
+class SaveRun(QObject):
+    line = Signal(str); progress = Signal(int); done = Signal(int, str, str, str); finished = Signal(); live = Signal(str, str)      # done: code, name, output file, work folder; live: name, live.m3u8
 
     def __init__(self):
         super().__init__(); self.proc = None; self.stop = False
 
-    def start(self, cfg, namen, ausgabe, speichern):
-        threading.Thread(target=self._lauf, args=(cfg, list(namen), Path(ausgabe) if ausgabe else None, speichern), daemon=True).start()
+    def start(self, cfg, names, output, save):
+        threading.Thread(target=self._run, args=(cfg, list(names), Path(output) if output else None, save), daemon=True).start()
 
-    def abbrechen(self):
+    def cancel(self):
         self.stop = True
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
 
-    def _lauf(self, cfg, namen, ausgabe, speichern):
+    def _run(self, cfg, names, output, save):
         self.stop = False
-        for i, n in enumerate(namen):
+        for i, n in enumerate(names):
             if self.stop:
                 break
-            arbeit = Path(tempfile.mkdtemp(prefix="legeclo_watch_arbeit_"))      # je Szene: umgewandelte Dateien, Ablaufplan, Live-Stuecke - alles temporaer
+            work = Path(tempfile.mkdtemp(prefix="legeclo_watch_work_"))      # per scene: converted files, scene plan - all temporary
             try:
-                evsc = skript_bereitstellen(cfg["resource"], arbeit, n)
+                evsc = provide_script(cfg["resource"], work, n)
             except Exception as ex:      # noqa: BLE001
-                self.zeile.emit("%s: %s" % (n, ex)); self.fertig.emit(3, n, "", str(arbeit)); continue
-            if speichern:
-                ausgabe.mkdir(parents=True, exist_ok=True); out = ausgabe / (n + ".mp4")
+                self.line.emit("%s: %s" % (n, ex)); self.done.emit(3, n, "", str(work)); continue
+            if save:
+                output.mkdir(parents=True, exist_ok=True); out = output / (n + ".mp4")
             else:
                 out = Path(tempfile.mkdtemp(prefix="legeclo_watch_")) / (n + ".mp4")
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
-            (arbeit / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(arbeit / "tmp")      # Ablaufplan und andere Zwischendateien von story_build landen im Arbeitsordner
+            (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")      # scene plan and other intermediate files of story_build go to the work folder
             env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
-            self.zeile.emit("== %s (%d/%d) ==" % (n, i + 1, len(namen)))      # 16.12. Eric: keine Live-Stuecke mehr (kein --live), stattdessen den Hauptlauf schnell machen
-            self.proc = subprocess.Popen(baue_befehl(cfg, evsc, out, arbeit), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
+            self.line.emit("== %s (%d/%d) ==" % (n, i + 1, len(names)))      # no live parts (no --live): the main run itself is fast
+            self.proc = subprocess.Popen(build_command(cfg, evsc, out, work), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             for l in self.proc.stdout:
                 m = PROG.match(l); ml = LIVE.match(l.strip())
                 if m:
-                    self.fortschritt.emit(int(m.group(1)))
+                    self.progress.emit(int(m.group(1)))
                 elif ml:
                     self.live.emit(n, ml.group(1))
                 elif l.startswith("@@LIVE_ENDE"):
                     pass
                 else:
-                    self.zeile.emit(l.rstrip())
+                    self.line.emit(l.rstrip())
             code = self.proc.wait()
-            if code != 0 and not speichern:
-                shutil.rmtree(out.parent, ignore_errors=True)      # nichts Halbes im Temp-Ordner liegen lassen
-            self.fertig.emit(code, n, str(out) if code == 0 and out.exists() else "", str(arbeit))
-        self.ende.emit()
+            if code != 0 and not save:
+                shutil.rmtree(out.parent, ignore_errors=True)      # leave nothing half-finished in the temp folder
+            self.done.emit(code, n, str(out) if code == 0 and out.exists() else "", str(work))
+        self.finished.emit()
 
 
-class Vorbereitung(QObject):
-    """Echtzeit-Wiedergabe: je Szene temporaerer Arbeitsordner, story_build --audio-only holt die Spieldateien, prueft die Belege und mischt Ton + Untertitel."""
-    zeile = Signal(str); fertig = Signal(str, object)      # Name, dict(code, wav, arbeit, export, skript)
+class Preparation(QObject):
+    """Real-time playback: one temporary work folder per scene; story_build --audio-only fetches the game files, checks the evidence and mixes sound + subtitles."""
+    line = Signal(str); done = Signal(str, object)      # name, dict(code, wav, work, export, script)
 
-    def start(self, cfg, name, niedrig=False):
-        threading.Thread(target=self._lauf, args=(dict(cfg), name, niedrig), daemon=True).start()
+    def start(self, cfg, name, low=False):
+        threading.Thread(target=self._run, args=(dict(cfg), name, low), daemon=True).start()
 
     @staticmethod
-    def szene_anlegen(cfg, arbeit, evsc, wahl=None):
-        """Szene im Watch-Prozess anlegen + vorwaermen (dieselben Aufrufe wie im Zeichenfaden), sobald story_build die Dateien bereitgestellt hat."""
+    def create_scene(cfg, work, evsc, wahl=None):
+        """Create and warm up the scene in the Watch process (same calls as in the drawing thread) as soon as story_build has provided the files."""
         sys.path.insert(0, str(APP / "story"))
         import story_render as s
         W, H = [int(x) for x in cfg["size"].lower().split("x")]
-        s.set_root(str(PROJEKT)); s.set_export(str(Path(arbeit) / "Export")); s.set_res(cfg["resource"]); s.set_size(W, H); s.ensure_node(); s.P["SPR_FPS"] = cfg["fps"]
+        s.set_root(str(PROJECT)); s.set_export(str(Path(work) / "Export")); s.set_res(cfg["resource"]); s.set_size(W, H); s.ensure_node(); s.P["SPR_FPS"] = cfg["fps"]
         sc = s.Scene(str(evsc), "ab_997_black", pruefen=True, wahl=wahl); sc._vorausladen = True; sc.vorwaermen()
         return sc
 
     @staticmethod
-    def varianten(evsc):
-        """Wahl-Varianten des Skripts (Auswahlmenues, skript_vm): [[], ] ohne Menue, sonst je Variante die Wahl-Liste."""
+    def variants(evsc):
+        """Choice variants of the script (choice menus, skript_vm): [[]] without a menu, otherwise the list of choices per variant."""
         sys.path.insert(0, str(APP / "story"))
         try:
             import story_render as s, skript_vm as V
             d_, h_, r_, p_ = s.parse(str(evsc))
             if not V.hat_vm(d_): return [[]]
             return [w for w, _ in V.varianten(d_, lambda v: s.S(d_, p_, v))] or [[]]
-        except Exception:      # noqa: BLE001  (VM-Fehler meldet story_build selbst mit Grund)
+        except Exception:      # noqa: BLE001  (story_build reports VM errors itself with the reason)
             return [[]]
 
-    def _lauf(self, cfg, n, niedrig=False):
-        arbeit = Path(tempfile.mkdtemp(prefix="legeclo_echtzeit_")); erg = dict(code=3, arbeit=str(arbeit))
+    def _run(self, cfg, n, low=False):
+        work = Path(tempfile.mkdtemp(prefix="legeclo_realtime_")); result = dict(code=3, work=str(work))
         try:
-            evsc = skript_bereitstellen(cfg["resource"], arbeit, n); cfg["subs"] = "sidecar"
-            env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (arbeit / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(arbeit / "tmp")
+            evsc = provide_script(cfg["resource"], work, n); cfg["subs"] = "sidecar"
+            env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")
             env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
-            self.zeile.emit(T("== %s: preparing real-time playback ==") % n)
-            fl_ = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if niedrig else 0)      # waehrend eine Szene laeuft: naechste mit niedriger Prioritaet (kein Ruckeln)
-            vars_ = Vorbereitung.varianten(evsc)      # 16.12.: Auswahlmenue (BRANCH_DISP) -> je Wahl-Variante Ton + Untertitel; die Wahl trifft der Zuschauer in Echtzeit
-            if len(vars_) > 1: self.zeile.emit(T("%s: choice menu - preparing %d variants") % (n, len(vars_)))
-            liste = []
+            self.line.emit(T("== %s: preparing real-time playback ==") % n)
+            fl_ = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if low else 0)      # while a scene is playing: prepare the next one with low priority (no stutter)
+            vars_ = Preparation.variants(evsc)      # choice menu (BRANCH_DISP) -> sound + subtitles per variant; the viewer chooses in real time
+            if len(vars_) > 1: self.line.emit(T("%s: choice menu - preparing %d variants") % (n, len(vars_)))
+            items = []
             for k_, w_ in enumerate(vars_):
-                wav = arbeit / ((n + ".wav") if not w_ else ("%s__wahl_%s.wav" % (n, "_".join(str(x) for x in w_))))
-                p = subprocess.Popen(baue_befehl(cfg, evsc, wav, arbeit) + ["--audio-only"] + (["--wahl", ",".join(str(x) for x in w_)] if w_ else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                wav = work / ((n + ".wav") if not w_ else ("%s__choice_%s.wav" % (n, "_".join(str(x) for x in w_))))
+                p = subprocess.Popen(build_command(cfg, evsc, wav, work) + ["--audio-only"] + (["--choice", ",".join(str(x) for x in w_)] if w_ else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      text=True, encoding="utf-8", errors="replace", env=env, creationflags=fl_)
-                bau_ = {}
+                build_ = {}
                 for l in p.stdout:
-                    if not l.startswith("@@"): self.zeile.emit(l.rstrip())
-                    if not niedrig and not bau_ and l.startswith("Ablaufplan (voruebergehend)"):      # Dateien liegen bereit: Szene schon jetzt anlegen, waehrend der Ton gemischt wird
-                        def _bau(b_=bau_, w2=w_):
-                            try: b_["szene"] = Vorbereitung.szene_anlegen(cfg, arbeit, evsc, w2 or None)
-                            except Exception as ex_: b_["fehler"] = "%s: %s" % (type(ex_).__name__, ex_)  # noqa: BLE001
-                        bau_["faden"] = threading.Thread(target=_bau, daemon=True); bau_["faden"].start()
+                    if not l.startswith("@@"): self.line.emit(l.rstrip())
+                    if not low and not build_ and l.startswith("Scene plan (temporary)"):      # files are ready: create the scene now while the sound is being mixed
+                        def _build(b_=build_, w2=w_):
+                            try: b_["scene"] = Preparation.create_scene(cfg, work, evsc, w2 or None)
+                            except Exception as ex_: b_["error"] = "%s: %s" % (type(ex_).__name__, ex_)  # noqa: BLE001
+                        build_["thread"] = threading.Thread(target=_build, daemon=True); build_["thread"].start()
                 code_ = p.wait()
-                if bau_.get("faden"): bau_["faden"].join()
+                if build_.get("thread"): build_["thread"].join()
                 if code_ == 0 and not wav.is_file(): code_ = 3
-                if code_ != 0: erg["code"] = code_; break
-                liste.append(dict(wahl=list(w_), wav=str(wav), szene=bau_.get("szene")))
+                if code_ != 0: result["code"] = code_; break
+                items.append(dict(choice=list(w_), wav=str(wav), scene=build_.get("scene")))
             else:
-                erg.update(code=0, wav=liste[0]["wav"], export=str(arbeit / "Export"), skript=str(evsc), szene=liste[0]["szene"], varianten=liste)
+                result.update(code=0, wav=items[0]["wav"], export=str(work / "Export"), script=str(evsc), scene=items[0]["scene"], variants=items)
         except Exception as ex:      # noqa: BLE001
-            self.zeile.emit("%s: %s" % (n, ex))
-        self.fertig.emit(n, erg)
+            self.line.emit("%s: %s" % (n, ex))
+        self.done.emit(n, result)
+
+
+def migrate_settings(cfg):
+    """Settings saved by earlier versions under German keys -> English keys (once)."""
+    for old, new in (("aus", "export_folder"), ("speichern", "save_clips"), ("groesse", "size")):
+        if cfg.contains(old):
+            if not cfg.contains(new):
+                cfg.setValue(new, cfg.value(old))
+            cfg.remove(old)
 
 
 class WatchWindow(QGraphicsView):
@@ -198,8 +206,8 @@ class WatchWindow(QGraphicsView):
     def __init__(self, images, data):
         super().__init__()
         import watch_pages as wp
-        self.setWindowTitle("LegeClo Watch %s" % __version__); self.resize(1600, 900)
-        self.cfg = QSettings("LegeClo", "WatchRender"); self.lauf = Lauf(); self.vor = Vorbereitung()
+        self.setWindowTitle("LegeClo Watch %s" % version.STUDIO_VERSION); self.resize(1600, 900)
+        self.cfg = QSettings("LegeClo", "WatchRender"); migrate_settings(self.cfg); self.save_run = SaveRun(); self.preparation = Preparation()
         self.images = images; self.image_cache = wp_cache(); wp.G.b = images
         self.main, self.theater, self.reprint = data
         self.option_forms = []; self._figures = {}; self._scenes = None; self._player = None; self._voice = None
@@ -215,10 +223,10 @@ class WatchWindow(QGraphicsView):
             self._log_file.parent.mkdir(exist_ok=True); self._log_file.write_text("", encoding="utf-8")
         except OSError:
             self._log_file = None
-        for sig in (self.lauf.zeile, self.vor.zeile):
+        for sig in (self.save_run.line, self.preparation.line):
             sig.connect(self._log)
-        self.lauf.fertig.connect(self._saved); self.vor.fertig.connect(self._prepared)
-        import kodierer; kodierer.starte_erkennung(self._log)      # video encoder detection (as before)
+        self.save_run.done.connect(self._saved); self.preparation.done.connect(self._prepared)
+        import video_encoder; video_encoder.start_detection(self._log)      # video encoder detection (as before)
         self.show_page("title")
 
     # ---- layout ----
@@ -229,6 +237,8 @@ class WatchWindow(QGraphicsView):
         super().showEvent(e); self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
 
     def show_page(self, key):
+        if key not in self.pages:
+            self._log("Unknown page: %s" % key); return
         if self._page:
             self.pages[self._page].on_leave(); self.proxies[self._page].setVisible(False)
         for f in self._figures.values():
@@ -238,15 +248,15 @@ class WatchWindow(QGraphicsView):
     def page(self):
         return self.pages[self._page]
 
-    # ---- settings (QSettings keys of the earlier Watch versions kept) ----
+    # ---- settings ----
     def opt_value(self, k, d=""):
         v = self.cfg.value(k, d)
-        if k == "aus" and not v:      # 17.12.: default export folder = Export in the install folder (fresh install can play at once)
+        if k == "export_folder" and not v:      # 17.12.: default export folder = Export in the install folder (fresh install can play at once)
             v = str(paths.INSTALL / "Export"); Path(v).mkdir(exist_ok=True)
         return v
 
     def opt_bool(self, k):
-        return str(self.cfg.value(k, "true" if k == "speichern" else "false")) == "true"
+        return str(self.cfg.value(k, "true" if k == "save_clips" else "false")) == "true"
 
     def opt_res(self):
         """Game resource folder: GameData first (automatic), else the folder set in the options."""
@@ -266,7 +276,7 @@ class WatchWindow(QGraphicsView):
             self.opt_set(k, d)
 
     def open_export(self):
-        p = self.opt_value("aus", "")
+        p = self.opt_value("export_folder", "")
         if p and Path(p).is_dir() and os.name == "nt":
             os.startfile(p)
         elif p and Path(p).is_dir():
@@ -277,14 +287,18 @@ class WatchWindow(QGraphicsView):
     def settings(self):
         """Render settings for story_build (values of the earlier Watch window; quality from the options)."""
         g = self.cfg
-        return dict(resource=self.opt_res(), fps=int(g.value("fps", 60)), quality=g.value("qual", "large"), size=g.value("groesse", GROESSEN[0]), player=g.value("name", "the captain") or "the captain",
-                    subs=g.value("sub", "sidecar"), jobs=0, musik=int(g.value("vm", 50)), stimme=int(g.value("vs", 50)), effekt=int(g.value("ve", 50)))
+        return dict(resource=self.opt_res(), fps=int(g.value("fps", 60)), quality=g.value("qual", "large"), size=g.value("size", SIZES[0]), player=g.value("name", "the captain") or "the captain",
+                    subs=g.value("sub", "sidecar"), jobs=0, music=int(g.value("vm", 50)), voice=int(g.value("vs", 50)), effects=int(g.value("ve", 50)))
 
     # ---- scenes ----
-    def scene_available(self, name):
+    def scene_file(self, name):
+        """Name of the scene file in the game data (spelled like the file) or None."""
         if self._scenes is None:
-            self._scenes = set(szenen_in(self.opt_res())) if self.opt_res() else set()
-        return name in self._scenes
+            self._scenes = {n.lower(): n for n in scenes_in(self.opt_res())} if self.opt_res() else {}
+        return self._scenes.get(name.lower())      # master tables and files differ in upper/lower case (cs_brunhild_China, cs_Ishikawagoemon)
+
+    def scene_available(self, name):
+        return self.scene_file(name) is not None
 
     def play_character(self, ci, ei):
         eps = [e["adv"] for e in self.main[ci]["episodes"]]
@@ -304,18 +318,18 @@ class WatchWindow(QGraphicsView):
         """Scenes of the chosen entry (in game order); with Auto play the following entries continue. Scenes missing in resource are skipped (log)."""
         if not self.opt_res():
             self.page().show_status(T("Set the import folder (resource) in the options")); return
-        if self.opt_bool("speichern") and not self.opt_value("aus", ""):
+        if self.opt_bool("save_clips") and not self.opt_value("export_folder", ""):
             self.page().show_status(T("Please set an export folder to save videos")); return
-        have = [n for n in names if self.scene_available(n)]
+        have = [self.scene_file(n) for n in names if self.scene_file(n)]
         for n in names:
-            if n not in have:
+            if not self.scene_file(n):
                 self._log(T("%s: not in resource\\adv\\scenario - skipped") % n)
         if not have:
             self.page().show_status(T("No scene of this entry is in the game data")); return
-        self._waiting = list(have) + ([n for n in follow if self.scene_available(n)] if self.opt_bool("autoplay") else [])
+        self._waiting = list(have) + ([self.scene_file(n) for n in follow if self.scene_file(n)] if self.opt_bool("autoplay") else [])
         self._next()
-        if self.opt_bool("speichern"):
-            self.lauf.start(self.settings(), have, self.opt_value("aus", ""), True)
+        if self.opt_bool("save_clips"):
+            self.save_run.start(self.settings(), have, self.opt_value("export_folder", ""), True)
 
     def _next(self):
         if self._open:
@@ -323,38 +337,38 @@ class WatchWindow(QGraphicsView):
         if self._ready:
             n, r = self._ready.pop(0); self._show_scene(n, r); return
         if self._waiting and not self._preparing:
-            n = self._waiting.pop(0); self._preparing = True; self.page().show_status(T("%s: preparing ...") % n); self.vor.start(self.settings(), n)
+            n = self._waiting.pop(0); self._preparing = True; self.page().show_status(T("%s: preparing ...") % n); self.preparation.start(self.settings(), n)
 
     def _prefetch(self):
         if self._waiting and not self._preparing and not self._ready:
-            n = self._waiting.pop(0); self._preparing = True; self.vor.start(self.settings(), n, niedrig=True)
+            n = self._waiting.pop(0); self._preparing = True; self.preparation.start(self.settings(), n, low=True)
 
     def _prepared(self, name, r):
         self._preparing = False; self._ready.append((name, r)); self._next()
 
     def _show_scene(self, name, r):
         if r.get("code") != 0:
-            self.page().show_status(T("%s: cannot play (code %s) - see log") % (name, r.get("code"))); self._remove(r.get("arbeit")); self._next(); return
+            self.page().show_status(T("%s: cannot play (code %s) - see log") % (name, r.get("code"))); self._remove(r.get("work")); self._next(); return
         try:
-            from echtzeit_player import EchtzeitDialog
+            from realtime_player import RealtimeDialog
         except ImportError as ex:
-            self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("arbeit")); return
+            self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("work")); return
         c = self.settings(); W, H = [int(x) for x in c["size"].lower().split("x")]
-        cfg = dict(root=str(PROJEKT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], skript=r["skript"], szene=r.get("szene"), varianten=r.get("varianten"))
-        d = EchtzeitDialog(name, cfg, r["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
+        cfg = dict(root=str(PROJECT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], script=r["script"], scene=r.get("scene"), variants=r.get("variants"))
+        d = RealtimeDialog(name, cfg, r["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
         self._open = True
         for f in self._figures.values():
             f.pause(True)
-        d.destroyed.connect(lambda _=None, a=r["arbeit"]: self._closed(a))
-        d.ende.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.opt_bool("autoplay") and (self._waiting or self._ready or self._preparing) else None)
+        d.destroyed.connect(lambda _=None, a=r["work"]: self._closed(a))
+        d.played.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.opt_bool("autoplay") and (self._waiting or self._ready or self._preparing) else None)
         d.show(); self.page().show_status(""); self._prefetch()
 
-    def _closed(self, arbeit):
-        self._open = False; self._remove(arbeit); self.page().on_enter(); self._next()
+    def _closed(self, work):
+        self._open = False; self._remove(work); self.page().on_enter(); self._next()
 
-    def _saved(self, code, name, datei, arbeit):
-        self._remove(arbeit)
-        self._log(T("Saved: %s") % datei if code == 0 and datei else T("%s: no clip (code %s) - see log") % (name, code))
+    def _saved(self, code, name, file, work):
+        self._remove(work)
+        self._log(T("Saved: %s") % file if code == 0 and file else T("%s: no clip (code %s) - see log") % (name, code))
 
     @staticmethod
     def _remove(folder):
@@ -373,13 +387,15 @@ class WatchWindow(QGraphicsView):
     def show_figure(self, stand, view):
         """Animated standing model of a character in a FigureView (one preview worker per view, the others paused)."""
         import watch_figure
+        if view.stand != stand:
+            view.stand = stand; view.set_image(None)
         if not stand or not self.opt_res():
             view.set_image(None); return
         f = self._figures.get(id(view))
         if f is None:
             k = 1.5      # drawn at 1.5x the logical size: sharp when the window is larger than 1280x720
-            f = watch_figure.Figure(PROJEKT, self.opt_res(), int(view.width() * k), int(view.height() * k))
-            f.frame_ready.connect(view.set_image); f.message.connect(self._log); self._figures[id(view)] = f
+            f = watch_figure.Figure(PROJECT, self.opt_res(), int(view.width() * k), int(view.height() * k))
+            f.frame_ready.connect(view.set_frame); f.message.connect(self._log); self._figures[id(view)] = f
         for v, o in self._figures.items():
             o.pause(v != id(view) or self._open)
         f.show(stand)
@@ -434,7 +450,7 @@ class WatchWindow(QGraphicsView):
     def closeEvent(self, e):
         for f in self._figures.values():
             f.stop()
-        self.lauf.abbrechen(); super().closeEvent(e)
+        self.save_run.cancel(); super().closeEvent(e)
 
 
 def wp_cache():
@@ -448,7 +464,7 @@ def _prepare_data(log):
     import watch_images, watch_texts
     q = QSettings("LegeClo", "WatchRender")
     r = paths.resource_dir(q.value("res", "") or None)
-    images = watch_images.Images(PROJEKT, str(r) if r else None)
+    images = watch_images.Images(PROJECT, str(r) if r else None)
     missing = images.build_sprites()
     if missing:
         log("UI sprites missing in %s: %s" % (images.du, ", ".join(missing)))

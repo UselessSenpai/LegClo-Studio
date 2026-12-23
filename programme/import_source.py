@@ -9,7 +9,7 @@ Regeln:
   - Zielpfade bleiben immer unterhalb von 'resource'.
   - Waehrend des Imports steht die Sperre sync_busy.flag (Studio produziert dann nichts).
 """
-__version__ = "6.1.9"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import argparse, os, shutil, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +18,7 @@ from fileinfo import Manifest  # noqa  (fileInfo = Wahrheit fuer die Ablage; auc
 
 APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
-BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
+BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 BUSY = HERE / "sync_busy.flag"
 TOOLS = paths.TOOLS
 TOOLS2 = paths.TOOLS
@@ -39,7 +39,7 @@ def _skript_ersetzen(src, dst):
     Ersetzt wird nur: Quelle englisch und lokal nicht englisch - oder gleiche Sprache und Quelle groesser (wie bei allen Dateien).
     Bei jedem Zweifel/Fehler (Sprache nicht bestimmbar, Buendel nicht lesbar) bleibt die lokale Datei."""
     try:
-        from adv_text_englisch import sprache, text_von_buendel
+        from adv_text_english import sprache, text_von_buendel
         _e, o1, _t, d1 = text_von_buendel(src)
         _e, o2, _t, d2 = text_von_buendel(dst)
         if o1 is None or o2 is None:
@@ -167,7 +167,7 @@ def repair(local_root):
         dupdir = HERE / "import_duplikate"
         if dupdir.exists():                         # Altlast frueherer Versionen (geparkte kleinere Duplikate): nicht mehr noetig
             shutil.rmtree(dupdir, ignore_errors=True)
-            log("Alter Ordner import_duplikate geleert.")
+            log("Old folder import_duplikate emptied.")
         for f in sorted(local_root.rglob("*")):
             if not f.is_file():
                 continue
@@ -194,7 +194,7 @@ def repair(local_root):
                 d.rmdir()                       # nur leere Ordner
             except OSError:
                 pass
-        log(f"Aufgeraeumt (fileInfo): {moved} Dateien an den richtigen Pfad verschoben, {dup} kleinere Duplikate verworfen.")
+        log(f"Cleaned up (fileInfo): {moved} files moved to the right path, {dup} smaller duplicates discarded.")
         return
     _repair_double(local_root)
 
@@ -227,7 +227,7 @@ def _repair_double(local_root):
             shutil.rmtree(inner, ignore_errors=True)
             changed = True
             break
-    log(f"Aufgeraeumt: {moved} Dateien aus doppelten Ordnern an die richtige Stelle verschoben.")
+    log(f"Cleaned up: {moved} files from double folders moved to the right place.")
 
 
 def set_busy(on):
@@ -243,26 +243,26 @@ def set_busy(on):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", type=Path, required=True)
-    ap.add_argument("--local", type=Path, required=True, help="resource-Ordner (Ziel der Ergaenzung)")
-    ap.add_argument("--out", type=Path, required=True, help="Export-Ordner")
+    ap.add_argument("--local", type=Path, required=True, help="resource folder (target to be completed)")
+    ap.add_argument("--out", type=Path, required=True, help="Export folder")
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--loop", type=float, default=30)
-    ap.add_argument("--dry", action="store_true", help="nur pruefen: Bericht import_pruefung.txt, nichts kopieren/aendern")
-    ap.add_argument("--repair", action="store_true", help="nur doppelt verschachtelte Ordner in resource aufraeumen")
+    ap.add_argument("--dry", action="store_true", help="check only: report import_check.txt, copy/change nothing")
+    ap.add_argument("--repair", action="store_true", help="only clean up double nested folders in resource")
     a = ap.parse_args()
     if a.repair:
         repair(a.local.resolve())
         return
 
     if not a.src.is_dir():
-        sys.exit(f"Quellordner nicht gefunden: {a.src}")
+        sys.exit(f"Source folder not found: {a.src}")
     try:
         if a.src.resolve() == a.local.resolve():
-            sys.exit("Quellordner ist derselbe wie 'resource' - nichts zu tun.")
+            sys.exit("Source folder is the same as resource - nothing to do.")
     except OSError:
         pass
     root = find_root(a.src)
-    log(f"Quelle: {root}")
+    log(f"Source: {root}")
     local_root = a.local.resolve()
     local_root.mkdir(parents=True, exist_ok=True)
     if not a.dry:
@@ -274,7 +274,7 @@ def main():
 
     known = known_dirs(local_root)
     mf = Manifest(local_root)
-    import resource_regeln as RR      # Regeln (11.12.): JP-Fassung bleibt, ui = Quelle, Skripte = englischer Text + JP-Ablauf
+    import resource_rules as RR      # Regeln (11.12.): JP-Fassung bleibt, ui = Quelle, Skripte = englischer Text + JP-Ablauf
     RG = RR.Regeln(HERE, local_root, log)
     jp_bleibt = jp_fuellen = 0
     skript_info = {}
@@ -334,34 +334,34 @@ def main():
                 diff.append((rel.as_posix(), sz, dst.stat().st_size))
         else:
             if RG.aktiv and not _ist_skript(rel) and RG.art(rel.as_posix()) == "JP" and RG.im_jp(rel.as_posix()):
-                jp_fuellen += 1                   # fehlt lokal, gibt es im JP-Ordner: kommt von dort (resource_abgleich.py --anwenden --nur-fehlende), nicht aus dem Import
+                jp_fuellen += 1                   # fehlt lokal, gibt es im JP-Ordner: kommt von dort (resource_compare.py --anwenden --nur-fehlende), nicht aus dem Import
                 continue
             new.append(rel)
     if jp_bleibt or jp_fuellen:
-        log(f"JP-Regel: {jp_bleibt} vorhandene JP-Dateien bleiben unveraendert, {jp_fuellen} fehlende kommen aus dem JP-Ordner (nicht aus dem Import)")
+        log(f"JP-Regel: {jp_bleibt} existing JP files stay unchanged, {jp_fuellen} missing ones come from the JP folder (not from the import)")
     if unmatched:
-        up_ = BER / "import_unzugeordnet.txt"
+        up_ = BER / "import_unassigned.txt"
         with open(up_, "w", encoding="utf-8") as uf:
-            uf.write(f"Quelle: {root}\nDiese {len(unmatched)} Dateien kennt die fileInfo nicht (oder nicht eindeutig) - NICHT importiert:\n" + "\n".join(sorted(unmatched)) + "\n")
-        log(f"WARNUNG: {len(unmatched)} Quelldateien stehen nicht (eindeutig) in der fileInfo und werden NICHT importiert - Liste: {up_}")
+            uf.write(f"Source: {root}\nDiese {len(unmatched)} files are not known to fileInfo (or not clearly) - NOT imported:\n" + "\n".join(sorted(unmatched)) + "\n")
+        log(f"WARNING: {len(unmatched)} source files are not (clearly) in fileInfo and are NOT imported - list: {up_}")
     if skript_bleibt:
-        log(f"{skript_bleibt} Skripte (adv\\scenario) weichen von der Quelle ab - lokale Skripte bleiben (englisch wird nie ueberschrieben); {len(skript_neu)} Skripte werden ersetzt (Quelle englisch, lokal nicht)")
-    log(f"{len(new) + same + len(diff) + skript_bleibt} Dateien in der Quelle: {len(new)} neu, {same} schon vorhanden, "
-        f"{len(repl)} davon groesser als lokal (ersetzen), {len(diff)} kleiner (bleiben unveraendert), {bad} uebersprungen (leer/unlesbar)")
+        log(f"{skript_bleibt} scripts (adv\\scenario) differ from the source - local scripts stay (English is never overwritten); {len(skript_neu)} scripts are replaced (source English, local not)")
+    log(f"{len(new) + same + len(diff) + skript_bleibt} files in the source: {len(new)} new, {same} already there, "
+        f"{len(repl)} of them larger than local (replace), {len(diff)} smaller (stay unchanged), {bad} skipped (empty/not readable)")
     for rel, s1, s2 in sorted(diff)[:20]:
-        log(f"  Quelle kleiner: {rel} (Quelle {s1} B, lokal {s2} B) - lokale Datei bleibt")
+        log(f"  Source smaller: {rel} (source {s1} B, local {s2} B) - local file stays")
     if a.dry:
         from collections import Counter
         top = Counter(r.parts[0] for r in new)
-        rep = BER / "import_pruefung.txt"
+        rep = BER / "import_check.txt"
         with open(rep, "w", encoding="utf-8") as f:
-            f.write(f"Quelle: {root}\nZiel: {local_root}\n{len(new)} Dateien gehoeren noch nach resource (davon {len(repl)} ersetzen eine kleinere lokale)\n\nNach Ordner: {dict(top)}\n\n")
-            f.write("Quelle kleiner als lokal (bleibt lokal):\n" + "\n".join(f"  {x[0]} Quelle {x[1]} B, lokal {x[2]} B" for x in diff[:200]) + "\n\nNeu/ersetzen:\n")
+            f.write(f"Source: {root}\nZiel: {local_root}\n{len(new)} files still belong in resource (of which {len(repl)} replace a smaller local one)\n\nBy folder: {dict(top)}\n\n")
+            f.write("Source smaller than local (local stays):\n" + "\n".join(f"  {x[0]} source {x[1]} B, local {x[2]} B" for x in diff[:200]) + "\n\nNeu/ersetzen:\n")
             f.write("\n".join(("  * " if r.as_posix() in repl else "  + ") + r.as_posix() for r in sorted(new)))
-        log(f"Pruefung: {len(new)} Dateien fehlen in resource {dict(top)} - Bericht: {rep}")
+        log(f"Check: {len(new)} files are missing in resource {dict(top)} - report: {rep}")
         return
     if not new:
-        log("Nichts zu ergaenzen.")
+        log("Nothing to add.")
         return
 
     batch = HERE / "import_batch"
@@ -379,22 +379,22 @@ def main():
                     if RG.aktiv and _ist_skript(rel):          # Skript: englisch? dann mit JP-Ablauf mischen; nicht englisch + lokal vorhanden -> nicht uebernehmen
                         ok_, txt_ = RG.skript_vorbereiten(d, rel.as_posix(), s.stat().st_size)
                         if not ok_:
-                            log(f"  Skript {rel.as_posix()}: nicht uebernommen ({txt_})")
+                            log(f"  Script {rel.as_posix()}: not taken over ({txt_})")
                             continue
                         skript_info[rel.as_posix()] = txt_
                     got.append(rel)
                 else:
-                    log(f"  {rel}: Kopie unvollstaendig - uebersprungen")
+                    log(f"  {rel}: copy incomplete - skipped")
             except OSError as e:
-                log(f"  {rel}: nicht lesbar ({e}) - uebersprungen")
-        log(f"{len(got)} Dateien kopiert, konvertiere nach Export ...")
+                log(f"  {rel}: not readable ({e}) - skipped")
+        log(f"{len(got)} files copied, converting to Export ...")
         if got:
             subprocess.run([sys.executable, "-u", str(APP / "game_extract.py"), str(batch), str(a.out),
                             "--jobs", str(a.jobs), "--vgmstream", vgm] + (["--loop", str(a.loop)] if a.loop else []) + (["--manifest", str(local_root / "fileInfo")] if mf else []), env=env)
             try:
-                rep = (a.out / "bericht.txt").read_text(encoding="utf-8", errors="replace")
-                with open(a.out / "sync_bericht.txt", "a", encoding="utf-8") as bf:
-                    bf.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S} Import ({len(got)} Dateien) ===\n{rep}")
+                rep = (a.out / "report.txt").read_text(encoding="utf-8", errors="replace")
+                with open(a.out / "sync_report.txt", "a", encoding="utf-8") as bf:
+                    bf.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S} Import ({len(got)} files) ===\n{rep}")
             except OSError:
                 pass
             moved = skipped = skript_ersetzt = 0
@@ -403,7 +403,7 @@ def main():
                 dst = local_root / rel
                 try:
                     if not src.exists():          # Datei im Zwischenordner fehlt -> uebersprungen, Import laeuft weiter (beim naechsten Import wird sie neu geholt)
-                        log(f"  {rel}: im Zwischenordner nicht mehr vorhanden - uebersprungen")
+                        log(f"  {rel}: no longer in the intermediate folder - skipped")
                         skipped += 1
                         continue
                     if dst.exists():              # nur ersetzen, wenn die Quelle groesser ist (falls Live-Sync inzwischen eine groessere geholt hat, bleibt sie)
@@ -420,14 +420,14 @@ def main():
                     shutil.move(str(src), str(dst))
                     moved += 1
                     if str(rel).replace("\\", "/") in skript_info:
-                        RG.merke(str(rel).replace("\\", "/"), dst, "MISCH" if "gemischt" in skript_info[str(rel).replace("\\", "/")] else "QUELLE", "Import: " + skript_info[str(rel).replace("\\", "/")])
+                        RG.merke(str(rel).replace("\\", "/"), dst, "MISCH" if "gemischt" in skript_info[str(rel).replace("\\", "/")] else "SOURCE", "Import: " + skript_info[str(rel).replace("\\", "/")])
                 except OSError as e:
-                    log(f"  {rel}: konnte nicht nach 'resource' verschoben werden ({e}) - uebersprungen")
+                    log(f"  {rel}: could not be moved to resource ({e}) - skipped")
                     skipped += 1
             if skript_ersetzt:                      # ersetzte Skripte: der Export-Schritt oben ueberspringt vorhandene Dateien -> Text im Export nachziehen
-                log(f"{skript_ersetzt} Skripte ersetzt - Export-Text wird nachgezogen ...")
+                log(f"{skript_ersetzt} scripts replaced - export text is being updated ...")
                 subprocess.run([sys.executable, "-u", str(APP / "adv_text_export.py")], env=env)
-            log(f"Fertig: {moved} Dateien nach 'resource' ergaenzt und nach Export konvertiert" + (f", {skipped} uebersprungen (beim naechsten Import erneut)." if skipped else "."))
+            log(f"Done: {moved} files added to resource and converted to Export" + (f", {skipped} skipped (again at the next import)." if skipped else "."))
     finally:
         RG.speichern()
         shutil.rmtree(batch, ignore_errors=True)

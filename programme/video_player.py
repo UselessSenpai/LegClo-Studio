@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Video-Player des Studios (Qt Multimedia): Ton, Suchleiste, Einzelbild, Tempo, Lautstaerke, Vollbild, Untertitel (.ass/.srt neben dem Video), Infozeile, Fehleranzeige.
 Bedienung: Leertaste Pause | Links/Rechts 5 s | Komma/Punkt Einzelbild (pausiert) | J/L 10 s | +/- Tempo | M Stumm | F Vollbild | S Untertitel | Esc Vollbild beenden."""
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 import json
 import re
 from pathlib import Path
@@ -110,17 +110,17 @@ class PlayerDialog(QDialog):
         self.btn = QPushButton("Pause")
         self.b_back = QPushButton("-5 s"); self.b_fwd = QPushButton("+5 s")
         self.b_f1 = QPushButton("|<"); self.b_f2 = QPushButton(">|")
-        self.b_f1.setToolTip("Ein Bild zurueck (Komma)"); self.b_f2.setToolTip("Ein Bild vor (Punkt)")
+        self.b_f1.setToolTip("One frame back (comma)"); self.b_f2.setToolTip("One frame forward (period)")
         self.speed = QComboBox()
         for s_ in SPEEDS:
             self.speed.addItem("%gx" % s_, s_)
         self.speed.setCurrentIndex(SPEEDS.index(1.0))
-        self.mute = QCheckBox("Stumm")
+        self.mute = QCheckBox("Mute")
         self.vol = QSlider(Qt.Horizontal); self.vol.setRange(0, 100); self.vol.setFixedWidth(90)
         self.vol.setValue(int(self._cfg.value("player/volume", 80)))
-        self.loop = QCheckBox("Endlos"); self.loop.setChecked(not self._live)
-        self.cbsub = QCheckBox("Untertitel"); self.cbsub.setChecked(True); self.cbsub.setVisible(bool(self.subs))
-        self.b_full = QPushButton("Vollbild")
+        self.loop = QCheckBox("Loop"); self.loop.setChecked(not self._live)
+        self.cbsub = QCheckBox("Subtitles"); self.cbsub.setChecked(True); self.cbsub.setVisible(bool(self.subs))
+        self.b_full = QPushButton("Full screen")
         for w in (self.btn, self.b_back, self.b_fwd, self.b_f1, self.b_f2, self.speed, self.mute, self.vol, self.loop, self.cbsub):
             row.addWidget(w)
         row.addStretch(); row.addWidget(self.b_full)
@@ -175,7 +175,7 @@ class PlayerDialog(QDialog):
 
     def _state(self, st):
         from PySide6.QtMultimedia import QMediaPlayer
-        self.btn.setText("Pause" if st == QMediaPlayer.PlayingState else "Abspielen")
+        self.btn.setText("Pause" if st == QMediaPlayer.PlayingState else "Play")
 
     def _meta(self):
         try:
@@ -187,18 +187,18 @@ class PlayerDialog(QDialog):
             if res is not None and getattr(res, "width", None) and res.width() > 0:
                 teile.append("%dx%d" % (res.width(), res.height()))
             if self._fps > 0:
-                teile.append("%g Bilder/s" % round(self._fps, 3))
+                teile.append("%g frames/s" % round(self._fps, 3))
             if self.player.duration() > 0:
-                teile.append("Dauer %s" % fmt_zeit(self.player.duration()))
+                teile.append("Length %s" % fmt_zeit(self.player.duration()))
                 if self._fps > 0:
-                    teile.append("%d Bilder" % round(self.player.duration() / 1000.0 * self._fps))
-            teile.append("Untertitel: %s" % ("%d Zeilen (%s)" % (len(self.subs), "ass" if self.path.with_suffix(".ass").exists() else "srt") if self.subs else "keine Datei"))
+                    teile.append("%d frames" % round(self.player.duration() / 1000.0 * self._fps))
+            teile.append("Subtitles: %s" % ("%d lines (%s)" % (len(self.subs), "ass" if self.path.with_suffix(".ass").exists() else "srt") if self.subs else "no file"))
             self.info.setText("  |  ".join(teile))
         except Exception as ex:      # Anzeige darf das Abspielen nie stoeren; aber nicht still: Hinweis in der Infozeile
-            self.info.setText("Info nicht lesbar (%s)" % ex)
+            self.info.setText("Info not readable (%s)" % ex)
 
     def _fehler(self, err, text=""):
-        self.info.setText("FEHLER beim Abspielen: %s %s - Datei: %s" % (err, text, self.path))
+        self.info.setText("ERROR while playing: %s %s - file: %s" % (err, text, self.path))
         self.info.setStyleSheet("color:#e5534b;font-size:12px;")
 
     # --- Bedienung ---
@@ -217,7 +217,7 @@ class PlayerDialog(QDialog):
     def bild(self, n):
         """Einzelbild: pausiert und springt um 1/Bildrate. Ohne gemeldete Bildrate wird NICHT geraten, sondern ein Hinweis gezeigt."""
         if self._fps <= 0:
-            self.info.setText("Bildrate unbekannt - Einzelbild nicht moeglich"); return
+            self.info.setText("Frame rate unknown - single frame not possible"); return
         self.player.pause()
         self.springe(int(round(n * 1000.0 / self._fps)))
 
@@ -233,9 +233,9 @@ class PlayerDialog(QDialog):
 
     def vollbild(self):
         if self.isFullScreen():
-            self.showNormal(); self.b_full.setText("Vollbild")
+            self.showNormal(); self.b_full.setText("Full screen")
         else:
-            self.showFullScreen(); self.b_full.setText("Fenster")
+            self.showFullScreen(); self.b_full.setText("Window")
 
     def keyPressEvent(self, e):
         k = e.key()

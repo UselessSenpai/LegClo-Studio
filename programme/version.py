@@ -1,15 +1,15 @@
-"""Versionen: Gesamtversion des Studios und Version jedes Programms.
-Regel: Bei jeder Aenderung an einer Datei deren __version__ erhoehen und in Aenderungen.txt eintragen."""
+"""Versions: one version for LegeClo Studio and Watch (STUDIO_VERSION) and the version of each program file.
+Rule: raise the __version__ of a file with every change to it. Every change is described in CHANGELOG.md, next to README.md and USER_GUIDE.md."""
 import re
 from pathlib import Path
 
-__version__ = "6.2.3"
-STUDIO_VERSION = "6.4.0-test"
+__version__ = "0.1.0"
+STUDIO_VERSION = "0.1.0-beta"      # new counting from the bug fixes of 23 Dec 2026 on (before: 6.4.0-test)
 APP = Path(__file__).resolve().parent
 
 
 def module_versions():
-    """Liest __version__ jeder Programmdatei direkt aus dem Text (ohne Import)."""
+    """Reads __version__ of every program file directly from the text (without importing it)."""
     out = {}
     for p in sorted(APP.glob("*.py")):
         try:

@@ -2,7 +2,7 @@
 import numpy as np, cv2, moderngl
 _ctx = None; _prog = None; _tex = {}
 import os as _os
-_EINZELN = _os.environ.get("LEGECLO_GL_EINZELN") == "1"      # bisheriger Weg je Teil nur fuer den Gleichheitstest; schneller Weg am PC belegt (Engine_Gleich_Test 16.12.: 3 Szenen x 1800 Bilder gleich)
+_EINZELN = _os.environ.get("LEGECLO_GL_SINGLE") == "1"      # bisheriger Weg je Teil nur fuer den Gleichheitstest; schneller Weg am PC belegt (Engine_Gleich_Test 16.12.: 3 Szenen x 1800 Bilder gleich)
 VS = """#version 330
 in vec2 p; in vec2 uv; uniform vec2 sz; uniform vec2 tsz; out vec2 t;
 void main(){ gl_Position = vec4(p.x/sz.x*2.0-1.0, 1.0-p.y/sz.y*2.0, 0.0, 1.0); t = uv/tsz; }"""
@@ -10,7 +10,7 @@ FS = """#version 330
 in vec2 t; uniform sampler2D tx; uniform vec4 col; out vec4 o;
 uniform float hon; uniform vec3 hr0; uniform vec3 hr1; uniform vec3 hr2; uniform float ha; uniform float hb; uniform float hs;
 void main(){ vec4 c = texture(tx, t); vec3 r = c.rgb*col.rgb*col.a;
-  if (hon > 0.5) {      // Zauber-Effekte: Techcross/Effect/ColorConvert (HSV), s. mahou_farbe.py
+  if (hon > 0.5) {      // Zauber-Effekte: Techcross/Effect/ColorConvert (HSV), s. magic_colour.py
     vec3 h = vec3(dot(hr0, r), dot(hr1, r), dot(hr2, r)); vec3 x = ha*h + vec3(hb); float L = dot(x, vec3(0.39, 0.59, 0.11));
     r = clamp(vec3(L) + hs*(x - vec3(L)), 0.0, 1.0); }
   o = vec4(r, c.a*col.a); }"""
@@ -28,6 +28,13 @@ def _texture(tex):
         t.repeat_x = t.repeat_y = False
         _tex[k] = (t, (w, h), tex)     # tex halten, damit id stabil bleibt
     return _tex[k]
+def release_textures():
+    """Free all cached figure textures and full-size pictures (call in the OpenGL thread when a scene or a preview figure is finished)."""
+    for t, _, _ in _tex.values(): t.release()
+    _tex.clear()
+    for comp in _COMP.values():
+        for t in comp.bgt.values(): t.release()
+        comp.bgt.clear()
 def draw(data, tex, H, W, scale, ox, oy, ss=2):
     _init()
     if not data['draw']: return np.zeros((H, W, 4), np.float32)
@@ -227,7 +234,7 @@ class Compositor:
         self._sprite_mischen(a, tone, extra, bx0, by0, bx1, by1, fw, fh)
 
     def _sprite_teile_einzeln(self, data, ox, oy, bx0, by0, scale, ss, a, tone, extra, bx1, by1, fw, fh):
-        """bisheriger Weg (je Teil eigene GL-Puffer), nur fuer den Gleichheitstest: set LEGECLO_GL_EINZELN=1"""
+        """bisheriger Weg (je Teil eigene GL-Puffer), nur fuer den Gleichheitstest: set LEGECLO_GL_SINGLE=1"""
         for e in data['draw']:
             v = np.array(e['verts'], np.float32).reshape(-1, 2); uv = np.array(e['uvs'], np.float32).reshape(-1, 2)
             dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
@@ -324,7 +331,7 @@ class Compositor:
     def cover_lines(self, col, a, axis):
         """Deckkraft je Spalte (axis 0) oder je Bildzeile (axis 1) mit Farbe col: fr*(1-a) + col*a"""
         a = np.ascontiguousarray(np.asarray(a, np.float32).reshape(-1))
-        if a.shape[0] != (self.W if axis == 0 else self.H): raise ValueError('Deckkraft-Zeile hat %d Werte' % a.shape[0])
+        if a.shape[0] != (self.W if axis == 0 else self.H): raise ValueError('Opacity row has %d values' % a.shape[0])
         if not (a > 0).any(): return
         if getattr(self, '_axs', None) is None: self._axs = {}
         n = a.shape[0]

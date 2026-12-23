@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-StoryBot - klickt im Story-Bereich von Legend Clover X automatisch durch alle Charakter-Szenen,
-damit das Spiel die Videos/Standbilder auf das Handy laedt.
+StoryBot - clicks automatically through all character scenes in the story area of Legend Clover X,
+so that the game loads the videos/stills onto the phone.
 
-Ablauf je Charakter:  SECRET1 -> "From Reward Scene" -> Ladebildschirm abwarten ->
-                      SKIP -> Ladebildschirm abwarten -> zurueck zur Episoden-Ansicht
-                      -> SECRET2 genauso -> Pfeil rechts zum naechsten Charakter.
-Stopp, sobald wieder der erste Charakter erreicht ist.
+Per character:  SECRET1 -> "From Reward Scene" -> wait for the loading screen ->
+                SKIP -> wait for the loading screen -> back to the episode view
+                -> SECRET2 the same way -> right arrow to the next character.
+Stops as soon as the first character is reached again.
 
-Steuerung per ADB (USB-Debugging). Kein Root, nichts auf dem Handy zu installieren.
+Controlled via ADB (USB debugging). No root, nothing to install on the phone.
 
-Beispiele:
-  python story_bot.py --watch              # nur anzeigen, was erkannt wird (klickt nichts)
-  python story_bot.py --limit 1            # Test: nur 1 Charakter
-  python story_bot.py --mode main          # alle Main-Charaktere (Start: Episoden- oder Listenansicht)
-  python story_bot.py --mode both          # Main, danach Support (Start in der Charakter-Liste)
+Examples:
+  python story_bot.py --watch              # only show what is recognised (clicks nothing)
+  python story_bot.py --limit 1            # test: only 1 character
+  python story_bot.py --mode main          # all Main characters (start: episode or list view)
+  python story_bot.py --mode both          # Main, then Support (start in the character list)
 """
-__version__ = "6.2.15-test"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -37,7 +37,7 @@ import numpy as np
 
 APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
-DAT = HERE / "Daten"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
+DAT = HERE / "Data"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
 def _d(n):
     """Daten\\<n>; liegt sie nur noch am alten Platz (Hauptordner), wird die benutzt (bis aufraeumen.py sie verschoben hat)."""
     return HERE / n if (not (DAT / n).exists() and (HERE / n).exists()) else DAT / n
@@ -88,19 +88,19 @@ class _Clock:
         if not PAUSE_FLAG.exists():
             return
         t0 = _rt.time()
-        print(f"[{datetime.now():%H:%M:%S}] Pausiert - 'Weiter' im Studio druecken.", flush=True)
+        print(f"[{datetime.now():%H:%M:%S}] Paused - press Resume in the Studio.", flush=True)
         try:
             with open(LOG_FILE, "a", encoding="utf-8") as f:
-                f.write(f"[{datetime.now():%H:%M:%S}] Pausiert\n")
+                f.write(f"[{datetime.now():%H:%M:%S}] Paused\n")
         except OSError:
             pass
         while PAUSE_FLAG.exists() and not STOP_FLAG.exists():
             _rt.sleep(0.5)
         self.paused_total += _rt.time() - t0
-        print(f"[{datetime.now():%H:%M:%S}] Weiter nach {_rt.time() - t0:.0f} s Pause.", flush=True)
+        print(f"[{datetime.now():%H:%M:%S}] Continuing after {_rt.time() - t0:.0f} s pause.", flush=True)
         try:
             with open(LOG_FILE, "a", encoding="utf-8") as f:
-                f.write(f"[{datetime.now():%H:%M:%S}] Weiter nach {_rt.time() - t0:.0f} s Pause\n")
+                f.write(f"[{datetime.now():%H:%M:%S}] Continuing after {_rt.time() - t0:.0f} s pause\n")
         except OSError:
             pass
 
@@ -164,7 +164,7 @@ def log(msg):
             STOP_FLAG.unlink()
         except OSError:
             pass
-        print("Stopp-Datei gefunden - Bot beendet sich.", flush=True)
+        print("Stop file found - the bot ends.", flush=True)
         sys.exit(0)
     line = f"[{datetime.now():%H:%M:%S}] {msg}"
     print(line, flush=True)
@@ -180,7 +180,7 @@ def find_adb():
     local = paths.TOOLS / "adb" / "platform-tools" / "adb.exe"      # 17.12.: Tools of the install folder
     if local.exists():
         return str(local)
-    log("adb nicht gefunden - lade Google platform-tools (einmalig) ...")
+    log("adb not found - downloading Google platform-tools (once) ...")
     (paths.TOOLS / "adb").mkdir(parents=True, exist_ok=True)
     z = paths.TOOLS / "adb" / "pt.zip"
     urllib.request.urlretrieve("https://dl.google.com/android/repository/platform-tools-latest-windows.zip", z)
@@ -213,26 +213,26 @@ class Phone:
         out = subprocess.run(self.adb + ["devices"], capture_output=True, text=True).stdout
         devs = [l for l in out.splitlines()[1:] if l.strip().endswith("device")]
         if not devs:
-            sys.exit("Kein Handy gefunden. USB-Debugging einschalten, Kabel verbinden, am Handy 'Zulassen' tippen.\n"
+            sys.exit("No phone found. Switch on USB debugging, connect the cable, tap Allow on the phone.\n"
                      + out)
         if len(devs) > 1 and not serial:
-            sys.exit("Mehrere Geraete gefunden - mit --serial <Nr> eines waehlen:\n" + out)
+            sys.exit("Several devices found - choose one with --serial <no>:\n" + out)
         img = None
         for versuch in range(1, 5):                       # kurz nach dem Start/Neuverbinden liefert adb manchmal noch nichts
             try:
                 img = self.shot()
                 break
             except RuntimeError as e:
-                log(f"  Versuch {versuch}/4: {e}")
+                log(f"  Attempt {versuch}/4: {e}")
                 if versuch == 4:
-                    sys.exit("Kein Screenshot vom Geraet - Bot beendet. Bitte pruefen: Bildschirm an/entsperrt? Emulator fertig gestartet? Ggf. 'adb kill-server' und neu starten.")
+                    sys.exit("No screenshot from the device - bot stopped. Please check: screen on/unlocked? Emulator fully started? If needed run adb kill-server and start again.")
                 if serial and ":" in serial:
                     subprocess.run([find_adb(), "connect", serial], capture_output=True)
                 self.raw_ok = None
                 time.sleep(3)
         self.h, self.w = img.shape[:2]
         self.s = self.h / BASE_H                    # Massstab k = UI-Hoehe / 1080 (wird danach per Vorlagen genauer bestimmt, siehe calibrate_scale)
-        log(f"Handy verbunden, Bildschirm {self.w}x{self.h}, Skalierung {self.s:.3f}")
+        log(f"Phone connected, screen {self.w}x{self.h}, scale {self.s:.3f}")
 
     def set_scale(self, k):
         self.s = k
@@ -259,7 +259,7 @@ class Phone:
                 return img
             if self.raw_ok is None:
                 self.raw_ok = False
-                log("Roh-Screenshot nicht nutzbar - verwende PNG (etwas langsamer)")
+                log("Raw screenshot not usable - using PNG (a bit slower)")
         r = subprocess.run(self.adb + ["exec-out", "screencap", "-p"], capture_output=True)
         img = None
         if r.stdout:                                       # leere Ausgabe: cv2.imdecode wirft sonst einen Assertion-Fehler statt None
@@ -269,7 +269,7 @@ class Phone:
                 img = None
         if img is None:
             err = (r.stderr or b"").decode("utf-8", "replace").strip()[:300]
-            raise RuntimeError("Screenshot fehlgeschlagen (leere Ausgabe von adb" + (f": {err}" if err else "") + "). Gerät gesperrt/Bildschirm aus, Emulator noch nicht fertig gestartet oder adb-Verbindung hängt.")
+            raise RuntimeError("Screenshot failed (empty output from adb" + (f": {err}" if err else "") + "). Device locked/screen off, emulator not fully started yet or adb connection stuck.")
         return img
 
     def tap(self, x, y):
@@ -624,7 +624,7 @@ class Bot:
             self.p.tap(*self.v.gem_pos)
             self.gem_n += 1
             tries += 1
-            log(f"  Belohnungsfenster erkannt - OK gedrueckt ({self.gem_n}. insgesamt)")
+            log(f"  Reward window recognised - OK pressed ({self.gem_n}. in total)")
             time.sleep(0.8)
             img = self.p.shot()
             st, sc = self.v.state(img)
@@ -644,7 +644,7 @@ class Bot:
         self.unknown_saved += 1
         fn = DEBUG_DIR / f"{datetime.now():%H%M%S}_{tag}.png"
         cv2.imwrite(str(fn), img)
-        log(f"  Unbekannter Bildschirm gespeichert: {fn.name}")
+        log(f"  Unknown screen saved: {fn.name}")
 
     def wait_state(self, wanted, timeout, poll=0.1, tag="wait"):
         t0 = time.time()
@@ -686,14 +686,14 @@ class Bot:
                 if scene_t0 is None and visible:
                     scene_t0 = time.time()
                     if watch:
-                        log(f"  {label}: Szene laeuft - schaue {watch:.0f} s zu, dann SKIP")
+                        log(f"  {label}: scene running - watching for {watch:.0f} s, then SKIP")
                 if watch and scene_t0 is not None and not ffw_done and time.time() - last_ffw > 1.5:
                     last_ffw = time.time()
                     pos = self.v.find_multi(img, "x_ffw")
                     if pos:
                         self.p.tap(*pos)
                         ffw_done = True
-                        log(f"  {label}: FFW (>>) gedrueckt")
+                        log(f"  {label}: FFW (>>) pressed")
                 if watch and (scene_t0 is None or time.time() - scene_t0 < watch):
                     if getattr(self, "tap_scene", False) and scene_t0 is not None and time.time() - last_scene_tap >= 1.0:
                         last_scene_tap = time.time()
@@ -704,9 +704,9 @@ class Bot:
                     self.p.tap_pos("skip")
                     skipped += 1
                     last_tap = time.time()
-                    log(f"  {label}: SKIP gedrueckt ({skipped}x)")
+                    log(f"  {label}: SKIP pressed ({skipped}x)")
                     if skipped > 6:
-                        log("  SKIP wirkt nicht - breche diese Szene ab")
+                        log("  SKIP has no effect - giving up this scene")
                         return False
             elif st == "EPISODE":
                 if skipped or time.time() - t0 > 20:
@@ -722,13 +722,13 @@ class Bot:
                     # Szene laeuft vermutlich, SKIP nur nicht erkannt (Kontrast): Button an fester Position druecken
                     self.p.tap_pos("skip")
                     skipped += 1
-                    log(f"  {label}: SKIP blind gedrueckt ({skipped}x)")
+                    log(f"  {label}: SKIP pressed blind ({skipped}x)")
                     if skipped > 8:
-                        log("  SKIP wirkt nicht - breche diese Szene ab")
+                        log("  SKIP has no effect - giving up this scene")
                         return False
                     unknown_since = time.time()
             time.sleep(0.1)
-        log(f"  {label}: Zeitlimit")
+        log(f"  {label}: time limit")
         return False
 
     # ---- Namenserkennung (nur mit --targets)
@@ -754,7 +754,7 @@ class Bot:
         eng = load()
         if eng is None:
             for pk in (["rapidocr", "onnxruntime"], ["rapidocr-onnxruntime"]):
-                log("Installiere Texterkennung (einmalig): " + " ".join(pk))
+                log("Installing text recognition (once): " + " ".join(pk))
                 for extra in ([], ["--user"]):          # im venv ohne --user, sonst mit
                     r = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *extra, *pk],
                                        capture_output=True, text=True)
@@ -767,7 +767,7 @@ class Bot:
                 if eng:
                     break
         if eng is None:
-            log(f"Texterkennung nicht verfuegbar (Python {sys.version.split()[0]}) - besuche alle Charaktere")
+            log(f"Text recognition not available (Python {sys.version.split()[0]}) - visiting all characters")
             self._ocr = False
             return None
         self._ocr = eng
@@ -795,7 +795,7 @@ class Bot:
                 b = np.array(b, dtype=float)
                 out.append((str(t), float(b[:, 0].mean()) / self.p.s, float(b[:, 1].mean()) / self.p.s))
         except Exception as e:  # noqa: BLE001
-            log(f"  Texterkennung-Fehler: {e}")
+            log(f"  Text recognition error: {e}")
         return out
 
     @staticmethod
@@ -831,19 +831,19 @@ class Bot:
     def boost_affection(self):
         """SECRET gesperrt: Reiter Gift -> Max -> Send -> Pop-up OK -> zurueck zum Reiter Episode."""
         if self.boost_tried:
-            log("  SECRET weiter gesperrt (Zuneigung wurde schon erhoeht) - weiter")
+            log("  SECRET still locked (affection was already raised) - continuing")
             return False
         self.boost_tried = True
         if not self.get_ocr():
-            log("  SECRET gesperrt, aber ohne Texterkennung kann der Bot den Gift-Reiter nicht bedienen - weiter")
+            log("  SECRET locked, but without text recognition the bot cannot use the Gift tab - continuing")
             return False
-        log("  SECRET gesperrt - erhoehe Zuneigung ueber Gift (Max, Send)")
+        log("  SECRET locked - raising affection via Gift (Max, Send)")
         img = self.p.shot()
         pos = self.find_label(self.ocr_items(img), "gift", 0.0, 0.40, case="Gift")
         if not pos:
-            log("  Gift-Reiter nicht gefunden - siehe debug\\gift_fehlt.png")
+            log("  Gift tab not found - see debug\\gift_missing.png")
             DEBUG_DIR.mkdir(exist_ok=True)
-            cv2.imwrite(str(DEBUG_DIR / "gift_fehlt.png"), img)
+            cv2.imwrite(str(DEBUG_DIR / "gift_missing.png"), img)
             return False
         self.p.tap(*pos)
         time.sleep(1.3)
@@ -852,16 +852,16 @@ class Bot:
         pos = self.find_label(items, "max", 0.45, 1.0)
         if pos:
             self.p.tap(*pos)
-            log("  Gift: Max gedrueckt")
+            log("  Gift: Max pressed")
             time.sleep(1.0)
             img = self.p.shot()
             items = self.ocr_items(img)
         else:
-            log("  Gift: Max nicht gefunden (Stufenlimit evtl. schon erreicht)")
+            log("  Gift: Max not found (level limit perhaps already reached)")
         pos = self.find_label(items, "send", 0.45, 1.0)
         if pos:
             self.p.tap(*pos)
-            log("  Gift: Send gedrueckt")
+            log("  Gift: Send pressed")
             # Pop-up 'Affection Lv Up!' mit OK schliessen (der OK-Button wird in now() ebenfalls automatisch erkannt)
             t0 = time.time()
             closed = False
@@ -877,10 +877,10 @@ class Bot:
                     if pos:
                         self.p.tap(*pos)
                         closed = True
-            log("  Gift: Pop-up mit OK geschlossen" if closed else "  Gift: kein Pop-up erschienen")
+            log("  Gift: pop-up closed with OK" if closed else "  Gift: no pop-up appeared")
             time.sleep(1.0)
         else:
-            log("  Gift: Send nicht gefunden")
+            log("  Gift: Send not found")
         # zurueck zum Reiter Episode
         for versuch in range(3):
             img = self.p.shot()
@@ -889,9 +889,9 @@ class Bot:
                 self.p.tap(*pos)
             st, _ = self.wait_state({"EPISODE"}, 6, tag="back_episode")
             if st == "EPISODE":
-                log("  Zurueck im Reiter Episode - weiter mit der Szene")
+                log("  Back in the Episode tab - continuing with the scene")
                 return True
-        log("  Reiter Episode nicht erreicht - siehe Ordner debug")
+        log("  Episode tab not reached - see folder debug")
         return False
 
     def try_unlock(self, img):
@@ -916,7 +916,7 @@ class Bot:
             else:
                 txt = " ".join(x[1] for x in (ocr(crop)[0] or []))
         except Exception as e:  # noqa: BLE001
-            log(f"  Texterkennung-Fehler: {e}")
+            log(f"  Text recognition error: {e}")
             return ""
         import re
         return re.sub(r"[^a-z]", "", txt.lower())
@@ -945,12 +945,12 @@ class Bot:
                     if m:
                         fehlt[stem] = m
             if not gefunden:
-                return None, "keine Skripte gefunden"
+                return None, "no scripts found"
             if fehlt:
                 return True, "; ".join(f"{k}: {', '.join(v[:3])}{' ...' if len(v) > 3 else ''}" for k, v in list(fehlt.items())[:3])
-            return False, f"{gefunden} Skript(e) vollstaendig"
+            return False, f"{gefunden} script(s) complete"
         except Exception as e:  # noqa: BLE001
-            return None, f"Pruefung nicht moeglich ({type(e).__name__}: {e})"
+            return None, f"Check not possible ({type(e).__name__}: {e})"
 
     def wanted(self, n):
         """True, wenn der gelesene Name zu einem gesuchten Charakter passt (oder nicht sicher lesbar -> besuchen)."""
@@ -1025,27 +1025,27 @@ class Bot:
             if sc1 >= THR["episode_secret1"]:
                 frac = self.pink_fraction(img, cy1 + ROW_PITCH)
                 if frac < PINK_MIN:
-                    log(f"  SECRET2 nicht vorhanden - unter SECRET1 kein rosa Feld (Anteil {frac:.2f}): der Charakter hat nur SECRET1")
+                    log(f"  SECRET2 not present - no pink field below SECRET1 (share {frac:.2f}): the character has only SECRET1")
                     return True
                 cy = cy1 + ROW_PITCH                       # Zeile 2 sitzt im Zeilenabstand unter Zeile 1
         if score < THR[f"episode_{which}"]:
             if self.try_unlock(img):
                 return self.secret(which)
-            log(f"  {which.upper()} nicht vorhanden (Score {score:.2f})")
+            log(f"  {which.upper()} not present (score {score:.2f})")
             return True
         self.p.tap(self.p.pos("row_x")[0], cy)
         st, _ = self.wait_state({"DIALOG"}, 6, tag=f"dlg_{which}")
         if st != "DIALOG":
             if self.try_unlock(self.p.shot()):
                 return self.secret(which)
-            log(f"  {which.upper()}: kein Dialog (gesperrt?) - weiter")
+            log(f"  {which.upper()}: no dialog (locked?) - continuing")
             return True
         if getattr(self, "from_start", False):
             self.p.tap_pos("start_btn")
-            log(f"  {which.upper()}: 'From Beginning' gewaehlt")
+            log(f"  {which.upper()}: 'From Beginning' chosen")
         else:
             self.p.tap_pos("reward_btn")
-            log(f"  {which.upper()}: 'From Reward Scene' gewaehlt")
+            log(f"  {which.upper()}: 'From Reward Scene' chosen")
         return self.run_scene(which.upper())
 
     def episode_scene(self):
@@ -1057,14 +1057,14 @@ class Bot:
                 return False
         g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         if "episode_episode" not in self.v.t:
-            log("  EPISODE: Vorlage templates\\episode_episode.png fehlt - uebersprungen")
+            log("  EPISODE: template templates\\episode_episode.png missing - skipped")
             return True
         score, (cx, cy) = self.v.find(g, "episode_episode")
         if score < THR["episode_episode"]:
-            log(f"  EPISODE nicht vorhanden (Score {score:.2f})")
+            log(f"  EPISODE not present (score {score:.2f})")
             return True
         self.p.tap(self.p.pos("row_x")[0], cy)
-        log("  EPISODE: gestartet")
+        log("  EPISODE: started")
         return self.run_scene("EPISODE")
 
     def next_character(self):
@@ -1108,12 +1108,12 @@ class Bot:
         gscore, (gx, gy) = self.v.find_arrow_glow(img0)
         cands = []
         if gscore >= 0.5:                                          # Farbe: Hof + weisser Kern
-            cands.append((gx, gy, "Farbe"))
+            cands.append((gx, gy, "Colour"))
         if score >= THR["episode_arrow_right"]:
-            cands.append((cx, cy, "Vorlage"))
+            cands.append((cx, cy, "Template"))
         bx, by = self.p.pos("arrow_right")
         if getattr(self, "arrow_pos", None):                       # zuletzt erfolgreiche Position (haengt vom Bildschirmformat ab)
-            cands.append((self.arrow_pos[0], self.arrow_pos[1], "letzte Position"))
+            cands.append((self.arrow_pos[0], self.arrow_pos[1], "last position"))
         cands.append((bx, by, "feste Position"))
         for sx in (1239, 1199, 1279, 1119, 1079, 1039, 999, 959, 919, 879):   # Hoehe stabil, Waagerechte wandert mit Charakter und Bildschirmformat (Handy ~1165-1430, Tablet ~930)
             cands.append((sx, by, "versetzt"))
@@ -1124,7 +1124,7 @@ class Bot:
             # Formsuche (Chevron + Diamant) auf dem AKTUELLEN Bild: zuerst und bei jedem weiteren Versuch erneut (der Pfeil pulsiert/wandert)
             dscore, (dx_, dy_) = self.v.find_diamond_arrow(img)
             if dscore >= 0.5 and not near(dx_, dy_):
-                x, y, why = dx_, dy_, "Form (Diamant)"
+                x, y, why = dx_, dy_, "Shape (diamond)"
             else:
                 while ci < len(cands) and near(cands[ci][0], cands[ci][1]):
                     ci += 1
@@ -1144,11 +1144,11 @@ class Bot:
             moved = bool(nm and nm != prev_name) or dist > thr
             if moved:
                 if i:
-                    log(f"  Pfeil getroffen beim Versuch {i + 1} ({why}, {x:.0f}/{y:.0f})")
+                    log(f"  Arrow hit at attempt {i + 1} ({why}, {x:.0f}/{y:.0f})")
                 self.arrow_pos = (x, y)
                 return True, img, sig
-            log(f"  Pfeil ({why}, {x:.0f}/{y:.0f}) hat den Charakter nicht gewechselt (Bildabstand {dist:.1f}, Schwelle {thr:.1f}"
-                + (f", Name '{nm}'" if nm else "") + ") - neuer Versuch")
+            log(f"  Arrow ({why}, {x:.0f}/{y:.0f}) did not change the character (picture distance {dist:.1f}, threshold {thr:.1f}"
+                + (f", Name '{nm}'" if nm else "") + ") - trying again")
             if getattr(self, "arrow_saved", 0) < 4:
                 self.arrow_saved = getattr(self, "arrow_saved", 0) + 1
                 m = img.copy()
@@ -1163,7 +1163,7 @@ class Bot:
             self.p.tap_pos("back")
             st, img = self.wait_state({"LIST"}, 15, tag="back_to_list")
         if st != "LIST":
-            sys.exit("Charakter-Liste nicht gefunden. Bitte im Story-Bereich (Char Story) starten.")
+            sys.exit("Character list not found. Please start in the story area (Char Story).")
         self.p.tap_pos("tab_support" if tab == "support" else "tab_main")
         time.sleep(1.5)
         self.p.tap_pos("first_card")
@@ -1171,20 +1171,20 @@ class Bot:
         self.p.tap_pos("charstory_btn")
         st, _ = self.wait_state({"EPISODE"}, 20, tag="to_episode")
         if st is None:
-            sys.exit("Episoden-Ansicht nicht erreicht.")
+            sys.exit("Episode view not reached.")
 
     def loop(self, name, limit, skip=0):
         st, img = self.wait_state({"EPISODE", "LIST"}, 25, tag="start")
         if st is None:
-            sys.exit("Weder Charakter-Liste noch Episoden-Ansicht erkannt (siehe Ordner debug). "
-                     "Bitte im Spiel unter Story > Char Story starten.")
+            sys.exit("Neither character list nor episode view recognised (see folder debug). "
+                     "Please start in the game at Story > Char Story.")
         if st == "LIST":                       # aktuell gewaehlten Charakter oeffnen
             g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
             _, (cx, cy) = self.v.find(g, "list_charstory_btn")
             self.p.tap(cx, cy)
             st, img = self.wait_state({"EPISODE"}, 20, tag="open_char")
             if st is None:
-                sys.exit("Episoden-Ansicht nach Tippen auf 'Character Story' nicht erreicht.")
+                sys.exit("Episode view not reached after tapping Character Story.")
         time.sleep(1.0)
         img = self.p.shot()
         first = self.v.panel_sig(img)
@@ -1193,7 +1193,7 @@ class Bot:
         fails = 0                 # aufeinanderfolgende Fehlschlaege (Szene nicht ladbar o. ae.)
         stuck = 0                 # Pfeil bewegt nichts mehr (Liste zu Ende / nur ein Charakter)
         if skip:
-            log(f"Ueberspringe die ersten {skip} Charaktere ...")
+            log(f"Skipping the first {skip} characters ...")
             for _ in range(skip):
                 self.next_character()
                 count += 1
@@ -1201,7 +1201,7 @@ class Bot:
             time.sleep(0.5)
         while True:
             count += 1
-            log(f"== {name}: Charakter {count} ==")
+            log(f"== {name}: character {count} ==")
             t_char0 = _rt.time()
             ok = True
             nm = ""
@@ -1221,50 +1221,50 @@ class Bot:
                             DEBUG_DIR.mkdir(exist_ok=True)
                             im_ = self.p.shot()
                             cv2.imwrite(str(DEBUG_DIR / f"{datetime.now():%H%M%S}_name_leer.png"), im_)
-                            log("  Name nicht lesbar - Bild: debug\\*_name_leer.png")
+                            log("  Name not readable - picture: debug\\*_name_empty.png")
                         except Exception as e_:  # noqa: BLE001
-                            log(f"  Name nicht lesbar (Bild nicht gespeichert: {e_})")
+                            log(f"  Name not readable (picture not saved: {e_})")
                 if getattr(self, "targets", None):
                     visit = self.wanted(nm)
                     if visit and getattr(self, "last_match", None) and getattr(self, "recheck", True):
                         miss_, why_ = self.still_missing(list(self.last_match))
-                        log(f"  Pruefung vor dem Besuch: {why_}")
+                        log(f"  Check before the visit: {why_}")
                         if miss_ is False:
                             # nur ueberspringen, wenn die Charaktere nur wegen Skript-Szenen auf der Liste stehen (nicht wegen roter/H-Szenen)
                             try:
-                                ot_ = {x.strip() for x in (_d("bot_targets_voll.txt")).read_text(encoding="utf-8").splitlines() if x.strip()}
+                                ot_ = {x.strip() for x in (_d("bot_targets_full.txt")).read_text(encoding="utf-8").splitlines() if x.strip()}
                             except OSError:
                                 ot_ = None
                             if ot_ is not None and not (set(self.last_match) & ot_):
                                 visit = False
                             else:
-                                log("  (steht wegen roter/H-Szenen auf der Liste oder Liste fehlt - wird trotzdem besucht)")
-                    log(f"  Name erkannt: '{nm}' -> " + (("besuchen (passt zu: " + ", ".join(getattr(self, "last_match", [])[:6]) + ")") if visit else "uebersprungen (nichts zu holen)"))
+                                log("  (is on the list because of red/H scenes or the list is missing - visited anyway)")
+                    log(f"  Name recognised: '{nm}' -> " + (("visit (matches: " + ", ".join(getattr(self, "last_match", [])[:6]) + ")") if visit else "skipped (nothing to fetch)"))
                 else:
-                    log(f"  Name erkannt: '{nm}'")
+                    log(f"  Name recognised: '{nm}'")
             for which in (self.parts if visit else ()):
                 if not (self.episode_scene() if which == "episode" else self.secret(which)):
                     ok = False
-                    log(f"  {which.upper()} fehlgeschlagen - versuche zurueck zur Episoden-Ansicht")
+                    log(f"  {which.upper()} failed - trying to get back to the episode view")
                     if not self.recover():
-                        log("  Abbruch: Bildschirm nicht erkannt. Siehe Ordner debug.")
+                        log("  Stopped: screen not recognised. See folder debug.")
                         return count
                 else:
                     self.clear_popups()                  # Belohnungsfenster (Edelsteine) nach der Szene mit OK schliessen
             self.record_char(name, count, t_char0, _rt.time(), ok, sigs[-1], nm)
             fails = 0 if ok else fails + 1
             if fails >= 4:
-                log("  4 Charaktere hintereinander mit Fehlern - Abbruch.")
+                log("  4 characters in a row with errors - stopped.")
                 return count
             if limit and count >= limit:
                 log("Limit erreicht.")
                 return count
             moved, img, sig = self.advance()
             if not moved:
-                log(f"Pfeil bewegt nichts mehr (Ende der Liste oder Pfeil nicht getroffen, siehe debug\\*_pfeil.png) - {name} fertig ({count} Charaktere).")
+                log(f"Arrow no longer moves anything (end of the list or arrow not hit, see debug\\*_arrow.png) - {name} done ({count} characters).")
                 return count
             if self.v.same(first, sig, 3.5):
-                log(f"Wieder beim ersten Charakter - {name} fertig ({count} Charaktere).")
+                log(f"Back at the first character - {name} done ({count} characters).")
                 return count
             if True:
                 stuck = 0
@@ -1276,7 +1276,7 @@ class Bot:
                     self.wait_state({"EPISODE"}, 15, tag="confirm_wrap")
                     time.sleep(0.4)
                     if self.v.same(sigs[hit + 1], self.v.panel_sig(self.p.shot()), 3.5):
-                        log(f"Bereits besuchte Charaktere wiedererkannt - {name} fertig ({count} Charaktere).")
+                        log(f"Characters already visited recognised again - {name} done ({count} characters).")
                         return count
                     img = self.p.shot()
                     sig = self.v.panel_sig(img)
@@ -1288,22 +1288,22 @@ class Bot:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--mode", choices=["current", "main", "support", "both"], default="current",
-                    help="current = ab der aktuellen Episoden-Ansicht; main/support/both = ab der Charakter-Liste")
-    ap.add_argument("--limit", type=int, default=0, help="nur N Charaktere pro Durchlauf (Test)")
-    ap.add_argument("--watch", action="store_true", help="nur Zustand anzeigen, nichts klicken")
-    ap.add_argument("--skip", type=int, default=0, help="die ersten N Charaktere ueberspringen (zum Weitermachen nach Abbruch)")
-    ap.add_argument("--skip-main", type=int, default=None, help="Main: erste N Charaktere ueberspringen")
-    ap.add_argument("--skip-support", type=int, default=None, help="Support: erste N Charaktere ueberspringen")
-    ap.add_argument("--ffw", action="store_true", help="im Langsam-Modus einmal >> (FFW) druecken (Standard: aus)")
+                    help="current = from the current episode view; main/support/both = from the character list")
+    ap.add_argument("--limit", type=int, default=0, help="only N characters per pass (test)")
+    ap.add_argument("--watch", action="store_true", help="only show the state, click nothing")
+    ap.add_argument("--skip", type=int, default=0, help="skip the first N characters (to continue after a stop)")
+    ap.add_argument("--skip-main", type=int, default=None, help="Main: skip the first N characters")
+    ap.add_argument("--skip-support", type=int, default=None, help="Support: skip the first N characters")
+    ap.add_argument("--ffw", action="store_true", help="in slow mode press >> (FFW) once (default: off)")
     ap.add_argument("--scene-seconds", type=float, default=0,
-                    help="Langsam-Modus: jede Szene so viele Sekunden laufen lassen, bevor SKIP gedrueckt wird (0 = sofort)")
-    ap.add_argument("--tap-scene", action="store_true", help="Langsam-Modus: waehrend die Szene laeuft einmal pro Sekunde auf den Bildschirm tippen")
+                    help="Slow mode: let every scene run this many seconds before SKIP is pressed (0 = at once)")
+    ap.add_argument("--tap-scene", action="store_true", help="Slow mode: tap the screen once per second while the scene is running")
     ap.add_argument("--targets", default=None,
-                    help="Datei mit gesuchten Charakteren (ein Name je Zeile, z. B. 'saji'); andere werden per Pfeil uebersprungen")
+                    help="File with the characters wanted (one name per line, e.g. saji); others are skipped with the arrow")
     ap.add_argument("--parts", default="secret1,secret2",
-                    help="welche Zeilen je Charakter abgespielt werden: episode, secret1, secret2 (Komma, Reihenfolge von oben nach unten)")
+                    help="which rows are played per character: episode, secret1, secret2 (comma, order from top to bottom)")
     ap.add_argument("--from", dest="from_", choices=["reward", "beginning"], default="reward",
-                    help="SECRET1/2: 'From Reward Scene' (nur die H-Szene, Standard) oder 'From Beginning' (komplette Szene von Anfang an)")
+                    help="SECRET1/2: From Reward Scene (only the H scene, default) or From Beginning (complete scene from the start)")
     ap.add_argument("--serial", default=None)
     a = ap.parse_args()
     try:
@@ -1317,11 +1317,11 @@ def main():
         k, sc = calibrate_scale(phone.shot(), phone.s)
     except Exception as e:  # noqa: BLE001
         k, sc = phone.s, 0.0
-        log(f"Massstab-Bestimmung fehlgeschlagen ({e}) - verwende Hoehe/1080")
+        log(f"Determining the scale failed ({e}) - using height/1080")
     if sc > 0:
-        log(f"Massstab {k:.3f} (Vorlagenvergleich {sc:.2f})")
+        log(f"Scale {k:.3f} (Vorlagenvergleich {sc:.2f})")
     else:
-        log(f"Massstab nicht sicher bestimmt - verwende Hoehe/1080 = {k:.3f} (am besten in der Episodenansicht oder Charakterliste starten)")
+        log(f"Scale could not be determined safely - using height/1080 = {k:.3f} (best started in the episode view or character list)")
     phone.set_scale(k)
     vis = Vision(k, phone.w, phone.h)
     bot = Bot(phone, vis, watch=a.watch)
@@ -1344,19 +1344,19 @@ def main():
                     names.add(w); ids.setdefault(w, set()).add(cid_)
         names = sorted(names)
         if not names:
-            log("Zielliste leer - es fehlt nichts, was der Bot holen koennte. Ende.")
+            log("Target list empty - nothing is missing that the bot could fetch. End.")
             return
         bot.targets = names
         bot.target_ids = ids
-        log(f"Zielliste: {len(names)} Charaktere (Name wird per Texterkennung gelesen)")
+        log(f"Target list: {len(names)} characters (name is read by text recognition)")
     if a.watch:
-        log("Beobachtungsmodus (Strg+C zum Beenden)")
+        log("Observation mode (Ctrl+C to end)")
         while True:
             img, st, sc = bot.now()
             log(f"{st:8s} " + " ".join(f"{k.split('_',1)[-1]}={v:.2f}" for k, v in sc.items()))
             time.sleep(1)
-    log(f"Modus: {a.mode}" + (" (nur Support - Main wird NICHT besucht)" if a.mode == "support" else "")
-        + (" (nur Main)" if a.mode == "main" else "") + (", Langsam-Modus %.0f s" % a.scene_seconds if a.scene_seconds else ""))
+    log(f"Modus: {a.mode}" + (" (only Support - Main is NOT visited)" if a.mode == "support" else "")
+        + (" (only Main)" if a.mode == "main" else "") + (", slow mode %.0f s" % a.scene_seconds if a.scene_seconds else ""))
     phone.quiet_on()
     try:
         if a.mode == "current":
@@ -1369,9 +1369,9 @@ def main():
                 if sk is None:
                     sk = a.skip if tab == tabs[0] else 0
                 bot.loop(tab, a.limit, sk)
-        log("FERTIG. Jetzt den Ordner 'resource' vom Handy neu auf den PC kopieren.")
+        log("DONE. Now copy the folder resource from the phone to the PC again.")
     except KeyboardInterrupt:
-        log("Mit Strg+C gestoppt.")
+        log("Stopped with Ctrl+C.")
     finally:
         phone.quiet_off()
 

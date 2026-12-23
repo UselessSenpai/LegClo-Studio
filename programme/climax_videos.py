@@ -9,7 +9,7 @@ Optionen:  --lead N   Frames Vorlauf vor dem Loop-Ende (Standard 14)
            --mode freeze|loop   (freeze = Standbild am Ende, loop = Climax-Teil als Dauerschleife)
            --total 30  --pattern 04
 """
-__version__ = "6.3.9"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -32,7 +32,7 @@ def find(name):
     for d in (paths.TOOLS,):
         for f in d.rglob(name + ".exe"):
             return str(f)
-    sys.exit(name + " nicht gefunden (Ordner tools).")
+    sys.exit(name + " not found (folder tools).")
 
 
 def gray_frames(ff, path, n, w=160, h=90):
@@ -180,10 +180,10 @@ def prepare_full(a, v, ff, fp, preds):
         except OSError:
             pass
     if found is None:
-        return f"Skript passt nicht oder fehlt: {sc.name}"
+        return f"Script does not match or is missing: {sc.name}"
     sc = found
     if not sc.exists():
-        return f"Skript fehlt: {sc.name}"
+        return f"Script missing: {sc.name}"
     snd = root / "Sound" / "sound" / "native" / "adv"
     ents = SA.entries(sc)
     if SA.SUBLANG != "en":
@@ -199,7 +199,7 @@ def prepare_full(a, v, ff, fp, preds):
                 except (OSError, ValueError):
                     pass
                 op.write_text(json.dumps({k: old.get(k, "") for k in ml}, ensure_ascii=False, indent=1), encoding="utf8")
-            return f"keine Uebersetzung ({SA.SUBLANG}) fuer {len(ml)} Zeilen von {sc.name}" + (" - offene Zeilen in translations\\" + SA.SUBLANG + "\\_offen" if getattr(a, "missing", "skip") == "request" else "")
+            return f"no translation ({SA.SUBLANG}) for {len(ml)} lines of {sc.name}" + (" - open lines in translations\\" + SA.SUBLANG + "\\_offen" if getattr(a, "missing", "skip") == "request" else "")
     miss = []
 
     _cm = {}
@@ -219,7 +219,7 @@ def prepare_full(a, v, ff, fp, preds):
         return p
     ev, marks, tend, bg = SA.timeline(ents, vp, lambda w: _dur(fp, w))
     if miss and a.incomplete == "skip":
-        return "Sprachdateien fehlen: " + ", ".join(sorted(set(miss))[:4]) + (" ..." if len(set(miss)) > 4 else "")
+        return "Language files missing: " + ", ".join(sorted(set(miss))[:4]) + (" ..." if len(set(miss)) > 4 else "")
     mt = {}
     # Vorladeblock: mehrere verschiedene Marken zum selben Zeitpunkt (z. B. alle Clips am Skriptanfang) sind keine Startbefehle -> ignorieren, wenn es spaeter echte gibt
     from collections import defaultdict
@@ -245,7 +245,7 @@ def prepare_full(a, v, ff, fp, preds):
                 seq.append((t, vv))
         stills = seq
     elif lack:
-        return "im Skript keine Schnittmarken fuer " + ", ".join(lack)
+        return "no cut marks in the script for " + ", ".join(lack)
     if stills:
         t_start, t_cl = stills[0][0], stills[0][0]
     else:
@@ -360,7 +360,7 @@ def write_subs_only(a, v, out, ff, fp):
     preds = [p for p in (v.with_name(f"{base}{n:02d}.mp4") for n in range(1, int(a.pattern))) if p.exists()]
     full = prepare_full(a, v, ff, fp, preds)
     if isinstance(full, str):
-        print(f"  {v.name}: Untertitel nicht geschrieben, {full}", flush=True)
+        print(f"  {v.name}: subtitles not written, {full}", flush=True)
         return False
     evs = [e for e in full["ev"] if e["t1"] - full["t_off"] > 0]
     if a.subs == "srt":
@@ -369,44 +369,44 @@ def write_subs_only(a, v, out, ff, fp):
     else:                                           # Standard: .ass (mit Stil); .srt nur wenn so eingestellt
         SA.write_ass(out.with_suffix(".ass"), evs, full["t_off"])
         kind = ".ass"
-    print(f"  {v.name}: Untertitel {kind} neu geschrieben (Name: {SA.PLAYER}, Sprache: {SA.SUBLANG})", flush=True)
+    print(f"  {v.name}: subtitles {kind} rewritten (name: {SA.PLAYER}, language: {SA.SUBLANG})", flush=True)
     return True
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lead", type=int, default=14)
-    ap.add_argument("--end", type=int, default=4, help="Frames vor dem Loop-Ende, an denen der Climax-Teil endet/eingefroren wird (Cum ist am Loop-Ende schon weg)")
+    ap.add_argument("--end", type=int, default=4, help="Frames before the end of the loop at which the climax part ends/is frozen")
     ap.add_argument("--mode", choices=["freeze", "loop"], default="freeze")
-    ap.add_argument("--slow", type=float, default=0.5, help="Geschwindigkeit des Climax-Teils (0.5 = halbes Tempo, 1 = normal)")
-    ap.add_argument("--blend", action="store_true", help="Vorgaenger-Clip (z. B. 0203 vor 0204) abspielen und weich in den Climax ueberblenden")
-    ap.add_argument("--pre-loops", type=int, default=1, help="--blend: wie oft jeder Vorgaenger-Clip in seiner Originallaenge laeuft (1 = einmal, Originalzeit)")
-    ap.add_argument("--pre-seconds", type=float, default=30, help="--blend: Mindestlaenge pro Vorgaenger-Clip in Sekunden (ganze Loops, Zeiten addieren sich); 0 = nur --pre-loops")
-    ap.add_argument("--target-minutes", type=float, default=0, help="--blend ohne --full: Gesamtlaenge in Minuten (Vorgaenger-Clips laufen entsprechend laenger, ganze Schleifen); 0 = --pre-seconds")
-    ap.add_argument("--fade", type=float, default=0.05, help="--blend: Dauer der kurzen Ueberblendung in Sekunden (bildgenau ausgerichtete Schnitte, nur zum Glaetten)")
-    ap.add_argument("--still-dir", type=Path, default=None, help="Ordner mit den Abschlussbildern (Standard: Export\\Bild\\adv\\still)")
-    ap.add_argument("--still-fade", type=float, default=0.6, help="Dauer der Ueberblendung in das Abschlussbild (Sekunden)")
-    ap.add_argument("--no-still", action="store_true", help="kein Abschlussbild, stattdessen letztes Videobild halten")
-    ap.add_argument("--climax-seconds", type=float, default=0, help="Climax-Teil auf genau so viele Sekunden dehnen (z. B. 6); ueberschreibt --slow")
-    ap.add_argument("--start-hold", type=float, default=3, help="Dauer des Startbilds am Anfang (Sekunden, nur --blend)")
-    ap.add_argument("--start-fade", type=float, default=0.1, help="Ueberblendung Startbild -> erster Clip (Sekunden)")
-    ap.add_argument("--no-start", action="store_true", help="kein Startbild voranstellen")
-    ap.add_argument("--full", action="store_true", help="Szenen-Video im Original-Ablauf (Laenge/Pausen nach Skript, mit Sprache und Untertiteln)")
+    ap.add_argument("--slow", type=float, default=0.5, help="Speed of the climax part (0.5 = half speed, 1 = normal)")
+    ap.add_argument("--blend", action="store_true", help="Play the clip before (e.g. 0203 before 0204) and blend softly into the climax")
+    ap.add_argument("--pre-loops", type=int, default=1, help="--blend: how often each clip before runs in its original length (1 = once, original time)")
+    ap.add_argument("--pre-seconds", type=float, default=30, help="--blend: minimum length per clip before in seconds (whole loops, times add up); 0 = only --pre-loops")
+    ap.add_argument("--target-minutes", type=float, default=0, help="--blend without --full: total length in minutes (clips before run longer accordingly, whole loops); 0 = --pre-seconds")
+    ap.add_argument("--fade", type=float, default=0.05, help="--blend: length of the short crossfade in seconds (frame-aligned cuts, only for smoothing)")
+    ap.add_argument("--still-dir", type=Path, default=None, help="Folder with the final pictures (default: Export\\Bild\\adv\\still)")
+    ap.add_argument("--still-fade", type=float, default=0.6, help="Length of the crossfade into the final picture (seconds)")
+    ap.add_argument("--no-still", action="store_true", help="no final picture, hold the last video frame instead")
+    ap.add_argument("--climax-seconds", type=float, default=0, help="Stretch the climax part to exactly this many seconds (e.g. 6); overrides --slow")
+    ap.add_argument("--start-hold", type=float, default=3, help="Length of the start picture at the beginning (seconds, only --blend)")
+    ap.add_argument("--start-fade", type=float, default=0.1, help="Crossfade start picture -> first clip (seconds)")
+    ap.add_argument("--no-start", action="store_true", help="do not put a start picture in front")
+    ap.add_argument("--full", action="store_true", help="Scene video in the original flow (length/pauses from the script, with voice and subtitles)")
     ap.add_argument("--subs", choices=["none", "sidecar", "srt", "embed", "burn"], default="none",
-                    help="--full: none = keine Untertitel (Standard); embed = als umschaltbare Spur im Video (mov_text, fast alle Player); sidecar = .ass neben dem Video (mit Stil); srt = .srt neben dem Video; burn = fest ins Bild")
-    ap.add_argument("--sub-lang", default="en", help="Sprachcode der Untertitelspur (en, de, fr, ja)")
-    ap.add_argument("--missing", choices=["skip", "english", "request"], default="skip", help="fehlt die Uebersetzung in --sub-lang: skip = Video nicht bauen, english = englischen Text nehmen, request = nicht bauen und Datei mit offenen Zeilen schreiben")
-    ap.add_argument("--flat", action="store_true", help="Ausgabe direkt in --dst (ohne Unterordner adv/movie)")
-    ap.add_argument("--subs-only", action="store_true", help="vorhandene Videos nicht neu bauen, nur .ass und .srt neu schreiben (z. B. nach Aenderung des Spielernamens)")
-    ap.add_argument("--intro", action="store_true", help="--full: auch die Vorszene (Hintergrundbild + Text vor dem Startbild) mitnehmen; Standard: Video beginnt mit dem H-Szenen-Startbild")
-    ap.add_argument("--quality", default="large", choices=["lossless", "large", "medium", "small"], help="Ausgabequalitaet der Szenen-Videos")
-    ap.add_argument("--gpu", action="store_true", help="Kodieren mit der NVIDIA-Grafikkarte (NVENC); faellt ohne passende Karte/ffmpeg auf CPU zurueck")
-    ap.add_argument("--no-bgm", action="store_true", help="--full: keine Hintergrundmusik")
-    ap.add_argument("--bgm-db", type=float, default=-18.0, help="--full: Lautstaerke der Hintergrundmusik in dB (Standard -18 = dezent)")
-    ap.add_argument("--only", default="", help="nur diese Clips (Namen ohne .mp4, mit Komma getrennt)")
-    ap.add_argument("--total", type=float, default=30, help="Laenge von Climax + Abschlussbild zusammen in Sekunden (Standard 30); die Vorgaenger-Zeiten kommen dazu. Ohne Abschlussbild: Haltezeit des letzten Bildes. Bei --mode loop: Gesamtlaenge")
-    ap.add_argument("--incomplete", choices=["skip", "build"], default="skip", help="skip = Szenen mit fehlenden Vorgaenger-Clips/Bildern ueberspringen (spaeter nachholen), build = trotzdem mit dem bauen, was da ist")
-    ap.add_argument("--shard", default="", help="K/N: nur jede N-te Szene (K = 1..N) bearbeiten, damit N Fenster parallel arbeiten koennen")
+                    help="--full: none = no subtitles (default); embed = as a switchable track in the video (mov_text, almost all players); sidecar = .ass next to the video (with style); srt = .srt next to the video; burn = burned into the picture")
+    ap.add_argument("--sub-lang", default="en", help="Language code of the subtitle track (en, de, fr, ja)")
+    ap.add_argument("--missing", choices=["skip", "english", "request"], default="skip", help="if the translation in --sub-lang is missing: skip = do not build the video, english = use the English text, request = do not build and write a file with the open lines")
+    ap.add_argument("--flat", action="store_true", help="Output directly into --dst (without sub folder adv/movie)")
+    ap.add_argument("--subs-only", action="store_true", help="do not rebuild existing videos, only rewrite .ass and .srt (e.g. after changing the player name)")
+    ap.add_argument("--intro", action="store_true", help="--full: also include the scene before (background picture + text before the start picture); default: the video begins with the H scene start picture")
+    ap.add_argument("--quality", default="large", choices=["lossless", "large", "medium", "small"], help="Output quality of the scene videos")
+    ap.add_argument("--gpu", action="store_true", help="Encode with the NVIDIA graphics card (NVENC); falls back to the CPU without a suitable card/ffmpeg")
+    ap.add_argument("--no-bgm", action="store_true", help="--full: no background music")
+    ap.add_argument("--bgm-db", type=float, default=-18.0, help="--full: volume of the background music in dB (default -18 = subtle)")
+    ap.add_argument("--only", default="", help="only these clips (names without .mp4, separated by commas)")
+    ap.add_argument("--total", type=float, default=30, help="Length of climax + final picture together in seconds (default 30); the times of the clips before are added. Without final picture: hold time of the last frame. With --mode loop: total length")
+    ap.add_argument("--incomplete", choices=["skip", "build"], default="skip", help="skip = skip scenes with missing clips before/pictures (catch up later), build = build anyway with what is there")
+    ap.add_argument("--shard", default="", help="K/N: process only every Nth scene (K = 1..N) so that N windows can work in parallel")
     ap.add_argument("--pattern", default="04")
     ap.add_argument("--src", type=Path, default=SRC)
     ap.add_argument("--dst", type=Path, default=DST)
@@ -419,15 +419,15 @@ def main():
     QUALITY = a.quality
     if a.gpu:
         GPU = gpu_ok(ff)
-        print("GPU-Kodierung (NVENC) aktiv" if GPU else "NVENC nicht verfuegbar - nutze die CPU", flush=True)
+        print("GPU encoding (NVENC) active" if GPU else "NVENC not available - using the CPU", flush=True)
     rx = re.compile(r"\d{2}" + re.escape(a.pattern) + r"\.mp4$")
     only = {x.strip().lower() for x in a.only.split(",") if x.strip()}
     vids = [v for v in sorted(a.src.rglob("*.mp4")) if rx.search(v.name) and (not only or v.stem.lower() in only)]
     if a.shard:
         k_, n_ = (int(x) for x in a.shard.split("/"))
         vids = [v for i, v in enumerate(vids) if i % n_ == k_ - 1]
-        print(f"Teil {k_} von {n_}", flush=True)
-    print(f"{len(vids)} Clips mit Endung {a.pattern} gefunden", flush=True)
+        print(f"Part {k_} of {n_}", flush=True)
+    print(f"{len(vids)} clips ending in {a.pattern} found", flush=True)
     ok = skip = bad = n_inc = 0
     for v in vids:
         out = (a.dst / v.name) if a.flat else (a.dst / v.relative_to(a.src))
@@ -443,7 +443,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         _t0 = time.time()
         _tm = {}
-        print("@@P 3 Vorbereitung", flush=True)
+        print("@@P 3 Preparation", flush=True)
         try:
             P = loop_period(ff, v)
             e = P - a.end
@@ -460,11 +460,11 @@ def main():
             if a.blend and a.incomplete == "skip":
                 miss = [p.name for p in preds if not p.exists()]
                 if not a.full and not a.no_start and not find_still(v, a.still_dir, "01"):
-                    miss.append("Startbild")
+                    miss.append("Start image")
                 if not a.full and not a.no_still and not find_still(v, a.still_dir):
-                    miss.append("Abschlussbild")
+                    miss.append("End image")
                 if miss:
-                    print(f"  {v.name}: uebersprungen, es fehlt noch: {', '.join(miss)}", flush=True)
+                    print(f"  {v.name}: skipped, still missing: {', '.join(miss)}", flush=True)
                     n_inc += 1
                     continue
             preds = [p for p in preds if p.exists()]               # 0201, 0202, 0203 (andere Gesichtsausdruecke)
@@ -473,7 +473,7 @@ def main():
             if a.full:
                 full = prepare_full(a, v, ff, fp, preds)
                 if isinstance(full, str):
-                    print(f"  {v.name}: uebersprungen, {full}", flush=True)
+                    print(f"  {v.name}: skipped, {full}", flush=True)
                     n_inc += 1
                     continue
                 hold_v, total_v, pre_list, intro_img = full["hold"], full["total"], full["pre"], full["intro"]
@@ -485,10 +485,10 @@ def main():
                         break
                     imgs.append((t_, im_))
                 if len(imgs) != len(full["stills"]):
-                    print(f"  {v.name}: uebersprungen, Standbild fehlt: {[vv for _, vv in full['stills']]}", flush=True)
+                    print(f"  {v.name}: skipped, still missing picture: {[vv for _, vv in full['stills']]}", flush=True)
                     n_inc += 1
                     continue
-                print(f"  {v.name}: Szene besteht nur aus Standbildern ({len(imgs)}) - Standbild-Video", flush=True)
+                print(f"  {v.name}: scene consists only of stills ({len(imgs)}) - still video", flush=True)
                 fd_ = 0.6
                 files, durs = [], []
                 for k_, (t_, im_) in enumerate(imgs):
@@ -550,7 +550,7 @@ def main():
                         Fa_, Fb_ = PF[k_ - 1][1], PF[k_][1]
                         qual.append(round(float(np.abs(Fa_[(ends[k_ - 1] - 1) % len(Fa_)] - Fb_[(starts[k_] - 1) % len(Fb_)]).mean()), 1))
                     qual.append(round(float(np.abs(Fl[(q - 1) % len(Fl)] - Fc[(s - 1) % len(Fc)]).mean()), 1))
-                    print(f"  Schnittqualitaet (Posenabweichung je Uebergang, ~1-3 sauber): {qual}  Startphasen {starts} Climax-Phase {q}", flush=True)
+                    print(f"  Cut quality (pose difference per transition, ~1-3 clean): {qual}  Startphasen {starts} Climax-Phase {q}", flush=True)
                 except Exception:  # noqa: BLE001
                     pass
                 files, durs, temps = [], [], []
@@ -567,7 +567,7 @@ def main():
                     got = int(subprocess.run([fp, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(pre)],
                                              capture_output=True, text=True).stdout.strip() or 0)
                     if got != nfr:
-                        print(f"  WARNUNG: Vorgaenger {idx} hat {got} statt {nfr} Frames (Phase koennte abweichen)", flush=True)
+                        print(f"  WARNING: clip before {idx} hat {got} statt {nfr} frames (phase could differ)", flush=True)
                     temps += [one, pre]
                     files.append(pre)
                     durs.append(nfr / 60.0)
@@ -648,20 +648,20 @@ def main():
                 cmd = [ff, "-y", "-v", "error", "-stream_loop", "2000", "-i", str(seg), "-t", str(a.total), "-c:v", "libx264", "-crf", "16",
                        "-preset", "veryfast", "-pix_fmt", "yuv420p", str(tmp)]
             _t1 = time.time()
-            print("@@P 10 Video bauen", flush=True)
+            print("@@P 10 Building video", flush=True)
             print("@@D %.3f" % float(total_v), flush=True)
             if cmd and cmd[0] == ff and "-progress" not in cmd:
                 cmd[2:2] = ["-progress", "pipe:1", "-nostats"]
             subprocess.run(cmd, check=True)
-            print("@@P 80 Ton und Untertitel", flush=True)
-            _tm["Zusammenfuegen"] = time.time() - _t1
+            print("@@P 80 Sound and subtitles", flush=True)
+            _tm["Joining"] = time.time() - _t1
             _t2 = time.time()
             if full:
                 finish_full(a, ff, fp, full, tmp)
             if full:
                 _tm["Ton"] = time.time() - _t2
             tmp.replace(out)
-            print("@@P 100 Fertig", flush=True)
+            print("@@P 100 Done", flush=True)
             if full and full.get("ass_tmp"):
                 Path(full["ass_tmp"]).replace(out.with_suffix(".ass"))
             if full and full.get("srt_tmp"):
@@ -673,11 +673,11 @@ def main():
                     x.unlink()
             ok += 1
             print(f"  {v.name}: Loop {P} Frames, Climax ab Frame {s}", flush=True)
-            print("  Dauer %.1f min (%s)" % ((time.time() - _t0) / 60, ", ".join(f"{k} {x / 60:.1f}" for k, x in _tm.items())), flush=True)
+            print("  length %.1f min (%s)" % ((time.time() - _t0) / 60, ", ".join(f"{k} {x / 60:.1f}" for k, x in _tm.items())), flush=True)
         except Exception as ex:  # noqa: BLE001
             bad += 1
-            print("  Fehler", v.name, ex, flush=True)
-    print(f"Fertig: {ok} erzeugt, {skip} schon vorhanden, {n_inc} unvollstaendig uebersprungen, {bad} Fehler -> {a.dst}")
+            print("  Error", v.name, ex, flush=True)
+    print(f"Done: {ok} created, {skip} already there, {n_inc} incomplete skipped, {bad} errors -> {a.dst}")
 
 
 if __name__ == "__main__":

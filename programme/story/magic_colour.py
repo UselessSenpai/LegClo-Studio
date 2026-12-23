@@ -52,10 +52,10 @@ _OK = {}
 def pruefen(resource, mat):
     """Belegt-Pruefung gegen die Spieldatei: Material = ColorConvert + HSV, Kontrast 50, Farbe weiss, keine Blend-Mode-Materialien. Sonst Abbruch (kein Clip)."""
     from pathlib import Path
-    if mat not in FARBEN: raise RuntimeError('Zauber-Material %s unbekannt' % mat)
+    if mat not in FARBEN: raise RuntimeError('Magic material %s unknown' % mat)
     if 'x' in _OK: return
     p = Path(resource) / 'effectspine/adventure' / SKELETT / (SKELETT + '_skeletondata.asset')
-    if not p.exists(): raise RuntimeError('Spine-Buendel %s fehlt' % p)
+    if not p.exists(): raise RuntimeError('Spine bundle %s missing' % p)
     import UnityPy
     env = UnityPy.load(str(p)); mats = []; shaders = {}; sd = None
     for o in env.objects:
@@ -69,19 +69,19 @@ def pruefen(resource, mat):
             try: tt = o.read_typetree()
             except Exception: continue
             if 'blendModeMaterials' in tt: sd = tt
-    if len(mats) != 1 or sd is None: raise RuntimeError('Spine-Buendel %s: Material/SkeletonData nicht eindeutig' % p.name)
+    if len(mats) != 1 or sd is None: raise RuntimeError('Spine bundle %s: material/SkeletonData not clear' % p.name)
     m = mats[0]
-    if 'Techcross/Effect/ColorConvert' not in shaders.get(m.m_Shader.m_PathID, ''): raise RuntimeError('Zauber-Material nutzt nicht den Shader Techcross/Effect/ColorConvert')
+    if 'Techcross/Effect/ColorConvert' not in shaders.get(m.m_Shader.m_PathID, ''): raise RuntimeError('Magic material does not use the shader Techcross/Effect/ColorConvert')
     kw = set()
     for a_ in ('m_ShaderKeywords', 'm_ValidKeywords'):      # je nach Unity-Version das eine oder das andere Feld
         v_ = getattr(m, a_, None)
         if isinstance(v_, str): kw |= set(v_.split())
         elif v_: kw |= set(v_)
-    if '_CONVERTTYPE_HSV' not in kw or '_MOVETYPE_NONE' not in kw: raise RuntimeError('Zauber-Material: Schluesselwoerter %s weichen ab' % sorted(kw))
+    if '_CONVERTTYPE_HSV' not in kw or '_MOVETYPE_NONE' not in kw: raise RuntimeError('Magic material: keywords %s differ' % sorted(kw))
     fl = dict(m.m_SavedProperties.m_Floats); co = dict(m.m_SavedProperties.m_Colors)
     c = co.get('_Color')
-    if float(fl.get('_Contrast', -1)) != KONTRAST or c is None or (c.r, c.g, c.b, c.a) != (1.0, 1.0, 1.0, 1.0): raise RuntimeError('Zauber-Material: Kontrast/Farbe weichen ab')
+    if float(fl.get('_Contrast', -1)) != KONTRAST or c is None or (c.r, c.g, c.b, c.a) != (1.0, 1.0, 1.0, 1.0): raise RuntimeError('Magic material: contrast/colour differ')
     bm = sd['blendModeMaterials']
     if bm.get('requiresBlendModeMaterials') or bm.get('applyAdditiveMaterial') or bm.get('additiveMaterials') or bm.get('multiplyMaterials') or bm.get('screenMaterials'):
-        raise RuntimeError('Zauber-Skelett hat Blend-Mode-Materialien - Slot-Mischung nicht belegt')
+        raise RuntimeError('Magic skeleton has blend mode materials - slot blending without evidence')
     _OK['x'] = True

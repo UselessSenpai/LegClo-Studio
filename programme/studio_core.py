@@ -1,5 +1,5 @@
 """Kernlogik fuer LegeClo Studio (ohne Oberflaeche): Konfiguration, Bibliothek-Scan, Prozessverwaltung."""
-__version__ = "6.3.79"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -17,8 +17,8 @@ APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen d
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 BASE = HERE.parent                      # folder above the install folder (only for old settings; nothing is taken from there any more)
 import paths      # 17.12.: GameData / Tools / Temp inside the install folder
-BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
-DAT = HERE / "Daten"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
+BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
+DAT = HERE / "Data"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
 def _d(n):
     """Daten\\<n>; liegt sie nur noch am alten Platz (Hauptordner), wird die benutzt (bis aufraeumen.py sie verschoben hat)."""
     return HERE / n if (not (DAT / n).exists() and (HERE / n).exists()) else DAT / n
@@ -61,8 +61,8 @@ DEFAULTS = {
     "script_checks": 3,
     "fallback_minutes": 8,        # Gesamtlaenge der Videos ohne Skript (Minuten)
     "sub_missing": "english",   # fehlende Uebersetzung: skip | english | request
-    "ui_lang": "de",
-    "player_names": {"en": "the captain", "de": "der Captain", "fr": "le Capitaine", "ja": "キャプテン"},
+    "ui_lang": "en",
+    "player_names": {"en": "the captain", "de": "the Captain", "fr": "le Capitaine", "ja": "キャプテン"},
     "adb_serial": "",        # leer = Handy per USB; Emulator z. B. BlueStacks: 127.0.0.1:5555
     "extra_source": "",      # zusaetzliche Quelle (fremder Android-resource-Ordner), wird nur ergaenzt
     "export_dir": "",        # Zielordner fuer "Exportieren"
@@ -97,7 +97,7 @@ _NAMES = [None, {}]
 
 def scene_names():
     """Eigene Titel aus szenen_namen.txt (neben config.json): Zeilen 'hs_astaroth_02 = Titel' (# = Kommentar). Wird bei Aenderung neu gelesen."""
-    f = _d("szenen_namen.txt")
+    f = _d("scene_titles.txt")
     try:
         mt = f.stat().st_mtime
     except OSError:
@@ -119,7 +119,7 @@ def scene_title(sc):
     if own:
         return own
     fig = " ".join(w.capitalize() for w in sc.char.replace("hs_", "", 1).split("_"))
-    return f"{fig} - Episode" if sc.is_episode else f"{fig} - Szene {max(1, int(sc.scene) - 1) if sc.scene.isdigit() else sc.scene}"
+    return f"{fig} - Episode" if sc.is_episode else f"{fig} - Scene {max(1, int(sc.scene) - 1) if sc.scene.isdigit() else sc.scene}"
 
 
 def scene_short(sc):
@@ -127,15 +127,15 @@ def scene_short(sc):
     own = scene_names().get(sc.key) or scene_names().get(sc.key.replace("hs_", "", 1))
     if own:
         return own
-    return "Episode" if sc.is_episode else f"Szene {max(1, int(sc.scene) - 1) if sc.scene.isdigit() else sc.scene}"
+    return "Episode" if sc.is_episode else f"Scene {max(1, int(sc.scene) - 1) if sc.scene.isdigit() else sc.scene}"
 
 
 def write_names_template(scenes):
     """Legt szenen_namen.txt mit allen Szenen an (nur wenn noch nicht vorhanden)."""
-    f = _d("szenen_namen.txt")
+    f = _d("scene_titles.txt")
     if f.exists():
         return f
-    lines = ["# Eigene Szenentitel: eine Zeile je Szene,  Schluessel = Titel", "# Leer lassen = automatischer Name (Figur - Episode / Szene 1 / Szene 2)", ""]
+    lines = ["# Your own scene titles: one line per scene,  key = title", "# Leave empty = automatic name (character - Episode / Scene 1 / Scene 2)", ""]
     for sc in sorted(scenes, key=lambda x: x.key):
         lines.append(f"{sc.key} = ")
     f.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -188,7 +188,7 @@ def load_config():
     ex = str(cfg.get("export", "")).replace("\\", "/").rstrip("/")
     for tail in ("/Video_Szene_Voll", "/Video_Climax_Blend", "/Video", "/Bild"):        # Export-Ordner zeigt versehentlich auf einen Unterordner
         if ex.endswith(tail):
-            cfg["_export_fixed"] = f"Export-Ordner stand auf '{cfg['export']}' - korrigiert auf '{ex[:-len(tail)]}'"
+            cfg["_export_fixed"] = f"Export folder was set to '{cfg['export']}' - corrected to '{ex[:-len(tail)]}'"
             cfg["export"] = ex[:-len(tail)]
             break
     return cfg
@@ -258,14 +258,14 @@ def adb_status(cfg=None, connect=True):
     """(ok, Text). connect=False: nur abfragen, keine IP-Verbindung aufbauen (waehrend des Rundlaufs, der Quellen selbst verbindet und trennt)."""
     adb = find_adb()
     if not adb:
-        return False, "adb nicht gefunden (wird beim ersten StoryBot-Start geladen)"
+        return False, "adb not found (downloaded on first StoryBot start)"
     serial = ((cfg or {}).get("adb_serial") or "").strip()
     if connect:
         adb_connect(serial)
     try:
         r = subprocess.run([adb, "devices"], capture_output=True, text=True, timeout=15)
     except Exception as e:  # noqa: BLE001
-        return False, f"adb-Fehler: {e}"
+        return False, f"adb error: {e}"
     devs = [l.split()[0] for l in r.stdout.splitlines()[1:] if l.strip().endswith("device")]
     # wie im Rundlauf: Kabel (Seriennummer ohne ':', kein Emulator) und IP (adb_serial mit ':') getrennt pruefen
     usb = [d for d in devs if ":" not in d and not d.startswith("emulator-")] if serial else list(devs)
@@ -274,13 +274,13 @@ def adb_status(cfg=None, connect=True):
     ip = serial if ":" in serial else ""
     ip_ok = bool(ip) and ip in devs
     if usb or ip_ok:
-        parts = [d + " (Kabel)" for d in usb] if ip_ok else list(usb)
+        parts = [d + " (cable)" for d in usb] if ip_ok else list(usb)
         if ip:
             parts.append(ip + ("" if ip_ok else " ✗"))
-        return True, "Handy verbunden: " + ", ".join(parts)
+        return True, "Phone connected: " + ", ".join(parts)
     if ip:
-        return False, f"Kein Handy am Kabel, Gerät {ip} nicht erreichbar (BlueStacks: Einstellungen > Erweitert > Android Debug Bridge an, Port prüfen)"
-    return False, "Kein Handy verbunden (USB-Debugging an? Verbindung erlauben?)"
+        return False, f"No phone on the cable, device {ip} not reachable (BlueStacks: Settings > Advanced > Android Debug Bridge on, check the port)"
+    return False, "No phone connected (USB debugging on? Allow the connection?)"
 
 
 # ------------------------------------------------------------------ Bibliothek
@@ -370,26 +370,26 @@ class Scene:
     @property
     def status(self):
         if self.produced:
-            return "fertig · exportiert" if self.exported else "fertig produziert"
+            return "produced · exported" if self.exported else "produced"
         if self.no_start:
-            return "Von Anfang an nicht möglich: " + self.no_start
+            return "Not possible from the start: " + self.no_start
         if self.reward_only and self.can_produce:
-            return "Video nur Reward - Anfangsteil fehlt, neu produzieren"
+            return "Video is reward-only - beginning missing, produce again"
         if self.hol and not self.missing and (self.is_episode or self.clips):
-            return f"Anfang noch nicht ausgepackt ({len(self.hol)} Teile: " + ", ".join(self.hol[:3]) + (" ..." if len(self.hol) > 3 else "") + ") - wird beim Produzieren geholt"
+            return f"Beginning not yet extracted ({len(self.hol)} parts: " + ", ".join(self.hol[:3]) + (" ..." if len(self.hol) > 3 else "") + ") - fetched when producing"
         if not self.deep_ok:
-            return "wird geprueft ..."
+            return "being checked ..."
         if self.complete and self.fail:
-            return "bereit, aber Fehler: " + self.fail
+            return "ready, but error: " + self.fail
         if not self.has_climax:
-            return "kein Climax-Clip (…04)"
+            return "no climax clip (…04)"
         if self.complete and self.stills_only:
-            return "komplett - bereit (nur Standbilder)"
+            return "complete - ready (stills only)"
         if self.complete and self.fallback:
-            return "komplett - bereit (ohne Skript, nur Bilder)"
+            return "complete - ready (no script, pictures only)"
         if self.complete:
-            return "komplett - bereit"
-        return "unvollstaendig: " + ", ".join(self.missing)
+            return "complete - ready"
+        return "incomplete: " + ", ".join(self.missing)
 
 
 
@@ -468,8 +468,8 @@ def resolve_script(scr, char, ss, allscripts=None):
         info = _script_info(p)
         if info and stem in info[1]:
             m = re.search(rb"cs_[A-Za-z0-9_]+_" + ss.encode() + rb"(?![0-9])", info[2])
-            return p, (m.group(0).decode() if m else p.stem), ("" if p == seen[0:1] and k == 0 else "anderes Skript")
-    why = "Skript passt nicht" if seen else "Skript fehlt"
+            return p, (m.group(0).decode() if m else p.stem), ("" if p == seen[0:1] and k == 0 else "other script")
+    why = "Script does not match" if seen else "Script missing"
     return None, f"cs_{nm}_{ss}", why
 
 
@@ -532,19 +532,19 @@ def fail_reason(tail, rc):
     """Kurzer Grund aus den letzten Ausgabezeilen eines Produktions-Prozesses."""
     lines = [l.strip() for l in tail if l.strip()]
     low = "\n".join(lines).lower()
-    if "no space left" in low or "errno 28" in low or "nicht genug speicher" in low:
-        return "Festplatte voll"
-    lines = [l for l in lines if not l.startswith(("Fertig:", "GPU-", "NVENC", "[beendet"))]
+    if "no space left" in low or "errno 28" in low:
+        return "Disk full"
+    lines = [l for l in lines if not l.startswith(("Done:", "GPU-", "NVENC", "[ended"))]
     for l in reversed(lines):
-        if "uebersprungen," in l:
-            r = l.split("uebersprungen,", 1)[-1].strip()
-            if "keine Schnittmarken" in r:
-                r = "Skript enthaelt keine Startbefehle fuer die Clips (" + r.split("fuer", 1)[-1].strip() + ") - Szene besteht dort nur aus Standbildern"
+        if "skipped," in l:
+            r = l.split("skipped,", 1)[-1].strip()
+            if "no cut marks" in r:
+                r = "Script contains no start commands for the clips (" + r.split("for", 1)[-1].strip() + ") - the scene consists only of stills there"
             return r
     for l in reversed(lines):
-        if re.search(r"traceback|error|fehler|exception|failed", l, re.I):
+        if re.search(r"traceback|error|exception|failed", l, re.I):
             return l[:140]
-    return (lines[-1][:140] if lines else f"Prozess endete mit Code {rc}")
+    return (lines[-1][:140] if lines else f"Process ended with code {rc}")
 
 
 _ALLSCR = {}
@@ -610,22 +610,22 @@ def apply_need(cfg, sc, ex):
         import story_need
         nm_ = beginning_script(cfg, sc.char, sc.scene)
         need = story_need.missing(ex, nm_, cfg.get("resource"))
-        keep = [m for m in sc.extra_missing if not m.startswith("Sprache ") and not m.startswith("Story-Pruefung")] if not sc.is_episode else []
+        keep = [m for m in sc.extra_missing if not m.startswith("Language ") and not m.startswith("Story check")] if not sc.is_episode else []
         sc.extra_missing = keep + need[:6] + ([f"... +{len(need) - 6}"] if len(need) > 6 else [])
         sc.hol = story_need.hol_items(ex, nm_, cfg.get("resource"))
         if sc.is_episode:
             sc.ep_list = story_need.checklist(ex, nm_, cfg.get("resource"))
             # alles, was die Checkliste als "fehlt" zeigt, zaehlt auch als fehlend (z. B. Effekttoene, die missing() nicht pruefte) - sonst "bereit" mit roter Checkliste
-            extra_ = [f"{g} {n}" for g, n, z in sc.ep_list if z == "fehlt" and not any(n in m for m in need)]
+            extra_ = [f"{g} {n}" for g, n, z in sc.ep_list if z == "missing" and not any(n in m for m in need)]
             if extra_:
                 sc.extra_missing = sc.extra_missing + extra_[:6] + ([f"... +{len(extra_) - 6}"] if len(extra_) > 6 else [])
-        nos_ = [x.replace("Skript ", "").replace("Episode: ", "Episode ") for x in need if x.startswith("Skript") or x.startswith("Episode: Skript")]
-        sc.no_start = (("Skript nicht umsetzbar (" if any("nicht umsetzbar" in x for x in nos_) else "Skript fehlt (") + ", ".join(nos_) + ")") if nos_ else ""
+        nos_ = [x.replace("Script ", "").replace("Episode: ", "Episode ") for x in need if x.startswith("Script") or x.startswith("Episode: Script")]
+        sc.no_start = (("Script cannot be implemented (" if any("cannot be implemented" in x for x in nos_) else "Script missing (") + ", ".join(nos_) + ")") if nos_ else ""
         if sc.no_start:
             sc.fallback = False             # keine stille Reward-Notloesung im Modus "Von Anfang an"
-            sc.extra_missing = [m for m in sc.extra_missing if not m.startswith("Skript fehlt")]
+            sc.extra_missing = [m for m in sc.extra_missing if not m.startswith("Script missing")]
     except Exception as e:  # noqa: BLE001
-        sc.extra_missing.append(f"Story-Pruefung: {e}")
+        sc.extra_missing.append(f"Story check: {e}")
     sc.deep_ok = True
 
 
@@ -751,11 +751,11 @@ def scan_library(cfg, deep=True):
                 if cfg.get("no_script_fallback", True) and n >= need:
                     sc.fallback = True            # nach mehreren Pruefungen immer noch kein Skript: aus Bildern produzieren
                 else:
-                    sc.extra_missing.append(f"{why}: cs_{sc.char[3:]}_{sc.scene}" + (f" (Pruefung {min(n, need)}/{need})" if cfg.get("no_script_fallback", True) else ""))
+                    sc.extra_missing.append(f"{why}: cs_{sc.char[3:]}_{sc.scene}" + (f" (check {min(n, need)}/{need})" if cfg.get("no_script_fallback", True) else ""))
             else:
                 _NOSCRIPT.pop(sc.key, None)
                 if not (snd / f"{acb}_1.wav").exists():
-                    sc.extra_missing.append(f"Sprache {acb}")
+                    sc.extra_missing.append(f"Language {acb}")
         if deep and cfg.get("h_from") == "beginning":          # von Anfang an: zusaetzlich alles, was der Szenen-Render aus den Spieldaten braucht
             apply_need(cfg, sc, ex)
         sc.has_climax = bool(sc.clips) if cfg.get("full_scene") else ("04" in sc.clips)
@@ -824,7 +824,7 @@ def cmd_produce_beginning(cfg, stems, reward_only=False):
                 "--resource", cfg["resource"], "--fps", str(cfg.get("story_fps", 60)), "--quality", str(cfg.get("quality", "large")), "--size", str(cfg.get("video_res", "1920x1080")), "--enc", str(cfg.get("video_enc", "schnell")),
                 "--player", cfg.get("player_name", "the captain"), "--subs", cfg.get("sub_mode", "sidecar") if cfg.get("sub_mode", "sidecar") in ("none", "burn", "sidecar", "srt", "embed") else "sidecar",
                 "--jobs", str(cfg.get("render_jobs", 1)),
-                "--musik-prozent", str(cfg.get("ton_musik", 50)), "--stimme-prozent", str(cfg.get("ton_stimme", 50)), "--effekt-prozent", str(cfg.get("ton_effekte", 50))]
+                "--music-percent", str(cfg.get("ton_musik", 50)), "--voice-percent", str(cfg.get("ton_stimme", 50)), "--effects-percent", str(cfg.get("ton_effekte", 50))]
     for stem in stems:
         m = re.match(r"^(?P<char>hs_.+)_mo_(?P<scene>\d{2})(?P<var>\d{2})$", stem)
         me = re.match(r"^hs_(?P<c>.+)_episode$", stem)
@@ -837,7 +837,7 @@ def cmd_produce_beginning(cfg, stems, reward_only=False):
         dst = final_path(cfg, stem)
         dst.parent.mkdir(parents=True, exist_ok=True)
         if not (ex / "Text/adv/scenario" / (scn + ".evsc")).exists():          # nichts Halbes bauen
-            msg = f"Von Anfang an nicht moeglich - Skript fehlt: {scn}"
+            msg = f"Not possible from the start - script missing: {scn}"
             steps.append([sys.executable, "-c", f"import sys; print({msg!r}, flush=True); sys.exit(3)"])
             continue
         if me:                                    # Episode: ganzes Skript, eigenes Video
@@ -871,7 +871,7 @@ def cmd_produce(cfg, stems, fallback=False):
 
 def cmd_subs_neu(cfg, stems):
     """Untertitel aus den beim Rendern gespeicherten Zeiten (<video>.zeiten.json) neu schreiben - ohne Skript, ohne neue Zeitleiste."""
-    return [sys.executable, "-u", str(APP / "story" / "subs_neu.py")] + [str(final_path(cfg, st)) for st in stems] + \
+    return [sys.executable, "-u", str(APP / "story" / "subs_rewrite.py")] + [str(final_path(cfg, st)) for st in stems] + \
            ["--player", cfg.get("player_name", "the captain"), "--subs", cfg.get("sub_mode", "sidecar")]
 
 
@@ -895,7 +895,7 @@ def export_scenes(cfg, scenes, dest, move=False, log=print):
         stem = s.climax_stem
         src = final_path(cfg, stem)
         if not src.exists():
-            log(f"[Export] {stem}: Datei nicht mehr im Ausgabeordner (schon verschoben?)")
+            log(f"[Export] {stem}: file no longer in the output folder (already moved?)")
             continue
         try:
             for ext in (".mp4", ".ass", ".zeiten.json"):
@@ -905,7 +905,7 @@ def export_scenes(cfg, scenes, dest, move=False, log=print):
                 t = dest / f.name
                 shutil.copy2(f, t)
                 if t.stat().st_size != f.stat().st_size:
-                    raise OSError(f"Groesse stimmt nicht: {t.name}")
+                    raise OSError(f"Size is wrong: {t.name}")
             if move:
                 for ext in (".mp4", ".ass", ".zeiten.json"):
                     f = src.with_suffix(ext)
@@ -915,7 +915,7 @@ def export_scenes(cfg, scenes, dest, move=False, log=print):
             st["done"][stem] = {"time": time.strftime("%Y-%m-%d %H:%M"), "exported": True, "dest": str(dest), **({"mode": _old["mode"]} if _old.get("mode") else {}), **({"manual": True} if _old.get("manual") else {})}
             n += 1
         except OSError as e:
-            log(f"[Export] {stem}: Fehler {e}")
+            log(f"[Export] {stem}: error {e}")
     save_state(st)
     return n
 
@@ -1035,7 +1035,7 @@ class Job:
             self.tail.append(line.rstrip())
             del self.tail[:-40]
         self.returncode = self.proc.wait()
-        self.cb(self.name, f"[beendet, Code {self.returncode}]")
+        self.cb(self.name, f"[ended, code {self.returncode}]")
 
     def stop(self):
         if self.name == "rundlauf":                  # sauber beenden: der Rundlauf bricht seinen Unterprozess selbst ab (Stop-Datei)
@@ -1049,7 +1049,7 @@ class Job:
                 except subprocess.TimeoutExpired:
                     self.proc.terminate()
             return
-        if self.name == "bot":
+        if self.name == "Bot":
             kill_bot()
         if self.running:
             self.proc.terminate()
