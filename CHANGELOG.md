@@ -2,6 +2,14 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.13-beta (23 December 2026)
+
+### Fixed
+- **Events have as many episodes as in the game:** the list showed every scene as a part of its own, so an event had up to 15 parts. The game has one episode per quest (usually 5), made of the scenes before, during and after its battle. The list and the player now count like that. The scenes and their order are unchanged, and |< and >| still go scene by scene.
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.12-beta (23 December 2026)
 
 Events and chapters play as one, and closing really stops.

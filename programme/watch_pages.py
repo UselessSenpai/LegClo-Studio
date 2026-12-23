@@ -226,7 +226,7 @@ class Popup(QWidget):
 
 
 class PartsWindow(Popup):
-    """Scenes of an event or chapter: play everything or start at one of them. play(i) = start at scene i."""
+    """Episodes of an event (as in the game) or scenes of a chapter: play everything or start at one of them. play(i) = start at scene i."""
     def __init__(self, page):
         super().__init__(page, QRectF(290, 40, 700, 640)); self.title = ""; self._play = None
         self.all = Button(self, (510, 116, 260, 54), _pill("CommonButtonAM", T("Play all"), 19), T("Play all")); self.all.clicked.connect(lambda: self._start(0))
@@ -236,24 +236,32 @@ class PartsWindow(Popup):
     def _start(self, i):
         self.hide(); self._play(i)
 
-    def open(self, title, scenes, play):
+    def open(self, title, scenes, play, parts=None):
         """Only one scene: it is played at once."""
         self._play = play
         if len(scenes) < 2: play(0); return
         self.title = title; self._pic = None; w = QWidget(); w.setStyleSheet("background:transparent"); g = QGridLayout(w); g.setContentsMargins(2, 2, 8, 2); g.setHorizontalSpacing(12); g.setVerticalSpacing(9)
-        for i, n in enumerate(scenes):
-            b = Button(None, (0, 0, 288, 48), self._part_painter(i, n), part_name(n)); b.setFixedSize(288, 48); b.setEnabled(self.f.scene_available(n)); b.clicked.connect(lambda _=False, i=i: self._start(i)); g.addWidget(b, i // 2, i % 2)
-        g.setRowStretch(len(scenes) // 2 + 1, 1); self.scroll.setWidget(w); self.show(); self.raise_()
+        rows = episodes(scenes, parts); cols, bw = (1, 588) if parts else (2, 288)
+        for k, (no, label, l) in enumerate(rows):
+            b = Button(None, (0, 0, bw, 48), self._part_painter(no, label), label); b.setFixedSize(bw, 48); b.setEnabled(any(self.f.scene_available(n) for n in l)); b.clicked.connect(lambda _=False, i=scenes.index(l[0]): self._start(i)); g.addWidget(b, k // cols, k % cols)
+        g.setRowStretch(len(rows) // cols + 1, 1); self.scroll.setWidget(w); self.show(); self.raise_()
 
     @staticmethod
-    def _part_painter(i, n):
+    def _part_painter(no, label):
         def m(p, r, h, d):
             nine_slice(p, "NormalVoicePlate", r, scale=r.height() / max(1.0, float(G.pm("NormalVoicePlate").height() or 1)))
-            plain_text(p, QRectF(r.x() + 34, r.y(), 40, r.height()), str(i + 1), 20, QColor("#c8702a")); plain_text(p, QRectF(r.x() + 74, r.y(), r.width() - 84, r.height()), part_name(n), 16)
+            plain_text(p, QRectF(r.x() + 34, r.y(), 40, r.height()), str(no), 20, QColor("#c8702a")); plain_text(p, QRectF(r.x() + 74, r.y(), r.width() - 84, r.height()), label, 16)
         return m
 
     def _paint(self, p):
         outlined_text(p, QRectF(350, 62, 560, 44), self.title, 25)
+
+
+def episodes(scenes, parts=None):
+    """Rows of the list: (number, name, scenes). parts = episodes of the event from the quest table (watch_texts); the scene in front of the first episode is the opening of the event (AdvId of the event table); other scenes that belong to no episode, and entries without episodes, scene by scene."""
+    if not parts: return [(i + 1, part_name(n), [n]) for i, n in enumerate(scenes)]
+    rows = [(no, T("Episode %d") % no, [n for n in l if n in scenes]) for no, l in parts]; known = {n for _, _, l in rows for n in l}
+    return sorted([r for r in rows if r[2]] + [("", T("Opening") if n == scenes[0] else part_name(n), [n]) for n in scenes if n not in known], key=lambda r: scenes.index(r[2][0]))
 
 
 def part_name(n):
@@ -744,7 +752,7 @@ class ReprintPage(Page):
 
     def _open_parts(self):
         e = self.entry()
-        if e: self.parts.open(e["name"], e["scenes"], lambda k, y=self.years[self.yi], i=self.sel: self.f.play_reprint(y, i, k))
+        if e: self.parts.open(e["name"], e["scenes"], lambda k, y=self.years[self.yi], i=self.sel: self.f.play_reprint(y, i, k), e.get("parts"))
 
     def _show_figure(self):
         e = self.entry(); self.figure.set_image(None); self.story.setEnabled(bool(e) and any(self.f.scene_available(x) for x in e["scenes"]))

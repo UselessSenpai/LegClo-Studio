@@ -81,7 +81,7 @@ then the play button to watch it. A chapter plays like the game's album player: 
 then the scene after the quest. Battles themselves are not shown.
 
 **Reprint Events** – use **−** / **+** to choose the year and click an event to see its background, character and summary.
-The **Story** button opens the list of its scenes: play all, or start at any scene. A double click on the event plays it from the beginning.
+The **Story** button opens the list of its episodes, numbered like in the game: play all, or start at any episode. A double click on the event plays it from the beginning.
 Story Theater has the same list behind the play button of a chapter. Closing the player ends the playback.
 
 On every page, the gear at the top right opens the options.

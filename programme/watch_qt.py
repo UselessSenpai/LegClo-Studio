@@ -332,10 +332,19 @@ class WatchWindow(QGraphicsView):
         start = sum(1 for n in names[:part] if self.scene_file(n))
         if start >= len(have): start = 0
         self._stop(); entries = [have] + ([[self.scene_file(n) for n in l if self.scene_file(n)] for l in follow] if self.opt_bool("autoplay") else [])
-        self._list = [n for l in entries for n in l]; self._marks = [(k + 1, len(l)) for l in entries for k in range(len(l))]      # part k of n within its entry
+        self._list = [n for l in entries for n in l]; self._marks = [m for l in entries for m in self._part_marks(l)]
         self._own = len(have); self._shown = -1; self._go(start)
         if self.opt_bool("save_clips"):
             self.save_run.start(self.settings(), have[start:], self.opt_value("export_folder", ""), True)
+
+    def _part_marks(self, scenes):
+        """For every scene of an entry (part, number of parts, scene, number of scenes of this part). Events: a part = an episode of the game. Otherwise every scene is a part."""
+        e = next((e for l in self.reprint.values() for e in l if e.get("parts") and any(n.lower() == scenes[0].lower() for n in e["scenes"])), None) if scenes else None
+        if e is None: return [(k + 1, len(scenes), 1, 1) for k in range(len(scenes))]
+        import watch_pages
+        low = [n.lower() for n in scenes]; rows = [[n.lower() for n in l if n.lower() in low] for _, _, l in watch_pages.episodes(e["scenes"], e["parts"])]; rows = [l for l in rows if l]
+        at = {n: (p + 1, len(rows), k + 1, len(l)) for p, l in enumerate(rows) for k, n in enumerate(l)}
+        return [at[n] for n in low]
 
     # The list of a run: _list = scenes, _own = how many of them belong to the chosen entry, _at = scene to be shown, _ready = prepared scenes by number, _preparing = (run, number) that is being worked on.
     def _stop(self):

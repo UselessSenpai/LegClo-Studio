@@ -7,7 +7,7 @@ _lang = "en"
 
 DE = {
     "Pick a scene - watch - save": "Szene waehlen - ansehen - speichern",
-    "Search scene ...": "Szene suchen ...", "Search name ...": "Name suchen ...", "Clear": "Leeren", "Mute": "Stumm", "Volume: %d %%": "Lautstaerke: %d %%", "Play all": "Alles abspielen", "Scene %s": "Szene %s", "battle": "Kampf", "Part %d / %d": "Teil %d / %d", "Previous part": "Voriger Teil", "Next part": "Naechster Teil", "Close": "Schliessen", "ON": "AN", "OFF": "AUS",
+    "Search scene ...": "Szene suchen ...", "Search name ...": "Name suchen ...", "Clear": "Leeren", "Mute": "Stumm", "Volume: %d %%": "Lautstaerke: %d %%", "Play all": "Alles abspielen", "Scene %s": "Szene %s", "Episode %d": "Folge %d", "Opening": "Auftakt", "battle": "Kampf", "Part %d / %d": "Teil %d / %d", "Previous part": "Voriger Teil", "Next part": "Naechster Teil", "Close": "Schliessen", "ON": "AN", "OFF": "AUS",
     "Source folder (resource)": "Quellpfad (resource)",
     "Output folder": "Ausgabeordner",
     "Save clips  (off = watch only, delete afterwards)": "Clips speichern  (aus = nur ansehen, danach loeschen)",
