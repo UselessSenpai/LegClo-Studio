@@ -928,11 +928,19 @@ def skript_ablauf(path, wahl=None):
     return aus, men
 
 
+FLOAT_ARGS = {('CAMERA_ZOOM', 2), ('SE_START', 2), ('BGM_START', 3)}
+def number_bits(v):
+    """Whole number of a script (argument type 1) as float32 bits, the form in which the arguments in FLOAT_ARGS are used here. The game reads them with getInstructionArgumentAtNumberF64
+    -> AdvEVSCCommandWork.getEvaluationAtNumberF64 (0x260a784): type 0 (whole number) is converted (scvtf), so 2 means 2.0. Before, the bits of the whole number were taken for a float (nearly 0):
+    zoom by 2 or 3 became a zoom to nothing, volume 1 became silent."""
+    return struct.unpack('<i', struct.pack('<f', float(v)))[0]
+
+
 def compile_script(path, lengths=True, wahl=None):
     """Alle Ops nach Namen; Komageki (Kampfkarte) uebersprungen inkl. angrenzender WAIT_WORK; Filme = weisser Platzhalter.
     Skripte mit Systembefehlen (Spruenge/Auswahlmenue): nur die laut Skript-VM ausgefuehrten Befehle, Spielerwahl aus wahl bzw. WAHL[Skriptname]."""
     d, h, r, p = parse(path)
-    recs = [(OPN[op - 29] if 0 <= op - 29 < len(OPN) else str(op), [S(d, p, v) if t == 3 else v for t, v in a]) for op, a in r]
+    recs = [(nm_, [S(d, p, v) if t == 3 else number_bits(v) if t == 1 and (nm_, i_) in FLOAT_ARGS else v for i_, (t, v) in enumerate(a)]) for nm_, a in ((OPN[op - 29] if 0 <= op - 29 < len(OPN) else str(op), a) for op, a in r)]
     _vm = skript_ablauf(path, wahl if wahl is not None else WAHL.get(Path(path).stem))
     if _vm is not None:
         _men = {m_['index']: m_ for m_ in _vm[1]}
@@ -1311,12 +1319,29 @@ def gray_regular(img, typ, fill):
     return (G * fill + img[..., :3] * (1.0 - fill)).astype(img.dtype)
 
 
+def mask_gray(fr, sp, tone, a, k, gray):
+    """Character with soft edge and grey/sepia over the picture fr. Fragment program of Adventure/AdvUIImageAlphaMaskRenderTextureShader (resources.assets): first the mask (colour x (opacity - k),
+    transparency min(1, 1 - figure x opacity + k)), then the grey from this masked colour with 1 - transparency as its opacity. k = (1 - mask) x rate."""
+    c = sp[..., 3:4]; p = sp[..., :3] * tone * c * np.maximum(0.0, a - k); w = np.minimum(1.0, 1.0 - c * a + k)
+    return gray_premult(p, 1.0 - w, gray[0], gray[1]) + fr * w
+
+
 def gray_premult(p, c, typ, fill):
     """AdvCharacterView (RawImage Render-Textur, Blend One/SrcAlpha, Textur-Alpha = Durchlaessigkeit): p = vormultiplizierte Farbe, c = Deckkraft; Ergebnis vormultipliziert."""
     if fill <= 0: return p
     S = GRAY_STRENGTH[int(typ)]; L = np.maximum((p * GRAY_W).sum(-1, keepdims=True) - GRAY_DARK, 0.0)
     G = np.concatenate([np.minimum(L + S * c, 1.0), L, np.maximum(L - S * c, 0.0)], -1)
     return (G * fill + p * (1.0 - fill)).astype(p.dtype)
+
+
+def behind_stage(name):
+    """Colour behind the stage (R, G, B), where the moved stage leaves a strip of the picture free: the background colour of the camera that clears the screen.
+    Events: scenes QuestIntroAdv / QuestOutroAdv (level8, level9; loaded alone, LoadSceneMode.Single 0x2672f28), Main Camera, solid colour 49/77/121; the pages UIQuestIntroAdv / UIQuestOutroAdv have no picture.
+    Main and sub story: played by the Story Theater (AlbumPlayerPageBehaviour.Setup 0x289957c closes the page background) in the scene MyPage (level7): Main Camera clears only the depth,
+    ClearFrameBuffer clears with white. The black camera prefab of the same name is never created (ClearFrameBuffer.Create 0x285c630 has no caller)."""
+    if name.startswith('sc_event'): return (49 / 255.0, 77 / 255.0, 121 / 255.0)
+    if name.startswith(('sc_main', 'sc_sub')): return (1.0, 1.0, 1.0)
+    raise LayoutNichtBelegt('Scene %s: the moved stage leaves a strip of the picture free, the colour behind it has no evidence for this kind of scene - no clip is created' % name)
 
 
 class Scene:
@@ -1933,7 +1958,7 @@ class Scene:
         full = self.bg_full(name); sh, sw = full.shape[:2]
         x0, y0 = (sw - W) // 2, (sh - H) // 2; ax, ay = x0 - o[0], y0 - o[1]      # Bildpunkt u der Ausgabe zeigt Hintergrund-Bildpunkt u + ax
         if ax < -1e-6 or ay < -1e-6 or ax + W > sw + 1e-6 or ay + H > sh + 1e-6:
-            raise LayoutNichtBelegt('Scene %s: stage moved by (%.1f, %.1f) px - the view reaches beyond the background %s (%dx%d px), there is no evidence for that area, no clip is created' % (self.name, o[0], o[1], name, sw, sh))
+            return cv2.warpAffine(full, np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=behind_stage(self.name))
         if float(ax).is_integer() and float(ay).is_integer(): return full[int(ay):int(ay) + H, int(ax):int(ax) + W].copy()
         return cv2.warpAffine(full, np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
@@ -1959,7 +1984,8 @@ class Scene:
         ob = (ozx + shx, ozy + shy); of = (ozx, ozy)
         r = dict(ob=ob, of=of, sh=(shx, shy), om=False, alt=False)
         if ob == (0.0, 0.0) and of == (0.0, 0.0): return r
-        kg_on = self.kg is not None and self.kg.active(t)
+        kg_on = self.kg is not None and self.kg.active(t) and cam_      # SHAKE during a battle card: only the stage (MaskViewRoot: characters, back effects) moves, the map stands still. The command (0x238ca5c) does not ask
+        # for IsKomageki, and the map is drawn by a camera of its own (UIAlbumPlayerPage > KomagekiGroup > 3d > SimulationMapCamera), outside MaskViewRoot. A battle card with camera zoom does not occur.
         nein = (not geht) or bool(st['ov']) or kg_on or (st['bgx'] and st['bgx'][2] not in (1, 2))
         nein = nein or str(st['bg']).startswith('ab_ep_') or (st['bgx'] and str(st['bgx'][0]).startswith('ab_ep_'))
         if nein: r['alt'] = True
@@ -2080,7 +2106,7 @@ class Scene:
     def _stage_frame(self, st, t, dim_all, W, H, masks):
         """Stage of Scene.frame: background, still/movie/battle card, effects, characters, shake and camera zoom (everything below black frame and fades)."""
         fd_ = self._film_deckt(st, t, W, H)
-        if (st['ov'] or (self.kg is not None and self.kg.active(t))) and self.schuettel_px(t, W, H) != (0.0, 0.0) and not fd_:
+        if (st['ov'] or (self.kg is not None and self.kg.active(t) and not self._versatz(st, t, W, H)['om'])) and self.schuettel_px(t, W, H) != (0.0, 0.0) and not fd_:
             raise LayoutNichtBelegt('Scene %s: SHAKE together with still/movie/battle card - edge/interaction without evidence from game data, no clip is created' % self.name)
         V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         fr = self._bg_off(st['bg'], ob) if om else self.bg(st['bg']).copy()
@@ -2113,10 +2139,11 @@ class Scene:
             s = pp['s']; a = pp['a']; dx = pp['dx']; dy = pp['dy']; cx = pp['cx']; cy_slot = pp['cy_slot']; PXU = pp['PXU']
             sp = DRAW(pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             tone = 1.0 if (st['spk'] is None or cid in st['spk']) and not dim_all else P['DIM']   # TALK_BRIGHTNESS ohne Figur (Gedanken/Erzaehler) = alle gedimmt; vor dem ersten Befehl = alle hell
-            if gch[1] > 0 and st['cmask'].get(cid) and st['cmask'][cid][1] > 0: raise LayoutNichtBelegt('Scene %s: CHARA_MASK together with GRAY_SCALE on the character - interaction (greyscale blending after the mask) not implemented, no clip is created' % self.name)
-            if gch[1] > 0:      # AdvCharacterView (Render-Textur-Shader): Farbfilter auf vormultiplizierter Farbe, Deckkraft = Alpha x Einblendung
+            mon_ = bool(st['cmask'].get(cid)) and st['cmask'][cid][1] > 0
+            if gch[1] > 0 and mon_: fr = mask_gray(fr, sp, tone, a, (1.0 - cmask_field(st['cmask'][cid][0], cx + dx, H / 2.0 + cy_slot + dy, H, W, PXU)) * st['cmask'][cid][1], gch)
+            elif gch[1] > 0:      # AdvCharacterView (Render-Textur-Shader): Farbfilter auf vormultiplizierter Farbe, Deckkraft = Alpha x Einblendung
                 cov_ = sp[..., 3:4] * a; pm_ = gray_premult(sp[..., :3] * tone * cov_, cov_, gch[0], gch[1]); fr = pm_ + fr * (1 - cov_)
-            elif st['cmask'].get(cid) and st['cmask'][cid][1] > 0:      # AdvUIImageAlphaMask (RenderTexture-Shader, Blend One/SrcAlpha): k = (1-m)*Rate; RGB = Figur(vormultipliziert)*Farbe*(Deckkraft - k), Alpha = min(1, 1 - Figur*Deckkraft + k)
+            elif mon_:      # AdvUIImageAlphaMask (RenderTexture-Shader, Blend One/SrcAlpha): k = (1-m)*Rate; RGB = Figur(vormultipliziert)*Farbe*(Deckkraft - k), Alpha = min(1, 1 - Figur*Deckkraft + k)
                 mk_ = cmask_field(st['cmask'][cid][0], cx + dx, H / 2.0 + cy_slot + dy, H, W, PXU) ; k_ = (1.0 - mk_) * st['cmask'][cid][1]
                 cov_ = sp[..., 3:4]; fr = sp[..., :3] * tone * cov_ * np.maximum(0.0, a - k_) + fr * np.minimum(1.0, 1.0 - cov_ * a + k_)
             else:
@@ -2258,7 +2285,7 @@ class Scene:
             if not om and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
             kam = (zk, cxp, cyp)
         sdx, sdy = (0.0, 0.0) if pf else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
-        if om and (ov or kg_on): return self._nein('Shake + still/movie/battle card (stops in frame)')
+        if om and ov: return self._nein('Shake + still/movie/battle card (stops in frame)')
         if om: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
         shx = shy = 0.0
         if sdx or sdy:
@@ -2286,7 +2313,7 @@ class Scene:
             if gst[1] > 0: comp.gray(GRAY_STRENGTH[int(gst[0])], gst[1])
         else:
             kg_bg = kg_on and (st['bg'] == 'ab_999_clear' or not any(e['k'] == 'bg' and self.kg.start <= e['t'] <= t for e in self.ev))
-            if om:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
+            if om and not kg_bg:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
                 _h0 = time.perf_counter()
                 if st['bgx']:
                     fr = self._bg_off(st['bg'], ob); fr = self._bg_off(st['bgx'][0], ob) * (1.0 - st['bgx'][1]) + fr * st['bgx'][1]
@@ -2322,10 +2349,14 @@ class Scene:
             _h0 = time.perf_counter(); pp = self._char_params(st, cid, t, dim_all, W, H); self._hy('Character pose (CPU)', _h0)
             if pp is None: continue
             cm = st['cmask'].get(cid); mon = bool(cm and cm[1] > 0)
-            if gch[1] > 0 and mon: return self._nein('Character mask + grey (stops in frame)')
             args = (pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             extra = None
-            if gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
+            if gch[1] > 0 and mon:
+                k_ = ((1.0 - cmask_field(cm[0], pp['cx'] + pp['dx'], H / 2.0 + pp['cy_slot'] + pp['dy'], H, W, pp['PXU'])) * cm[1])[..., 0]
+                if raster_gl.soft is None: extra = ('maskgray', k_, GRAY_STRENGTH[int(gch[0])], gch[1])
+                else:      # processor: calculated like Scene.frame
+                    _h0 = time.perf_counter(); fr = mask_gray(comp.read_f(), DRAW(*args), pp['tone'], pp['a'], k_[..., None], gch); comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Character with mask and grey (CPU)', _h0); continue
+            elif gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
             elif mon:      # AdvUIImageAlphaMask: k = (1 - Maske) x Rate je Bildpunkt (Maske auf das RT-Bild gespannt, s. cmask_field)
                 extra = ('mask', ((1.0 - cmask_field(cm[0], pp['cx'] + pp['dx'], H / 2.0 + pp['cy_slot'] + pp['dy'], H, W, pp['PXU'])) * cm[1])[..., 0])
             _h0 = time.perf_counter(); comp.sprite(args[0], args[1], args[4], args[5], args[6], pp['a'], pp['tone'], extra); self._hy('Drawing character (GPU)', _h0)

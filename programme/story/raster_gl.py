@@ -133,7 +133,9 @@ in vec2 t; uniform sampler2D tx; uniform sampler2D mk; uniform float k; uniform 
 void main(){ vec4 c = clamp(texture(tx, t), 0.0, 1.0);
   if (mode == 1) { float kk = texelFetch(mk, ivec2(int(gl_FragCoord.x), H - 1 - int(gl_FragCoord.y)), 0).r;
     o = vec4(c.rgb*tone*c.a*max(0.0, k - kk), max(0.0, c.a*k - kk)); }
-  else { float cv = c.a*k; vec3 p = c.rgb*tone*cv; float L = max(dot(p, vec3(0.3, 0.6, 0.1)) - 0.04, 0.0);
+  else { float cv = c.a*k; vec3 p = c.rgb*tone*cv;
+    if (mode == 3) { float kk = texelFetch(mk, ivec2(int(gl_FragCoord.x), H - 1 - int(gl_FragCoord.y)), 0).r; p = c.rgb*tone*c.a*max(0.0, k - kk); cv = max(0.0, cv - kk); }
+    float L = max(dot(p, vec3(0.3, 0.6, 0.1)) - 0.04, 0.0);
     vec3 G = vec3(min(L + S*cv, 1.0), L, max(L - S*cv, 0.0)); o = vec4(G*fill + p*(1.0 - fill), cv); } }"""
 # Verschiebung (SHAKE): warpAffine(Translation, bilinear, Rand schwarz)
 _FS_SHIFT = """#version 330
@@ -265,7 +267,8 @@ class Compositor:
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)
 
     def sprite(self, data, tex, scale, ox, oy, a, tone, extra=None):
-        """extra: None (normal), ('mask', kfeld) = AdvUIImageAlphaMask (kfeld H x W float32 = (1-Maske)*Rate je Bildpunkt), ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur."""
+        """extra: None (normal), ('mask', kfeld) = AdvUIImageAlphaMask (kfeld H x W float32 = (1-Maske)*Rate je Bildpunkt), ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur,
+        ('maskgray', kfeld, S, fill) = both: first the mask, then the grey on its result (order in AdvUIImageAlphaMaskRenderTextureShader)."""
         W, H, ss = self.W, self.H, self.ss
         if not data['draw'] or a <= 0: return
         g = data.get('_g')
@@ -312,7 +315,9 @@ class Compositor:
         elif extra[0] == 'effekt': pr_, nm_ = self.p_spre, 'spre'; pr_['tx'].value = 0
         else:
             pr_, nm_ = self.p_sprx, 'sprx'; pr_['tx'].value = 0; pr_['k'].value = float(a); pr_['tone'].value = float(tone); pr_['H'].value = H
-            if extra[0] == 'mask':
+            if extra[0] == 'maskgray':
+                pr_['mode'].value = 3; pr_['mk'].value = 1; pr_['S'].value = float(extra[2]); pr_['fill'].value = float(extra[3]); self._mk_tex(extra[1]).use(1)
+            elif extra[0] == 'mask':
                 pr_['mode'].value = 1; pr_['mk'].value = 1; pr_['S'].value = 0.0; pr_['fill'].value = 0.0; self._mk_tex(extra[1]).use(1)
             else:
                 pr_['mode'].value = 2; pr_['mk'].value = 1; pr_['S'].value = float(extra[1]); pr_['fill'].value = float(extra[2]); self.ss_t.use(1)

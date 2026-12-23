@@ -17,17 +17,15 @@ def konflikte(sc, t, W, H, shake_ev):
     st = sc.state(t); out = []
     if st['prefab']: return out      # event picture (PREFAB_PLAY) covers everything the rules below are about
     kg = sc.kg is not None and sc.kg.active(t); ov = st['ov']; film = bool(ov) and ov[0] != 'still'
-    gy = st['gray']; gbg = gy.get(1, (0, 0.0))[1]; gch = gy.get(0, (0, 0.0))[1]; gst = gy.get(2, (0, 0.0))[1]
+    gy = st['gray']; gbg = gy.get(1, (0, 0.0))[1]; gst = gy.get(2, (0, 0.0))[1]
     dk = s.dark_factor(st['dark'], t); zk, zx, zy = sc.camera(t); cam = abs(zk - 1.0) > 1e-6 or zx or zy
     if gbg > 0 and kg: out.append(('GRAY_SCALE on background + battle card', ''))
     if dk > 0 and kg: out.append(('DARK_EFFECT + battle card', ''))
     if dk > 0 and film: out.append(('DARK_EFFECT + Film', str(ov[1])))
     if ov and gst > 0 and film: out.append(('GRAY_SCALE still layer + movie', str(ov[1])))
-    cm_on = any(v[1] > 0 for v in st['cmask'].values()) if st['cmask'] else False
-    if cm_on and gch > 0: out.append(('CHARA_MASK + GRAY_SCALE on a character', ''))
     fd = film and sc._film_deckt(st, t, W, H, fast=True)      # 16.12.: film covers everything zoomed/shaken (same rule as Scene.frame); 17.12.: fast = no picture decoding
     sdx, sdy = (0.0, 0.0) if fd else sc.buehne_d(t)      # gleiche Funktion wie Scene.frame (SHAKE + Zoom-Uebergaenge, libil2cpp-Reihenfolge)
-    if (sdx or sdy) and (ov or kg): out.append(('SHAKE + ' + '/'.join(n for n, c in (('Still/movie', ov), ('Battle card', kg)) if c), ''))
+    if (sdx or sdy) and (ov or kg and cam): out.append(('SHAKE + ' + '/'.join(n for n, c in (('Still/movie', ov), ('Battle card with camera zoom', kg and cam)) if c), ''))
     if (sdx or sdy) and cam and not (ov or kg):
         gr = sc.shake_zoom_grund(t)      # gleiche Regel wie Scene.frame (eine Funktion)
         if gr: out.append(('SHAKE + zoom transition (order without evidence)', gr[:90]))

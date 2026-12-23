@@ -5,7 +5,7 @@ Music   PlayAdvBgm 0x244e620: a cue that already plays is left alone (GetAdvBgmP
 Effects PlayAdvSe 0x244ead4: AttachFader (libcri 0xc5294) stops the same cue at once, then it starts from the beginning; other cues go on. StopAdvSe 0x244ebb0: by name, with fade.
         Sheet and cue are two arguments: the cue is looked up in the sheets loaded so far; a cue that is not there (e.g. a space in the name) is silent.
 Volume  SetBgmVolume 0x244cda8 / SetSeVolume 0x244d6d0 set the volume of the whole CATEGORY (CriAtomExCategory.SetVolume): the script volume of a new sound also applies to all sounds of the category that are still playing.
-        Script volume 0 -> 1.0 (fcsel), times the sound setting. The smallest float (bits 1) is not 0 and stays: silent (no part of the game changes the denormal mode of the processor).
+        Script volume 0 -> 1.0 (fcsel), times the sound setting. A whole number in the script (1) is converted like in the game (story_render.number_bits): full volume.
 """
 import struct
 
