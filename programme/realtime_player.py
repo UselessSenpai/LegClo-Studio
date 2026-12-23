@@ -8,7 +8,7 @@ __version__ = "0.1.3"
 import sys, threading, time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QCursor, QImage, QPixmap
 from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
@@ -82,7 +82,7 @@ class Renderer(QObject):
 
     def _job(self):
         try:
-            self.run()
+            if not self.halt: self.run()      # already skipped: nothing is prepared for it any more
         finally:
             self._write_log(); self._release_scenes(); window_gl.release()
             r_ = sys.modules.get("raster_gl")
@@ -163,6 +163,7 @@ class Renderer(QObject):
                 if sc is None:
                     sc = s.Scene(c["script"], "ab_997_black", pruefen=True, wahl=list(v_["choice"]) or None); sc._vorausladen = True      # poses in advance (no stutter every 48 frames)
                     sc.vorwaermen()
+                if self.halt: return
                 sc.gpu_vorwaermen()      # textures, backgrounds and stills in advance, textures straight to the GPU (no stutter on first use)
                 self.scenes[tuple(v_["choice"])] = sc
             self.active = tuple(vars_[0]["choice"]); sc = self.scenes[self.active]; fps = float(c["fps"])
@@ -259,20 +260,21 @@ class Renderer(QObject):
 class RealtimeDialog(QDialog):
     played = Signal()      # scene played to the end (once)
     box_setting = Signal(bool, float)      # text box shown, opacity (to be remembered)
+    volume_setting = Signal(int)      # 0 to 100 (to be remembered)
+    step = Signal(int)      # button previous / next part: -1, +1
     HIDE_AFTER = 2500      # ms without mouse movement until the controls disappear in full screen
 
     def __init__(self, name, cfg, wav, parent=None):
         super().__init__(parent)
         from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
-        self.setWindowTitle(T("%s (real time)") % name); self.resize(1100, 700); self.setFocusPolicy(Qt.StrongFocus)
-        self.clock = Clock(); self.total = 0.0; self.subs = lade_untertitel(Path(wav)); self.wav = str(wav); self._menu_t = None
-        self.wavs = {tuple(v["choice"]): v["wav"] for v in (cfg.get("variants") or [])}
+        self.resize(1100, 700); self.setFocusPolicy(Qt.StrongFocus)
+        self.clock = Clock(); self.total = 0.0; self.subs = []; self._menu_t = None; self._sound_job = None
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(0); self.setMouseTracking(True)
         self.picture = QLabel(T("Preparing scene ...")); self.picture.setAlignment(Qt.AlignCenter); self.picture.setMinimumSize(320, 180)
         self.picture.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored); self.picture.setStyleSheet("background:#000;color:#ccc;")
         lay.addWidget(self.picture, 1)
         self.sub = QLabel(""); self.sub.setAlignment(Qt.AlignCenter); self.sub.setWordWrap(True); self.sub.setMinimumHeight(40); self.sub.setStyleSheet("font-size:15px;padding:4px;")
-        self.sub.setVisible(bool(self.subs)); lay.addWidget(self.sub)
+        self.sub.hide(); lay.addWidget(self.sub)
         self.bar = QWidget(self); self.bar.setObjectName("bar"); self.bar.setMouseTracking(True); lay.addWidget(self.bar); lay = QVBoxLayout(self.bar); lay.setContentsMargins(10, 4, 10, 8); lay.setSpacing(4)
         self.info = QLabel(""); self.info.setStyleSheet("color:#9aa3b8;font-size:11px;"); lay.addWidget(self.info)
         sr = QHBoxLayout(); self.t_now = QLabel("0:00"); self.t_all = QLabel("0:00"); self.seek = QSlider(Qt.Horizontal); self.seek.setRange(0, 0)
@@ -281,22 +283,79 @@ class RealtimeDialog(QDialog):
         self.cbsub = QCheckBox(T("Text box")); self.cbsub.setChecked(bool(cfg.get("text_box", True))); self.b_full = QPushButton(T("Fullscreen"))
         self.op = QSlider(Qt.Horizontal); self.op.setRange(0, 100); self.op.setFixedWidth(110); self.op.setValue(int(round(100 * float(cfg.get("text_opacity", 1.0))))); self.op.setToolTip(T("Opacity of the text box"))
         for w in (self.btn, self.b_back, self.b_fwd, self.cbsub, self.op): row.addWidget(w)
+        self.b_prev = QPushButton("|<"); self.b_next = QPushButton(">|"); self.part = QLabel(""); self.b_prev.setToolTip(T("Previous part") + " (P)"); self.b_next.setToolTip(T("Next part") + " (N)")
+        self.b_mute = QPushButton(); self.b_mute.setCheckable(True); self.b_mute.setFixedWidth(34); self.b_mute.setToolTip(T("Mute") + " (M)")
+        self.vol = QSlider(Qt.Horizontal); self.vol.setRange(0, 100); self.vol.setFixedWidth(110); self.vol.setValue(max(0, min(100, int(cfg.get("volume", 80)))))
+        for w in (self.b_mute, self.vol): row.addWidget(w); w.setFocusPolicy(Qt.NoFocus)
+        row.addStretch()
+        for w in (self.b_prev, self.part, self.b_next): row.addWidget(w); w.hide()
+        self.b_prev.clicked.connect(lambda: self._step(-1)); self.b_next.clicked.connect(lambda: self._step(1))
         row.addStretch(); row.addWidget(self.b_full); lay.addLayout(row)
-        for w in (self.btn, self.b_back, self.b_fwd, self.cbsub, self.op, self.b_full, self.seek): w.setFocusPolicy(Qt.NoFocus)
-        self.audio = QAudioOutput(self); self.audio.setVolume(0.8); self.player = QMediaPlayer(self); self.player.setAudioOutput(self.audio)
-        self.player.setSource(QUrl.fromLocalFile(str(wav))); self.player.positionChanged.connect(self._sound_position)
+        for w in (self.btn, self.b_back, self.b_fwd, self.cbsub, self.op, self.b_full, self.seek, self.b_prev, self.b_next): w.setFocusPolicy(Qt.NoFocus)
+        self.audio = QAudioOutput(self); self.player = QMediaPlayer(self); self.player.setAudioOutput(self.audio)
+        self.player.positionChanged.connect(self._sound_position)
         self.btn.clicked.connect(self.toggle); self.b_back.clicked.connect(lambda: self.skip(-5)); self.b_fwd.clicked.connect(lambda: self.skip(5))
         self.b_full.clicked.connect(self.toggle_full)
+        self.vol.valueChanged.connect(self._volume_changed); self.b_mute.toggled.connect(self._apply_volume); self._apply_volume()
         self.seek.sliderReleased.connect(lambda: self.go_to(self.seek.value() / 1000.0)); self.cbsub.toggled.connect(self._box_changed); self.op.valueChanged.connect(self._box_changed)
         self.choice_box = QFrame(self.picture); self.choice_box.setStyleSheet("QFrame{background:rgba(0,0,0,150);border-radius:8px;} QPushButton{font-size:17px;padding:10px 28px;}")
         self.choice_layout = QVBoxLayout(self.choice_box); self.choice_box.hide()
-        self.surface = None
-        if window_gl.prepare():
-            self.surface = window_gl.Surface(self.keyPressEvent, self._mouse, self.toggle_full); self.picture.setAttribute(Qt.WA_NativeWindow)      # the surface must lie inside the picture area, not behind it
-        self.z = Renderer(cfg, self.clock, self.surface); self.z.direct.connect(self._direct); self.z.soft.connect(self._soft); self.z.not_direct.connect(lambda: self.surface.hide()); self.z.tick.connect(self._tick); self.z.text_box.connect(self._text_box); self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.z.ready.connect(self._ready); self.z.picture.connect(self._picture); self.z.error.connect(self._error); self.z.menu.connect(self._menu); self.z.start()
+        self.surface = self.view = self.z = None; self._pm = None
         self._pm = None; self._in_picture = False; self._mouse_at = None; self._over = False; self.picture.setMouseTracking(True); self.picture.installEventFilter(self); self.bar.installEventFilter(self)
         self.hide_timer = QTimer(self); self.hide_timer.setSingleShot(True); self.hide_timer.setInterval(self.HIDE_AFTER); self.hide_timer.timeout.connect(self._hide_bar)
         self.mouse_timer = QTimer(self); self.mouse_timer.setInterval(100); self.mouse_timer.timeout.connect(lambda: self._mouse(QCursor.pos()))      # full screen: also notice the mouse when the window system reports no movement
+        self._begin(name, cfg, wav)
+
+    # ---- one scene after the other in the same window ----
+    def _begin(self, name, cfg, wav):
+        """Start a scene: sound, drawing surface and drawing thread of its own."""
+        self.setWindowTitle(T("%s (real time)") % name); self.subs = lade_untertitel(Path(wav)); self.wav = str(wav); self._menu_t = None; self._played_reported = False
+        self.wavs = {tuple(v["choice"]): v["wav"] for v in (cfg.get("variants") or [])}; self.total = 0.0; self.clock.set(0.0, False); self.seek.setRange(0, 0); self._pm = None; self.view = None; self._info_n = -1
+        self.t_now.setText("0:00"); self.t_all.setText("0:00"); self.btn.setText(T("Pause")); self.sub.setText(""); self.picture.setText(T("Preparing scene ..."))
+        self.player.setSource(QUrl.fromLocalFile(self.wav)); self.surface = None
+        if window_gl.prepare():
+            self.surface = window_gl.Surface(self.keyPressEvent, self._mouse, self.toggle_full); self.picture.setAttribute(Qt.WA_NativeWindow)      # the surface must lie inside the picture area, not behind it
+        self.z = Renderer(cfg, self.clock, self.surface); self.z.direct.connect(self._direct); self.z.soft.connect(self._soft); self.z.not_direct.connect(lambda: self.surface.hide()); self.z.tick.connect(self._tick); self.z.text_box.connect(self._text_box); self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.z.ready.connect(self._ready); self.z.picture.connect(self._picture); self.z.error.connect(self._error); self.z.menu.connect(self._menu); self.z.start()
+
+    def _end(self):
+        """Stop the scene that is playing and free everything that belongs to it."""
+        self.z.halt = True; self.clock.set(self.clock.now(), False)
+        if self._sound_job is not None: self._drop_sound_job()
+        self.player.stop(); self.player.setSource(QUrl())      # let go of the sound file, otherwise Windows does not delete the scene's work folder
+        if self.surface is not None: self.surface.close_surface()
+        self.z.wait(3000); self.z.blockSignals(True)
+        QCoreApplication.removePostedEvents(self, QEvent.MetaCall.value)      # messages of this scene that have not arrived yet
+        if self.surface is not None: self.surface.leave()
+        if self.view is not None: self.picture.removeEventFilter(self.view); self.view.hide(); self.view.deleteLater(); self.view = None
+        self.choice_box.hide(); self._menu_t = None
+
+    def load(self, name, cfg, wav):
+        """Another scene in the same window (next or previous part); full screen, volume and text box stay as they are."""
+        self._end(); self._begin(name, cfg, wav)
+        if self._over: self._place_bar()
+
+    def set_part(self, i, n, before, more):
+        """Part i of n of the event or chapter; before / more = something lies before / follows. Without other parts the buttons are not shown."""
+        for w in (self.b_prev, self.part, self.b_next): w.setVisible(n > 1 or before or more)
+        self.part.setText(T("Part %d / %d") % (i, n)); self.b_prev.setEnabled(before); self.b_next.setEnabled(more)
+
+    def hold(self, text):
+        """The next part is still being prepared: the scene stops, the text says what is going on."""
+        self.player.pause(); self.clock.set(self.clock.now(), False); self.btn.setText(T("Play")); self.info.setText(text)
+
+    def _step(self, d):
+        b = self.b_next if d > 0 else self.b_prev
+        if b.isVisibleTo(self) and b.isEnabled(): self.step.emit(d)
+
+    # ---- volume ----
+    def _volume_changed(self, v):
+        if self.b_mute.isChecked(): self.b_mute.setChecked(False)
+        self._apply_volume(); self.volume_setting.emit(v)
+
+    def _apply_volume(self, _=None):
+        from PySide6.QtWidgets import QStyle
+        v = self.vol.value(); off = self.b_mute.isChecked() or v == 0; self.audio.setVolume(v / 100.0); self.audio.setMuted(self.b_mute.isChecked())
+        self.b_mute.setIcon(self.style().standardIcon(QStyle.SP_MediaVolumeMuted if off else QStyle.SP_MediaVolume)); self.vol.setToolTip(T("Volume: %d %%") % v)
 
     # ---- text box ----
     def _text_box(self, in_picture):
@@ -357,6 +416,7 @@ class RealtimeDialog(QDialog):
     def _direct(self):
         """The drawing thread shows the pictures itself: put its surface over the picture area. Widgets on top of it (choice menu) must be native, too."""
         self.picture.setText(""); self.surface.show_in(self.picture)
+        if self._over: self._place_bar()
         self.choice_box.setAttribute(Qt.WA_NativeWindow); self.choice_box.setStyleSheet("QFrame{background:#14161c;} QPushButton{font-size:17px;padding:10px 28px;}")
 
     def _soft(self):
@@ -400,12 +460,16 @@ class RealtimeDialog(QDialog):
             self.wav = new; self.subs = lade_untertitel(Path(new)) or self.subs
             def _loaded(st, t=t):
                 if st in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
-                    try: self.player.mediaStatusChanged.disconnect(_loaded)
-                    except Exception: pass  # noqa: BLE001
+                    self._drop_sound_job()
                     self.player.setPosition(int(t * 1000)); self.player.play(); self.clock.set(t, True)
-            self.player.mediaStatusChanged.connect(_loaded); self.player.setSource(QUrl.fromLocalFile(new))
+            self._sound_job = _loaded; self.player.mediaStatusChanged.connect(_loaded); self.player.setSource(QUrl.fromLocalFile(new))
         else:
             self.player.setPosition(int(t * 1000)); self.player.play(); self.clock.set(t, True)
+
+    def _drop_sound_job(self):
+        try: self.player.mediaStatusChanged.disconnect(self._sound_job)
+        except Exception: pass  # noqa: BLE001
+        self._sound_job = None
 
     def _show_picture(self):
         if self._pm is not None: self.picture.setPixmap(self._pm.scaled(self.picture.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
@@ -456,13 +520,15 @@ class RealtimeDialog(QDialog):
         elif k == Qt.Key_Left: self.skip(-5)
         elif k == Qt.Key_Right: self.skip(5)
         elif k == Qt.Key_F: self.toggle_full()
+        elif k == Qt.Key_Up: self.vol.setValue(self.vol.value() + 5)
+        elif k == Qt.Key_Down: self.vol.setValue(self.vol.value() - 5)
+        elif k == Qt.Key_M: self.b_mute.toggle()
+        elif k in (Qt.Key_N, Qt.Key_PageDown): self._step(1)
+        elif k in (Qt.Key_P, Qt.Key_PageUp): self._step(-1)
         elif k == Qt.Key_S: self.cbsub.toggle()
         elif k == Qt.Key_Escape and self.isFullScreen(): self.showNormal()
         else: super().keyPressEvent(e)
 
     def closeEvent(self, e):
-        self.z.halt = True; self.player.stop(); self.player.setSource(QUrl())      # let go of the sound file, otherwise Windows does not delete the scene's work folder
-        if self.surface is not None: self.surface.close_surface()
-        self.z.wait(3000)
-        if self.surface is not None: self.surface.leave()
+        self._end()
         super().closeEvent(e)

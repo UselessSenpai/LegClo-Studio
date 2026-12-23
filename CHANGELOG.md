@@ -2,6 +2,25 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.12-beta (23 December 2026)
+
+Events and chapters play as one, and closing really stops.
+
+### Added
+- **List of the parts:** the Story button of an event and the play button of a chapter open a list. Play everything, or start at any scene.
+- **All parts in one window:** the next part follows by itself, full screen stays on. Buttons |< and >| (keys P and N) go to the previous and next part.
+- **Volume slider** in the player, with mute (keys Up, Down and M). The volume is remembered.
+
+### Changed
+- **Auto play** now only decides whether the next event, chapter or episode follows. The parts of one event or chapter always follow each other.
+
+### Fixed
+- Closing the player ends the playback. Before, the next scene opened anyway.
+
+### Known issues
+- Between two parts there is a short pause while the next scene is set up.
+- Not yet tested on Windows.
+
 ## 0.1.11-beta (23 December 2026)
 
 Characters and events in Watch are shown like in the game.
