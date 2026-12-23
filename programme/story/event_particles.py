@@ -78,8 +78,9 @@ def _plain(so, m, what):
     except (U.NichtUmgesetzt, KeyError) as ex: raise NichtUmgesetzt('%s: shader %s (%s)' % (what, sh['name'], ex))
 
 
-def systems(env, material_of, name, scale=(1.0, 1.0, 1.0)):
-    """Active particle systems of a prefab with their materials, in the space of the prefab's parent. material_of(ptr) -> material. scale = scale of the parent (counts for systems with scaling mode 'hierarchy')."""
+def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=()):
+    """Active particle systems of a prefab with their materials, in the space of the prefab's parent. material_of(ptr) -> material. scale = scale of the parent (counts for systems with scaling mode 'hierarchy');
+    other = further components that the caller takes care of."""
     O = {o.path_id: o for o in env.objects}; T = {}; out = []
     def tree(p):
         if p not in T: T[p] = O[p].read_typetree()
@@ -89,19 +90,20 @@ def systems(env, material_of, name, scale=(1.0, 1.0, 1.0)):
         t = tree(p); g = tree(t['m_GameObject']['m_PathID'])
         if not g['m_IsActive']: return
         q = t['m_LocalRotation']; s = vec(t['m_LocalScale']); R = R0 @ _rot_quat(q['x'], q['y'], q['z'], q['w']); P = R0 @ (S0 * vec(t['m_LocalPosition'])) + T0; ps = pr = None
-        if np.abs(R - np.eye(3)).max() > 1e-6 and np.ptp(S0 * s) > 1e-6: raise NichtUmgesetzt('%s: rotation together with uneven scale' % name)
         for k in g['m_Component']:
             i = k['component']['m_PathID']; n = O[i].type.name
             if n == 'ParticleSystem': ps = tree(i)
             elif n == 'ParticleSystemRenderer': pr = tree(i)
-            elif n not in ('Transform', 'RectTransform'): raise NichtUmgesetzt('%s: component %s' % (name, n))
+            elif n not in ('Transform', 'RectTransform') + tuple(other): raise NichtUmgesetzt('%s: component %s' % (name, n))
         if ps is not None and pr is not None and pr['m_Enabled'] and ps['InitialModule']['maxNumParticles'] > 0:
             what = '%s/%s' % (name, g['m_Name'])
             if ps['scalingMode'] not in (0, 1): raise NichtUmgesetzt('%s: scaling mode %s' % (what, ps['scalingMode']))
+            if np.abs(R - np.eye(3)).max() > 1e-6 and (ps['scalingMode'] == 0 and np.ptp(S0 * s) > 1e-6 or np.ptp(S0) > 1e-6 and np.ptp(s) > 1e-6): raise NichtUmgesetzt('%s: rotation together with uneven scale' % what)
             y = PU.System(ps, pr, R, P, S0 * s if ps['scalingMode'] == 0 else s, what, len(out)); y.mat = material_of(pr['m_Materials'][0], what)
             if y.align == 2 and np.abs(R - np.eye(3)).max() > 1e-6 or y.mat['cull'] and y.rot3: raise NichtUmgesetzt('%s: alignment of the particles' % what)
             if y.mat['white'] and not y.is_white(): raise NichtUmgesetzt('%s: coloured particles with this shader' % what)
             out.append(y)
+        if np.ptp(S0) > 1e-6 and np.abs(R - R0).max() > 1e-6 and t['m_Children']: raise NichtUmgesetzt('%s: rotation below an uneven scale' % name)
         for c in t['m_Children']: visit(c['m_PathID'], R, P, S0 * s)
     for p, o in O.items():
         if o.type.name in ('Transform', 'RectTransform') and tree(p)['m_Father']['m_PathID'] == 0: visit(p, np.eye(3), np.zeros(3), np.array(scale, float))
@@ -114,11 +116,12 @@ def systems(env, material_of, name, scale=(1.0, 1.0, 1.0)):
 def ordered(sy): return sorted(sy, key=lambda s: (s.order, -s.depth()))
 
 
-def visible(y, view_width, cam, k, cx, cy, W, H):
+def visible(y, view_width, cam, k, cx, cy, W, H, far=None):
     """Visible particles of a system, ready for draw(): (y0, y1, x0, x1, texture, matrix point -> texture point, matrix point -> (u, v), colour, alpha, additive). k = points per unit, (cx, cy) = point of the origin."""
     if not y.n: return []
     q, col, row = y.quads(view_width, cam); mip = y.mat['tex']; out = []
     px = np.stack([cx + q[:, :, 0] * k, cy - q[:, :, 1] * k], 2); lo = np.floor(px.min(1)).astype(int); hi = np.ceil(px.max(1)).astype(int) + 1; near = q[:, :, 2] <= cam[2] + 0.01
+    if far is not None: near |= (q[:, :, 2] > cam[2] + far).all(1)[:, None]
     for i in np.nonzero((col[:, 3] > 1 / 1024) & (hi[:, 0] > 0) & (hi[:, 1] > 0) & (lo[:, 0] < W) & (lo[:, 1] < H) & ~near.all(1))[0]:
         if near[i].any(): raise NichtUmgesetzt('%s: particle at the camera' % y.name)
         A = np.stack([px[i, 1] - px[i, 0], px[i, 3] - px[i, 0]], 1)      # texture (u, v downwards) -> point

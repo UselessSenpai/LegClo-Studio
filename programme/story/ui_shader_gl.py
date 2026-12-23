@@ -38,7 +38,7 @@ def _src(o, cbidx):
         sw = None
     elif ty == 'r': e = 'r%d' % o['idx'][0]; sw = o.get('swz', [0, 1, 2, 3])
     elif ty == 'v':
-        if o['idx'][0] not in (1, 2): raise NichtUmgesetzt('DXBC: input v%d not set' % o['idx'][0])
+        if o['idx'][0] not in (1, 2, 3): raise NichtUmgesetzt('DXBC: input v%d not set' % o['idx'][0])
         e = 'v%d' % o['idx'][0]; sw = o.get('swz', [0, 1, 2, 3])
     elif ty == 'cb':
         k = (o['idx'][0], o['idx'][1]); e = 'C[%d]' % cbidx[k]; sw = o.get('swz', [0, 1, 2, 3])
@@ -49,7 +49,7 @@ def _src(o, cbidx):
     return e
 
 
-def translate(prog, params):
+def translate(prog, params, v3=False):
     """prog = decode_dxbc(...); params = {(cb, vektor): vec4} -> (GLSL-Fragmentquelle, cb-Schluessel in Uniform-Reihenfolge, Texturregister)"""
     for (n, sat, ops) in prog['ins']:
         if n not in _SUPPORTED: raise NichtUmgesetzt('DXBC: instruction %s not implemented' % n)
@@ -111,6 +111,8 @@ def translate(prog, params):
     for r in texres: head.append('uniform sampler2D T%d; uniform ivec2 TS%d; uniform ivec2 TM%d;' % (r, r, r))
     head.append('out vec4 fo;')
     head.append(_HELP)
+    if v3: head.append('uniform vec4 v3;')      # further output of the vertex program (battle_map.py)
+    elif any(o['ty'] == 'v' and o['idx'][0] == 3 for _n, _s, ops in prog['ins'] for o in ops): raise NichtUmgesetzt('DXBC: input v3 not set')
     body = ['void main(){',
             '  float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(gl_FragCoord.y);',
             '  vec2 uv0 = vec2((px + 0.5 - uRect.x) / uWH.x, 1.0 - (py + 0.5 - uRect.y) / uWH.y);',
@@ -231,3 +233,30 @@ void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(
         qb = ctx.buffer(np.array([xa / W * 2 - 1, 1 - ya / H * 2, xb / W * 2 - 1, 1 - ya / H * 2, xa / W * 2 - 1, 1 - yb / H * 2, xb / W * 2 - 1, 1 - yb / H * 2], np.float32).tobytes())
         vao = ctx.vertex_array(pr, [(qb, '2f', 'p')]); vao.render(moderngl.TRIANGLE_STRIP); vao.release(); qb.release()
         comp.clamp01()
+
+
+_FAST = "vec4 smp(sampler2D t, ivec2 sz, ivec2 mode, vec2 uv){ return textureLod(t, vec2(uv.x, 1.0 - uv.y), 0.0); }\n"      # the texture unit of the graphics card, as in the game
+
+
+def draw_map(comp, m, tt, rect, base, st):
+    """Map of a battle card (battle_map.Map) as new base picture. st = what the last call returned (programs and textures of this map), or None."""
+    RG._init(); ctx = RG._ctx; W, H = comp.W, comp.H; P = m.params(tt)
+    if st is None or st['ctx'] is not ctx:
+        src, keys, texres = translate(m.prog, P, m.v3 is not None); a = src.index('vec4 smp('); b = src.index('vec4 movc4('); src = src[:a] + _FAST + src[b:].replace('fo = o0;', 'fo = clamp(o0, 0.0, 1.0);'); tex = {}
+        lim = ctx.info['GL_MAX_TEXTURE_SIZE']
+        for r in texres:
+            t = m.tex[r]; h, w = t.u8.shape[:2]
+            if max(w, h) > lim: raise NichtUmgesetzt('Texture %d x %d is too large for this graphics card' % (w, h))
+            if id(t) not in tex:
+                g = ctx.texture((w, h), 4, t.u8); g.filter = (moderngl.LINEAR, moderngl.LINEAR); g.repeat_x = g.repeat_y = t.wrapu == 0; tex[id(t)] = g
+        st = dict(ctx=ctx, pr=ctx.program(vertex_shader=_VS, fragment_shader=src), keys=keys, tex=[(r, tex[id(m.tex[r])]) for r in texres])
+        st['va'] = ctx.simple_vertex_array(st['pr'], ctx.buffer(np.array([-1, -1, 1, -1, -1, 1, 1, 1], 'f4').tobytes()), 'p')
+    pr = st['pr']; x, y, w, h = rect
+    if m.blend[0] not in _GLF or m.blend[1] not in _GLF: raise NichtUmgesetzt('Blend factor %d/%d not implemented' % m.blend)
+    for i, (r, g) in enumerate(st['tex']): g.use(i + 1); _setu(pr, 'T%d' % r, i + 1)
+    for k, v in dict(uCol=m.v1, uST=(1.0, 1.0, 0.0, 0.0), uRect=(float(x), float(y), 0.0, 0.0), uWH=(float(w), float(h)), uH=H).items(): _setu(pr, k, v)
+    if m.v3 is not None: _setu(pr, 'v3', m.v3)
+    if 'C' in pr: pr['C'].write(np.array([P[k] for k in st['keys']] or [np.zeros(4, np.float32)], np.float32).reshape(-1, 4).tobytes())
+    comp.out.use(); comp.out.viewport = (0, 0, W, H); comp.out.clear(*base, 1.0); ctx.enable(moderngl.BLEND); ctx.blend_func = (_GLF[m.blend[0]], _GLF[m.blend[1]], moderngl.ZERO, moderngl.ONE)
+    st['va'].render(moderngl.TRIANGLE_STRIP); ctx.disable(moderngl.BLEND)
+    return st

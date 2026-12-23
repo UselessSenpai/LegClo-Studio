@@ -100,8 +100,9 @@ class System:
         # shape
         self.shape = None
         if H['enabled']:
-            if H['type'] not in (0, 5, 10): raise no('shape %s' % H['type'])
-            if H['alignToDirection'] or H['m_Texture']['m_PathID'] or H['placementMode'] or H['arc']['value'] != 360.0 or H['arc']['mode'] or H['radius']['mode'] or any(H[k] for k in ('randomDirectionAmount', 'sphericalDirectionAmount', 'randomPositionAmount')): raise no('shape setting')
+            if H['type'] not in (0, 4, 5, 10): raise no('shape %s' % H['type'])
+            if H['alignToDirection'] or H['m_Texture']['m_PathID'] or H['placementMode'] or H['arc']['value'] != 360.0 or H['arc']['mode'] or H['radius']['mode'] or H['sphericalDirectionAmount'] or H['type'] != 4 and (H['randomDirectionAmount'] or H['randomPositionAmount']): raise no('shape setting')
+            self.angle = math.radians(float(H['angle'])); self.rdir, self.rpos = float(H['randomDirectionAmount']), float(H['randomPositionAmount'])
             self.shape = H['type']; self.radius = float(H['radius']['value']); self.thick = float(H['radiusThickness']); q = lambda k: np.array([H[k][a] for a in 'xyz'], float)
             self.M1 = _rot_euler(*q('m_Rotation')) @ np.diag(q('m_Scale')); self.T1 = q('m_Position')
         # modules
@@ -157,6 +158,10 @@ class System:
         col = self.col0((end - ages) / self.length % 1.0, u(k)); sp = self.speed(np.zeros(k), u(k)); g = self.grav(np.zeros(k), u(k))
         pos = np.zeros((k, 3)); dr = np.tile([0.0, 0.0, 1.0], (k, 1))
         if self.shape == 0: dr = _unit_sphere(rs, k); w = u(k); pos = dr * (self.radius * np.cbrt(1 - w + w * (1 - self.thick) ** 3))[:, None]
+        elif self.shape == 4:      # cone 0xcff1ac (see particles_shuriken): direction towards a second random point of the disc by randomDirectionAmount; afterwards 0xd04a70: random share of the place, before the matrix of the shape
+            disc = lambda: (lambda ph, q: np.stack([q * np.cos(ph), q * np.sin(ph)], 1))(2 * np.pi * u(k), (lambda w: np.sqrt(1 - w + max(1 - self.thick, 0.001) * w))(u(k)))
+            xy = disc(); to = xy + (disc() - xy) * self.rdir if self.rdir else xy; pos = np.concatenate([self.radius * xy, np.zeros((k, 1))], 1); dr = np.concatenate([math.sin(self.angle) * to, np.full((k, 1), math.cos(self.angle))], 1)
+            if self.rpos: pos = pos + _unit_sphere(rs, k) * self.rpos
         elif self.shape == 5: pos = u((k, 3)) - 0.5
         elif self.shape == 10: ph = 2 * np.pi * u(k); w = u(k); dr = np.stack([np.cos(ph), np.sin(ph), np.zeros(k)], 1); pos = dr * (self.radius * np.sqrt(1 - w + w * (1 - self.thick) ** 2))[:, None]
         if self.shape is not None:

@@ -217,9 +217,14 @@ def _kg_parts(export, stem, ev, resource):
             out.append(("Battle effect", str(eid), False)); continue
         ok = (export / "Spine/effectspine" / n / (n + "_skeletondata") / (n + ".skel")).exists() and (export / "Bild/effectspine" / n / (n + "_skeletondata") / (n + ".png")).exists()
         out.append(("Battle effect", n, ok))
-    m = K.MAPS.get(stem, "forest_2")
-    res = Path(resource) if resource else None
-    out.append(("Battle card", m, bool(res and (res / "battle/simulationmap" / m / (m + ".png")).exists())))
+    m = K.map_of(stem); res = Path(resource) if resource else None
+    if m is None:
+        out.append(("Battle card", "no battle with this scene in the tables", False)); return out
+    import battle_map as BM
+    try: need = BM.files(res, m) if res else [BM.material_path(m)]
+    except Exception: need = [BM.material_path(m)]      # noqa: BLE001 - the material itself is missing
+    if m["effect"]: need.append("battle/map/effect/%s/%s.prefab" % (m["effect"], m["effect"]))
+    for f in need: out.append(("Battle card", f.rsplit("/", 1)[-1], bool(res and (res / f).exists())))
     return out
 
 

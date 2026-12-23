@@ -212,7 +212,7 @@ INL V unit(V a) { return vmin(add(add(a, a), shr(a, 7)), set(32767)); }      /* 
 INL int k15(double x) { int v = (int)lrint(x * 32768.0); return v < 0 ? 0 : v > 32767 ? 32767 : v; }
 
 /* ---- orders ---- */
-enum { O_BG = 1, O_MIXBG, O_FLOAT, O_FULL, O_SPRITE, O_COVER, O_ROWS, O_COLS, O_OVER, O_GRAY, O_CLAMP, O_ZOOM, O_SHIFT, O_PATCH };
+enum { O_BG = 1, O_MIXBG, O_FLOAT, O_FULL, O_SPRITE, O_COVER, O_ROWS, O_COLS, O_OVER, O_GRAY, O_CLAMP, O_ZOOM, O_SHIFT, O_PATCH, O_PROG };
 typedef struct { float x[3], y[3]; double ux, uy, u0, vx, vy, v0, s02, s01, s12; int32_t run; int32_t y0, y1, in; } Tri;
 typedef struct { int add, tint; int16_t c[4]; float cf[4]; } Run;
 typedef struct { int32_t op; int32_t i[6]; double f[12]; const void *p, *q; int64_t tw, th;
@@ -312,11 +312,68 @@ static void sprite_band(Job *J, Order *o, Local *l, int16_t *fr, int b) {
   for (int i = 0; i < y1 - y0; i++) if (l->hi[i] >= 0) memset(l->ss + (size_t)i * pt + l->lo[i] * 4, 0, (size_t)(l->hi[i] - l->lo[i]) * 8); }
 
 /* ---- one strip of the picture ---- */
+/* Pixel program of the game (shader_soft.py): registers of 64 points; an input below 0 is a constant (-1 ...), a value per column (-1025 ...) or per row (-2049 ...).
+   op 40 = texture anywhere, 41 = texture whose position depends only on column and row (the two texture rows are mixed first, then only along the row). Results are limited to 0..1 and blended with 32 bit numbers. */
+typedef struct { const int32_t *code; int32_t n, regs, nconst, ncol, nrow, nsep, x0, x1, y0, y1, sf, df, based, out[4]; float base[3]; const float *consts, *col, *row; const uint8_t *tex[8]; int32_t tw[8], th[8], wrap[8]; const void *sep[16][6]; } Prog;
+#define NB 64
+#define EACH for (int i = 0; i < NB; i++)
+#define BITS(x) (*(const U1 *)&(x))
+typedef uint32_t __attribute__((may_alias)) U1;
+typedef float G4 __attribute__((vector_size(16))); typedef uint8_t C4 __attribute__((vector_size(4)));
+static inline G4 tx4(const uint8_t *t) { C4 b; memcpy(&b, t, 4); return __builtin_convertvector(b, G4); }
+static inline float factor(int f, const float *s, float dc, int c) { switch (f) { case 0: return 0; case 1: return 1; case 2: return dc; case 3: return s[c]; case 4: return 1 - dc; case 5: return s[3]; case 6: return 1 - s[c]; default: return 1 - s[3]; } }
+static void prog_block(const Prog *g, const float *const *in, float (*R)[NB], float *const *mix, const int *lo, int x) {
+  for (int k = 0; k < g->n; k++) { const int32_t *q = g->code + k * 9; int op = q[0];
+    if (op == 41) { const int32_t *a = (const int32_t *)g->sep[q[2]][0] + x, *b = (const int32_t *)g->sep[q[2]][1] + x; const float *f = (const float *)g->sep[q[2]][2] + x; int l = lo[q[2]], w = g->tw[q[1]];
+      for (int c = 0; c < 4; c++) if (q[5 + c] >= 0) { const float *m = mix[q[2]] + (size_t)c * w - l; float *d = R[q[5 + c]]; EACH { float p = m[a[i]]; d[i] = p + (m[b[i]] - p) * f[i]; } }
+      continue; }
+#define IN(j) (q[j] >= 0 ? R[q[j]] : in[-1 - q[j]] + (q[j] < -1024 && q[j] >= -2048 ? x : 0))
+    const float *a = IN(2), *b = IN(3), *c = IN(4);
+    if (op == 40) { int w = g->tw[q[1]], h = g->th[q[1]], rep = g->wrap[q[1]] == 0; const uint8_t *t = g->tex[q[1]]; const G4 k255 = {1 / 255.f, 1 / 255.f, 1 / 255.f, 1 / 255.f}; float o[NB][4];
+      EACH { float u = a[i] * w - 0.5f, v = (1 - b[i]) * h - 0.5f, fu = floorf(u), fv = floorf(v); int x0 = (int)fu, y0 = (int)fv, x1 = x0 + 1, y1 = y0 + 1; fu = u - fu; fv = v - fv;
+        if (rep) { x0 %= w; x1 %= w; y0 %= h; y1 %= h; if (x0 < 0) x0 += w; if (x1 < 0) x1 += w; if (y0 < 0) y0 += h; if (y1 < 0) y1 += h; }
+        else { x0 = x0 < 0 ? 0 : x0 >= w ? w - 1 : x0; x1 = x1 < 0 ? 0 : x1 >= w ? w - 1 : x1; y0 = y0 < 0 ? 0 : y0 >= h ? h - 1 : y0; y1 = y1 < 0 ? 0 : y1 >= h ? h - 1 : y1; }
+        const uint8_t *A = t + (size_t)y0 * w * 4, *B = t + (size_t)y1 * w * 4; G4 p = tx4(A + x0 * 4), r = tx4(B + x0 * 4); p += (tx4(A + x1 * 4) - p) * fu; r += (tx4(B + x1 * 4) - r) * fu; p = (p + (r - p) * fv) * k255; memcpy(o[i], &p, 16); }
+      for (int n = 0; n < 4; n++) if (q[5 + n] >= 0) { float *d = R[q[5 + n]]; EACH d[i] = o[i][n]; }
+      continue; }
+    float *d = R[q[5]]; U1 *D = (U1 *)d;
+    switch (op) { case 0: EACH d[i] = a[i] + b[i]; break; case 1: EACH d[i] = a[i] * b[i]; break; case 2: EACH d[i] = a[i] * b[i] + c[i]; break; case 3: EACH d[i] = a[i] / b[i]; break;
+      case 4: EACH d[i] = a[i] < b[i] ? a[i] : b[i]; break; case 5: EACH d[i] = a[i] > b[i] ? a[i] : b[i]; break; case 6: EACH d[i] = a[i] - floorf(a[i]); break; case 7: EACH d[i] = sqrtf(a[i]); break; case 8: EACH d[i] = 1 / sqrtf(a[i]); break;
+      case 9: EACH d[i] = exp2f(a[i]); break; case 10: EACH d[i] = log2f(a[i]); break; case 11: EACH d[i] = fabsf(a[i]); break; case 12: EACH d[i] = a[i] < 0 ? 0 : a[i] > 1 ? 1 : a[i]; break;
+      case 13: EACH D[i] = a[i] < b[i] ? ~0u : 0; break; case 14: EACH D[i] = a[i] >= b[i] ? ~0u : 0; break; case 15: EACH D[i] = a[i] == b[i] ? ~0u : 0; break; case 16: EACH D[i] = a[i] != b[i] ? ~0u : 0; break;
+      case 17: EACH D[i] = BITS(a[i]) & BITS(b[i]); break; case 18: EACH D[i] = BITS(a[i]) | BITS(b[i]); break; case 19: EACH D[i] = BITS(a[i]) ? BITS(b[i]) : BITS(c[i]); break;
+      case 20: EACH d[i] = floorf(a[i]); break; case 21: EACH d[i] = ceilf(a[i]); break; case 22: EACH d[i] = truncf(a[i]); break; case 23: EACH d[i] = rintf(a[i]); break; case 24: EACH d[i] = sinf(a[i]); break; case 25: EACH d[i] = cosf(a[i]); break; default: break; } } }
+static void prog_band(const Prog *g, int16_t *fr, int W, int y0, int y1) {
+  int a = y0 > g->y0 ? y0 : g->y0, e = y1 < g->y1 ? y1 : g->y1, n = g->x1 - g->x0, N = n < NB ? NB : n; if (a >= e) return;      /* columns are given for at least one block */
+  const float *in[2048 + 128]; static const int from = 2048; float R[64][NB]; float (*F)[NB] = (float (*)[NB])malloc(sizeof(float) * NB * (g->nconst + g->nrow + 1)); float *mix[16]; int lo[16], hi[16]; const uint8_t *st[16]; memset(mix, 0, sizeof mix);
+  if (!F) return;
+  for (int k = 0; k < g->nconst; k++) { for (int i = 0; i < NB; i++) F[k][i] = g->consts[k]; in[k] = F[k]; }
+  for (int k = 0; k < g->ncol; k++) in[1024 + k] = g->col + (size_t)k * N;
+  for (int k = 0; k < g->nrow; k++) in[from + k] = F[g->nconst + k];
+  int need[16] = {0}; int ti[16] = {0};
+  for (int k = 0; k < g->n; k++) { const int32_t *q = g->code + k * 9; if (q[0] == 41) { int s = q[2]; ti[s] = q[1]; for (int c = 0; c < 4; c++) if (q[5 + c] >= 0) need[s] |= 1 << c; } }
+  for (int s = 0; s < g->nsep; s++) { const int32_t *p = (const int32_t *)g->sep[s][0], *r = (const int32_t *)g->sep[s][1]; int l = p[0], h = p[0]; for (int i = 0; i < N; i++) { if (p[i] < l) l = p[i]; if (r[i] < l) l = r[i]; if (p[i] > h) h = p[i]; if (r[i] > h) h = r[i]; }
+    lo[s] = l; hi[s] = h; st[s] = g->tex[ti[s]]; mix[s] = (float *)malloc(sizeof(float) * 4 * g->tw[ti[s]]); if (!mix[s]) goto end; }
+  for (int y = a; y < e; y++) { int j = y - g->y0; int16_t *d = fr + ((size_t)(y - y0) * W + g->x0) * 4;
+    for (int k = 0; k < g->nrow; k++) { float z = g->row[(size_t)k * (g->y1 - g->y0) + j]; for (int i = 0; i < NB; i++) F[g->nconst + k][i] = z; }
+    for (int s = 0; s < g->nsep; s++) { int w = g->tw[ti[s]], m = hi[s] - lo[s] + 1; const uint8_t *A = st[s] + ((size_t)((const int32_t *)g->sep[s][3])[j] * w + lo[s]) * 4, *B = st[s] + ((size_t)((const int32_t *)g->sep[s][4])[j] * w + lo[s]) * 4; float f = ((const float *)g->sep[s][5])[j] / 255.f, e1 = 1 / 255.f - f;
+      for (int c = 0; c < 4; c++) if (need[s] >> c & 1) { float *o = mix[s] + (size_t)c * w; for (int i = 0; i < m; i++) o[i] = (float)A[i * 4 + c] * e1 + (float)B[i * 4 + c] * f; } }
+    for (int x = 0; x < n; x += NB) { int m = n - x < NB ? n - x : NB, x1 = x; int16_t *D = d + (size_t)x * 4; if (m < NB && n >= NB) { x1 = n - NB; }      /* the last block starts earlier so that it is full */
+      prog_block(g, in, R, mix, lo, x1); int sh = x - x1; const float *o[4];
+      for (int c = 0; c < 4; c++) { int q = g->out[c]; o[c] = (q >= 0 ? R[q] : in[-1 - q] + (q < -1024 && q >= -2048 ? x1 : 0)) + sh; }
+      if (g->based && g->sf == 5 && g->df == 10 && g->out[3] < 0 && g->consts[-1 - g->out[3]] >= 1) { for (int c = 0; c < 3; c++) { const float *s = o[c]; for (int i = 0; i < m; i++) { float v = s[i]; v = v < 0 ? 0 : v > 1 ? 1 : v; D[i * 4 + c] = (int16_t)(v * ONE + 0.5f); } } for (int i = 0; i < m; i++) D[i * 4 + 3] = ONE; continue; }
+      for (int i = 0; i < m; i++) { float s[4]; for (int c = 0; c < 4; c++) { float v = o[c][i]; s[c] = v < 0 ? 0 : v > 1 ? 1 : v; }
+        for (int c = 0; c < 3; c++) { float z = g->based ? g->base[c] : D[i * 4 + c] * (1.f / ONE); z = s[c] * factor(g->sf, s, z, c) + z * factor(g->df, s, z, c); z = z < 0 ? 0 : z > 1 ? 1 : z; D[i * 4 + c] = (int16_t)(z * ONE + 0.5f); }
+        if (g->based) D[i * 4 + 3] = ONE; } } }
+end: for (int s = 0; s < 16; s++) free(mix[s]);
+  free(F); }
+
 static void band(Job *J, int b, Local *l) {
   int W = J->W, y0 = b * BAND, y1 = y0 + BAND < J->H ? y0 + BAND : J->H, n = (y1 - y0) * W; int16_t *fr = J->keep ? J->full + (size_t)y0 * W * 4 : l->row;
   for (int k = 0; k < J->n; k++) { Order *o = &J->o[k];
     switch (o->op) {
     case O_BG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, from8(s + x * 4)); for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] = s[x * 4 + c] * 64; break; }
+    case O_PROG: prog_band((const Prog *)o->p, fr, W, y0, y1); break;
     case O_MIXBG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; V f = set(k15(o->f[0])); int kk = k15(o->f[0]), x = 0;
       for (; x + NP <= n; x += NP) { V a = ld(fr + x * 4); st(fr + x * 4, add(a, mul(sub(from8(s + x * 4), a), f))); }
       for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] += (int16_t)(((s[x * 4 + c] * 64 - fr[x * 4 + c]) * (kk >> 1) + 8192) >> 14); break; }
@@ -457,4 +514,4 @@ API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, in
         F4 d; memcpy(&d, row + x * 4, 16); d = add ? d + p * al : d + (p - d) * al; __typeof__(d > one) m = d > one; d = (F4)(((__typeof__(m))d & ~m) | ((__typeof__(m))one & m)); memcpy(row + x * 4, &d, 16); } }
     if (!mode) for (int x = a; x < b; x++) { float al = row[x * 4 + 3]; row[x * 4] *= al; row[x * 4 + 1] *= al; row[x * 4 + 2] *= al; } } }
 
-API int soft_version(void) { return 1; }
+API int soft_version(void) { return 2; }

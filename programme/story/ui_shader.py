@@ -124,7 +124,7 @@ class _Tex:
         return out
 
 
-def run_ps(prog, params, tex_by_res, uv, color, grid):
+def run_ps(prog, params, tex_by_res, uv, color, grid, v3=None):
     """Fuehrt ein Pixelprogramm aus. params: {(cb, vektor): np.array(4)}; tex_by_res: {Resource: (_Tex)}; uv (H,W,2); color (4,) Vertexfarbe -> (H,W,4)."""
     H, W = grid
     N = H * W
@@ -133,6 +133,7 @@ def run_ps(prog, params, tex_by_res, uv, color, grid):
     R = [np.zeros((N, 4), np.float32) for _ in range(prog['temps'])]
     V = {1: np.broadcast_to(np.asarray(color, np.float32)[None, :], (N, 4)),
          2: np.concatenate([uv.reshape(N, 2), np.zeros((N, 2), np.float32)], axis=1).astype(np.float32)}
+    if v3 is not None: V[3] = np.broadcast_to(np.asarray(v3, np.float32)[None, :], (N, 4))      # further output of the vertex program
     O = {0: np.zeros((N, 4), np.float32)}
 
     def fetch(o):
@@ -265,6 +266,7 @@ def shader_programs(shader_obj):
             if nm in f['params']['cbs']: f['params']['cbs'][nm][1].update(pars)
             else: f['params']['cbs'][nm] = (size, dict(pars))
         for nm, b in cbind.items(): f['params']['binds'].setdefault(nm, b)
+        for q in pr['m_CommonParameters']['m_TextureParams']: f['params']['texs'].setdefault(nidx[q['m_NameIndex']], (q['m_Index'], q['m_SamplerIndex']))      # textures that all variants share
     vr = ps['progVertex']; vc, _vb = common(vr)
     vt = [k for k, lst in enumerate(vr['m_PlayerSubPrograms']) if lst]
     vert = {}
@@ -465,12 +467,13 @@ def _pairs(lst):
 class PrefabEffekt:
     """Ein UI-Prefab-Effekt (Image-Komponenten mit Materialien). draw() rechnet ihn in ein Bild (float32 RGB)."""
 
-    def __init__(self, path):
+    def __init__(self, path, root=(1500.0, 845.0), size=None, hidden=(), other=()):
+        """root = size of the parent in canvas units; size = sizeDelta the game gives the outermost RectTransform when it runs; hidden = objects the game switches off then; other = components the caller takes care of."""
         import UnityPy
         env = UnityPy.load(str(path))
         self.name = str(path)
         objs = {o.path_id: o for o in env.objects}
-        bad = sorted({o.type.name for o in objs.values()} - _ERLAUBT)
+        bad = sorted({o.type.name for o in objs.values()} - _ERLAUBT - set(other))
         if bad: raise NichtUmgesetzt('Prefab %s: components %s not implemented (Animator/mask/...)' % (Path_name(path), bad))
         tt = {}
         def T(pid):
@@ -492,7 +495,7 @@ class PrefabEffekt:
             return mats[pid]
         def visit(pid, pf, order):
             t = rects[pid]; go = T(go_of[pid])
-            if not go['m_IsActive']: return
+            if not go['m_IsActive'] or go['m_Name'] in hidden: return
             q = t['m_LocalRotation']
             if abs(q['x']) > 1e-6 or abs(q['y']) > 1e-6: raise NichtUmgesetzt('Prefab %s: rotation around the x/y axis not implemented' % Path_name(path))
             th0 = pf[6]; th = th0 + 2.0 * math.atan2(q['z'], q['w'])       # Drehung um z (Unity: gegen den Uhrzeigersinn), Wurzel-Drehung + alle Elterndrehungen
@@ -500,7 +503,7 @@ class PrefabEffekt:
             c0, s0 = math.cos(th0), math.sin(th0)
             sc = (t['m_LocalScale']['x'], t['m_LocalScale']['y'])
             if 'm_AnchorMin' in t:
-                amn, amx = t['m_AnchorMin'], t['m_AnchorMax']; sd = t['m_SizeDelta']; pv = t['m_Pivot']; ap = t['m_AnchoredPosition']
+                amn, amx = t['m_AnchorMin'], t['m_AnchorMax']; sd = t['m_SizeDelta'] if size is None or pid != roots[0] else dict(x=size[0], y=size[1]); pv = t['m_Pivot']; ap = t['m_AnchoredPosition']
                 pw, ph, ppx, ppy, S, P, _t = pf
                 # Ankerpunkte im Eltern-Rechteck (Ursprung = Eltern-Pivot)
                 ax0 = -ppx * pw + amn['x'] * pw; ax1 = -ppx * pw + amx['x'] * pw
@@ -520,6 +523,7 @@ class PrefabEffekt:
                 cid = comp['m_PathID']
                 if cid not in objs or objs[cid].type.name != 'MonoBehaviour': continue
                 mb = T(cid)
+                if mb['m_Script']['m_PathID'] in objs and objs[mb['m_Script']['m_PathID']].type.name == 'MonoScript' and T(mb['m_Script']['m_PathID'])['m_ClassName'] in other: continue
                 if 'm_Sprite' not in mb or 'm_Color' not in mb: raise NichtUmgesetzt('Prefab %s: unknown component (no Image)' % Path_name(path))
                 if not mb['m_Enabled']: continue
                 if mb['m_Type'] != 0: raise NichtUmgesetzt('Prefab %s: image type %d not implemented' % (Path_name(path), mb['m_Type']))
@@ -531,7 +535,7 @@ class PrefabEffekt:
             for ch in t['m_Children']:
                 cid = ch['m_PathID']
                 if cid in rects: visit(cid, me, order)
-        visit(roots[0], (1500.0, 845.0, 0.5, 0.5, (1.0, 1.0), (0.0, 0.0), 0.0), 0)
+        visit(roots[0], (float(root[0]), float(root[1]), 0.5, 0.5, (1.0, 1.0), (0.0, 0.0), 0.0), 0)
         self._objs = objs; self._T = T
 
     def _material(self, objs, T, pid, path):

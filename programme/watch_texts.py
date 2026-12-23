@@ -11,7 +11,7 @@ Sources (table -> what it gives):
   Character/CharacterVoice.csv   VoiceName, CueSheetName, CueName(1..3), VoiceText(1..3), FaceType(1..3)
   Quest/Album.csv                Story Theater entries (QuestType 1 = main story with Part 1/2, 2 = sub story)
   Quest/MainQuest, SubQuest, EventQuest.csv   NormalAdvBeforeId / NormalAdvAfterId / BattleId of a quest
-  SimulationEvent/SimulationEvent.csv         ContentType 1 + name *_koma = komageki of a battle (album player: _komagekiIdList)
+  SimulationEvent/SimulationEvent.csv         ContentType 1 = scenes during a battle (album player SetAdvId 0x2899aa8: _komagekiIdList; the name does not matter)
   Event/Event.csv + Event/ReEventGroup.csv    Reprint events (name, release text, summary, logo, background, event character)
 Scene order of one album entry = the game's album player (AlbumPlayerPageBehaviour): before-ADV list, komageki list, after-ADV list.
 
@@ -21,7 +21,7 @@ part of the program). It holds only what the global tables do not have; watch_ex
 Usage: python watch_texts.py [Master_Tables.zip] [output folder]
        python watch_texts.py --jp <zip with the Japanese tables>
 """
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 import collections
 import csv
 import io
@@ -54,11 +54,11 @@ class Tables:
 
 
 def _komageki(sim, battle):
-    """Komageki scenes of a battle in UniqueId order (SimulationEvent ContentType 1, name ending in _koma)."""
+    """Komageki scenes of a battle in UniqueId order (SimulationEvent ContentType 1; the older ones have names without _koma)."""
     out = []
     for r in sim.get(battle, []):
         v = r["ContentValue"]
-        if r["ContentType"] == "1" and v.endswith("_koma") and v not in out:
+        if r["ContentType"] == "1" and v and v not in out:
             out.append(v)
     return out
 

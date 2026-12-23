@@ -2,7 +2,7 @@
 Found by the file names in resource/adv/scenario, so every resource folder shows exactly what it contains. Evidence for the order: in all 150 released chapters of
 part 2 the chapter is the file number - 100 and the scenes run in the order of the file names. Titles, summaries, dates, pictures and voices come from the Japanese master
 tables (Data/Watch_Texts/watch_jp.json, see watch_texts.extract_jp); what is not there either stays empty. Scenes of released chapters that no table mentions (left-over files) are not shown, only counted in the log."""
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 import json
 import re
 import sys

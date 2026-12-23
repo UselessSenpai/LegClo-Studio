@@ -41,7 +41,7 @@ def bundle_of(res, external):
         f = res / 'fileInfo'
         if not f.is_file(): raise NichtUmgesetzt('file list of the game (resource/fileInfo) not found')
         names = [x['Name'] for x in json.loads(f.read_text(encoding='utf-8'))['List']]
-        _CAB[key] = {'cab-' + md4(n.lower().encode()): n for n in names if n.startswith(('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/', 'particleeffect/'))}
+        _CAB[key] = {'cab-' + md4(n.lower().encode()): n for n in names if n.startswith(('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/', 'particleeffect/', 'battle/simulationmap/', 'battle/map/effect/', 'battle/materials/', 'ui/quest/sp/'))}
     n = _CAB[key].get(external.replace('\\', '/').rsplit('/', 1)[-1].lower())
     if n is None: raise NichtUmgesetzt('reference %s is not in the file list of the game' % external)
     return n

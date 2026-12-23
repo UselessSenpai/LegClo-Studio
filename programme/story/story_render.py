@@ -1978,7 +1978,10 @@ class Scene:
             r = self._effekt_gpu(e, t, W, H, hinten)
             if r[0] == 'skip': continue
             _h0 = time.perf_counter()
-            if r[0] == 'prefab' and getattr(comp, 'soft', False): r = ('cpu',)      # processor draws alone: no OpenGL programs
+            if r[0] == 'prefab' and getattr(comp, 'soft', False):      # processor draws alone: the same program through soft.c (shader_soft)
+                import ui_shader, shader_soft
+                try: shader_soft.draw_prefab(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (processor)', _h0); continue
+                except ui_shader.NichtUmgesetzt: r = ('cpu',)
             if r[0] == 'prefab':      # UI-Prefab: dasselbe DXBC-Pixelprogramm wie auf der CPU, nach GLSL uebersetzt (ui_shader_gl); Vorbereitung vor dem Zeichnen, bei Ablehnung CPU-Weg (gleiche Meldung wie bisher)
                 try:
                     import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (GPU)', _h0); continue
@@ -2294,13 +2297,11 @@ class Scene:
                     comp.begin_u8(None, u8_)
                 self._hy('Background moved', _h0)
             elif st['bgx'] and not kg_bg and st['bgx'][2] in (1, 2): comp.begin(st['bgx'][0], self.bg(st['bgx'][0])); comp.blend_bg(st['bg'], self.bg(st['bg']), st['bgx'][1])      # Typ 1/2: Ueberblendung auf der GPU (wie fr = alt*(1-p) + neu*p)
-            elif st['bgx'] or kg_bg:      # Hybrid: Hintergrund-Uebergang bzw. Kampfkarte werden auf der CPU gerechnet und als Grundbild hochgeladen
-                _h0 = time.perf_counter(); fr = self.bg(st['bg']).copy()
-                if st['bgx']:
-                    ob_, p_, ty_ = st['bgx']
-                    fr = self.bg(ob_) * (1.0 - p_) + fr * p_ if ty_ in (1, 2) else self.bg_trans(ob_, st['bg'], ty_, p_)
-                if kg_bg: fr = self.kg.frame(t)
-                comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Battle card' if kg_bg else 'Background transition', _h0)
+            elif kg_bg: _h0 = time.perf_counter(); self.kg.draw(comp, t); self._hy('Battle card', _h0)      # map, effects, characters and weather directly in the picture
+            elif st['bgx']:      # Hybrid: Hintergrund-Uebergang wird auf der CPU gerechnet und als Grundbild hochgeladen
+                _h0 = time.perf_counter(); ob_, p_, ty_ = st['bgx']; fr = self.bg(st['bg'])
+                fr = self.bg(ob_) * (1.0 - p_) + fr * p_ if ty_ in (1, 2) else self.bg_trans(ob_, st['bg'], ty_, p_)
+                comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Background transition', _h0)
             else: comp.begin(st['bg'], self.bg(st['bg']))
             if gbg[1] > 0: comp.gray(GRAY_STRENGTH[int(gbg[0])], gbg[1])
             if om: self._eo = ob

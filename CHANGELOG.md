@@ -2,6 +2,27 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.10-beta (23 December 2026)
+
+Battle cards show the right map with the right weather.
+
+### Added
+- **Story Theater:** 53 dialogues during battles that were missing in the list (for example main story 1-2, 2-2, 3-2). The game shows them, but their names differ from the others.
+- **Weather on battle cards:** rain, mist, snow, sandstorm, thunderstorm and falling lights (46 scenes).
+- **Moving maps:** water, light and drifting clouds on the maps move as in the game.
+
+### Fixed
+- **Map of the battle cards:** all scenes showed the same forest. Now each scene has the map of its battle (54 maps, by day, cloudy or at night), and the camera stops at the edge of smaller maps as in the game.
+- Battle cards are drawn directly in the picture instead of through the main memory.
+- **Computers without a graphics card:** rain, mist, fire and similar effects are drawn 20 to 60 times faster (rain: 0.08 instead of 2 seconds per picture, measured on two processor cores at 1080p).
+- Anubis, Artemis (Bunny), Arthur (Wedding) and Ganesha, reported with display errors in 0.1.0-beta: checked against the game files. All parts are drawn in the order and transparency the game data states; this is the original artwork.
+
+### Known issues
+- One Japanese scene (`sc_main239_2_koma`, volcano weather) is refused: a part of its weather effect has no evidence yet.
+- 45 scripts of tutorial battles are refused: they are shown during a running battle, and no map is known for them. They are not in the list of Watch.
+- Sandstorm on battle cards takes 0.2 to 0.35 seconds per picture without a graphics card.
+- Not yet tested on Windows.
+
 ## 0.1.9-beta (23 December 2026)
 
 The 124 scenes that were still refused play now, and the sound follows the rules of the game.
