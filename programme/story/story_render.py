@@ -1169,7 +1169,7 @@ def benoetigte_belege(ev, kg_on):
         elif e['k'] == 'show' and e['anim'] not in (0, 12, 13): n.add('ANIM_EIN')
         elif e['k'] == 'hide' and e['anim'] not in (0, 2, 8, 9, 11, 15, 16, 17): n.add('ANIM_AUS')
         elif e['k'] == 'cover' and e.get('wipe'): n.add('BLENDE_WIPE')
-        elif e['k'] == 'effect': n |= ({'EFFEKT_PREFAB', 'EFF_ABLAUF'} if _kind2(str(e['args'][1])) else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_SHURIKEN'} if str(e['args'][1]) in _SHURIKEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_LINIEN'} if str(e['args'][1]) in _LINIEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K', 'MAHOU_FARBE'} if _mahou(str(e['args'][1])) else {'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K'}))))
+        elif e['k'] == 'effect': n |= ({'EFFEKT_PREFAB', 'EFF_ABLAUF'} if _kind2(str(e['args'][1])) else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_SCHNEE' if str(e['args'][1]) == 'ae_yuki_all' else 'PARTIKEL_SHURIKEN'} if str(e['args'][1]) in _SHURIKEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_LINIEN'} if str(e['args'][1]) in _LINIEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K', 'MAHOU_FARBE'} if _mahou(str(e['args'][1])) else {'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K'}))))
         elif e['k'] == 'card': n.add('KAPITELKARTE')
         elif e['k'] == 'branch': n.add('AUSWAHL_MENUE')
         elif e['k'] == 'prefab': n.add('EVENT_PREFAB')

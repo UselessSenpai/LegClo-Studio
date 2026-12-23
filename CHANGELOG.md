@@ -2,6 +2,14 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.8-beta (23 December 2026)
+
+### Added
+- **Snow** (11 scenes): the rules of its particles are now taken from the game's engine. Two earlier assumptions about particles were wrong and are corrected.
+
+### Known issues
+- 124 scenes are still refused: 63 battle cards (two particle effects), 49 with a sandstorm, 5 with a blizzard and 7 event finales. The list of 0.1.7-beta left out the scenes with sandstorm, blizzard and snow.
+
 ## 0.1.7-beta (23 December 2026)
 
 A check of all 3314 scripts for scenes that the program refuses. 70 more scenes play now.
