@@ -225,7 +225,7 @@ def main(argv=None):
     except ValueError as ex: print('%s - no clip' % ex, flush=True); raise SystemExit(3)
     bgm = [(str(BG / (n + '_1.wav')), t0_, t1_, fi, fo, bl_) for n, t0_, t1_, fi, fo in bg_]
     ks = sorted(sc.kg.sounds()) if sc.kg is not None else []
-    sl_ = sorted(sl_ + [(t_, ke) for t_, _ in ks] + [(e['t'], ke) for e in sc.ev if e['k'] == 'jingle'], key=lambda x: x[0])      # every PlaySe sets the volume of the category "SE" again (SetSeVolume 0x244d6d0)
+    sl_ = [(-1.0, ke)] + sorted(sl_ + [(t_, ke) for t_, _ in ks] + [(e['t'], ke) for e in sc.ev if e['k'] == 'jingle'], key=lambda x: x[0])      # every PlaySe sets the volume of the category "SE" again (SetSeVolume 0x244d6d0)
     _lp = {}
     def se_loop(n):
         """Schleife laut ACB (WaveformTable.LoopFlag 2); ohne lesbare ACB kein Schaetzen -> Abbruch."""
@@ -242,6 +242,13 @@ def main(argv=None):
         f, ln_ = s.battle_sound(cue_); nx_ = next((x[0] for x in ks[i_ + 1:] if x[1] == cue_ and x[0] > t_), None)
         if not f.exists(): print('Battle sound %s: WAV missing - no clip is created' % cue_, flush=True); raise SystemExit(3)
         if not any(x == (t_, cue_) for x in ks[:i_]): se.append((str(f), t_, t_ + ln_, 0.0, False, sl_, True, nx_))
+    if sc.kg is not None:      # sounds of the movements of the small characters: AvatarSoundManager.Play -> PlayBattleAvatarSound 0x244e25c (no stop, the same cue can sound several times); category VOICE = voice setting, category SE = its last volume
+        sc.kg.end = sc.total
+        for t_, cue_, sh_ in sc.kg.unit_sounds():
+            q_ = s.unit_sound(cue_, sh_)
+            if q_ is None: continue
+            if not q_[0].exists(): print('Battle sound %s: WAV missing - no clip is created' % cue_, flush=True); raise SystemExit(3)
+            se.append((str(q_[0]), t_, t_ + q_[1]['length'], 0.0, False, sl_ if q_[1]['category'] == 1 else a.stimme_prozent / 100.0, True, None, q_[1]))
     # Film-Ton: je Film-Abschnitt (movie ... naechster movie/movie_stop/Ende) Tonspur im Loop auf die Zeitachse legen
     spans = []; cur = None
     for e in sc.ev:

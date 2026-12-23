@@ -10,11 +10,12 @@ The 124 scenes that were still refused play now, and the sound follows the rules
 - **Sandstorm** (49 scenes) and **blizzard** (5 scenes).
 - **Event finales** (7 scenes: events 14, 16, 22, 25, 27, 35, 40): particles and the moving light effect.
 - **Battle cards** (63 scenes): the last two particle effects.
-- **Sounds of the battle effects** on battle cards. They were missing completely.
+- **Battle cards:** the sounds of the effects and of the movements of the small characters (weapons, cries), with the reverb of the game. They were missing completely.
 
 ### Fixed
 - **Missing sound effects:** when a script started the same sound effect again without stopping it first, the earlier one was dropped. About 2400 sounds in 625 scenes were missing.
-- **Volume of music and sound effects:** the volume stored in the sound files of the game was ignored. Most music was too loud compared with the voices, and pieces differed in loudness from the game.
+- **Volume of music and sound effects:** the volume stored in the sound files of the game was ignored. Most music was too loud, and pieces differed in loudness from the game.
+- **Volume of the voices:** they come from the middle and were 3 dB too loud compared with music and sound effects.
 - A new sound effect with its own volume now also changes the sound effects that are still playing, as in the game.
 - Music that is started again while it plays goes on instead of starting from the beginning. A stop command with the name of another piece no longer stops the music.
 - Two sound effects that consist of several sounds (56 and 136) played only the first one.
@@ -23,7 +24,7 @@ The 124 scenes that were still refused play now, and the sound follows the rules
 - **Concentration lines** had the wrong size.
 
 ### Known issues
-- Battle cards: the sounds that belong to the movements of the small characters (attack, charge) are still missing.
+- The new sounds are checked with the original sound files, but not yet by ear on Windows.
 
 ## 0.1.8-beta (23 December 2026)
 

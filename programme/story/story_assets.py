@@ -133,17 +133,17 @@ def ensure(scene_path, export, resource, log=print):
                     _ex([resource / "sound/native/se" / "se_jingle.acb.bytes"], resource, export, log, vgm)
                 if not any(sed.glob("se_jingle_*.wav")):
                     miss.append("Card sound se_jingle")
-        # Sounds of the battle effects: sound/native/se/se_bui.acb, only the waves that are needed (the file holds about 700)
+        # Battle card: sounds of the effects (se/se_bui.acb) and of the movements of the small characters (chb/<sheet>.acb), only the waves that are needed
         if getattr(sc, 'kg', None) is not None and have_res:
-            for cue in sorted({c for _, c in sc.kg.sounds()}):
-                f, _ = s.battle_sound(cue)
+            sc.kg.end = sc.total; todo = {s.battle_sound(c)[0] for _, c in sc.kg.sounds()} | {q[0] for _, c, sh in sc.kg.unit_sounds() for q in [s.unit_sound(c, sh)] if q}
+            for f in sorted(todo):
                 if f.exists(): continue
                 import subprocess, tempfile, acbcues
-                _log(f"  Fetching battle sound: {cue}"); f.parent.mkdir(parents=True, exist_ok=True)
+                sheet, n = f.stem.rsplit('_', 1); _log(f"  Fetching battle sound: {f.stem}"); f.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.TemporaryDirectory() as td:
-                    a = Path(td) / 'se_bui.acb'; a.write_bytes(acbcues.acb_bytes(resource / "sound/native/se/se_bui.acb.bytes"))
-                    r = subprocess.run([str(vgm), "-s", f.stem.rsplit('_', 1)[1], "-o", str(f), str(a)], capture_output=True, text=True) if vgm else None
-                if r is None or r.returncode or not f.exists(): miss.append(f"Battle sound {cue}")
+                    a = Path(td) / 'x.acb'; a.write_bytes(acbcues.acb_bytes(resource / "sound/native" / f.parent.name / (sheet + ".acb.bytes")))
+                    r = subprocess.run([str(vgm), "-s", n, "-o", str(f), str(a)], capture_output=True, text=True) if vgm else None
+                if r is None or r.returncode or not f.exists(): miss.append(f"Battle sound {f.stem}")
         # Musik
         bg = export / "Sound/sound/native/bgm"
         for e in sc.ev:

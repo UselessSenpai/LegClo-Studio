@@ -315,7 +315,7 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
     _vorab = {}
     if os.environ.get("LEGECLO_SOUND_PARALLEL", "1") != "0":      # am PC belegt (Engine_Gleich_Ton 16.12.: 3 Szenen, Bild + Ton gleich)
         from concurrent.futures import ThreadPoolExecutor
-        _jobs = [(e["wav"], 1) for e in events if e["kind"] == "voiced" and e["wav"]] + [(b_[0], 2) for b_ in (bgm or [])] + [(s_[0], 2) for s_ in (se or [])]
+        _jobs = [(e["wav"], 2) for e in events if e["kind"] == "voiced" and e["wav"]] + [(b_[0], 2) for b_ in (bgm or [])] + [(s_[0], 2) for s_ in (se or [])]
         _jobs = list(dict.fromkeys((str(p_), c_) for p_, c_ in _jobs))
         with ThreadPoolExecutor(max_workers=8) as _ex:
             for k_, v_ in zip(_jobs, _ex.map(lambda j_: _dekodieren(*j_), _jobs)): _vorab[k_] = v_
@@ -325,7 +325,7 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
         return v_ if v_ is not None else _dekodieren(p, ch)
     for e in events:
         if e["kind"] == "voiced" and e["wav"]:
-            x = load(e["wav"], 1)
+            x = load(e["wav"], 2)      # a mono voice comes from the middle: 0.7071 on each side (pan law of the mixer, libcri 0xb6480), the same as the conversion of ffmpeg
             if e.get("len"): x = x[:int(e["len"] * SR)]      # VOICE_STOP: Stimme vorzeitig beendet
             i = int(round((e["t0"] - t_off) * SR))
             if i < 0:                                    # Zeile hat vor dem Ausschnitt begonnen: Rest der Stimme mischen
@@ -334,8 +334,7 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
                 continue
             n = min(len(x), N - i)
             voice_gain_ = voice_gain * cue_volume(e["wav"], res)
-            mix[i:i + n, 0] += x[:n] * voice_gain_      # Stimmen-Lautstaerke (Studio-Regler Voice; 1,0 = wie bisher)
-            mix[i:i + n, 1] += x[:n] * voice_gain_
+            mix[i:i + n] += x[:n] * np.float32(voice_gain_)      # Stimmen-Lautstaerke (Studio-Regler Voice; 1,0 = wie bisher)
     # Musik: bgm = [(wav, t0, t1, fade_ein_s, fade_aus_s, lautstaerke)] in Video-Zeit (Quelle: Spielcode, siehe belege.TON_*):
     # Lautstaerke = Skript-Lautstaerke (0 -> 1) x Sound-Einstellung 0,5; Schleife = ganze Wellenform (ACB LoopFlag 2) nahtlos; Ein-/Ausblenden linear ueber die Skript-Zeit
     for bg_ in (bgm or []):
@@ -365,10 +364,11 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
         if fo > 0:
             env = np.minimum(env, np.clip((t_end - tt) / fo, 0, 1).astype(np.float32))
         mix[a:z] += seg * env[:, None]
+    wet = {}      # sounds for a bus with reverb: {settings: sum}
     for se_ in (se or []):                               # Effekttoene: ab t0, bis t1; Schleife nur wenn die ACB-Wellenform eine Schleife ist (LoopFlag 2), sonst einmal
         path, t0, t1, fo = se_[:4]
         loop = se_[4] if len(se_) > 4 else True
-        vol = se_[5] if len(se_) > 5 else 1.0; once = len(se_) > 6 and se_[6]; cut = se_[7] if len(se_) > 7 else None      # once: a single sound out of a large cue sheet, plays exactly once
+        vol = se_[5] if len(se_) > 5 else 1.0; once = len(se_) > 6 and se_[6]; cut = se_[7] if len(se_) > 7 else None; info = se_[8] if len(se_) > 8 else None      # once: a single sound out of a large cue sheet, plays exactly once
         ly = None if once else layered(path, res, load, SR); x = load(path, 2) if ly is None else ly
         a, z = int(max(t0 - t_off, 0) * SR), min(int((t1 - t_off) * SR), N)
         need = z - a
@@ -383,12 +383,17 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
         else:
             x = x[skip:skip + need]; need = len(x); z = a + need
             if need == 0: continue
-        seg = x[:need] * np.float32(1.0 if ly is not None else cue_volume(path, res)) * _level(vol, (np.arange(need) + a) / SR + t_off)
+        seg = x[:need] * np.float32(info["volume"] if info else 1.0 if ly is not None else cue_volume(path, res)) * _level(vol, (np.arange(need) + a) / SR + t_off)
         if fo > 0:      # stop of the script: linear fade that ends at t1
             seg = seg * np.clip((t1 - t_off - (np.arange(need) + a) / SR) / fo, 0, 1).astype(np.float32)[:, None]
         if cut is not None:      # the same cue starts anew: the running sound stops at once, also in the middle of its fade
             z = max(a, min(z, int((cut - t_off) * SR)))
         mix[a:z] += seg[:z - a]
+        for ps_, g_ in (info["wet"] if info else []):
+            wet.setdefault(ps_, np.zeros((N, 2), np.float32))[a:z] += seg[:z - a] * np.float32(g_ / info["volume"])
+    if wet:
+        import reverb
+        for ps_, x in wet.items(): mix += reverb.reverb(x, ps_, SR)
     mix = mix[:int(total * SR)]
     w = wave.open(str(out_wav), "wb")
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)

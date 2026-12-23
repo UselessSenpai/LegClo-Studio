@@ -734,6 +734,18 @@ def battle_sound(cue):
     return ROOT / ('Sound/sound/native/se/se_bui_%d.wav' % n), ln
 
 
+def unit_sound(cue, sheets):
+    """Sound of a movement of a small character: the first loaded sheet (sound/native/chb) that has the cue -> (WAV file, acbcues.battle_cue) or None = silent, as in the game."""
+    from evidence import NichtBelegt
+    import acbcues
+    for sh in sheets:
+        p = _res() / 'sound/native/chb' / (sh + '.acb.bytes')
+        try: r = acbcues.battle_cue(p, cue)
+        except (ValueError, OSError, TypeError, KeyError) as ex: raise NichtBelegt('No data evidence: sound %s (%s.acb: %s) - no clip' % (cue, sh, ex))
+        if r: return ROOT / ('Sound/sound/native/chb/%s_%d.wav' % (sh, r['n'])), r
+    return None
+
+
 def jingle_wav(cue=JINGLE_CUE):
     """Kartenton: Cue 'se_jingle_0001' aus se_jingle.acb -> (WAV-Datei, Laenge in s); fehlt ein Beleg, wird kein Clip erzeugt"""
     from evidence import NichtBelegt

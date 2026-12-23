@@ -214,6 +214,7 @@ class Komageki:
         self.cache = {}; self.res = {}; self._map = None; self._ortho = None
         self.start = None; self.cam = []; self.units = {}; self.fx = []
         pos = (0.0, 0.0)
+        self.end = 1e9      # end of the scene, set by the sound part (loops)
         for e in kg_events:
             t, c, a = e['t'], e['cmd'], e['a']
             if c == 'REAL_BATTLE': self.start = t
@@ -328,6 +329,44 @@ class Komageki:
     def sounds(self):
         """[(time, cue)] of the sounds that PLAY_EFFECT starts (EFFECT_SOUND); without entry the effect is silent in the game."""
         return [(e['t'], EFFECT_SOUND[n]) for e in self.fx for n in [PARTICLE_EFFECTS.get(e['eid']) or EFFECTS.get(e['eid'])] if n in EFFECT_SOUND]
+
+    def _sd_prefab(self, chara):
+        """(cue sheet, [(animation, time in the animation, cue)]) of a small character: component AnimationAvatar in characters/<id>/avatar/sd/ch<id>.prefab (soundCueSheetName, soundAttachInfoList); frame 1 = 0 s, 60 per second (CheckAnimationFrame 0x2691a4c)."""
+        k = ('sdp', chara)
+        if k not in self.res:
+            import UnityPy
+            f = self.sr._res() / 'characters' / f'{chara:09d}' / 'avatar/sd' / f'ch{chara:09d}.prefab'
+            if not f.exists(): _nb(self.sr, 'Prefab of the SD character %s missing (sounds of its movements)' % chara)
+            r = None
+            for o in UnityPy.load(str(f)).objects:
+                if o.type.name != 'MonoBehaviour': continue
+                try: tr = o.read_typetree()
+                except Exception: continue
+                if 'soundAttachInfoList' in tr:
+                    r = (tr['soundCueSheetName'], [(x['AnimationName'], (x['FrameKey'] - 1) / 60.0, x['cueName']) for x in tr['soundAttachInfoList'] if x['cueName']])
+                    if any(x['EffectObject']['m_PathID'] for x in tr.get('_effectAttachInfoList', [])): print('Note: SD character %s has attached effects, they are not drawn' % chara, flush=True)
+            if r is None: _nb(self.sr, 'Prefab of the SD character %s: component with the sounds not found' % chara)
+            self.res[k] = r
+        return self.res[k]
+
+    def unit_sounds(self):
+        """[(time, cue, cue sheets loaded so far)] of the movements of the small characters: AnimationAvatar.UpdateIgnitionAnimationTask 0x26912c8 plays a cue when the running animation reaches its frame, also in every loop.
+        All characters of the scripts are in the master table of characters, so all have sounds (InitializeAvatarSound 0x2690358). Panning only exists in a battle that has been set up (BattleSoundPanManager.Initialize), not when a story is played: middle."""
+        out = []; sheets = sorted((u['t_in'], self._sd_prefab(u['chara'])[0]) for u in self.units.values())
+        for u in self.units.values():
+            snd = self._sd_prefab(u['chara'])[1]
+            if not snd: continue
+            r = self._sd(u['chara']); names = r['names']; end = 1e9 if u['t_out'] is None else u['t_out'] + u['n_out'] / FPS_UPDATE
+            for i, (t0, no, loop) in enumerate(u['anim']):
+                t1 = min(end, u['anim'][i + 1][0] if i + 1 < len(u['anim']) else self.end); an = names[no] if 0 <= no < len(names) else names[0]; dur = self._anim_len(r, an)
+                for name, key, cue in snd:
+                    if name != an or key > dur: continue
+                    t = t0 + key; n = 0
+                    while t < t1 - 1e-6:
+                        if n == 0 or key > 0: out.append((t, cue, [s for q, s in sheets if q <= t]))
+                        if not loop or dur <= 0: break
+                        n += 1; t = t0 + key + n * dur
+        return sorted(out, key=lambda x: x[:2])
 
     def _fxres(self, name):
         k = ('fx', name)

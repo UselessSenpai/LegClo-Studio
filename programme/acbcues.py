@@ -187,6 +187,10 @@ def bus_levels(acb_path):
         ok = lambda x: x["NumFxs"] == 0 and x["Pan3dVolume"] == 1 and x["Pan3dAngle"] == 0 and x["Pan3dDistance"] == 1
         for x in bs:
             n = nm[x["BusNameIndex"]]
+            if x["NumFxs"] == 1 and x["NumBusLinks"] == 1:      # bus with the reverb: (settings, volume behind it) under the name with "+"; without it the bus is not known
+                fx = tb("DspFxTable")[x["StartFxIndex"]]; l = lk[x["StartBusLinkIndex"]]
+                if fx["DspName"] == "CRIWARE/Reverb" and not fx["Bypass"] and fx["NumParameters"] == 5 and ok(dict(x, NumFxs=0)) and nm[l["BusNameIndex"]] == "MasterOut":
+                    r[n + "+"] = (struct.unpack(">5f", bytes(fx["Parameters"])), float(x["Volume"]) * float(l["SendLevel"]) * float(ma["Volume"]))
             if x is ma: r[n] = float(x["Volume"]) if ok(x) else None; continue
             l = lk[x["StartBusLinkIndex"]] if x["NumBusLinks"] == 1 else None
             r[n] = float(x["Volume"]) * float(l["SendLevel"]) * float(ma["Volume"]) if ok(x) and ok(ma) and l is not None and nm[l["BusNameIndex"]] == "MasterOut" else None
@@ -291,6 +295,38 @@ def one_shot(path, cue):
             if v is None or int(w["LoopFlag"]) == 2 or abs(ms - q["Length"]) > 25: break
             return n, v, ms / 1000.0
     raise ValueError("cue %s of %s is not a single sound that plays once" % (cue, Path(path).name))
+
+
+def battle_cue(path, cue):
+    """Cue of a character sheet (chb_*.acb): dict(n=number of the WAV file, volume, wet=[(reverb settings, volume)], category 1 = sound effect / 2 = voice, length s); None if the sheet has no such cue, ValueError if anything in it is not known.
+    One track with one waveform that plays once; volume and buses as in layers(); the send to a bus with reverb is kept apart (reverb.py)."""
+    top = utf(acb_bytes(path))[0]; tb = lambda n: utf(bytes(top[n])) if isinstance(top.get(n), (bytes, bytearray)) and len(top[n]) else []
+    names = {r["CueName"]: r["CueIndex"] for r in tb("CueNameTable")}
+    if cue not in names: return None
+    q = tb("CueTable")[names[cue]]; n = (_wav_by_cue(top) or {}).get(names[cue]); bad = ValueError("cue %s of %s: structure not known" % (cue, Path(path).name))
+    if q["ReferenceType"] != 3 or n is None: raise bad
+    sq = tb("SequenceTable")[q["ReferenceIndex"]]; g = bus_levels(path); nm = [v["StringValue"] for v in tb("StringValueTable")]
+    if sq["NumTracks"] != 1 or g is None: raise bad
+    t = tb("TrackTable")[struct.unpack(">H", bytes(sq["TrackIndex"])[:2])[0]]; ev = _commands(tb("TrackEventTable")[t["EventIndex"]]["Command"])
+    if [c for c, _ in ev] not in ([2000], [2000, 0]): raise bad
+    y = tb("SynthTable")[struct.unpack(">H", ev[0][1][2:4])[0]]; r = dict(n=n, volume=float(top.get("AcbVolume", 1.0)), wet=[], category=None); sends = []
+    for tab, row in (("SeqCommandTable", sq), ("TrackCommandTable", t), ("SynthCommandTable", y)):
+        rows = tb(tab); i = row.get("CommandIndex", 65535)
+        for c, x in (_commands(rows[i]["Command"]) if i < len(rows) else []):
+            if c == 87: r["volume"] *= struct.unpack(">H", x[:2])[0] / 100.0
+            elif c == 65: r["category"] = struct.unpack(">I", x[:4])[0]
+            elif c == 111: sends.append(struct.unpack(">HH", x[:4]))
+            elif c not in (0, 34, 40, 68, 69, 79, 117, 121): raise ValueError("cue %s of %s: command %d not known" % (cue, Path(path).name, c))
+    dry = 0.0 if sends else g["MasterOut"]
+    for i, lv in sends:
+        if not lv: continue
+        if g.get(nm[i]) is not None: dry += lv / 10000.0 * g[nm[i]]
+        elif nm[i] + "+" in g: r["wet"].append((g[nm[i] + "+"][0], r["volume"] * lv / 10000.0 * g[nm[i] + "+"][1]))
+        else: raise bad
+    r["volume"] *= dry
+    w = next(x for x in tb("WaveformTable") if (x["StreamAwbId"] if x.get("Streaming") and x.get("StreamAwbId", 65535) != 65535 else x["MemoryAwbId"]) + 1 == n)
+    if int(w["LoopFlag"]) == 2 or r["category"] not in (1, 2): raise bad
+    r["length"] = w["NumSamples"] / float(w["SamplingRate"]); return r
 
 
 def write_cues(acb_path, out_dir):
