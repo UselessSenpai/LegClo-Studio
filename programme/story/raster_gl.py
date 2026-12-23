@@ -353,14 +353,17 @@ class Compositor:
         self._dynf.write(np.ascontiguousarray(arr, np.float32).tobytes()); self._dynf.use(0); self.p_copy['tx'].value = 0
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)
 
-    def overlay_pm(self, arr4):
-        """vormultipliziertes RGBA (H x W x 4 float32, oberste Zeile zuerst) ueber das Arbeitsbild: fr*(1-a) + rgb"""
-        if getattr(self, '_ovt', None) is None:
-            self._ovt = _ctx.texture((self.W, self.H), 4, None, dtype='f4'); self._ovt.filter = (moderngl.NEAREST, moderngl.NEAREST); self._ovt.repeat_x = self._ovt.repeat_y = False
-        self._ovt.write(np.ascontiguousarray(arr4, np.float32).tobytes())
+    def overlay_pm(self, arr4, key=None):
+        """vormultipliziertes RGBA (H x W x 4 float32, oberste Zeile zuerst) ueber das Arbeitsbild: fr*(1-a) + rgb. key: name of a picture that never changes, its texture is kept"""
+        tx = self.bgt.get(key) if key is not None else getattr(self, '_ovt', None)
+        if tx is None:
+            tx = _ctx.texture((self.W, self.H), 4, None, dtype='f4'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False
+            if key is None: self._ovt = tx
+            else: self.bgt[key] = tx; tx.write(np.ascontiguousarray(arr4, np.float32).tobytes())
+        if key is None: tx.write(np.ascontiguousarray(arr4, np.float32).tobytes())
         self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
         _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
-        self._ovt.use(0); self.p_ovl['tx'].value = 0
+        tx.use(0); self.p_ovl['tx'].value = 0
         self._quad('ovl', -1, 1, 1, -1, 0, 0, 1, 1)
 
     def _pass(self, name, prog):

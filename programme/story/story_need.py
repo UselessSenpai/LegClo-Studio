@@ -35,6 +35,15 @@ def _has(root, prefix):
     return i < len(L) and L[i].startswith(p)
 
 
+def _event_pictures(ev):
+    return sorted({e["name"] for e in ev if e["k"] == "prefab"})
+
+
+def _event_ok(s, name):
+    """Event picture of PREFAB_PLAY: its prefab is in the resource folder (the parts are checked by Scene())."""
+    return (Path(s._res()) / "background/prefabs" / (name.lower() + ".prefab")).is_file()
+
+
 def _voice_ok(adv, stem, ev):
     """Alle Szenen-Stimmen umgewandelt? (Anzahl WAVs >= Anzahl verschiedener Cues im Skript; eine alte Teil-Umwandlung zaehlt nicht)"""
     need = len({(e["voice"] if e["k"] == "text" else e["cue"]) for e in ev if ((e["k"] == "text" and e["voice"]) or e["k"] == "voice") and not (e["voice"] if e["k"] == "text" else e["cue"]).startswith("chc_")})
@@ -248,6 +257,7 @@ def missing(export, stem, resource=None):
     for nm in sorted({e["name"] for e in ev if e["k"] == "movie"}):
         if nm not in vids and not _res_has(resource, "movie", nm):
             miss.append(f"Film {nm}")
+    miss += [f"Event picture {n}" for n in _event_pictures(ev) if not _event_ok(s, n)]
     for cid in sorted({e.get("model", e["id"]) for e in ev if e["k"] == "show" and e.get("model", e["id"]) % 1000 != 999 and e.get("model", e["id"]) != 0}):      # Modell = charaID (2. Argument von CHARA_DISP_REGISTRATION); e["id"] ist nur die Skript-Kennung (z. B. 888)
         if not _find_char(s, cid) and not _res_has(resource, "figure", f"{cid:09d}"):
             miss.append(f"Character {cid:09d}")
@@ -346,6 +356,7 @@ def checklist(export, stem, resource=None):
             seen.add(("Still", e["name"])); out.append(("Still", e["name"], st((export / "Bild/adv/still" / e["name"]).exists(), "still", e["name"])))
         elif e["k"] == "movie" and ("Movie", e["name"]) not in seen:
             seen.add(("Movie", e["name"])); out.append(("Movie", e["name"], st(e["name"] in _movies(export), "movie", e["name"])))
+    out += [("Event picture", n, "ok" if _event_ok(s, n) else "missing") for n in _event_pictures(ev)]
     for cid in sorted({e.get("model", e["id"]) for e in ev if e["k"] == "show" and e.get("model", e["id"]) % 1000 != 999 and e.get("model", e["id"]) != 0}):      # Modell = charaID, nicht die Skript-Kennung
         out.append(("Character", f"{cid:09d}", st(bool(_find_char(s, cid)), "figure", f"{cid:09d}")))
     for nm in sorted({str(e["args"][1]) for e in ev if e["k"] == "effect"}):

@@ -143,7 +143,7 @@ class SoftCompositor:
         if (a > 0).any(): self._op(COLS if axis == 0 else ROWS, a, *(float(x) for x in np.broadcast_to(np.asarray(col, np.float32), (3,))))
 
     def cover_cols(self, col, a_row): self.cover_lines(col, a_row, 0)
-    def overlay_pm(self, arr4): self._op(OVER, np.ascontiguousarray(arr4, np.float32))
+    def overlay_pm(self, arr4, key=None): self._op(OVER, np.ascontiguousarray(arr4, np.float32))
     def gray(self, strength, fill): self._op(GRAY, None, float(strength), float(fill))
     def patch(self, a, x, y, f=1.0, rows=None):
         """Finished piece (premultiplied, int16, 1.0 = ONE) at picture point x, y with opacity f; rows = opaque_rows(a): figures below are not drawn where nobody can see them."""

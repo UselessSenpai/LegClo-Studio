@@ -2,6 +2,22 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.7-beta (23 December 2026)
+
+A check of all 3314 scripts for scenes that the program refuses. 70 more scenes play now.
+
+### Added
+- **Event pictures:** the large animated pictures at the end of most events and in some main story chapters (figures that move, background, light) are drawn from the game files, in Watch and in videos. 49 scenes were refused because of them. 7 scenes are still refused: 6 with particles (events 14, 22, 25, 27, 35, 40) and 1 with a moving light effect (event 16).
+- **Battle cards:** effects that repeat until the script stops them (15 scenes).
+
+### Fixed
+- Scenes that switch the darkening or the black frame off without having switched it on were refused (4 scenes). The game simply shows nothing, or a short fade.
+- Two scenes name an effect that the game does not know. The game skips it, now the program does too.
+
+### Known issues
+- 63 battle card scenes are still refused because of two particle effects.
+- On a processor alone (no usable graphics card) the event pictures need more time than other scenes, because figure and light effects fill the whole screen: 34 ms per picture in 1080p and 17 ms in 720p with 2 cores.
+
 ## 0.1.6-beta (23 December 2026)
 
 ### Added

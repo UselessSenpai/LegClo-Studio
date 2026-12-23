@@ -15,6 +15,7 @@ import story_render as s
 def konflikte(sc, t, W, H, shake_ev):
     """Liste (Regel, Einzelheit) fuer Zeit t; gleiche Bedingungen wie in Scene.frame."""
     st = sc.state(t); out = []
+    if st['prefab']: return out      # event picture (PREFAB_PLAY) covers everything the rules below are about
     kg = sc.kg is not None and sc.kg.active(t); battle = bool(getattr(sc, 'battle', False)); ov = st['ov']; film = bool(ov) and ov[0] != 'still'
     gy = st['gray']; gbg = gy.get(1, (0, 0.0))[1]; gch = gy.get(0, (0, 0.0))[1]; gst = gy.get(2, (0, 0.0))[1]
     dk = s.dark_factor(st['dark'], t); zk, zx, zy = sc.camera(t); cam = abs(zk - 1.0) > 1e-6 or zx or zy
