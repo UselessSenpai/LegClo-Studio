@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.15-beta (23 December 2026)
+
+### Fixed
+- **Battle dialogues play:** 607 scenes in which a character talks during a battle (events, main story, sub story, tutorial) were refused, so the player jumped over them. An old rule still blocked the soft edge of the talking characters, although it has been implemented since 14 December.
+
+### Known issues
+- 18 more scenes are refused because something in them has no evidence yet (13 of them: the camera zooms out beyond the picture).
+- Not yet tested on Windows.
+
 ## 0.1.14-beta (23 December 2026)
 
 ### Fixed
