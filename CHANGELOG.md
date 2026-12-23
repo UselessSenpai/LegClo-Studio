@@ -13,11 +13,13 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ### Fixed
 - **Short hiccups when a character slides in** during battle dialogues: the soft edge is now calculated on the graphics card instead of being sent to it in every picture.
 - sc_main283_1 (the camera zooms out beyond the picture) is no longer refused.
+- **Volcano weather** (sc_main239_2_koma, the last refused scene): smoke, embers and the dark sky are drawn. Its material was in a folder of the game files that the program did not look into.
+- Event picture bg_event_story_015: the missing effect is shown (same reason).
 - **Battle maps without a graphics card:** while the camera stands still, only the moving parts of the map (water, light) are calculated again.
 
 ### Known issues
-- One Japanese scene (sc_main239_2_koma, volcano weather) is refused: a part of its weather effect has no evidence yet.
-- Six older event pictures lack one effect each: events 4, 8 and 10, bg_event_story_013, bg_event_story_015 and bg_event_legeslot_001.
+- Five older event pictures lack one effect each: events 4, 8 and 10, bg_event_story_013 and bg_event_legeslot_001.
+- Without a graphics card, the volcano weather and sandstorms are not smooth.
 - Not yet tested on Windows.
 
 ## 0.1.17-beta (23 December 2026)
