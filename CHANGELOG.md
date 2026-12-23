@@ -5,13 +5,14 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ## 0.1.4-beta (23 December 2026)
 
 ### Added
-- **Watch, Story Theater:** main story chapters from 151 on under "Main Quest Pt.2", marked "JP". They were never released in English. How many appear depends on the game data: the global version contains them up to chapter 170.
-- **Watch, Reprint Events:** "Others" with 32 events that are in the English game data but were not in the list, and "JP" with events that exist only in Japanese.
+- **Watch, Story Theater:** main story chapters from 151 on under "Main Quest Pt.2", marked "JP". They were never released in English. How many appear depends on the game data: the global version contains them up to chapter 170, the Japanese version up to chapter 205.
+- **Watch, Reprint Events:** 32 events of the English game data that were not in the list, and events that exist only in Japanese (marked "JP"). All events run through in the order of their dates; the Japanese ones, whose dates are not known yet, follow in the order of their numbers.
 - **Watch, Char Story:** characters that exist only in Japanese, marked "JP".
 - The additional scenes are found in the game data by their file names. Titles, summaries and pictures of the Japanese ones are not in the global data and stay empty; character names come from the file names.
 
 ### Fixed
 - **Watch, text box:** many Japanese characters were missing. The text now uses the game's own Japanese font.
+- **Watch, Reprint Events:** events 71 to 78 were listed one year too early (wrong year in the game's list; the start dates of the event table are right).
 
 ### Known issues
 - Dialogues in the middle of a battle (53 scenes of the main and sub story) are not listed, because they have no background of their own.

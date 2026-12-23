@@ -628,7 +628,7 @@ class ReprintPage(Page):
         self.header(p, T("Reprint Events"), 330)
         yr = QRectF(921, 554, 340, 64); nine_slice(p, "CommonPlateWhite", yr)
         cr = QRectF(921 + 98, 554 + 12, 144, 40); nine_slice(p, "CommonSubPlateC02", cr)
-        outlined_text(p, cr, T(self.years[self.yi]) if self.years else "", 24)
+        outlined_text(p, cr, self.years[self.yi] if self.years else "", 24)
 
 
     def _paint_front(self, p):

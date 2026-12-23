@@ -175,6 +175,19 @@
 ]
 },
 {
+"id": "10",
+"name": "Quest to explore ancient ruins",
+"release": "2023-03-01 ~ 2023-03-15 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_0010",
+"bg": "BG_Event009",
+"chara": "",
+"scenes": [
+"sc_event_equip001_1"
+]
+},
+{
 "id": "Eve_Story_010",
 "name": "Raining on and on!",
 "release": "2023-03-16 ~ 2023-03-31 held",
@@ -257,6 +270,30 @@
 ]
 },
 {
+"id": "Eve_Slot_001",
+"name": "Legeslo!",
+"release": "2023-06-14 ~ 2023-06-18 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Legeslot_0001",
+"bg": "BG_Event_Legeslot_001",
+"chara": "Ch900500100",
+"scenes": [
+"sc_event_lege_slot001_1",
+"sc_event12_0_1",
+"sc_event12_1_1",
+"sc_event12_1_2_koma",
+"sc_event12_1_3",
+"sc_event12_2_1",
+"sc_event12_2_2_koma",
+"sc_event12_2_3",
+"sc_event12_3_1",
+"sc_event12_3_2_koma",
+"sc_event12_3_3",
+"sc_event12_4_1"
+]
+},
+{
 "id": "Eve_Story_014",
 "name": "Wish on Tanabata",
 "release": "2023-06-19 ~ 2023-07-02 held",
@@ -319,6 +356,29 @@
 "sc_event16_3_2_koma",
 "sc_event16_3_3",
 "sc_event16_4_1"
+]
+},
+{
+"id": "Eve_Story_017",
+"name": "NoriPro Collab: Tamashiro Siblings Attack!",
+"release": "2023-08-16 ~ 2023-08-31 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0017",
+"bg": "BG_Event_Story_017",
+"chara": "Ch012900204",
+"scenes": [
+"sc_event17_0_1",
+"sc_event17_1_1",
+"sc_event17_1_2_koma",
+"sc_event17_1_3",
+"sc_event17_2_1",
+"sc_event17_2_2_koma",
+"sc_event17_2_3",
+"sc_event17_3_1",
+"sc_event17_3_2_koma",
+"sc_event17_3_3",
+"sc_event17_4_1"
 ]
 },
 {
@@ -596,6 +656,29 @@
 ]
 },
 {
+"id": "Eve_Story_030",
+"name": "Broken World 1:Blessings to the Little Ones",
+"release": "2024-05-21 ~ 2024-06-03 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0030",
+"bg": "BG_Event_Story_030",
+"chara": "Ch011901101",
+"scenes": [
+"sc_event30_0_1",
+"sc_event30_1_1",
+"sc_event30_1_2_koma",
+"sc_event30_1_3",
+"sc_event30_2_1",
+"sc_event30_2_2_koma",
+"sc_event30_2_3",
+"sc_event30_3_1",
+"sc_event30_3_2_koma",
+"sc_event30_3_3",
+"sc_event30_4_1"
+]
+},
+{
 "id": "Eve_Story_031",
 "name": "Bride Battle? Who are the wedding rings for?",
 "release": "2024-06-04 ~ 2024-06-17 held",
@@ -616,6 +699,29 @@
 "sc_event31_3_2_koma",
 "sc_event31_3_3",
 "sc_event31_4_1"
+]
+},
+{
+"id": "Eve_Story_032",
+"name": "Broken World 2: Abyss Rip",
+"release": "2024-06-18 ~ 2024-07-01 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0032",
+"bg": "BG_Event_Story_032",
+"chara": "Ch014600104",
+"scenes": [
+"sc_event32_0_1",
+"sc_event32_1_1",
+"sc_event32_1_2_koma",
+"sc_event32_1_3",
+"sc_event32_2_1",
+"sc_event32_2_2_koma",
+"sc_event32_2_3",
+"sc_event32_3_1",
+"sc_event32_3_2_koma",
+"sc_event32_3_3",
+"sc_event32_4_1"
 ]
 },
 {
@@ -642,6 +748,29 @@
 ]
 },
 {
+"id": "Eve_Story_034",
+"name": "Broken World 3: Hero's Land",
+"release": "2024-07-17 ~ 2024-07-31 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0034",
+"bg": "BG_Event_Story_034",
+"chara": "Ch014800104",
+"scenes": [
+"sc_event34_0_1",
+"sc_event34_1_1",
+"sc_event34_1_2_koma",
+"sc_event34_1_3",
+"sc_event34_2_1",
+"sc_event34_2_2_koma",
+"sc_event34_2_3",
+"sc_event34_3_1",
+"sc_event34_3_2_koma",
+"sc_event34_3_3",
+"sc_event34_4_1"
+]
+},
+{
 "id": "Eve_Story_035",
 "name": "Sparkling Summer Forever!",
 "release": "2024-08-01 ~ 2024-08-15 held",
@@ -662,6 +791,98 @@
 "sc_event35_3_2_koma",
 "sc_event35_3_3",
 "sc_event35_4_1"
+]
+},
+{
+"id": "Eve_Story_036",
+"name": "Broken World 4: A Promise Beyond Time",
+"release": "2024-08-16 ~ 2024-09-01 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0036",
+"bg": "BG_Event_Story_036",
+"chara": "Ch000803101",
+"scenes": [
+"sc_event36_0_1",
+"sc_event36_1_1",
+"sc_event36_1_2_koma",
+"sc_event36_1_3",
+"sc_event36_2_1",
+"sc_event36_2_2_koma",
+"sc_event36_2_3",
+"sc_event36_3_1",
+"sc_event36_3_2_koma",
+"sc_event36_3_3",
+"sc_event36_4_1"
+]
+},
+{
+"id": "Eve_Story_037",
+"name": "Quartet of light! Sunlit World",
+"release": "2024-09-02 ~ 2024-09-16 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0037",
+"bg": "BG_Event_Story_037",
+"chara": "",
+"scenes": [
+"sc_event37_0_1",
+"sc_event37_1_1",
+"sc_event37_1_2_koma",
+"sc_event37_1_3",
+"sc_event37_2_1",
+"sc_event37_2_2_koma",
+"sc_event37_2_3",
+"sc_event37_3_1",
+"sc_event37_3_2_koma",
+"sc_event37_3_3",
+"sc_event37_4_1"
+]
+},
+{
+"id": "Eve_Story_038",
+"name": "Broken World 5: Circle of Time",
+"release": "2024-09-17 ~ 2024-10-01 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0038",
+"bg": "BG_Event_Story_038",
+"chara": "Ch011501108",
+"scenes": [
+"sc_event38_0_1",
+"sc_event38_1_1",
+"sc_event38_1_2_koma",
+"sc_event38_1_3",
+"sc_event38_2_1",
+"sc_event38_2_2_koma",
+"sc_event38_2_3",
+"sc_event38_3_1",
+"sc_event38_3_2_koma",
+"sc_event38_3_3",
+"sc_event38_4_1"
+]
+},
+{
+"id": "Eve_Story_039",
+"name": "Broken World 6: Pieces Connect",
+"release": "2024-10-02 ~ 2024-10-16 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0039",
+"bg": "BG_Event_Story_039",
+"chara": "Ch000702105",
+"scenes": [
+"sc_event39_0_1",
+"sc_event39_1_1",
+"sc_event39_1_2_koma",
+"sc_event39_1_3",
+"sc_event39_2_1",
+"sc_event39_2_2_koma",
+"sc_event39_2_3",
+"sc_event39_3_1",
+"sc_event39_3_2_koma",
+"sc_event39_3_3",
+"sc_event39_4_1"
 ]
 },
 {
@@ -793,55 +1014,32 @@
 "sc_event46_3_3",
 "sc_event46_4_1"
 ]
-},
-{
-"id": "Eve_Story_071",
-"name": "A Prayer Wrapped in a Present",
-"release": "2024-12-10 ~ 2024-12-24 held",
-"summary": "To grant children’s wishes, they transform into Santa!",
-"group": "Wild Sea of Delight Skull Leviathan added",
-"logo": "Event_TitleLogo_Story_0071",
-"bg": "BG_Event_Story_071",
-"chara": "Ch010702103",
-"scenes": [
-"sc_event71_0_1",
-"sc_event71_1_1",
-"sc_event71_1_2_koma",
-"sc_event71_1_3",
-"sc_event71_2_1",
-"sc_event71_2_2_koma",
-"sc_event71_2_3",
-"sc_event71_3_1",
-"sc_event71_3_2_koma",
-"sc_event71_3_3",
-"sc_event71_4_1"
-]
-},
-{
-"id": "Eve_Story_072",
-"name": "A Bountiful Start to the New Year",
-"release": "2024-12-30 ~ 2025-01-13 held",
-"summary": "Becoming shrine maidens, they livened up the New Year at the shrine!",
-"group": "Abyssal Labyrinth added",
-"logo": "Event_TitleLogo_Story_0072",
-"bg": "BG_Event_Story_072",
-"chara": "Ch017300205",
-"scenes": [
-"sc_event72_0_1",
-"sc_event72_1_1",
-"sc_event72_1_2_koma",
-"sc_event72_1_3",
-"sc_event72_2_1",
-"sc_event72_2_2_koma",
-"sc_event72_2_3",
-"sc_event72_3_1",
-"sc_event72_3_2_koma",
-"sc_event72_3_3",
-"sc_event72_4_1"
-]
 }
 ],
 "2025": [
+{
+"id": "Eve_Story_044",
+"name": "SHUFFLE! Collab: Opened Gate in the Moon",
+"release": "2025-01-14 ~ 2025-01-27 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0044",
+"bg": "BG_Event_Story_044",
+"chara": "Ch015300207",
+"scenes": [
+"sc_event44_0_1",
+"sc_event44_1_1",
+"sc_event44_1_2_koma",
+"sc_event44_1_3",
+"sc_event44_2_1",
+"sc_event44_2_2_koma",
+"sc_event44_2_3",
+"sc_event44_3_1",
+"sc_event44_3_2_koma",
+"sc_event44_3_3",
+"sc_event44_4_1"
+]
+},
 {
 "id": "Eve_Story_047",
 "name": "Lunar Youth! Get Lost Magic!",
@@ -925,6 +1123,29 @@
 "sc_event50_3_2_koma",
 "sc_event50_3_3",
 "sc_event50_4_1"
+]
+},
+{
+"id": "Eve_Story_051",
+"name": "D.C.II Collab: Friends+Sakura",
+"release": "2025-03-24 ~ 2025-04-06 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0051",
+"bg": "BG_Event_Story_051",
+"chara": "Ch016000205",
+"scenes": [
+"sc_event51_0_1",
+"sc_event51_1_1",
+"sc_event51_1_2_koma",
+"sc_event51_1_3",
+"sc_event51_2_1",
+"sc_event51_2_2_koma",
+"sc_event51_2_3",
+"sc_event51_3_1",
+"sc_event51_3_2_koma",
+"sc_event51_3_3",
+"sc_event51_4_1"
 ]
 },
 {
@@ -1166,6 +1387,29 @@
 ]
 },
 {
+"id": "Eve_Story_063",
+"name": "Blessing of the Campanella Collab: A New Encounter with a Shooting Star",
+"release": "2025-08-21 ~ 2025-09-02 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0063",
+"bg": "BG_Event_Story_063",
+"chara": "Ch016600205",
+"scenes": [
+"sc_event63_0_1",
+"sc_event63_1_1",
+"sc_event63_1_2_koma",
+"sc_event63_1_3",
+"sc_event63_2_1",
+"sc_event63_2_2_koma",
+"sc_event63_2_3",
+"sc_event63_3_1",
+"sc_event63_3_2_koma",
+"sc_event63_3_3",
+"sc_event63_4_1"
+]
+},
+{
 "id": "Eve_Story_064",
 "name": "Though troubled, the Flying General stays loyal",
 "release": "2025-09-03 ~ 2025-09-16 held",
@@ -1296,9 +1540,80 @@
 ]
 },
 {
+"id": "Eve_Story_070",
+"name": "Akaneiro ni Somaru Saka Collaboration: A Warm Encounter in Crimson Twilight",
+"release": "2025-11-27 ~ 2025-12-09 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0070",
+"bg": "BG_Event_Story_070",
+"chara": "Ch017000204",
+"scenes": [
+"sc_event70_0_1",
+"sc_event70_1_1",
+"sc_event70_1_2_koma",
+"sc_event70_1_3",
+"sc_event70_2_1",
+"sc_event70_2_2_koma",
+"sc_event70_2_3",
+"sc_event70_3_1",
+"sc_event70_3_2_koma",
+"sc_event70_3_3",
+"sc_event70_4_1"
+]
+},
+{
+"id": "Eve_Story_071",
+"name": "A Prayer Wrapped in a Present",
+"release": "2025-12-10 ~ 2025-12-23 held",
+"summary": "To grant children’s wishes, they transform into Santa!",
+"group": "Wild Sea of Delight Skull Leviathan added",
+"logo": "Event_TitleLogo_Story_0071",
+"bg": "BG_Event_Story_071",
+"chara": "Ch010702103",
+"scenes": [
+"sc_event71_0_1",
+"sc_event71_1_1",
+"sc_event71_1_2_koma",
+"sc_event71_1_3",
+"sc_event71_2_1",
+"sc_event71_2_2_koma",
+"sc_event71_2_3",
+"sc_event71_3_1",
+"sc_event71_3_2_koma",
+"sc_event71_3_3",
+"sc_event71_4_1"
+]
+},
+{
+"id": "Eve_Story_072",
+"name": "A Bountiful Start to the New Year",
+"release": "2025-12-30 ~ 2026-01-13 held",
+"summary": "Becoming shrine maidens, they livened up the New Year at the shrine!",
+"group": "Abyssal Labyrinth added",
+"logo": "Event_TitleLogo_Story_0072",
+"bg": "BG_Event_Story_072",
+"chara": "Ch017300205",
+"scenes": [
+"sc_event72_0_1",
+"sc_event72_1_1",
+"sc_event72_1_2_koma",
+"sc_event72_1_3",
+"sc_event72_2_1",
+"sc_event72_2_2_koma",
+"sc_event72_2_3",
+"sc_event72_3_1",
+"sc_event72_3_2_koma",
+"sc_event72_3_3",
+"sc_event72_4_1"
+]
+}
+],
+"2026": [
+{
 "id": "Eve_Story_073",
 "name": "Behold the Enchanting Crest",
-"release": "2025-01-14 ~ 2025-01-27 held",
+"release": "2026-01-14 ~ 2026-01-27 held",
 "summary": "Strange markings appeared on Hades and Marie’s bellies!",
 "group": "Abyssal Labyrinth added",
 "logo": "Event_TitleLogo_Story_0073",
@@ -1321,7 +1636,7 @@
 {
 "id": "Eve_Story_074",
 "name": "The Vanishing Garments in the Steam",
-"release": "2025-01-28 ~ 2025-02-11 held",
+"release": "2026-01-28 ~ 2026-02-11 held",
 "summary": "Inviting the tired Yato to a secret hot spring deep in the mountains!",
 "group": "Abyssal Labyrinth added",
 "logo": "Event_TitleLogo_Story_0074",
@@ -1344,7 +1659,7 @@
 {
 "id": "Eve_Story_075",
 "name": "Alluring Temptation, Just for You",
-"release": "2025-02-12 ~2025-02-24 held",
+"release": "2026-02-12 ~ 2026-02-24 held",
 "summary": "The God of Love lends a slightly naughty hand for Valentine's!",
 "group": "Endless Sandstorm Titan Rigid",
 "logo": "Event_TitleLogo_Story_0075",
@@ -1367,7 +1682,7 @@
 {
 "id": "Eve_Story_076",
 "name": "Revelation of the Apostate and the Evil Spirit",
-"release": "2025-02-25 ~2025-03-10 held",
+"release": "2026-02-25 ~ 2026-03-10 held",
 "summary": "We ended up investigating an abandoned church rumored to be haunted by evil spirits!",
 "group": "Endless Sandstorm Titan Rigid",
 "logo": "Event_TitleLogo_Story_0076",
@@ -1390,7 +1705,7 @@
 {
 "id": "Eve_Story_077",
 "name": "Dreams of Youth and School Days: Pt.1",
-"release": "2025-03-11 ~2025-03-24 held",
+"release": "2026-03-11 ~ 2026-03-24 held",
 "summary": "Everyone enrolled in the academy together and got a taste of just how tough student life can be!",
 "group": "Endless Sandstorm Titan Rigid",
 "logo": "Event_TitleLogo_Story_0077",
@@ -1413,7 +1728,7 @@
 {
 "id": "Eve_Story_078",
 "name": "Dreams of Youth and School Days: Pt.2",
-"release": "2025-03-25 ~2025-04-07 held",
+"release": "2026-03-25 ~ 2026-04-07 held",
 "summary": "Each of us had our own school life—and it looks like Juno even joined the student council!",
 "group": "Endless Sandstorm Titan Rigid",
 "logo": "Event_TitleLogo_Story_0078",
@@ -1432,326 +1747,11 @@
 "sc_event78_3_3",
 "sc_event78_4_1"
 ]
-}
-],
-"Others": [
-{
-"id": "10",
-"name": "Quest to explore ancient ruins",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_0010",
-"bg": "BG_Event009",
-"chara": "",
-"scenes": [
-"sc_event_equip001_1"
-]
-},
-{
-"id": "Eve_Slot_001",
-"name": "Legeslo!",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Legeslot_0001",
-"bg": "BG_Event_Legeslot_001",
-"chara": "Ch900500100",
-"scenes": [
-"sc_event_lege_slot001_1",
-"sc_event12_0_1",
-"sc_event12_1_1",
-"sc_event12_1_2_koma",
-"sc_event12_1_3",
-"sc_event12_2_1",
-"sc_event12_2_2_koma",
-"sc_event12_2_3",
-"sc_event12_3_1",
-"sc_event12_3_2_koma",
-"sc_event12_3_3",
-"sc_event12_4_1"
-]
-},
-{
-"id": "Eve_Story_017",
-"name": "NoriPro Collab: Tamashiro Siblings Attack!",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0017",
-"bg": "BG_Event_Story_017",
-"chara": "Ch012900204",
-"scenes": [
-"sc_event17_0_1",
-"sc_event17_1_1",
-"sc_event17_1_2_koma",
-"sc_event17_1_3",
-"sc_event17_2_1",
-"sc_event17_2_2_koma",
-"sc_event17_2_3",
-"sc_event17_3_1",
-"sc_event17_3_2_koma",
-"sc_event17_3_3",
-"sc_event17_4_1"
-]
-},
-{
-"id": "Eve_Story_030",
-"name": "Broken World 1:Blessings to the Little Ones",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0030",
-"bg": "BG_Event_Story_030",
-"chara": "Ch011901101",
-"scenes": [
-"sc_event30_0_1",
-"sc_event30_1_1",
-"sc_event30_1_2_koma",
-"sc_event30_1_3",
-"sc_event30_2_1",
-"sc_event30_2_2_koma",
-"sc_event30_2_3",
-"sc_event30_3_1",
-"sc_event30_3_2_koma",
-"sc_event30_3_3",
-"sc_event30_4_1"
-]
-},
-{
-"id": "Eve_Story_032",
-"name": "Broken World 2: Abyss Rip",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0032",
-"bg": "BG_Event_Story_032",
-"chara": "Ch014600104",
-"scenes": [
-"sc_event32_0_1",
-"sc_event32_1_1",
-"sc_event32_1_2_koma",
-"sc_event32_1_3",
-"sc_event32_2_1",
-"sc_event32_2_2_koma",
-"sc_event32_2_3",
-"sc_event32_3_1",
-"sc_event32_3_2_koma",
-"sc_event32_3_3",
-"sc_event32_4_1"
-]
-},
-{
-"id": "Eve_Story_034",
-"name": "Broken World 3: Hero's Land",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0034",
-"bg": "BG_Event_Story_034",
-"chara": "Ch014800104",
-"scenes": [
-"sc_event34_0_1",
-"sc_event34_1_1",
-"sc_event34_1_2_koma",
-"sc_event34_1_3",
-"sc_event34_2_1",
-"sc_event34_2_2_koma",
-"sc_event34_2_3",
-"sc_event34_3_1",
-"sc_event34_3_2_koma",
-"sc_event34_3_3",
-"sc_event34_4_1"
-]
-},
-{
-"id": "Eve_Story_036",
-"name": "Broken World 4: A Promise Beyond Time",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0036",
-"bg": "BG_Event_Story_036",
-"chara": "Ch000803101",
-"scenes": [
-"sc_event36_0_1",
-"sc_event36_1_1",
-"sc_event36_1_2_koma",
-"sc_event36_1_3",
-"sc_event36_2_1",
-"sc_event36_2_2_koma",
-"sc_event36_2_3",
-"sc_event36_3_1",
-"sc_event36_3_2_koma",
-"sc_event36_3_3",
-"sc_event36_4_1"
-]
-},
-{
-"id": "Eve_Story_037",
-"name": "Quartet of light! Sunlit World",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0037",
-"bg": "BG_Event_Story_037",
-"chara": "",
-"scenes": [
-"sc_event37_0_1",
-"sc_event37_1_1",
-"sc_event37_1_2_koma",
-"sc_event37_1_3",
-"sc_event37_2_1",
-"sc_event37_2_2_koma",
-"sc_event37_2_3",
-"sc_event37_3_1",
-"sc_event37_3_2_koma",
-"sc_event37_3_3",
-"sc_event37_4_1"
-]
-},
-{
-"id": "Eve_Story_038",
-"name": "Broken World 5: Circle of Time",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0038",
-"bg": "BG_Event_Story_038",
-"chara": "Ch011501108",
-"scenes": [
-"sc_event38_0_1",
-"sc_event38_1_1",
-"sc_event38_1_2_koma",
-"sc_event38_1_3",
-"sc_event38_2_1",
-"sc_event38_2_2_koma",
-"sc_event38_2_3",
-"sc_event38_3_1",
-"sc_event38_3_2_koma",
-"sc_event38_3_3",
-"sc_event38_4_1"
-]
-},
-{
-"id": "Eve_Story_039",
-"name": "Broken World 6: Pieces Connect",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0039",
-"bg": "BG_Event_Story_039",
-"chara": "Ch000702105",
-"scenes": [
-"sc_event39_0_1",
-"sc_event39_1_1",
-"sc_event39_1_2_koma",
-"sc_event39_1_3",
-"sc_event39_2_1",
-"sc_event39_2_2_koma",
-"sc_event39_2_3",
-"sc_event39_3_1",
-"sc_event39_3_2_koma",
-"sc_event39_3_3",
-"sc_event39_4_1"
-]
-},
-{
-"id": "Eve_Story_044",
-"name": "SHUFFLE! Collab: Opened Gate in the Moon",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0044",
-"bg": "BG_Event_Story_044",
-"chara": "Ch015300207",
-"scenes": [
-"sc_event44_0_1",
-"sc_event44_1_1",
-"sc_event44_1_2_koma",
-"sc_event44_1_3",
-"sc_event44_2_1",
-"sc_event44_2_2_koma",
-"sc_event44_2_3",
-"sc_event44_3_1",
-"sc_event44_3_2_koma",
-"sc_event44_3_3",
-"sc_event44_4_1"
-]
-},
-{
-"id": "Eve_Story_051",
-"name": "D.C.II Collab: Friends+Sakura",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0051",
-"bg": "BG_Event_Story_051",
-"chara": "Ch016000205",
-"scenes": [
-"sc_event51_0_1",
-"sc_event51_1_1",
-"sc_event51_1_2_koma",
-"sc_event51_1_3",
-"sc_event51_2_1",
-"sc_event51_2_2_koma",
-"sc_event51_2_3",
-"sc_event51_3_1",
-"sc_event51_3_2_koma",
-"sc_event51_3_3",
-"sc_event51_4_1"
-]
-},
-{
-"id": "Eve_Story_063",
-"name": "Blessing of the Campanella Collab: A New Encounter with a Shooting Star",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0063",
-"bg": "BG_Event_Story_063",
-"chara": "Ch016600205",
-"scenes": [
-"sc_event63_0_1",
-"sc_event63_1_1",
-"sc_event63_1_2_koma",
-"sc_event63_1_3",
-"sc_event63_2_1",
-"sc_event63_2_2_koma",
-"sc_event63_2_3",
-"sc_event63_3_1",
-"sc_event63_3_2_koma",
-"sc_event63_3_3",
-"sc_event63_4_1"
-]
-},
-{
-"id": "Eve_Story_070",
-"name": "Akaneiro ni Somaru Saka Collaboration: A Warm Encounter in Crimson Twilight",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0070",
-"bg": "BG_Event_Story_070",
-"chara": "Ch017000204",
-"scenes": [
-"sc_event70_0_1",
-"sc_event70_1_1",
-"sc_event70_1_2_koma",
-"sc_event70_1_3",
-"sc_event70_2_1",
-"sc_event70_2_2_koma",
-"sc_event70_2_3",
-"sc_event70_3_1",
-"sc_event70_3_2_koma",
-"sc_event70_3_3",
-"sc_event70_4_1"
-]
 },
 {
 "id": "Eve_Story_079",
 "name": "Fairy-Tale Party in the Enchanted Forest Pt.1",
-"release": "",
+"release": "2026-04-08 ~ 2026-04-21 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0079",
@@ -1774,7 +1774,7 @@
 {
 "id": "Eve_Story_080",
 "name": "Fairy-Tale Party in the Enchanted Forest Pt.2",
-"release": "",
+"release": "2026-04-22 ~ 2026-05-06 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0080",
@@ -1797,7 +1797,7 @@
 {
 "id": "Eve_Story_081",
 "name": "Failure is the Source of Affection",
-"release": "",
+"release": "2026-05-07 ~ 2026-05-19 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0081",
@@ -1820,7 +1820,7 @@
 {
 "id": "Eve_Story_082",
 "name": "Welcome to Pia Carrot!!3 Collaboration — Bringing Happiness and Smiles to All Our Guests!!",
-"release": "",
+"release": "2026-05-20 ~ 2026-06-02 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0082",
@@ -1843,7 +1843,7 @@
 {
 "id": "Eve_Story_083",
 "name": "The Brides Pledge Their Eternal Love Pt.1",
-"release": "",
+"release": "2026-06-03 ~ 2026-06-16 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0083",
@@ -1866,7 +1866,7 @@
 {
 "id": "Eve_Story_084",
 "name": "The Brides Pledge Their Eternal Love Pt.2",
-"release": "",
+"release": "2026-06-17 ~ 2026-06-30 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0084",
@@ -1889,7 +1889,7 @@
 {
 "id": "Eve_Story_085",
 "name": "Before us stands Strategy & Valor",
-"release": "",
+"release": "2026-07-01 ~ 2026-07-14 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0085",
@@ -1912,7 +1912,7 @@
 {
 "id": "Eve_Story_086",
 "name": "Summer! Pool! ...Summer School?!",
-"release": "",
+"release": "2026-07-15 ~ 2026-07-28 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0086",
@@ -1935,7 +1935,7 @@
 {
 "id": "Eve_Story_087",
 "name": "Summer Vacation of Wings & Blades Pt.1",
-"release": "",
+"release": "2026-07-29 ~ 2026-08-11 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0087",
@@ -1958,7 +1958,7 @@
 {
 "id": "Eve_Story_088",
 "name": "Summer Vacation of Wings & Blades Pt.2",
-"release": "",
+"release": "2026-08-12 ~ 2026-08-25 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0088",
@@ -1981,7 +1981,7 @@
 {
 "id": "Eve_Story_089",
 "name": "Midsummer Radiance! The Sea, the Night Sky, and the Three Worlds!",
-"release": "",
+"release": "2026-08-26 ~ 2026-09-08 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0089",
@@ -2002,9 +2002,101 @@
 ]
 },
 {
+"id": "Eve_Story_092",
+"name": "Memories That Outshine the Stars Pt.1",
+"release": "2026-09-09 ~ 2026-09-23 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0092",
+"bg": "BG_Event_Story_092",
+"chara": "Ch013603106",
+"scenes": [
+"sc_event92_0_1",
+"sc_event92_1_1",
+"sc_event92_1_2_koma",
+"sc_event92_1_3",
+"sc_event92_2_1",
+"sc_event92_2_2_koma",
+"sc_event92_2_3",
+"sc_event92_3_1",
+"sc_event92_3_2_koma",
+"sc_event92_3_3",
+"sc_event92_4_1"
+]
+},
+{
+"id": "Eve_Story_093",
+"name": "Memories That Outshine the Stars Pt.2",
+"release": "2026-09-24 ~ 2026-10-06 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0093",
+"bg": "BG_Event_Story_093",
+"chara": "Ch010703107",
+"scenes": [
+"sc_event93_0_1",
+"sc_event93_1_1",
+"sc_event93_1_2_koma",
+"sc_event93_1_3",
+"sc_event93_2_1",
+"sc_event93_2_2_koma",
+"sc_event93_2_3",
+"sc_event93_3_1",
+"sc_event93_3_2_koma",
+"sc_event93_3_3",
+"sc_event93_4_1"
+]
+},
+{
+"id": "Eve_Story_094",
+"name": "Memories That Outshine the Stars Pt.3",
+"release": "2026-10-07 ~ 2026-10-19 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0094",
+"bg": "BG_Event_Story_094",
+"chara": "Ch014403105",
+"scenes": [
+"sc_event94_0_1",
+"sc_event94_1_1",
+"sc_event94_1_2_koma",
+"sc_event94_1_3",
+"sc_event94_2_1",
+"sc_event94_2_2_koma",
+"sc_event94_2_3",
+"sc_event94_3_1",
+"sc_event94_3_2_koma",
+"sc_event94_3_3",
+"sc_event94_4_1"
+]
+},
+{
+"id": "Eve_Story_095",
+"name": "We’re Devils, After All",
+"release": "2026-10-20 ~ 2026-11-01 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0095",
+"bg": "BG_Event_Story_095",
+"chara": "Ch019100104",
+"scenes": [
+"sc_event95_0_1",
+"sc_event95_1_1",
+"sc_event95_1_2_koma",
+"sc_event95_1_3",
+"sc_event95_2_1",
+"sc_event95_2_2_koma",
+"sc_event95_2_3",
+"sc_event95_3_1",
+"sc_event95_3_2_koma",
+"sc_event95_3_3",
+"sc_event95_4_1"
+]
+},
+{
 "id": "Eve_Story_090",
 "name": "Even the Hard Workers Change into Their Pajamas",
-"release": "",
+"release": "2026-11-02 ~ 2026-11-16 held",
 "summary": "",
 "group": "",
 "logo": "Event_TitleLogo_Story_0090",
@@ -2022,6 +2114,29 @@
 "sc_event90_3_2_koma",
 "sc_event90_3_3",
 "sc_event90_4_1"
+]
+},
+{
+"id": "Eve_Story_096",
+"name": "With my loves, I stake my hopes",
+"release": "2026-11-17 ~ 2026-12-17 held",
+"summary": "",
+"group": "",
+"logo": "Event_TitleLogo_Story_0096",
+"bg": "BG_Event_Story_096",
+"chara": "Ch001503101",
+"scenes": [
+"sc_event96_0_1",
+"sc_event96_1_1",
+"sc_event96_1_2_koma",
+"sc_event96_1_3",
+"sc_event96_2_1",
+"sc_event96_2_2_koma",
+"sc_event96_2_3",
+"sc_event96_3_1",
+"sc_event96_3_2_koma",
+"sc_event96_3_3",
+"sc_event96_4_1"
 ]
 },
 {
@@ -2045,121 +2160,6 @@
 "sc_event91_3_2_koma",
 "sc_event91_3_3",
 "sc_event91_4_1"
-]
-},
-{
-"id": "Eve_Story_092",
-"name": "Memories That Outshine the Stars Pt.1",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0092",
-"bg": "BG_Event_Story_092",
-"chara": "Ch013603106",
-"scenes": [
-"sc_event92_0_1",
-"sc_event92_1_1",
-"sc_event92_1_2_koma",
-"sc_event92_1_3",
-"sc_event92_2_1",
-"sc_event92_2_2_koma",
-"sc_event92_2_3",
-"sc_event92_3_1",
-"sc_event92_3_2_koma",
-"sc_event92_3_3",
-"sc_event92_4_1"
-]
-},
-{
-"id": "Eve_Story_093",
-"name": "Memories That Outshine the Stars Pt.2",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0093",
-"bg": "BG_Event_Story_093",
-"chara": "Ch010703107",
-"scenes": [
-"sc_event93_0_1",
-"sc_event93_1_1",
-"sc_event93_1_2_koma",
-"sc_event93_1_3",
-"sc_event93_2_1",
-"sc_event93_2_2_koma",
-"sc_event93_2_3",
-"sc_event93_3_1",
-"sc_event93_3_2_koma",
-"sc_event93_3_3",
-"sc_event93_4_1"
-]
-},
-{
-"id": "Eve_Story_094",
-"name": "Memories That Outshine the Stars Pt.3",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0094",
-"bg": "BG_Event_Story_094",
-"chara": "Ch014403105",
-"scenes": [
-"sc_event94_0_1",
-"sc_event94_1_1",
-"sc_event94_1_2_koma",
-"sc_event94_1_3",
-"sc_event94_2_1",
-"sc_event94_2_2_koma",
-"sc_event94_2_3",
-"sc_event94_3_1",
-"sc_event94_3_2_koma",
-"sc_event94_3_3",
-"sc_event94_4_1"
-]
-},
-{
-"id": "Eve_Story_095",
-"name": "We’re Devils, After All",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0095",
-"bg": "BG_Event_Story_095",
-"chara": "Ch019100104",
-"scenes": [
-"sc_event95_0_1",
-"sc_event95_1_1",
-"sc_event95_1_2_koma",
-"sc_event95_1_3",
-"sc_event95_2_1",
-"sc_event95_2_2_koma",
-"sc_event95_2_3",
-"sc_event95_3_1",
-"sc_event95_3_2_koma",
-"sc_event95_3_3",
-"sc_event95_4_1"
-]
-},
-{
-"id": "Eve_Story_096",
-"name": "With my loves, I stake my hopes",
-"release": "",
-"summary": "",
-"group": "",
-"logo": "Event_TitleLogo_Story_0096",
-"bg": "BG_Event_Story_096",
-"chara": "Ch001503101",
-"scenes": [
-"sc_event96_0_1",
-"sc_event96_1_1",
-"sc_event96_1_2_koma",
-"sc_event96_1_3",
-"sc_event96_2_1",
-"sc_event96_2_2_koma",
-"sc_event96_2_3",
-"sc_event96_3_1",
-"sc_event96_3_2_koma",
-"sc_event96_3_3",
-"sc_event96_4_1"
 ]
 }
 ]

@@ -80,7 +80,9 @@ def add(main, theater, reprint, resource, names, log=print):
             chars.append({"base": g, "cid": "", "name": name, "stand": _figure(resource, g, ids), "version": version, "voices": [], "desc": "", "jp": jp,
                           "episodes": [{"adv": s, "title": "Episode %d" % _key(s)[-1], "button": min(i + 1, 3)} for i, s in enumerate(l)]})
     theater.setdefault("main2", []).extend(e for _, e in sorted(chapters, key=lambda x: x[0]))
-    if events: reprint["JP"] = [e for _, e in sorted(events, key=lambda x: x[0])]
+    if events:      # no dates known: behind the last year in the order of their numbers, together with the undated ones of the tables
+        last = list(reprint)[-1] if reprint else ""; l = reprint.setdefault(last, []); num = lambda e: next((_key(s)[0] for s in e["scenes"] if s.lower().startswith("sc_event")), 0)
+        tail = [e for e in l if not e["release"]] + [e for _, e in events]; l[:] = [e for e in l if e["release"]] + sorted(tail, key=num)
     if chars: main.extend(chars); main.sort(key=lambda r: (r["name"].lower(), r["version"]))
     try: info.save()
     except OSError as ex: log("watch_cache: %s" % ex)
