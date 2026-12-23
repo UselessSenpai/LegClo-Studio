@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.15-beta (23 December 2026)
+
+### Fixed
+- **Battle dialogues play:** 607 scenes in which a character talks during a battle (events, main story, sub story, tutorial) were refused, so the player jumped over them. An old rule still blocked the soft edge of the talking characters, although it has been implemented since 14 December.
+
+### Known issues
+- 15 scenes are still refused because something in them has no evidence yet. Camera zooms out beyond the picture: cs_cu_chulainn_01, cs_kasukabe_kanon_02, cs_konohanasakuyahime_01, cs_okita_souji_01, cs_spartacus_01, sc_event6_1_1, sc_event_yondaiyakushin002_1, sc_main14_2, sc_main16_6, sc_main19_1, sc_main28_1, sc_main29_1, sc_main283_1. Shaking during a battle: sc_event2_3_2_1_koma. Soft edge together with grey characters: sc_event99_3_1.
+- Not yet tested on Windows.
+
 ## 0.1.14-beta (23 December 2026)
 
 ### Fixed
