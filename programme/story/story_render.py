@@ -486,6 +486,10 @@ def effekt_typ(name):
         raise LayoutNichtBelegt('Effect %s is not in the AdvEffectTypeList - behaviour without evidence, no clip is created' % name)
     return _EFFTYP[name]
 
+def effekt_bekannt(nm):
+    try: effekt_typ(nm); return True
+    except LayoutNichtBelegt: return False
+
 def _mahou(nm):
     try: return bool(effekt_typ(nm).get('mahou'))
     except LayoutNichtBelegt: return False
@@ -508,6 +512,22 @@ def prefab_effekt(name, voll=False):
         except ui_shader.NichtUmgesetzt as ex:
             raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
     return _PREFAB[k]
+
+_EPF = {}
+def event_prefab(name):
+    """Animated event illustration of PREFAB_PLAY (event_prefab.py), read from the game files; the unpacked skeletons are kept in Export/Spine/event_prefab."""
+    import event_prefab as EP
+    k = (str(_res()), str(ROOT), name)
+    if k not in _EPF:
+        if any(q[:2] != k[:2] for q in _EPF): _EPF.clear()      # Watch: other scene, other temporary export folder
+        try:
+            p = EP.EventPrefab(_res(), name, ROOT / 'Spine/event_prefab')
+            for l in p.layers:
+                if l['kind'] == 'spine' and l['anim'] not in anim_names(l['dir'], l['stem']): l['anim'] = ''      # SkeletonGraphic.Initialize: name empty or unknown -> no animation is set, the setup pose stays
+            _EPF[k] = p
+        except EP.NichtUmgesetzt as ex: _EPF[k] = ex
+    if isinstance(_EPF[k], Exception): raise LayoutNichtBelegt('Event picture %s: %s - no clip is created' % (name, _EPF[k]))
+    return _EPF[k]
 
 _LINIEN = ('ae_shuutyuusen_white_all', 'ae_shuutyuusen_black_all')      # Shuriken-Effekte (Konzentrationslinien), Beleg PARTIKEL_LINIEN s. particles_lines.py / evidence.py
 _LIN = {}
@@ -989,6 +1009,8 @@ def compile_script(path, lengths=True, wahl=None):
             ev.append(dict(t=t, k='movie', name=v[0], loop=int(v[1]), wait=(int(v[1]) in (0, 2) and fl_ == 0)))
             if int(v[1]) in (0, 2) and fl_ == 0 and lengths: t += movie_len(v[0])
         elif nm == 'STOP_MOVIE': ev.append(dict(t=t, k='movie_stop'))
+        elif nm == 'PREFAB_PLAY': ev.append(dict(t=t, k='prefab', name=str(v[0]))); t += 1.0 / UPDATE_FPS      # (name): 0x238ff24 starts it in the first call and is finished in the next one
+        elif nm == 'PREFAB_STOP': ev.append(dict(t=t, k='prefab_stop'))      # 0x2390038: finished at once
         elif nm == 'STILL_DISP_REGISTRATION': pst[str(v[0])] = (v[1], int(v[2]) if len(v) > 2 else 0)      # (Platz, Standbild, Prioritaet): AdvCommandExecution.stillDispRegistratio(id, still, dispPos=0, directionType=0, priority=Arg 3) (libil2cpp 0x238f26c); gleiche Platz-ID ueberschreibt (StillInitData-Dictionary set_Item); hoehere Prioritaet liegt oben (resetSetPriority sortiert aufsteigend, 0x26036c4), bei gleicher Prioritaet das zuerst angelegte unten
         elif nm == 'STILL_OUT':      # (Platz, Frames, Flag): AdvStillManager.stillOut(Frames); in allen Skripten 0 Frames (sofort) - Ausblendzeit > 0 ist nicht umgesetzt
             if len(v) > 1 and int(v[1]) != 0: raise LayoutNichtBelegt('STILL_OUT with fade-out time %s ms is not implemented - no clip is created' % v[1])
@@ -1006,13 +1028,11 @@ def compile_script(path, lengths=True, wahl=None):
                     break
         elif nm in ('DARK_EFFECT_ON', 'DARK_EFFECT_OFF'):      # (ms, Flag): AdvDarkEffectView, Frames = changeMillisecToFrame; Flag != 0 = Skript wartet nicht
             fr_ = ms2fr(v[0]); on_ = nm.endswith('_ON')
-            if not on_ and not any(e_['k'] == 'dark' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('DARK_EFFECT_OFF without DARK_EFFECT_ON before - initial state without evidence, no clip is created')
-            ev.append(dict(t=t, k='dark', on=on_, frames=fr_))
+            ev.append(dict(t=t, k='dark', on=on_, frames=fr_, prev=_last_dark(ev, 'dark', t)))      # OFF without ON before: AdvDarkEffectView.playHidingAnimation (0x280d4cc) runs all the same, opacity 1 - k/n from the first update on; before that the value written last, 0 at the start (ctor 0x280d94c)
             if int(v[1]) == 0: t += fr_ / float(UPDATE_FPS)
         elif nm in ('BLACK_FRAME_ON', 'BLACK_FRAME_OFF'):      # (ms, Flag): AdvStageScreen.startShow/HideBlackFrame -> AdvBlackFrameView.playShowing/HidingAnimation (Frames = changeMillisecToFrame, Farbe weiss); Flag != 0 = Skript wartet nicht
             fr_ = ms2fr(v[0]); on_ = nm.endswith('_ON')
-            if not on_ and not any(e_['k'] == 'bframe' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('BLACK_FRAME_OFF without BLACK_FRAME_ON before - initial state without evidence, no clip is created')
-            ev.append(dict(t=t, k='bframe', on=on_, frames=fr_))
+            ev.append(dict(t=t, k='bframe', on=on_, frames=fr_, prev=_last_dark(ev, 'bframe', t)))      # OFF without ON before: as for the dark effect (AdvBlackFrameView.playHidingAnimation 0x2809de8, ctor 0x280a4c8)
             if int(v[1]) == 0: t += fr_ / float(UPDATE_FPS)
         elif nm == 'GRAY_SCALE':      # (Ebene, Typ, Staerke, ms, Flag): procCommand_UserInstructionSetGrayScale (libil2cpp 0x238ea30) -> AdvGrayScaleManager.setGrayScale (Typ sofort, Fuellwert linear ueber Frames = changeMillisecToFrame, Frames 0 = sofort); Ebene 3 = alle drei Ebenen
             # Flag 0: das Skript wartet, bis isEndGrayScale (bei Ebene 3 alle drei Ebenen) true ist, Flag != 0: kein Warten
@@ -1081,7 +1101,8 @@ def compile_script(path, lengths=True, wahl=None):
         elif nm in ('CHARA_EFFECT_ANIMATION', 'EFFECT_ANIMATION_COORDINATE'):      # (uniqueId, Effekt, Pose, Platz, Schleife, zOrder, Flag) bzw. COORDINATE (uniqueId, Effekt, Pose, x, y, Schleife, zOrder, Flag): animationPosition = (x, y) statt GetPosition(Platz) (0x238fba0 vs 0x238e060), sonst gleicher Ablauf:
             if nm == 'EFFECT_ANIMATION_COORDINATE': v = [v[0], v[1], v[2], (float(v[3]), float(v[4])), v[5], v[6], v[7] if len(v) > 7 else 0]      # AdvBehaviourCommandDelegate.PlayAnimation startet den Effekt und ruft den Skript-Rueckruf SOFORT danach auf -> das Skript wartet nie auf das Effektende (Flag egal)
             for o_ in eff_open.pop(v[0], []): o_['stop'] = min(o_.get('stop', 1e9), t)      # PlaySpineEffect stoppt zuerst einen laufenden Effekt mit gleicher uniqueId (StopEffectControllerNode)
-            e_ = dict(t=t, k='effect', args=v, loop=int(v[4]) != 0, uid=v[0]); ev.append(e_); eff_open.setdefault(v[0], []).append(e_)
+            if not effekt_bekannt(str(v[1])): ev.append(dict(t=t, k='op', name=nm, args=v))      # name not in the AdvEffectTypeList (two scripts use the display name): PlayEffectAnimation (0x2bbed5c) returns at once when IsPlayableEffectAnimation (0x2bbee84) is false -> nothing is drawn, the script goes on
+            else: e_ = dict(t=t, k='effect', args=v, loop=int(v[4]) != 0, uid=v[0]); ev.append(e_); eff_open.setdefault(v[0], []).append(e_)
             if (int(v[6]) if len(v) > 6 else 0) == 0: t += 1.0 / UPDATE_FPS      # procCommand_UserInstructionEffectAnimationPlay (0x238e060): Zustand 0 startet, setzt Zustand 1 und gibt bei Flag (7. Arg) == 0 nicht 'fertig' zurueck; der sofort aufgerufene Rueckruf setzt den Zustand weiter, fertig meldet erst der naechste Aufruf = 1 Update (1 Frame); Flag != 0 = sofort fertig
         elif nm == 'EFFECT_ANIMATION_STOP':      # (uniqueId, Nr, Flag): StopEffectAnimation -> EffectController.Stop (AnimationEffect.Stop: GameObject.SetActive(false)) + RemoveEffectNode, danach sofort Rueckruf (kein Warten)
             # 2. Argument (Nr) wird im Spielcode nicht gelesen: StopAnimationParams.Nr ist in AdvBehaviourEffectAnimationManager.StopEffectAnimation (libil2cpp 0x2bc00a0) unbenutzt, jeder Wert wirkt gleich
@@ -1151,6 +1172,7 @@ def benoetigte_belege(ev, kg_on):
         elif e['k'] == 'effect': n |= ({'EFFEKT_PREFAB', 'EFF_ABLAUF'} if _kind2(str(e['args'][1])) else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_SHURIKEN'} if str(e['args'][1]) in _SHURIKEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'PARTIKEL_LINIEN'} if str(e['args'][1]) in _LINIEN else ({'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K', 'MAHOU_FARBE'} if _mahou(str(e['args'][1])) else {'EFFEKT_PLATZ', 'EFF_ABLAUF', 'K'}))))
         elif e['k'] == 'card': n.add('KAPITELKARTE')
         elif e['k'] == 'branch': n.add('AUSWAHL_MENUE')
+        elif e['k'] == 'prefab': n.add('EVENT_PREFAB')
         elif e['k'] == 'text': n |= {'TEXTZEIT', 'VOICE_GAP'}
         elif e['k'] == 'czoom': n.add('KAMERA_ZOOM')
         elif e['k'] == 'kg':
@@ -1159,10 +1181,14 @@ def benoetigte_belege(ev, kg_on):
 
 
 _DK = {}
+def _last_dark(ev, kind, t):
+    """Opacity of the dark effect / black frame written last before a new command at time t (0 = never switched on)."""
+    return dark_factor(next((e for e in reversed(ev) if e['k'] == kind), None), t)
 def dark_factor(e, t):
     """Deckkraft-Faktor (0..1) der Abdunklung zur Zeit t (AdvDarkEffectView.updateAnimation: linear je Spiel-Frame; Frames 0 = sofort)."""
     if e is None: return 0.0
     fi = int(math.floor((t - e['t']) * UPDATE_FPS + 1e-6)); n = e['frames']
+    if n > 0 and fi < 1 and 'prev' in e: return e['prev']      # first update only in the picture after the command
     pr = 1.0 if n <= 0 else min(1.0, max(0, fi) / float(n))
     return pr if e['on'] else (1.0 - pr if pr < 1.0 else 0.0)
 def dark_overlay(H, W):
@@ -1285,6 +1311,8 @@ class Scene:
         self.befehle = sorted({commands.befehlsname(r_[i_][0], OPN) for i_ in (_vm[0] if _vm is not None else range(len(r_)))} | ({'END'} if _vm is not None else set()))      # mit Skript-VM: nur ausgefuehrte Benutzerbefehle (Systembefehle/Werte rechnet skript_vm)
         self.nicht_behandelt, self.stufe, bel_ = commands.pruefe_befehle(self.befehle)      # Befehlsregister: unbekannter/nicht umgesetzter Befehl sperrt die Szene (nie still ueberspringen)
         self.offen = sorted(evidence.offen_liste(benoetigte_belege(self.ev, bool(kg)) | bel_))
+        for e_ in self.ev:
+            if e_['k'] == 'prefab': event_prefab(e_['name'])      # particles, unknown materials, ... stop here already
         for e_ in self.ev:      # Effekt-Art/-Ebene aus AdvEffectTypeList: nicht umgesetzte Arten sperren die Szene schon bei der Pruefung
             if e_['k'] != 'effect': continue
             nm_ = str(e_['args'][1]); ty_ = effekt_typ(nm_)
@@ -1302,6 +1330,7 @@ class Scene:
             if e['k'] == 'show': jobs.append((self.char, e.get('model', e.get('id'))))
             elif e['k'] == 'bg' and e.get('name'): jobs += [(self.bg, e['name']), (self.bg_full, e['name'])]
             elif e['k'] == 'still' and e.get('name'): jobs.append((self.still8, e['name']))
+            elif e['k'] == 'prefab': jobs.append((lambda n_: event_prefab(n_).base8(P['W'], P['H']), e['name']))
             elif e['k'] == 'effect' and len(e['args']) > 1:
                 try:
                     if effekt_typ(str(e['args'][1]))['kind'] == 0: jobs.append((self._effekt_laden, effekt_skelett(str(e['args'][1]))))
@@ -1328,6 +1357,7 @@ class Scene:
         seen_ = set(); dt_ = 1.0 / max(1.0, float(P['SPR_FPS'])); probe_ = []      # Probebilder: je Spine-Effekt zu seinem Beginn und je erstmals auftretender Figur/Pose-Variante (Modell, Kleidung, Animation) - alles, was beim ersten Zeichnen einmalig anfaellt (Puffer, Texturen), ist dann erledigt
         for e in self.ev:
             te_ = e['t'] + dt_
+            if e['k'] == 'prefab': probe_.append(te_); continue
             if e['k'] == 'effect' and len(e['args']) > 1 and ('eff', str(e['args'][1])) not in seen_:
                 seen_.add(('eff', str(e['args'][1]))); probe_.append(te_); continue
             try:
@@ -1413,7 +1443,7 @@ class Scene:
         return self._card_last[1]
     def state(self, t):
         """Zustand zur Zeit t: Hintergrund, Figuren (expr,pos,z,alpha,dx,dy,dim), Text, Fenster"""
-        bgx = None; bg = self.bg0; ch = {}; spk = None; text = None; win = False; cover = None; ov = None; stills = {}; stills_seq = []; mv = None; att = {}; gray = {}; dark = None; bf = None; cm = {}
+        bgx = None; bg = self.bg0; ch = {}; spk = None; text = None; win = False; cover = None; ov = None; stills = {}; stills_seq = []; mv = None; att = {}; gray = {}; dark = None; bf = None; cm = {}; prefab = None
         for e in self.ev:
             if e['t'] > t: break
             k = e['k']
@@ -1445,6 +1475,8 @@ class Scene:
             elif k == 'text': text = e if t < e['t'] + e['dur'] else text
             elif k == 'win': win = e['on']
             elif k == 'cover': cover = e
+            elif k == 'prefab': prefab = e
+            elif k == 'prefab_stop': prefab = None
             elif k == 'movie': mv = e; ov = ('movie', e)
             elif k == 'movie_stop':
                 mv = None
@@ -1455,7 +1487,7 @@ class Scene:
             elif k == 'stillout':
                 stills.pop(e['slot'], None)
                 if ov and ov[0] == 'still': ov = ('still', _top_still(stills)) if stills else (('movie', mv) if mv else None)
-        return dict(bg=bg, bgx=bgx, ch=ch, spk=spk, text=text, win=win, cover=cover, ov=ov, att=att, gray=gray, dark=dark, bf=bf, cmask=cm)
+        return dict(bg=bg, bgx=bgx, ch=ch, spk=spk, text=text, win=win, cover=cover, ov=ov, att=att, gray=gray, dark=dark, bf=bf, cmask=cm, prefab=prefab)
     @staticmethod
     def _cover(im):
         W, H = P['W'], P['H']; k = max(W / im.shape[1], H / im.shape[0])
@@ -1617,6 +1649,8 @@ class Scene:
     def sprite(self, cid, expr, tt, att=0, fpat=0):
         c = self.char(cid); hide = self.hidden_slots(cid, att + 1); show = self.shown_attachments(cid, att + 1)    # Spiel: Muster = gespeicherte ID + 1 (AdvPattern01 = Standard)
         an = self.anim_name(cid, expr, fpat)
+        return self._pose_at(c, cid, an, att, tt, hide, show)
+    def _pose_at(self, c, cid, an, att, tt, hide, show):
         fi = int(tt * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
         if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_OLD=1)
             n_ = 48; fps_ = float(P['SPR_FPS'])
@@ -1632,6 +1666,21 @@ class Scene:
             if fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
                 th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, nb_, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
         return self.cache[key]
+    @staticmethod
+    def _prefab_skeleton(l):
+        """(skeleton, key) of a figure layer of an event picture for the pose cache."""
+        import event_prefab as EP
+        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'])
+    def _prefab_layers(self, e, t, W, H):
+        """Event picture at time t, from back to front: ('base', 8-bit picture), ('picture', premultiplied RGBA, name of the texture or None) or ('figure', pose, texture, scale, x, y)."""
+        if abs(W / H - 16.0 / 9.0) > 0.01: raise LayoutNichtBelegt('Event picture %s: only 16:9 is implemented (AdjustScale = 1), not %d x %d - no clip is created' % (e['name'], W, H))
+        p = event_prefab(e['name']); tt = max(0.0, t - e['t']); k = min(W / 1280.0, H / 720.0); im, n = p.base8(W, H); yield ('base', im, e['name'])
+        for i in range(n, len(p.layers)):
+            l = p.layers[i]
+            if l['kind'] == 'image': yield ('picture', p.picture_at(i, tt, W, H), None if l['moved'] else 'prefab:%s:%d' % (e['name'], i)); continue
+            c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
+            if d.get('clip'): raise LayoutNichtBelegt('Event picture %s: figure %s uses a clipping mask - not implemented, no clip is created' % (e['name'], l['stem']))
+            yield ('figure', d, l['tex'], l['scale'] * k, W / 2 + l['x'] * k, H / 2 - l['y'] * k)
     def trim_poses(self, keep=64, idle=10.0):
         """Real time (Watch): forget the pose batches (48 poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory."""
         u = self.__dict__.setdefault('_pose_used', {}); now = time.perf_counter()
@@ -1651,7 +1700,7 @@ class Scene:
         """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
         n_ = 48; fps_ = float(P['SPR_FPS']); um_ = self._umlauf(c, an)
         if um_: n_ = max(1, min(n_, um_ - fi))
-        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(d_)
+        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(c['convert'](d_) if 'convert' in c else d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
         self._stapel_ab[(cid, an, att)] = fi
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
@@ -1668,6 +1717,11 @@ class Scene:
                 if (mid, an, b_, att) not in self.cache and k not in self._voraus:
                     th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
             except Exception: pass  # noqa: BLE001
+        for l in (event_prefab(st['prefab']['name']).layers if st['prefab'] else ()):
+            if l['kind'] != 'spine' or not l['anim']: continue
+            c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (key, l['anim'], b_, 0)
+            if k not in self.cache and k not in self._voraus:
+                th_ = threading.Thread(target=self._pose_stapel, args=(c, key, l['anim'], 0, b_, [], []), daemon=True); self._voraus[k] = th_; th_.start()
         try:      # verschobener Hintergrund (Schuetteln/Zoom-Rand) fuer die spaetere Zeit
             if not st['ov'] and not st['bgx']:
                 V = self._versatz(st, t, P['W'], P['H'])
@@ -1992,8 +2046,8 @@ class Scene:
         tone = 1.0 if (st['spk'] is None or cid in st['spk']) and not dim_all else P['DIM']      # TALK_BRIGHTNESS ohne Figur (Gedanken/Erzaehler) = alle gedimmt; vor dem ersten Befehl = alle hell
         # Platz-Hoehe: AdvCharacterPositionUtility (Reihe oben +300, Mitte 0, unten -300/-305 Einheiten)
         return dict(s=s, a=a, dx=dx, dy=dy, cx=cx, cy_slot=cy_slot, PXU=PXU, data=data, tex=c['tex_img'], sc=sc, ox=cx - bx * sc + dx, oy=P['Y0'] * H / 1080.0 - by * sc + dy + cy_slot, tone=tone)
-    def frame(self, t, dim_all=False):
-        W, H = P['W'], P['H']; st = self.state(t); masks = {}; self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
+    def _stage_frame(self, st, t, dim_all, W, H, masks):
+        """Stage of Scene.frame: background, still/movie/battle card, effects, characters, shake and camera zoom (everything below black frame and fades)."""
         fd_ = self._film_deckt(st, t, W, H)
         if (st['ov'] or (self.kg is not None and self.kg.active(t))) and self.schuettel_px(t, W, H) != (0.0, 0.0) and not fd_:
             raise LayoutNichtBelegt('Scene %s: SHAKE together with still/movie/battle card - edge/interaction without evidence from game data, no clip is created' % self.name)
@@ -2062,10 +2116,21 @@ class Scene:
             if not fd_:      # film covers the zoomed layers: film frame stays as it is (fade root below is still zoomed)
                 M = np.float32([[zk, 0, W / 2 - zk * cxc], [0, zk, H / 2 - zk * cyc]])
                 fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
+        return fr
+
+    def frame(self, t, dim_all=False):
+        W, H = P['W'], P['H']; st = self.state(t); masks = {}; self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
+        zk, zx, zy = self.camera(t); cxp = W / 2 + zx * min(W / 1280.0, H / 720.0)
+        if st['prefab']:      # PREFAB_PLAY: covers stage, effects and movie completely (checked when loading), not zoomed, not shaken; black frame and fades lie above it
+            for l_ in self._prefab_layers(st['prefab'], t, W, H):
+                if l_[0] == 'base': fr = l_[1].astype(np.float32) / 255.0
+                else:
+                    sp = l_[1] if l_[0] == 'picture' else DRAW(l_[1], l_[2], H, W, l_[3], l_[4], l_[5]); fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
+        else: fr = self._stage_frame(st, t, dim_all, W, H, masks)
+        bfk = dark_factor(st['bf'], t) if st['bf'] else 0.0
         if bfk > 0:      # BLACK_FRAME: eigene Canvas (Sortierung Basis*256 + 2) ueber der Buehne (BG/Figuren/Standbild/Effekte), unter Blende (3) und Textfenster (4)
-            if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during the battle card - layer without evidence, no clip is created' % self.name)
-            if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during a movie - layer of the movie without evidence, no clip is created' % self.name)
+            if self.kg is not None and self.kg.active(t) and not st['prefab']: raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during the battle card - layer without evidence, no clip is created' % self.name)
+            if st['ov'] and st['ov'][0] != 'still' and not st['prefab']: raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during a movie - layer of the movie without evidence, no clip is created' % self.name)
             al_, col_ = bframe_rows(H, W); al_ = al_ * bfk
             fr = fr * (1.0 - al_) + col_ * al_
         cv = st['cover']
@@ -2100,7 +2165,7 @@ class Scene:
     def _ruhe_key(self, st, t, V, dk, bfk, zk, zx, zy):
         """S1 Bild-Wiederholung: Schluessel des Bildinhalts, wenn zur Zeit t NICHTS zeitabhaengig ist (keine Figur, kein Effekt, kein Film, keine Kampfkarte,
         kein Hintergrund-Uebergang, keine laufende Blende/Kapitelkarte); sonst None. Gleicher Schluessel wie beim vorigen Bild -> dasselbe Bild (bitgleich, s. frame8)."""
-        if st['ch'] or st['bgx'] or (st['ov'] and st['ov'][0] != 'still'): return None
+        if st['prefab'] or st['ch'] or st['bgx'] or (st['ov'] and st['ov'][0] != 'still'): return None
         if self.kg is not None and self.kg.active(t): return None
         if self._eff_aktiv(t, True) or self._eff_aktiv(t, False): return None
         cv = st['cover']; cvk = None
@@ -2130,11 +2195,13 @@ class Scene:
         None nur, wenn Scene.frame fuer diesen Fall mit Abbruch antwortet (LayoutNichtBelegt: der Aufrufer nimmt frame() und bekommt dort dieselbe Meldung), bei fehlendem OpenGL und bei nicht bestandener Kamera-Probe."""
         if raster_gl is None or not _gl_ok[0] or not hasattr(raster_gl, 'get_comp'): return self._nein('no OpenGL')
         self._gl_nein = None
-        W, H = P['W'], P['H']; _h0 = time.perf_counter(); st = self.state(t); ov = st['ov']; self._hy('State (script)', _h0)
-        kg_on = self.kg is not None and self.kg.active(t)
+        W, H = P['W'], P['H']; _h0 = time.perf_counter(); st = self.state(t); pf = st['prefab']
+        if pf: st = dict(st, ov=None, ch={}, bgx=None, gray={}, dark=None, cmask={}, bg='ab_997_black')      # nothing of the stage is visible below the event picture (Scene.frame)
+        ov = st['ov']; self._hy('State (script)', _h0)
+        kg_on = self.kg is not None and self.kg.active(t) and not pf
         gy = st['gray']; gbg = gy.get(1, (0, 0.0)); gch = gy.get(0, (0, 0.0)); gst = gy.get(2, (0, 0.0))
         dk = dark_factor(st['dark'], t)
-        bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
+        bfk = dark_factor(st['bf'], t) if st['bf'] else 0.0
         film = bool(ov) and ov[0] != 'still'
         # Faelle, in denen Scene.frame mit Abbruch antwortet -> GPU-Weg gibt None (frame() meldet den Grund)
         if gbg[1] > 0 and kg_on: return self._nein('Grey on background + battle card (stops in frame)')
@@ -2142,14 +2209,15 @@ class Scene:
         if ov and gst[1] > 0 and film: return self._nein('Grey on still layer + movie (stops in frame)')
         if bfk > 0 and (kg_on or film): return self._nein('BLACK_FRAME + battle card/movie (stops in frame)')
         self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
-        V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
+        V = self._versatz(st, t, W, H) if not pf else dict(om=False, ob=(0.0, 0.0), of=(0.0, 0.0)); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         zk, zx, zy = self.camera(t); kam = None
         tw_ = self._text_window.at(t) if getattr(self, '_text_window', None) is not None and not dim_all else None
         rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_REPEAT_FRAME', '1') != '0') else None
         if rk_ is not None: rk_ = rk_ + (tw_, self._text_window.opacity if tw_ else None)
         if rk_ is not None and getattr(self, '_ruhe', (None, None))[0] == rk_:
             self._hy('Frame repeated (S1)', time.perf_counter()); return self._ruhe[1]
-        if abs(zk - 1.0) > 1e-6 or zx or zy:      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
+        if pf and (abs(zk - 1.0) > 1e-6 or zx or zy) and st['cover'] is not None and st['cover'].get('wipe'): return self._nein('Event picture + camera zoom + wipe')      # only the wipe is zoomed: CPU way
+        if not pf and (abs(zk - 1.0) > 1e-6 or zx or zy):      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
             import os as _os
             if _os.environ.get('LEGECLO_CAMERA_GPU', '1') == '0': return self._nein('Camera')
             if getattr(self, '_kam_ok', None) is False: return self._nein('Camera (GPU trial not passed)')
@@ -2157,7 +2225,7 @@ class Scene:
             PXZ = min(W / 1280.0, H / 720.0); cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
             if not om and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
             kam = (zk, cxp, cyp)
-        sdx, sdy = self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
+        sdx, sdy = (0.0, 0.0) if pf else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
         if om and (ov or kg_on): return self._nein('Shake + still/movie/battle card (stops in frame)')
         if om: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
         shx = shy = 0.0
@@ -2174,7 +2242,13 @@ class Scene:
         if ov:      # Standbild/Film im Vollbild ersetzt den Hintergrund (wie in frame); gibt es kein Bild, bleibt der Hintergrund
             if ov[0] == 'still': im8 = self.still8(ov[1]); okey = 'still:' + ov[1]
             else: _h0 = time.perf_counter(); im8 = self.movie_frame(ov[1], t, u8=True); self._hy('Reading movie', _h0)
-        if im8 is not None:
+        if pf:
+            for l_ in self._prefab_layers(pf, t, W, H):
+                if l_[0] == 'base': comp.begin_u8('prefab:' + l_[2], l_[1]); continue
+                if l_[0] == 'picture': comp.overlay_pm(l_[1], l_[2])
+                else: comp.sprite(l_[1], l_[2], l_[3], l_[4], l_[5], 1.0, 1.0, ('effekt',))
+                comp.clamp01()
+        elif im8 is not None:
             comp.begin_u8(okey, im8)
             if gst[1] > 0: comp.gray(GRAY_STRENGTH[int(gst[0])], gst[1])
         else:
@@ -2227,7 +2301,7 @@ class Scene:
         self._co = (0.0, 0.0)
         if shx or shy: comp.shift(shx, shy)
         if om: self._eo = V['of']
-        if self._eff_aktiv(t, False): self._effekte_gpu(comp, t, W, H, False)      # vordere Effekte
+        if not pf and self._eff_aktiv(t, False): self._effekte_gpu(comp, t, W, H, False)      # vordere Effekte
         self._eo = (0.0, 0.0)
         if kam: comp.zoom(kam[0], kam[1] + V['of'][0], kam[2] + V['of'][1]) if om else comp.zoom(*kam)
         if bfk > 0:      # BLACK_FRAME ueber der Buehne, unter Blende und Textfenster

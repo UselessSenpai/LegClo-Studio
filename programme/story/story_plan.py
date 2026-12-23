@@ -192,6 +192,10 @@ def make(sc, s, stem, vwav, vlen, player="the captain"):
             L.append(f"| {t:.2f} | {'Crossfade/fade ' + ('aus' if e['dir'] == 'out' else 'ein')} | {('RGB %s, max. opacity %.0f %%' % (','.join('%d' % round(float(c_) * 255) for c_ in e['col']), e.get('mx', 1.0) * 100)) if hasattr(e['col'], '__len__') else ('weiss' if e['col'] else 'schwarz')}, {e['dur']:.2f} s |")
         elif k == "movie":
             L.append(f"| {t:.2f} | Film | {e['name']} |")
+        elif k == "prefab":
+            L.append(f"| {t:.2f} | Event picture | {e['name']} (animated, until the end mark or the next one) |")
+        elif k == "prefab_stop":
+            L.append(f"| {t:.2f} | Event picture end | |")
         elif k == "movie_stop":
             L.append(f"| {t:.2f} | Movie end | |")
         elif k == "still":

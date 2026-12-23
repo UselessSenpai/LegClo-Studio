@@ -25850,7 +25850,7 @@ var require_render_multi = __commonJS({
     var sk = new R.Skeleton(data);
     sk.setToSetupPose();
     var an = data.findAnimation(anim);
-    if (!an) throw new Error("no anim " + anim);
+    if (!an && anim) throw new Error("no anim " + anim);      // empty name: setup pose (SkeletonGraphic without starting animation)
     // STORY_PREV = "vorherige_Animation|Schleife(0/1)|Laufzeit_der_vorherigen|Mix_Dauer|Schleife_der_neuen(0/1)": SetAnimation mit Mix (AnimationState, wie Spine-Unity)
     var PREV = (process.env.STORY_PREV || '').split('|');
     function pose(t) {
@@ -25861,7 +25861,7 @@ var require_render_multi = __commonJS({
         st_.setAnimation(0, PREV[0], PREV[1] === '1'); st_.update(parseFloat(PREV[2])); sk.setToSetupPose(); st_.apply(sk);   // die vorherige Animation muss einmal angewendet sein, sonst wird nicht von ihr ueberblendet (AnimationState.SetCurrent)
         st_.setAnimation(0, anim, PREV[4] === '1'); st_.update(t);
         sk.setToSetupPose(); st_.apply(sk);
-      } else
+      } else if (an)
       an.apply(sk, 0, an.duration > 0 ? t % an.duration : 0, false, [], 1, R.MixBlend ? R.MixBlend.setup : 0, R.MixDirection ? R.MixDirection.in : 0);
       // STORY_SHOW = "Slot=Attachment,..." : Dekorationsmuster (FacialExpressionDataAsset: enabled=1 + activeAttachmentName) setzt das Attachment des Slots;
       // fehlt Slot oder Attachment im Skeleton, wird abgebrochen (keine Schaetzung)
@@ -25892,13 +25892,14 @@ var require_render_multi = __commonJS({
         if (d === 270) return [rg.x - b + (1 - v) * H, rg.y - l + u * W];
         return [rg.x - l + u * W, rg.y - t + v * H];
       }
-      const out = [], types = {};
+      const out = [], types = {}; let clip = 0;
       const HIDE = new Set((process.env.STORY_HIDE || '').split(',').filter(Boolean));
       // A slot whose attachment the animation switches itself is not hidden by the decoration pattern (same rule as STORY_SHOW above), e.g. "head" of ishikawagoemon
       const KEYED = new Set([an].concat(PREV.length === 5 ? [data.findAnimation(PREV[0])] : []).filter(Boolean).flatMap((a_) => a_.timelines.filter((tl_) => tl_.attachmentNames !== void 0).map((tl_) => sk.slots[tl_.slotIndex].data.name)));
       for (const slot of sk.drawOrder) {
         const att = slot.getAttachment();
         if (!att) continue;
+        if (att.endSlot !== void 0) { clip = 1; continue; }      // clipping mask: not implemented, reported to the caller
         if (!KEYED.has(slot.data.name) && (HIDE.has(slot.data.name) || [...HIDE].some((h) => h.endsWith('*') && slot.data.name.startsWith(h.slice(0, -1))))) continue;
         const c = slot.color, sc = sk.color, ac = att.color || { r: 1, g: 1, b: 1, a: 1 };
         const col = [sc.r * c.r * ac.r, sc.g * c.g * ac.g, sc.b * c.b * ac.b, sc.a * c.a * ac.a];
@@ -25944,7 +25945,7 @@ var require_render_multi = __commonJS({
       for (const b of sk.bones) {
         if (/^center|^root|^all/.test(b.data.name)) bn[b.data.name] = [b.worldX, b.worldY];
       }
-      return { pw: pageW, ph: pageH, w: data.width, h: data.height, bones: bn, draw: out };
+      return { pw: pageW, ph: pageH, w: data.width, h: data.height, bones: bn, draw: out, ...(clip ? { clip } : {}) };
     }
     // Aufwaermlauf: Spine 3.8 wertet Deform-Zeitleisten beim allerersten Aufruf (leeres slot.deform) anders aus als im laufenden Betrieb (Spiel = laufende Skelett-Instanz).
     // Ohne diesen Lauf wich jeweils der erste Frame jedes Pose-Stapels ab (Haar-Zucken alle 48 Frames).

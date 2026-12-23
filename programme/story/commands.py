@@ -48,6 +48,8 @@ BEFEHLE = {
     'STILL_OUT':                  (B, 2, (), 'sofort'),
     'MOVIE_PLAY':                 (B, 2, (), 'Modus 2 wartet bis Filmende'),
     'STOP_MOVIE':                 (B, 2, (), 'sofort'),
+    'PREFAB_PLAY':                (B, 2, ('EVENT_PREFAB', 'LADEZEIT'), 'animated event picture (0x238ff24): waits 1 frame, stays until PREFAB_STOP or the next PREFAB_PLAY'),
+    'PREFAB_STOP':                (B, 2, ('EVENT_PREFAB',), 'at once (0x2390038)'),
     # --- Stufe 3: Effekte, Kamera, Bewegung ---
     'SHAKE':                      (B, 3, (), 'Platz 0 + Flag 0 wartet bis Schuettelende'),
     'CHARA_MOVE':                 (B, 3, ('FIGUR_BEWEGUNG',), 'Flag 0 = wartet bis Ende'),

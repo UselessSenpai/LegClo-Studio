@@ -15,6 +15,7 @@ import story_render as s
 def konflikte(sc, t, W, H, shake_ev):
     """Liste (Regel, Einzelheit) fuer Zeit t; gleiche Bedingungen wie in Scene.frame."""
     st = sc.state(t); out = []
+    if st['prefab']: return out      # event picture (PREFAB_PLAY) covers everything the rules below are about
     kg = sc.kg is not None and sc.kg.active(t); battle = bool(getattr(sc, 'battle', False)); ov = st['ov']; film = bool(ov) and ov[0] != 'still'
     gy = st['gray']; gbg = gy.get(1, (0, 0.0))[1]; gch = gy.get(0, (0, 0.0))[1]; gst = gy.get(2, (0, 0.0))[1]
     dk = s.dark_factor(st['dark'], t); zk, zx, zy = sc.camera(t); cam = abs(zk - 1.0) > 1e-6 or zx or zy
@@ -33,7 +34,7 @@ def konflikte(sc, t, W, H, shake_ev):
         if gr: out.append(('SHAKE + zoom transition (order without evidence)', gr[:90]))
     if cam and film and not fd: out.append(('Camera zoom + movie', str(ov[1])))
     if cam and not fd and sc.zoom_rand(t, W, H): out.append(('Camera zoom shows an area outside the picture', '%.3f/%.1f/%.1f' % (zk, zx, zy)))
-    bfk = s.dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
+    bfk = s.dark_factor(st['bf'], t) if st['bf'] else 0.0
     if bfk > 0 and kg: out.append(('BLACK_FRAME + battle card', ''))
     if bfk > 0 and film: out.append(('BLACK_FRAME + Film', str(ov[1])))
     return out

@@ -8,11 +8,12 @@ QImage only (thread-safe); the window turns them into QPixmap.
 """
 __version__ = "0.1.0"
 import json
-import struct
 import threading
 from pathlib import Path
 
 from PySide6.QtGui import QImage
+
+from unity_names import md4 as _md4
 
 APP = Path(__file__).resolve().parent
 CACHE = APP / "watch_cache"           # textures from the user's resource folder (not published, rebuilt when missing)
@@ -28,20 +29,6 @@ ui_Album_curtain_L ui_Album_curtain_R ui_Album_main_1st_on ui_Album_main_1st_off
 ui_Album_button ui_Album_Block_Btn ui_Album_dai ui_Album_Edge ui_Album_line ui_Album_Film_01 ui_Album_film_on ui_Album_button_Plate
 reprint_pattern dot_pattern_side reevent_title_plate reprint_detail_icon masterrank_page_mask_01 reprint_event_baloon reprint_littly
 reprint_littly_wing_left reprint_littly_wing_right reprint_label CommonPlateWhite CommonSubPlateC02 TitleLogo TitleFont buttongamestart""".split()
-
-
-def _md4(m):
-    """MD4 (RFC 1320); newer versions of OpenSSL no longer offer it."""
-    s = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476]; n = len(m); m += b"\x80" + b"\0" * ((55 - n) % 64) + struct.pack("<Q", n * 8)
-    rounds = ((lambda x, y, z: (x & y) | (~x & z), 0, range(16), (3, 7, 11, 19)), (lambda x, y, z: (x & y) | (x & z) | (y & z), 0x5A827999, [i + 4 * j for i in range(4) for j in range(4)], (3, 5, 9, 13)),
-              (lambda x, y, z: x ^ y ^ z, 0x6ED9EBA1, (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15), (3, 9, 11, 15)))
-    for o in range(0, len(m), 64):
-        x = struct.unpack("<16I", m[o:o + 64]); a, b, c, d = s
-        for f, k0, order, turn in rounds:
-            for i, k in enumerate(order):
-                v = (a + (f(b, c, d) & 0xFFFFFFFF) + x[k] + k0) & 0xFFFFFFFF; r = turn[i % 4]; a, b, c, d = d, ((v << r) | (v >> (32 - r))) & 0xFFFFFFFF, b, c
-        s = [(p + q) & 0xFFFFFFFF for p, q in zip(s, (a, b, c, d))]
-    return struct.pack("<4I", *s).hex()
 
 
 class Images:

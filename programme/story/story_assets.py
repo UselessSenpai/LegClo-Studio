@@ -185,6 +185,9 @@ def ensure(scene_path, export, resource, log=print):
                         _ex(sorted((resource / "adv/still").rglob(e['name'] + "*")), resource, export, log, vgm)
                     if not (export / "Bild/adv/still" / e['name']).exists():
                         miss.append(f"Still {e['name']}")
+            elif e['k'] == 'prefab':      # event picture: read from the game files directly (Scene() has already checked it)
+                try: s.event_prefab(e['name'])
+                except s.LayoutNichtBelegt as ex: miss.append(str(ex))
             elif e['k'] == 'movie' and not sc.movie_path(e['name']):
                 if have_res:
                     _log(f"  Fetching movie: {e['name']}")
