@@ -210,6 +210,8 @@ def _kg_parts(export, stem, ev, resource):
         ok = bool(al) and (len({x.stem for x in al}) == 1 or al[0].stem.startswith("sd_")) and b.exists() and any(b.rglob(al[0].stem + ".png"))
         out.append(("SD character", sub, ok))
     for eid in sorted({int(e["a"][2]) for e in kg if e["cmd"] == "PLAY_EFFECT"}):
+        if eid in K.PARTICLE_EFFECTS:
+            n = K.PARTICLE_EFFECTS[eid]; out.append(("Battle effect", n, bool(resource and (Path(resource) / "particleeffect/prefabs/common" / (n + ".prefab")).exists()))); continue
         n = K.EFFECTS.get(eid)
         if n is None:
             out.append(("Battle effect", str(eid), False)); continue

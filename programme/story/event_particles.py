@@ -8,6 +8,7 @@ Evidence (libil2cpp of the game):
 - Blending into the render texture: state of the material's shader (colour and alpha alike), start = clear colour (1, 1, 1, alpha 0). The RawImage has no material: UI/Default, SrcAlpha/OneMinusSrcAlpha: picture = below * (1 - A) + RGB * A.
 Particles: particles_unity.py. The start time is the start of the picture (loading time 0, as everywhere)."""
 import ctypes
+import math
 import os
 from concurrent.futures import ThreadPoolExecutor
 import cv2
@@ -40,10 +41,26 @@ def material(res, env, ext, ptr, what):
     te = dict(sp['m_TexEnvs'])['_MainTex']
     if (te['m_Scale']['x'], te['m_Scale']['y'], te['m_Offset']['x'], te['m_Offset']['y']) != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('%s: texture scale' % what)
     tp = te['m_Texture']
-    if tp['m_PathID'] == 0: return dict(tex=np.full((4, 4, 4), 255, np.uint8), add=add, cull=cull, white=white)      # no texture: white
+    if tp['m_PathID'] == 0: return dict(tex=[np.full((4, 4, 4), 255, np.uint8)], add=add, cull=cull, white=white)      # no texture: white
     if tp['m_FileID']: objs = {o.path_id: o for o in EP._load(res, EP.bundle_of(res, e2[tp['m_FileID'] - 1])).objects}
     if tp['m_PathID'] not in objs: raise NichtUmgesetzt('%s: texture not found' % what)
-    return dict(tex=np.ascontiguousarray(np.array(objs[tp['m_PathID']].read().image.convert('RGBA'))), add=add, cull=cull, white=white)
+    return dict(tex=mips(objs[tp['m_PathID']].read(), what), add=add, cull=cull, white=white)
+
+
+def mips(t, what):
+    """All stored mip levels of a texture (RGBA 8 bit, upright)."""
+    f = int(t.m_TextureSettings.m_FilterMode); n = int(t.m_MipCount); out = [np.ascontiguousarray(np.array(t.image.convert('RGBA')))]
+    if n == 1: return out
+    if f != 1 or t.m_TextureSettings.m_MipBias != 0.0: raise NichtUmgesetzt('%s: texture filter' % what)
+    size = {10: lambda w, h: max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * 8, 12: lambda w, h: max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * 16, 25: lambda w, h: max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * 16, 4: lambda w, h: w * h * 4}.get(int(t.m_TextureFormat))
+    if size is None: raise NichtUmgesetzt('%s: texture format %s with mip levels' % (what, t.m_TextureFormat))
+    from UnityPy.export.Texture2DConverter import parse_image_data
+    d = bytes(t.get_image_data()); w, h = t.m_Width, t.m_Height; at = size(w, h)
+    for _ in range(n - 1):
+        w, h = max(1, w // 2), max(1, h // 2); k = size(w, h)
+        if at + k > len(d): raise NichtUmgesetzt('%s: mip levels incomplete' % what)
+        im = parse_image_data(d[at:at + k], w, h, t.m_TextureFormat, t.object_reader.version, t.object_reader.platform, getattr(t, 'm_PlatformBlob', None), True); out.append(np.ascontiguousarray(np.array(im.convert('RGBA'))[:h, :w])); at += k
+    return out
 
 
 def _plain(so, m, what):
@@ -100,13 +117,15 @@ def ordered(sy): return sorted(sy, key=lambda s: (s.order, -s.depth()))
 def visible(y, view_width, cam, k, cx, cy, W, H):
     """Visible particles of a system, ready for draw(): (y0, y1, x0, x1, texture, matrix point -> texture point, matrix point -> (u, v), colour, alpha, additive). k = points per unit, (cx, cy) = point of the origin."""
     if not y.n: return []
-    q, col, row = y.quads(view_width, cam); tex = y.mat['tex']; th, tw = tex.shape[0] / y.rows, tex.shape[1]; out = []
+    q, col, row = y.quads(view_width, cam); mip = y.mat['tex']; out = []
     px = np.stack([cx + q[:, :, 0] * k, cy - q[:, :, 1] * k], 2); lo = np.floor(px.min(1)).astype(int); hi = np.ceil(px.max(1)).astype(int) + 1; near = q[:, :, 2] <= cam[2] + 0.01
     for i in np.nonzero((col[:, 3] > 1 / 1024) & (hi[:, 0] > 0) & (hi[:, 1] > 0) & (lo[:, 0] < W) & (lo[:, 1] < H) & ~near.all(1))[0]:
         if near[i].any(): raise NichtUmgesetzt('%s: particle at the camera' % y.name)
         A = np.stack([px[i, 1] - px[i, 0], px[i, 3] - px[i, 0]], 1)      # texture (u, v downwards) -> point
         if abs(np.linalg.det(A)) < 1e-6: continue
-        B = np.linalg.inv(A); o = B @ (0.5 - px[i, 0]); uv = np.concatenate([B, o[:, None]], 1); sc = np.diag([tw, th]).astype(float); M = sc @ uv; M[:, 2] += [-0.5, row[i] * th - 0.5]
+        B = np.linalg.inv(A); H0, W0 = mip[0].shape[:2]; d = max(math.hypot(B[0, 0] * W0, B[1, 0] * H0 / y.rows), math.hypot(B[0, 1] * W0, B[1, 1] * H0 / y.rows))
+        tex = mip[min(max(int(math.floor(math.log2(max(d, 1e-9)) + 0.5)), 0), len(mip) - 1)]; th, tw = tex.shape[0] / y.rows, tex.shape[1]      # bilinear filter: the nearest mip level
+        o = B @ (0.5 - px[i, 0]); uv = np.concatenate([B, o[:, None]], 1); sc = np.diag([tw, th]).astype(float); M = sc @ uv; M[:, 2] += [-0.5, row[i] * th - 0.5]
         out.append((max(lo[i, 1], 0), min(hi[i, 1], H), max(lo[i, 0], 0), min(hi[i, 0], W), tex, M, uv, np.minimum(col[i, :3], 1.0) / 255.0, min(col[i, 3], 1.0) / 255.0, y.mat['add']))
     return out
 
@@ -170,3 +189,38 @@ class ParticleView:
                 rgb *= al[..., None]; out[b0:b1, x0:x1] = S
             bands(H, strip)
         self.last = ((t, W, H, seed), out); return out
+
+
+class Instance:
+    """The one object of a particle effect on the battle card (komageki). plays = [(time, loop, place)], stops = [time].
+
+    Evidence (libil2cpp): both effects are loaded once per battle (LoadResourcesAsync 0x24cf9d8, LoadResourcesAsyncFromAlbum 0x24d18d4, LoadAsset 0x30d9f94 refuses a second one), so there is exactly ONE object: a new PLAY_EFFECT moves it.
+    ParticleEffect.Play (0x2abe814): SetActive(true) -> Play on Awake (libunity 0xb8e164) with the loop setting the object has at that moment (first time: that of the prefab), place, SetLoop for all systems, ParticleSystem.Play (0xb8c714:
+    only systems whose time is over start anew). Stop (0x2abe91c): SetActive(false), everything is gone at once (0xb8e428)."""
+
+    def __init__(self, sy, plays, stops):
+        self.sys = sy; self.runs = []; cur = None; flag = None
+        for t, what in sorted([(p[0], ('play', p)) for p in plays] + [(x, ('stop', None)) for x in stops], key=lambda x: x[0]):
+            if what[0] == 'stop':
+                if cur: cur['end'] = t; cur = None
+                continue
+            _, loop, place = what[1]
+            if cur is None: cur = dict(t=t, end=None, start=flag, plays=[]); self.runs.append(cur)
+            cur['plays'].append((int(round((t - cur['t']) / PU.DT)), loop, place, t)); flag = loop
+        self.key = None
+
+    def at(self, t, seed):
+        """Moves the systems to time t; the place of the object or None (not there)."""
+        run = next((r for r in self.runs if r['t'] <= t and (r['end'] is None or t < r['end'])), None)
+        if run is None: return None
+        k = self.runs.index(run); want = int(round((t - run['t']) / PU.DT)) + 1; pl = run['plays']
+        if self.key != (k, seed) or want < self.n:
+            for y in self.sys: y.reset(seed + k, 0, run['start'])
+            self.key = (k, seed); self.n = 0; self.i = 0
+        while self.n < want:
+            while self.i < len(pl) and pl[self.i][0] <= self.n:
+                for y in self.sys: y.play(pl[self.i][1])
+                self.i += 1
+            for y in self.sys: y.step()
+            self.n += 1
+        return [p[2] for p in pl if p[3] <= t + 1e-9][-1]

@@ -6,6 +6,9 @@ READ:
   - Limit velocity: v = velocity + moved velocity, s = |v|; above the limit m: s += (m - s) * (1 - (1 - dampen) ^ (30 dt)); after that drag: s = max(0, s - dt * drag * area * v^2), area = pi (size / 2)^2 if
     multiplyDragByParticleSize (else 1), v^2 if multiplyDragByParticleVelocity (else 1). New velocity = direction * s - moved velocity.
   - Rotation over lifetime "between two constants": ONE random number per particle for all three axes (the salt does not depend on the axis). Start rotation: one random number per axis (0xb66774).
+  - Orbital velocity 0xd437c8 (the real code was run in an emulator, deviation 5e-5): moved velocity += (Rz(orbital * dt) * position - position) / dt, counterclockwise around +z, before noise and limit velocity.
+  - Emission: rate 0xb43aec/0xb437d0: an accumulator that starts at 0 grows by rate * dt, whole parts are emitted. Bursts 0xb439bc: inside [time before, time after), age and time of birth exact. Without loop (0xb9a948, 0xb9ac2c)
+    the step in which the time reaches the duration emits nothing any more. Prewarm only when the system starts, looping, without particles (0xb8c714).
   - Shapes 0xcf894c: sphere (0xcfc0d0) radius * cbrt(1 - u + u (1 - thickness)^3), direction uniform on the sphere; box 0xcf974c; cone 0xcff1ac; circle 0xd0298c; without shape: origin, direction +z.
   - Corner points: jobs 0xda0e70 (rotation around one axis), 0xd9e3d0 (three axes), 0xd9994c/0xd8eb08 (stretched). The real code was run in an emulator with test particles and compared (deviation below 1e-4 of the size; stretched
     0.5 % of the length, the engine uses an approximate square root there). Texture: corners (left, top) (right, top) (right, bottom) (left, bottom) = (0,1) (1,1) (1,0) (0,0).
@@ -78,9 +81,9 @@ class System:
         bad = [k for k, v in d.items() if k.endswith('Module') and isinstance(v, dict) and v.get('enabled') and k not in MODULES]
         if bad: raise no('module %s' % bad)
         I, H, E = d['InitialModule'], d['ShapeModule'], d['EmissionModule']
-        if not d['looping'] or d['moveWithTransform'] not in (0, 1) or d['simulationSpeed'] != 1.0 or d['useUnscaledTime'] or not d['autoRandomSeed'] or d['ringBufferMode'] != 0 or not d['playOnAwake']: raise no('playing mode')
+        if d['moveWithTransform'] not in (0, 1) or d['simulationSpeed'] != 1.0 or d['useUnscaledTime'] or not d['autoRandomSeed'] or d['ringBufferMode'] != 0 or not d['playOnAwake']: raise no('playing mode')
         if d['startDelay']['minMaxState'] != 0 or d['startDelay']['scalar'] != 0.0: raise no('start delay')
-        self.world = d['moveWithTransform'] == 1; self.R, self.T, self.S = R, T, np.asarray(S, float); self.length = float(d['lengthInSec']); self.prewarm = bool(d['prewarm']); self.maxn = int(I['maxNumParticles'])
+        self.world = d['moveWithTransform'] == 1; self.R, self.T, self.S = R, T, np.asarray(S, float); self.length = float(d['lengthInSec']); self.prewarm = bool(d['prewarm']); self.loop0 = bool(d['looping']); self.culling = int(d['cullingMode']); self.maxn = int(I['maxNumParticles'])
         if any(I['customEmitterVelocity'][k] != 0.0 for k in 'xyz') or I['gravitySource'] != 0: raise no('emitter velocity/gravity source')
         cv = lambda k: _curve(I[k], k)
         self.life, self.speed, self.size3, self.rot3, self.grav = cv('startLifetime'), cv('startSpeed'), bool(I['size3D']), bool(I['rotation3D']), cv('gravityModifier'); self.maxlife = float(I['startLifetime']['scalar']) if I['startLifetime']['minMaxState'] == 0 else max(float(I['startLifetime']['scalar']), float(I['startLifetime']['minScalar']))
@@ -102,10 +105,11 @@ class System:
             self.shape = H['type']; self.radius = float(H['radius']['value']); self.thick = float(H['radiusThickness']); q = lambda k: np.array([H[k][a] for a in 'xyz'], float)
             self.M1 = _rot_euler(*q('m_Rotation')) @ np.diag(q('m_Scale')); self.T1 = q('m_Position')
         # modules
-        V = d['VelocityModule']; self.vel = None
+        V = d['VelocityModule']; self.vel = None; self.orb = 0.0
         if V['enabled']:
-            if any(not _zero(V[k]) for k in ('orbitalX', 'orbitalY', 'orbitalZ', 'radial')) or V['speedModifier']['minMaxState'] != 0 or V['speedModifier']['scalar'] != 1.0 or V['inWorldSpace'] or self.world and any(not _zero(V[k]) for k in 'xyz'): raise no('velocity setting')
+            if any(not _zero(V[k]) for k in ('orbitalX', 'orbitalY', 'orbitalOffsetX', 'orbitalOffsetY', 'radial')) or V['orbitalZ']['minMaxState'] != 0 or self.world and not _zero(V['orbitalZ']) or V['speedModifier']['minMaxState'] != 0 or V['speedModifier']['scalar'] != 1.0 or V['inWorldSpace'] or self.world and any(not _zero(V[k]) for k in 'xyz'): raise no('velocity setting')
             if any(V[k]['minMaxState'] in (2, 3) for k in 'xyz'): raise no('random velocity')
+            self.orb = float(V['orbitalZ']['scalar'])
             if any(not _zero(V[k]) for k in 'xyz'): self.vel = [_curve(V[k], 'Velocity') for k in 'xyz']
         Z = d['SizeModule']; self.szm = None
         if Z['enabled']:
@@ -139,17 +143,18 @@ class System:
         x = np.linspace(0, 1, 101); return all(np.abs(f(x, np.full(101, r))[:, :3] - 1).max() < 1e-6 for f in (self.col0, self.colm) if f for r in (0.0, 1.0))
 
     # ---- simulation ----
-    def reset(self, seed, first=0):
-        """Start at step `first` (0 = the effect begins, with its prewarm)."""
-        self.seed = seed; self.rvec = np.random.RandomState((seed * 7919 + self.idx * 104729 + 17) & 0x7fffffff).random_sample(3); self.n = 0; self.pre = int(round(self.maxlife / DT)) if self.prewarm else 0; self.steps = first - (0 if first else self.pre)
+    def reset(self, seed, first=0, loop=None):
+        """Start at step `first` (0 = the effect begins, with its prewarm). loop: the setting at the start (None = as in the prefab)."""
+        self.loop = self.loop0 if loop is None else loop; self.on = None; self.acc = 0.0
+        self.seed = seed; self.rvec = np.random.RandomState((seed * 7919 + self.idx * 104729 + 17) & 0x7fffffff).random_sample(3); self.n = 0; self.pre = int(round(self.maxlife / DT)) if self.prewarm and self.loop else 0; self.steps = first - (0 if first else self.pre)
         self.scr = (self.steps + self.pre) * DT * self.scroll if self.noise else 0.0; z = lambda *s: np.zeros((0,) + s); self.a = dict(p=z(3), v=z(3), anim=z(3), age=z(), life=z(), size=z(2), rot=z(3), col=z(4), g=z(), r=z(5), row=z())
         while self.steps < 0: self.step()
 
-    def _emit(self, k, ages, now):
+    def _emit(self, k, ages, end):
         rs = np.random.RandomState((self.seed * 7919 + self.idx * 104729 + (self.steps + self.pre) * 15485863) & 0x7fffffff); u = rs.random_sample      # own start value per step: a jump in time shows the same particles
         life = self.life(np.zeros(k), u(k)); size = np.stack([f(np.zeros(k), u(k)) for f in self.sz], 1); size = np.repeat(size, 2, 1) if size.shape[1] == 1 else size
         rot = np.stack([f(np.zeros(k), u(k)) for f in self.ro], 1); rot = np.concatenate([np.zeros((k, 2)), rot], 1) if rot.shape[1] == 1 else rot
-        col = self.col0(np.full(k, now / self.length % 1.0), u(k)); sp = self.speed(np.zeros(k), u(k)); g = self.grav(np.zeros(k), u(k))
+        col = self.col0((end - ages) / self.length % 1.0, u(k)); sp = self.speed(np.zeros(k), u(k)); g = self.grav(np.zeros(k), u(k))
         pos = np.zeros((k, 3)); dr = np.tile([0.0, 0.0, 1.0], (k, 1))
         if self.shape == 0: dr = _unit_sphere(rs, k); w = u(k); pos = dr * (self.radius * np.cbrt(1 - w + w * (1 - self.thick) ** 3))[:, None]
         elif self.shape == 5: pos = u((k, 3)) - 0.5
@@ -174,6 +179,7 @@ class System:
                 for k in range(3):
                     if self.rom[k]: a['rot'][:, k] += self.rom[k](x, r[:, 0]) * DT
             if self.vel: an += np.stack([f(x, r[:, 1]) for f in self.vel], 1)
+            if self.orb: c, s = math.cos(self.orb * DT) - 1.0, math.sin(self.orb * DT); q = a['p']; an[:, 0] += (c * q[:, 0] - s * q[:, 1]) / DT; an[:, 1] += (s * q[:, 0] + c * q[:, 1]) / DT
             if self.noise: f, s, dmp, pa, oc, om, os_ = self.noise; an += noise_velocity(a['p'], self.rvec, self.scr, f, s, dmp, pa, oc, om, os_)
             if self.clamp:
                 lim, dampen, drag, bysize, byvel = self.clamp; m = lim(x, None); v = a['v'] + an; s = np.linalg.norm(v, axis=1); e = v / np.maximum(s, 1e-12)[:, None]
@@ -182,13 +188,27 @@ class System:
                 a['v'] = e * s[:, None] - an
             a['anim'] = an; a['p'] += (a['v'] + an) * DT
         if self.noise: self.scr += DT * self.scroll
-        t0 = (self.steps + self.pre) * DT; self.steps += 1; t1 = (self.steps + self.pre) * DT; ages = []
-        n0, n1 = int(math.floor(self.rate * t0 + 1e-6)), int(math.floor(self.rate * t1 + 1e-6)); ages += [t1 - k / self.rate for k in range(n0 + 1, n1 + 1)]
+        t0 = (self.steps + self.pre - (self.on or 0)) * DT; self.steps += 1; t1 = t0 + DT; ages = []
+        if not self.loop and t1 >= self.length - 1e-6: return      # the end is reached: nothing more is emitted
+        n0, n1 = int(math.floor(self.acc + self.rate * t0 + 1e-6)), int(math.floor(self.acc + self.rate * t1 + 1e-6)); ages += [t1 - (k - self.acc) / self.rate for k in range(n0 + 1, n1 + 1)]
         for tb, cnt in self.bursts:
-            c = math.ceil((t0 - tb) / self.length - 1e-6); tt = max(c, 0) * self.length + tb
+            c = math.ceil((t0 - tb) / self.length - 1e-6) if self.loop else 0; tt = max(c, 0) * self.length + tb
             if t0 - 1e-7 <= tt < t1 - 1e-7: ages += [t1 - tt] * cnt
         k = min(len(ages), self.maxn - self.n)
-        if k > 0: self._emit(k, np.maximum(np.array(ages[:k], float), 0.0), t0)
+        if k > 0: self._emit(k, np.maximum(np.array(ages[:k], float), 0.0), t1)
+
+    def clock(self): return (self.steps + self.pre - (self.on or 0)) * DT
+
+    def play(self, loop):
+        """The game sets the loop setting and calls Play on the running system (0xb8c714): only a system whose time is over starts anew; particles that still live stay."""
+        if not self.loop and self.clock() >= self.length - 1e-6:
+            if self.prewarm and loop and not self.n: self.reset(self.seed + 1, 0, True); return      # a complete new start with prewarm
+            n = int(math.ceil(self.length / DT - 1e-4)) - 1; self.acc = (self.acc + self.rate * n * DT) % 1.0 if self.n else 0.0; self.on = self.steps + self.pre
+        elif self.loop and not loop: self.on = (self.on or 0) + int(self.clock() / self.length + 1e-6) * int(round(self.length / DT)); self.acc = 0.0 if abs(self.rate * self.length % 1.0) < 1e-6 else self._no_acc()
+        elif not self.loop and loop: raise NichtUmgesetzt('%s: loop switched on while running' % self.name)
+        self.loop = loop
+
+    def _no_acc(self): raise NichtUmgesetzt('%s: rate and duration do not match' % self.name)
 
     def at(self, t, seed):
         want = int(round(t / DT)) + 1; back = int(2 * self.maxlife / DT) + 2      # the first picture shows the state after the first step
