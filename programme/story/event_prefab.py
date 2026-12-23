@@ -10,8 +10,9 @@ Evidence (libil2cpp of the game, prefabs in resources.assets / the resource fold
   texture). pmaVertexColors + additive slot -> alpha 0; without pmaVertexColors additive slots are blended normally and the material (_CANVAS_GROUP_COMPATIBLE) multiplies the colour by alpha.
 - Animator: one state with one looping clip. A curve reaches its object by the CRC32 of the object's path; in 29 of the 36 prefabs with an active Animator the clip (copied from event_story014_02)
   names an object that the prefab does not have, so it changes nothing. Implemented for objects that exist: colour of an Image (mo_event11_01/02: object 'light').
+- ParticleViewBehaviour + RawImage: event_particles.py.
 - Image with the material shader Techcross/Effect/UVEffect (mo_event07_01/02): event_flow.py.
-Everything that is not listed here (particles, other materials, clipping, several atlas pages, ...) stops with NichtUmgesetzt: no clip is created."""
+Everything that is not listed here (other materials, clipping, several atlas pages, ...) stops with NichtUmgesetzt: no clip is created."""
 import json, math, struct, sys, zlib
 from pathlib import Path
 import cv2
@@ -21,6 +22,7 @@ from unity_names import md4
 
 REF_PPU = 100.0                       # canvas.referencePixelsPerUnit (CanvasScaler of AdvCanvas)
 ROOT_RECT = (1500.0, 845.0)           # PrefabViewRoot
+ACTIVE = zlib.crc32(b'm_IsActive')
 COLOUR = {zlib.crc32(('m_Color.' + c).encode()): i for i, c in enumerate('rgba')}      # attributes of an Image a clip may move
 SG_FIXED = {'initialSkinName': 'default', 'startingLoop': 1, 'timeScale': 1.0, 'freeze': 0, 'unscaledTime': 0, 'initialFlipX': 0, 'initialFlipY': 0, 'allowMultipleCanvasRenderers': 0,
             'enableSeparatorSlots': 0}
@@ -39,7 +41,7 @@ def bundle_of(res, external):
         f = res / 'fileInfo'
         if not f.is_file(): raise NichtUmgesetzt('file list of the game (resource/fileInfo) not found')
         names = [x['Name'] for x in json.loads(f.read_text(encoding='utf-8'))['List']]
-        _CAB[key] = {'cab-' + md4(n.lower().encode()): n for n in names if n.startswith(('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/'))}
+        _CAB[key] = {'cab-' + md4(n.lower().encode()): n for n in names if n.startswith(('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/', 'particleeffect/'))}
     n = _CAB[key].get(external.replace('\\', '/').rsplit('/', 1)[-1].lower())
     if n is None: raise NichtUmgesetzt('reference %s is not in the file list of the game' % external)
     return n
@@ -74,11 +76,12 @@ class Colour:
 
     def __init__(self, m, path):
         import chapter_card
-        cl = m['m_MuscleClip']['m_Clip']['data']; self.ids = [None] * 4; ci = 0
+        cl = m['m_MuscleClip']['m_Clip']['data']; self.ids = [None] * 4; ci = 0; act = None
         if cl['m_DenseClip']['m_CurveCount']: raise NichtUmgesetzt('Animator clip with sampled curves')
         for b in m['m_ClipBindingConstant']['genericBindings']:
             n = (4 if b['attribute'] == 2 else 3 if b['attribute'] in (1, 3, 4) else 1) if b['typeID'] == 4 else 1
-            if b['path'] == path:
+            if b['path'] == path and b['typeID'] == 1 and b['attribute'] == ACTIVE: act = ci
+            elif b['path'] == path:
                 if b['typeID'] != 114 or b['attribute'] not in COLOUR: raise NichtUmgesetzt('Animator moves something else than the colour of an Image')
                 self.ids[COLOUR[b['attribute']]] = ci
             ci += n
@@ -87,6 +90,8 @@ class Colour:
             tm, nk = struct.unpack_from('<fI', raw, o); o += 8; keys = []
             for _ in range(nk): keys.append([struct.unpack_from('<I', raw, o)[0], list(struct.unpack_from('<4f', raw, o + 4))]); o += 20
             frames.append([tm, keys])
+        ns = cl['m_StreamedClip']['curveCount']      # switching the object on and off: only 'always on' is implemented
+        if act is not None and ([k[1] for _, ks in frames for k in ks if k[0] == act] != [[0.0, 0.0, 0.0, 1.0]] * sum(1 for _, ks in frames for k in ks if k[0] == act) if act < ns else cl['m_ConstantClip']['data'][act - ns] != 1.0): raise NichtUmgesetzt('Animator switches an object on and off')
         self.stop = float(m['m_MuscleClip']['m_StopTime'])
         self.clip = chapter_card.Clip(dict(rows=[], frames=frames, const=list(cl['m_ConstantClip']['data']), ncurves=cl['m_StreamedClip']['curveCount'], stop=self.stop))
 
@@ -99,7 +104,7 @@ class EventPrefab:
     """Layers of one prefab from back to front: dict(kind='image', ...) or dict(kind='spine', ...). Positions in canvas units (centre of the picture, y up)."""
 
     def __init__(self, res, name, cache):
-        self.res = Path(res); self.name = name; self.cache = Path(cache); self.layers = []; self._img = {}; self._clip = None
+        self.res = Path(res); self.name = name; self.cache = Path(cache); self.layers = []; self._img = {}; self._clip = None; self._views = {}
         rel = 'background/prefabs/%s.prefab' % name
         env = _load(res, rel); af = next(iter(env.assets)); self.ext = [x.path for x in af.externals]
         self.O = {o.path_id: o for o in env.objects}; self.T = {}
@@ -142,7 +147,7 @@ class EventPrefab:
             if n == 'CanvasGroup':
                 if m['m_Alpha'] != 1.0: raise NichtUmgesetzt('CanvasGroup with alpha %s' % m['m_Alpha'])      # the root's own alpha is animated to 1 by Open
             elif n == 'Animator': self._animator(m, path)
-            elif n == 'MonoBehaviour': self._behaviour(m, self.cls.get(m['m_Script']['m_PathID'], '?'), me, path)
+            elif n == 'MonoBehaviour': self._behaviour(m, self.cls.get(m['m_Script']['m_PathID'], '?'), me, path, i)
             else: raise NichtUmgesetzt('component %s' % n)
         for ch in t['m_Children']:
             n = self.tree(self.tree(ch['m_PathID'])['m_GameObject']['m_PathID'])['m_Name']; sub = path + '/' + n if path else n; self._visit(ch['m_PathID'], me, sub)
@@ -162,11 +167,22 @@ class EventPrefab:
         paths(next(p for p, o in self.O.items() if o.type.name in ('RectTransform', 'Transform') and self.tree(p)['m_Father']['m_PathID'] == 0), '')
         self._moved = {b['path'] for b in self._clip['m_ClipBindingConstant']['genericBindings']} & (known | {0})      # everything else has no object here
 
-    def _behaviour(self, m, cls, me, path):
-        if not m['m_Enabled'] or cls in ('BackgroundBehaviour', 'AdjustScale'): return      # AdjustScale: factor 1 at 16:9
+    def _behaviour(self, m, cls, me, path, own):
+        if not m['m_Enabled'] and cls != 'RawImage' or cls in ('BackgroundBehaviour', 'AdjustScale'): return      # AdjustScale: factor 1 at 16:9
         if cls == 'Image': self._image(m, me, self._colour(path))
         elif cls == 'SkeletonGraphic': self._spine(m, me)
-        elif cls == 'ParticleViewBehaviour': raise NichtUmgesetzt('particles (%s)' % m['particlePath'])
+        elif cls == 'ParticleViewBehaviour': self._views[m['dispImage']['m_PathID']] = m
+        elif cls == 'RawImage':      # shows the render texture of a ParticleViewBehaviour (switched on by it); a switched-off one without it stays invisible
+            v = self._views.get(own)
+            if v is None:
+                if m['m_Enabled']: raise NichtUmgesetzt('RawImage')
+                return
+            c = m['m_Color']; u = m['m_UVRect']; w, h, px, py, sx, sy, x, y, th = me
+            if m['m_Material']['m_PathID'] or any(c[k] != 1.0 for k in 'rgba') or (u['x'], u['y'], u['width'], u['height']) != (0.0, 0.0, 1.0, 1.0) or th: raise NichtUmgesetzt('RawImage setting')
+            import event_particles, particles_lines
+            try: pv = event_particles.ParticleView(self.res, v, (x + (0.5 - px) * w * sx, y + (0.5 - py) * h * sy, w * sx, h * sy), self.name)
+            except particles_lines.NichtUmgesetzt as ex: raise NichtUmgesetzt(str(ex))
+            self.layers.append(dict(kind='particles', view=pv))
         else: raise NichtUmgesetzt('component %s' % cls)
 
     def _colour(self, path):
@@ -200,6 +216,10 @@ class EventPrefab:
         o = next((o for o in _load(self.res, rel).objects if o.path_id == pid), None)
         if o is None or o.type.name != 'Sprite': raise NichtUmgesetzt('sprite not found in %s' % rel)
         t = o.read_typetree(); r = t['m_Rect']; tr = t['m_RD']['textureRect']
+        raw = t['m_RD'].get('settingsRaw', 0)
+        if not raw & 0x3D and (abs(r['width'] - tr['width']) > 0.01 or abs(r['height'] - tr['height']) > 0.01):      # own texture, only the visible part has a mesh: the whole texture lies in the same place, if there is nothing outside (at most 1/255, not drawn)
+            tx = o.read().m_RD.texture.read(); im = np.array(tx.image.convert('RGBA')); h, w = im.shape[:2]; x0, y0 = int(tr['x']), int(h - tr['y'] - tr['height']); x1, y1 = int(math.ceil(tr['x'] + tr['width'])), int(math.ceil(h - tr['y'])); rest = im[..., 3].copy(); rest[max(y0, 0):y1, x0:x1] = 0
+            if (r['x'], r['y'], r['width'], r['height']) == (0.0, 0.0, float(w), float(h)) and rest.max() <= 1: im[rest > 0] = 0; return im
         if abs(r['width'] - tr['width']) > 0.01 or abs(r['height'] - tr['height']) > 0.01 or t['m_RD'].get('settingsRaw', 0) & 0x3C: raise NichtUmgesetzt('trimmed or rotated sprite (%s)' % rel)
         return np.array(o.read().image.convert('RGBA'))
 

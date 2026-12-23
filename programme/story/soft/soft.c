@@ -435,4 +435,26 @@ API int soft_sprite(Job *J, const float *vt, int nv, const uint32_t *ix, const d
   int *at = (int *)malloc(sizeof(int) * (J->bands + 1)); o->bin = (int *)malloc(sizeof(int) * (o->bstart[J->bands] + 1)); if (!at || !o->bin) return 2; memcpy(at, o->bstart, sizeof(int) * J->bands);
   for (int k = 0; k < n; k++) for (int b = o->tri[k].y0 / (BAND * 2); b <= (o->tri[k].y1 - 1) / (BAND * 2); b++) o->bin[at[b]++] = k;
   free(at); J->n++; return 0; }
+/* Particles (event_particles.py): textured parallelograms blended into a render texture. out = W points per row, 4 floats (rows b0 to b1 are written where particles lie); every row starts with the clear colour and alpha 0,
+   colour and alpha are blended alike (SrcAlpha / OneMinusSrcAlpha or, add, SrcAlpha / One, limited to 1), at the end the colour is multiplied by alpha (what a RawImage adds to the picture).
+   mode 1: out is a picture (3 floats per point are changed, alpha ignored), nothing is cleared or multiplied.
+   par, 23 numbers each: y0 y1 x0 x1, texture width and height, matrix point -> texture point (6), matrix point -> position in the parallelogram 0..1 (6), colour (3) and alpha per texture step, add */
+typedef float F4 __attribute__((vector_size(16))); typedef uint8_t B4 __attribute__((vector_size(4)));
+static inline F4 texel(const uint8_t *t, int w, int x, int y) { B4 b; memcpy(&b, t + ((size_t)y * w + x) * 4, 4); return __builtin_convertvector(b, F4); }
+static void inside(double a, double b, double *lo, double *hi) { if (a == 0) { if (b < 0 || b >= 1) *hi = *lo; return; } double p = -b / a, q = (1 - b) / a; if (p > q) { double z = p; p = q; q = z; } if (p > *lo) *lo = p; if (q < *hi) *hi = q; }
+API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, int n, const double *par, const uint8_t *const *tex) {
+  for (int y = b0; y < b1; y++) { int a = W, b = 0; const double *q = par;
+    for (int i = 0; i < n; i++, q += 23) if (y >= q[0] && y < q[1]) { if (q[2] < a) a = (int)q[2]; if (q[3] > b) b = (int)q[3]; }
+    if (a >= b) continue;
+    float *row = out + (size_t)y * W * 4; if (!mode) for (int x = a; x < b; x++) { row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = clear; row[x * 4 + 3] = 0; }
+    q = par;
+    for (int i = 0; i < n; i++, q += 23) { if (!(y >= q[0] && y < q[1])) continue;
+      const double *M = q + 6, *U = q + 12; double lo = q[2], hi = q[3]; inside(U[0], U[1] * y + U[2], &lo, &hi); inside(U[3], U[4] * y + U[5], &lo, &hi); int xa = (int)ceil(lo), xb = (int)ceil(hi); if (xa >= xb) continue;
+      int w = (int)q[4], h = (int)q[5]; float ux = (float)M[0], vx = (float)M[3], u = (float)(M[0] * xa + M[1] * y + M[2]), v = (float)(M[3] * xa + M[4] * y + M[5]); const uint8_t *t = tex[i]; F4 c = {(float)q[18], (float)q[19], (float)q[20], (float)q[21]}, one = {1, 1, 1, 1}; int add = q[22] != 0;
+      for (int x = xa; x < xb; x++) { float su = u + ux * (x - xa), sv = v + vx * (x - xa), fu = floorf(su), fv = floorf(sv); int x0 = (int)fu, y0 = (int)fv, x1 = x0 + 1, y1 = y0 + 1; fu = su - fu; fv = sv - fv;
+        x0 = x0 < 0 ? 0 : x0 >= w ? w - 1 : x0; x1 = x1 < 0 ? 0 : x1 >= w ? w - 1 : x1; y0 = y0 < 0 ? 0 : y0 >= h ? h - 1 : y0; y1 = y1 < 0 ? 0 : y1 >= h ? h - 1 : y1;
+        F4 p = (texel(t, w, x0, y0) * (1 - fu) + texel(t, w, x1, y0) * fu) * (1 - fv) + (texel(t, w, x0, y1) * (1 - fu) + texel(t, w, x1, y1) * fu) * fv; p *= c; float al = p[3]; if (al <= 0) continue;
+        F4 d; memcpy(&d, row + x * 4, 16); d = add ? d + p * al : d + (p - d) * al; __typeof__(d > one) m = d > one; d = (F4)(((__typeof__(m))d & ~m) | ((__typeof__(m))one & m)); memcpy(row + x * 4, &d, 16); } }
+    if (!mode) for (int x = a; x < b; x++) { float al = row[x * 4 + 3]; row[x * 4] *= al; row[x * 4 + 1] *= al; row[x * 4 + 2] *= al; } } }
+
 API int soft_version(void) { return 1; }

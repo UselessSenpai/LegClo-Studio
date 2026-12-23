@@ -1,5 +1,6 @@
 """Story-Szenen (sc_*.evsc) -> Zeitleiste -> Einzelbild/Video. Alle Werte stehen mit Quelle in evidence.py (Spielcode/-daten, libil2cpp, resources.assets);
 Aufnahmen des Originalvideos dienen nur der Kontrolle, nie als Produktionswert. Fehlt ein Beleg, entsteht kein Clip."""
+import zlib
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
 import utf8fix  # noqa
@@ -1678,6 +1679,7 @@ class Scene:
         for i in range(n, len(p.layers)):
             l = p.layers[i]
             if l.get('flow'): yield ('base', l['flow'].at(tt, W, H), None); continue      # moving picture, covers everything below
+            if l['kind'] == 'particles': yield ('picture', l['view'].picture(tt, W, H, zlib.crc32(('%s|%.4f|%s' % (self.name, e['t'], e['name'])).encode()) & 0x7fffffff), None); continue
             if l['kind'] == 'image': yield ('picture', p.picture_at(i, tt, W, H), None if l['moved'] else 'prefab:%s:%d' % (e['name'], i)); continue
             c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
             if d.get('clip'): raise LayoutNichtBelegt('Event picture %s: figure %s uses a clipping mask - not implemented, no clip is created' % (e['name'], l['stem']))
