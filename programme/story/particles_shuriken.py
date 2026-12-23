@@ -1,6 +1,6 @@
 """Shuriken-Hintergrundeffekte (AdvEffectType.Kind 1): ae_sunaarashi_all (砂嵐), ae_yuki_all (雪), ae_fubuki_all (吹雪) - Unity-Partikelsysteme aus dem Prefab, selbst simuliert.
 
-STATUS (14.12.): NAEHERUNG (Beleg PARTIKEL_SHURIKEN steht auf OFFEN, Gruende unten) - Szenen brechen ab, solange das so ist.
+STATUS (23.12.): snow (ae_yuki_all) has complete evidence (PARTIKEL_SCHNEE). Sandstorm and blizzard are still refused (PARTIKEL_SHURIKEN), one open point each, see OPEN below.
 Alle Werte kommen aus Prefab/Material/Shader/Textur des Spiels (Dateien), die Rechenregeln aus der Unity-Laufzeit des Spiels (lib/arm64-v8a/libunity.so, 2022.3.62f2) oder - wo dort nicht gelesen - aus der Unity-Dokumentation/-Quelle.
 
 BELEGT (libunity.so, mit Emulation des echten Codes gegengeprueft wo angegeben):
@@ -16,11 +16,15 @@ BELEGT (libunity.so, mit Emulation des echten Codes gegengeprueft wo angegeben):
     TechcrossUIDefaultMaterialAdd (ui/common/material/techcrossuidefaultmaterialadd.mat, Shader Techcross/Default, _BlendSrc/_BlendDst 1/1 = ADDITIV, Alpha spielt keine Rolle); alle anderen (alle Spine-Effekte, schwarze Linien) behalten forRenderTexture/RawImage/Default
     (Blend One/SrcAlpha: Bild = Hintergrund * Alpha_RT + RGB_RT, Alpha = Durchlaessigkeit). Hier also: Bild = Hintergrund + RGB_RT.
   - Prefab-Daten: Hierarchie/Transform, Module, Kurven, Farbverlauf, Material, Textur (UnityPy).
-AUS DER UNITY-DOKUMENTATION (nicht in libunity gefunden): Kegel (Emit from Base: Scheibe, Richtung ~ Winkel * r/R), Quader (Volumen, Richtung +z), Billboard-Groessenbegrenzung m_MaxParticleSize
-  ('1 = ganzer Viewport', UnityCsReference RendererModuleUI.cs; nur im Billboard-Modus).
-OFFEN (Abbruch bis belegt): (1) bezieht sich m_MaxParticleSize auf die Viewport-HOEHE (angenommen: 0,5 * 10 Einheiten = 5 Einheiten)? Verbraucher in libunity nicht gefunden;
-  (2) Zeichenreihenfolge zwischen den Systemen (angenommen: weit hinten zuerst, nach z der Transform) und innerhalb (Feldreihenfolge, Entfernen durch Tausch mit dem letzten);
-  (3) Lage der Effekt-Wurzel (Prefab-Wurzel am Knoten-Ursprung, wie bei den Konzentrationslinien); (4) Kegel/Quader nur Handbuch-Ebene.
+EVIDENCE OF 23.12. (libunity.so; two assumptions of 14.12. were wrong):
+  - m_MaxParticleSize (renderer +0x1d0) is a share of the WIDTH of the view: prepare node 0xb7f42c copies it (0xb7f740) and computes at 0xb7f9e0 max * camera[+0xe0] / size of the node (orthographic camera, flag +0xec);
+    camera +0xe0 = 0x995980 = distance between the left and the right edge of the view at the near plane (two points screen -> world), here 17.78 units (before: height, 10).
+  - Shapes: 0xcf894c chooses by type (table 0x18d918). Box (5, 0xcf974c): position = random - 0.5 per axis, direction +z. Cone (4, 0xcff1ac): angle = arc * random, radius = sqrt(1 - u + max(1 - thickness, 0.001) * u),
+    direction before normalising = (sin(angle) x, sin(angle) y, cos(angle)) with x, y on the unit disc (before: angle in proportion to the radius); randomDirectionAmount moves x, y towards a second random point of the disc
+    (the later direction step 0xd04a70 gets 0 for it); position = radius * (x, y, 0).
+  - Particles whose time is over: 0xb806e4 copies the last one to their place (0xb91df4) and shortens the list; tested in groups of four, from the last to the first, until none of the group is over (0xb904b0).
+  - Snow: texture, start colour and gradient are pure white, one system: the drawing order cannot change the picture. Sizes (0.06 to 0.25) are far below the limit.
+OPEN: sandstorm: drawing order of its two systems (different colours), i.e. which point of a system the engine sorts by. Blizzard: whether the limit also changes the length of the stretched particles (Blizzard2: size 10 to 30, limit 8.9).
 Zufall: autoRandomSeed = true -> das Spiel wuerfelt bei jedem Abspielen neu; hier fester Startwert je Szene/Zeitpunkt.
 Fehlt/weicht etwas ab (Modul, Modus, Skalierung, Blend), bricht Shuriken mit NichtUmgesetzt ab (kein Clip)."""
 import numpy as np
@@ -31,7 +35,7 @@ DT = 1.0 / 60.0
 CAM_Z = -15.0; NEAR = 0.0; FAR = 1000.0                 # Kamera relativ zum Effektknoten
 HALF_W = 960.0 / 108.0; HALF_H = 5.0                    # Sichtfeld der Render-Textur 1920x1080 in Welt-Einheiten
 GRAV = -9.81
-MAXFRAC_BASIS = 10.0                                    # Viewport-Hoehe in Welt-Einheiten (2 * ortho. Groesse 5) - Annahme (OFFEN 1)
+MAXFRAC_BASIS = 2.0 * HALF_W                            # width of the view in world units (libunity 0x995980)
 MODULE_OK = {'InitialModule', 'ShapeModule', 'EmissionModule', 'ColorModule', 'VelocityModule', 'NoiseModule', 'SizeModule'}
 
 
@@ -198,12 +202,14 @@ class _System:
         rs = self.rs; n = k
         s_life = rs.uniform(self.life[0], self.life[1], n); s_speed = rs.uniform(self.speed[0], self.speed[1], n); s_size = rs.uniform(self.size[0], self.size[1], n)
         if self.stype == 4:
-            ph = 2 * np.pi * rs.random_sample(n); rr = self.radius * np.sqrt(rs.random_sample(n)); a = np.radians(self.angle) * (rr / self.radius)
-            pos = np.stack([rr * np.cos(ph), rr * np.sin(ph), np.zeros(n)], 1); dr = np.stack([np.sin(a) * np.cos(ph), np.sin(a) * np.sin(ph), np.cos(a)], 1)
+            disc = lambda: (lambda ph, r: np.stack([r * np.cos(ph), r * np.sin(ph)], 1))(2 * np.pi * rs.random_sample(n), np.sqrt(1.0 - 0.999 * rs.random_sample(n)))      # thickness 1
+            xy = dxy = disc(); a = np.radians(self.angle)
+            if self.s0 > 0: dxy = xy + (disc() - xy) * self.s0
+            pos = np.concatenate([self.radius * xy, np.zeros((n, 1))], 1); dr = np.concatenate([np.sin(a) * dxy, np.full((n, 1), np.cos(a))], 1)
         else:
             pos = rs.random_sample((n, 3)) - 0.5; dr = np.tile([0.0, 0.0, 1.0], (n, 1))
         ln = np.linalg.norm(dr, axis=1, keepdims=True); dr = np.where(ln > 1e-6, dr / np.maximum(ln, 1e-12), [0.0, 0.0, 1.0])
-        if self.s0 > 0: dr = dr + (_unit_sphere(rs, n) - dr) * self.s0
+        if self.s0 > 0 and self.stype != 4: dr = dr + (_unit_sphere(rs, n) - dr) * self.s0
         if self.s1 > 0:
             pn = np.linalg.norm(pos, axis=1, keepdims=True); dr = dr + (pos / np.maximum(pn, 1e-12) - dr) * self.s1
         if self.s2 > 0: pos = pos + _unit_sphere(rs, n) * self.s2
@@ -212,13 +218,14 @@ class _System:
         return pos, dr * s_speed[:, None], s_life, s_size
 
     def _kill(self):
-        i = 0
-        while i < self.n:
-            if self.age[i] >= self.life_[i]:
-                j = self.n - 1
-                if i != j: self.p[i] = self.p[j]; self.v[i] = self.v[j]; self.age[i] = self.age[j]; self.life_[i] = self.life_[j]; self.sz[i] = self.sz[j]
-                self.n -= 1
-            else: i += 1
+        for b in range(0, self.n, 4):      # libunity 0xb904b0
+            again = b < self.n
+            while again:
+                again = False; over = [k for k in range(min(b + 4, self.n) - 1, b - 1, -1) if self.age[k] >= self.life_[k]]
+                for i in over:
+                    j = self.n - 1; again = True
+                    if i != j: self.p[i] = self.p[j]; self.v[i] = self.v[j]; self.age[i] = self.age[j]; self.life_[i] = self.life_[j]; self.sz[i] = self.sz[j]
+                    self.n -= 1
 
     def step(self):
         n0 = self.n
@@ -339,7 +346,7 @@ class Shuriken:
             if key not in cache: cache[key] = _material(env, objs, deps, mats[0], res, UnityPy, prefab.name, ext)
             self.sys.append(_System(d, r, Rw, Tw, prefab.stem, cache[key], i))
         self.name = prefab.stem
-        self.sys.sort(key=lambda s: -s.zkey)      # weit hinten zuerst (OFFEN 2)
+        self.sys.sort(key=lambda s: -s.zkey)      # weit hinten zuerst (OPEN for the sandstorm)
 
     def draw(self, tt, fr, ppu, cx, cy, seed, ui=True):
         """Zeichnet in fr (H,W,3 float32; 0..1): tt = Zeit seit Start (>= 0), ppu = Pixel je Welt-Einheit (108 * Pixel je Canvas-Einheit), (cx, cy) = Pixel der Effekt-Mitte."""
@@ -356,7 +363,7 @@ class Shuriken:
             for i in range(s.n):
                 zc = P[i, 2] - CAM_Z
                 if zc < NEAR or zc > FAR: continue
-                sz = min(size[i], s.max_part * MAXFRAC_BASIS)      # m_MaxParticleSize (OFFEN 1): Billboard ganze Groesse; gestreckt nur die Breite
+                sz = min(size[i], s.max_part * MAXFRAC_BASIS)      # m_MaxParticleSize: Billboard ganze Groesse; gestreckt nur die Breite
                 if sz <= 0: continue
                 cxp = cx + P[i, 0] * ppu; cyp = cy - P[i, 1] * ppu
                 if s.mode == 0:
@@ -377,9 +384,9 @@ class Shuriken:
                 def ab_(x, y):
                     wx = (x + 0.5 - cxp) / ppu; wy = -(y + 0.5 - cyp) / ppu; return d[0] * wx + d[1] * wy, -d[1] * wx + d[0] * wy
                 a00, b00 = ab_(0, 0); a10, b10 = ab_(1, 0); a01, b01 = ab_(0, 1)
-                tw = (hi - lo) if s.mode == 1 else sz; px_len = abs(tw) * ppu; px_wid = wd * ppu
+                tw = (hi - lo) if s.mode == 1 else sz; px_len = abs(tw) * 108.0; px_wid = wd * 108.0      # the game draws into a render texture with 108 points per unit
                 lvl = 0; mips = m['mips']; Wt0, Ht0 = mips[0].shape[1], mips[0].shape[0]
-                sc = max(Wt0 / max(px_len, 1e-6), Ht0 / max(px_wid, 1e-6)); lvl = int(np.clip(np.floor(np.log2(max(sc, 1.0))), 0, len(mips) - 1)); tex = mips[lvl]; Ht, Wt = tex.shape[:2]
+                sc = max(Wt0 / max(px_len, 1e-6), Ht0 / max(px_wid, 1e-6)); lvl = int(np.clip(np.ceil(np.log2(max(sc, 1.0)) - 0.5), 0, len(mips) - 1)); tex = mips[lvl]; Ht, Wt = tex.shape[:2]
                 def tc(a, b): return (ca * a + cb) * Wt - 0.5, (ra * b + rb) * Ht - 0.5
                 u00, v00 = tc(a00, b00); u10, v10 = tc(a10, b10); u01, v01 = tc(a01, b01)
                 M = np.array([[u10 - u00, u01 - u00, u00 + (u10 - u00) * (-bx0) + (u01 - u00) * (-by0)], [v10 - v00, v01 - v00, v00 + (v10 - v00) * (-bx0) + (v01 - v00) * (-by0)]], np.float64)

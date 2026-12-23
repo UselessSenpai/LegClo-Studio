@@ -21,7 +21,7 @@ part of the program). It holds only what the global tables do not have; watch_ex
 Usage: python watch_texts.py [Master_Tables.zip] [output folder]
        python watch_texts.py --jp <zip with the Japanese tables>
 """
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 import collections
 import csv
 import io
