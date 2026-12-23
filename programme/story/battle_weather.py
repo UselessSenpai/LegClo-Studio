@@ -40,7 +40,7 @@ def _material(res, env, ext, ptr, what):
 class Weather:
     def __init__(self, res, name, stem, W, H):
         """W, H = size of the picture (= the screen of the game)."""
-        self.name = name; self.W, self.H = W, H; self.k = k = min(W / 1280.0, H / 720.0); self.seed = zlib.crc32(('%s|%s' % (stem, name)).encode()) & 0x7fffffff; self.pf = self.flash = self.under = None; self.sys = []
+        self.name = name; self.W, self.H = W, H; self.k = k = min(W / 1280.0, H / 720.0); self.seed = zlib.crc32(('%s|%s' % (stem, name)).encode()) & 0x7fffffff; self.pf = self.flash = self.under = self._sheet = None; self.sys = []
         rel = 'battle/map/effect/%s/%s.prefab' % (name, name); env = EP._load(res, rel); kinds = {o.type.name for o in env.objects}; ext = [x.path for x in next(iter(env.assets)).externals]; self.c = CAM_H / (H / k)
         path = Path(res) / rel; root = (W / k + 400.0, H / k + 400.0)
         if 'ParticleSystem' in kinds:
@@ -93,9 +93,14 @@ class Weather:
         """What the flash adds to the picture (H, W, 3) or None."""
         tex, curve, base, (w, h), (bl, br) = self.flash; c = [b if a is None else a for a, b in zip(curve.at(t), base)]; c = [min(max(x, 0.0), 1.0) for x in c]
         if c[3] <= 0 or not any(c[:3]): return None
+        if self._sheet is None: self._sheet = self._stretch(tex, w, h, bl, br)
+        q = self._sheet; return np.minimum(q[..., :3] * np.float32(c[:3]), 1.0) * np.minimum(q[..., 3:] * np.float32(c[3]), 1.0)
+
+    def _stretch(self, tex, w, h, bl, br):
+        """The texture stretched over the screen (does not change with the time)."""
         th, tw = tex.shape[:2]; k = self.k; x = (np.arange(self.W) + 0.5 - self.W / 2.0) / k + w / 2.0; y = (np.arange(self.H) + 0.5 - self.H / 2.0) / k + h / 2.0      # sliced: the borders keep their width, the middle is stretched
         u = np.interp(x, [0.0, bl, w - br, w], [0.0, bl, tw - br, tw]) - 0.5; v = y / h * th - 0.5; mx, my = np.meshgrid(u.astype(np.float32), v.astype(np.float32))
-        q = cv2.remap(tex, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); return np.minimum(q[..., :3] * np.float32(c[:3]), 1.0) * np.minimum(q[..., 3:] * np.float32(c[3]), 1.0)
+        return cv2.remap(tex, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
     def _todo(self, t):
         """Visible particles at time t."""
@@ -130,8 +135,7 @@ class Weather:
             else: import ui_shader_gl as G; G.draw(self.pf, t, comp, self.k)
         q = self._flash(t) if self.flash else None
         gl = hasattr(comp, 'quads')
-        if q is not None and gl: comp.overlay_pm(np.dstack([q, np.zeros(q.shape[:2], np.float32)])); comp.clamp01()      # added light: opacity 0
-        elif q is not None: comp.begin_f(np.ascontiguousarray(np.minimum(comp.read_f() + q, 1.0), np.float32))
+        if q is not None: comp.overlay_pm(cv2.cvtColor(q, cv2.COLOR_RGB2RGBA) * np.float32([1, 1, 1, 0])); comp.clamp01()      # added light: opacity 0
         if self.sys and gl: comp.quads(self._todo(t))
         elif self.sys: comp.begin_f(np.ascontiguousarray(self.particles(comp.read_f(), t), np.float32))
         if self.under: self.under.draw(comp, t)

@@ -293,11 +293,21 @@ def shader_programs(shader_obj):
         for sp in vr['m_PlayerSubPrograms'][vt[0]]:
             o, ln, _z = ents[sp['m_BlobIndex']]; e = d[o:o + ln]; p = e.find(b'DXBC')
             if p >= 0: vert[frozenset(kwn[i] for i in sp['m_KeywordIndices'])] = bytes(e[p:p + struct.unpack('<I', e[p + 24:p + 28])[0]])
-    vst = vc.get('$Globals', (0, {}))[1].get('_MainTex_ST')
+    vst = vc.get('$Globals', (0, {}))[1].get('_MainTex_ST'); vcol = vc.get('$Globals', (0, {}))[1].get('_Color')
     st = ps['m_State']['rtBlend0']
     bl = (st['srcBlend']['name'], st['srcBlend']['val'], st['destBlend']['name'], st['destBlend']['val'], st['blendOp']['name'], st['blendOp']['val'])
     props = {p_['m_Name']: p_ for p_ in pf['m_PropInfo']['m_Props']}
-    return dict(name=pf['m_Name'], frag=frag, blend=bl, props=props, keywords=set(kwn), vert=vert, vst=vst)
+    return dict(name=pf['m_Name'], frag=frag, blend=bl, props=props, keywords=set(kwn), vert=vert, vst=vst, vcol=vcol)
+
+
+
+def vertex_tint(mat):
+    """Colour of the material the vertex program multiplies the colour of the corner points with (output o1 = input v1 x _Color), or None."""
+    sh = mat['shader']; vd = sh.get('vert', {}).get(frozenset(k for k in mat['kw'] if k in sh['keywords'])); at = sh.get('vcol')
+    if vd is None or at is None: return None
+    w = [(n, ops) for n, _s, ops in decode_dxbc(vd)['ins'] if ops and ops[0]['ty'] == 'o' and ops[0]['idx'][0] == 1]; k = {'ty': 'cb', 'idx': [0, at[0] // 16]}
+    if len(w) != 1 or w[0][0] != 'mul' or not any(q['ty'] == 'v' and q['idx'] == [1] for q in w[0][1][1:]) or not any(q['ty'] == 'cb' and q['idx'] == k['idx'] for q in w[0][1][1:]): return None
+    c = mat['colors'].get('_Color'); return None if c is None else tuple(float(c[x]) for x in 'rgba')
 
 
 def _gles_programm(t, plats):

@@ -37,6 +37,7 @@ class NichtUmgesetzt(RuntimeError):
 
 
 _CAB = {}
+TWINS = {7002091385388672905: 'background/prefabs/eventdata/chara_event010/png/stone_light.mat'}      # Techcross/Effect/UVEffectSimple: some bundles hold only its program for phones; the same shader (same id, same steps) for Windows lies here
 COMMON = ('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/', 'particleeffect/', 'battle/simulationmap/', 'battle/map/effect/', 'battle/materials/', 'ui/quest/sp/', 'ui/event/slot/', 'ui/gacha/production/gachatoppageproduction/material/', 'ui/components/pages/characterlist/materials/')      # where most references point to; the rest of the list is only read when it is needed
 def bundle_of(res, external):
     """Relative path of the bundle a reference points to, from the file list of the game (resource/fileInfo)."""
@@ -134,19 +135,50 @@ class Anchors:
 
 
 def _fade(q):
-    """Alpha of a tween of AlterSimpleAnimation as a function of the time."""
-    if q['animationType'] != 4 or q['delay'] or not q['isLoop'] or q['loopType'] != 1 or q['easing'] not in (1, 3, 4) or q['duration'] <= 0: raise NichtUmgesetzt('AlterSimpleAnimation setting')
-    ease = {1: lambda u: u, 3: lambda u: math.sin(u * math.pi / 2), 4: lambda u: -0.5 * (math.cos(math.pi * u) - 1.0)}[q['easing']]; a, d = float(q['alpha']), float(q['duration'])
+    """Tween of AlterSimpleAnimation as a function of the time (CreateTween 0x2ab558c): type 4 = alpha (DOFade, starts at 0), type 2 = angle around z that is added to the start (DOLocalRotate, FastBeyond360, relative)."""
+    if q['animationType'] not in (2, 4) or q['delay'] < 0 or q['animationType'] == 2 and (not q['isRelative'] or q['rotation']['x'] or q['rotation']['y']) or not q['isLoop'] or q['loopType'] != 1 or q['easing'] not in (1, 3, 4) or q['duration'] <= 0: raise NichtUmgesetzt('AlterSimpleAnimation setting')
+    ease = {1: lambda u: u, 3: lambda u: math.sin(u * math.pi / 2), 4: lambda u: -0.5 * (math.cos(math.pi * u) - 1.0)}[q['easing']]; a, d = float(q['alpha'] if q['animationType'] == 4 else q['rotation']['z']), float(q['duration']); wait = float(q['delay'])
     def at(t):
-        u = t / d; n = int(u); u -= n; return a * ease(1.0 - u if n & 1 else u)
+        u = max(0.0, t - wait) / d; n = int(u); u -= n; return a * ease(1.0 - u if n & 1 else u)
     return at
+
+
+class Lights:
+    """Additive Images (Mobile/Particles/Additive: texture x colour, source alpha, one) that turn around their pivot or are sliced; neighbouring ones share one layer. Drawn like particles."""
+
+    def __init__(self): self.items = []; self.last = None
+
+    def add(self, im, border, me, col, fade, spin):
+        """me = as in EventPrefab._visit; border = (left, bottom, right, top) in texels = canvas units."""
+        w, h, px, py, sx, sy, x, y, th = me; th_, tw = im.shape[:2]; l, b, r, t = border; parts = []
+        if l + r > w or b + t > h: raise NichtUmgesetzt('sliced image smaller than its border')
+        for x0, x1, u0, u1 in ((0, l, 0, l), (l, w - r, l, tw - r), (w - r, w, tw - r, tw)):
+            for y0, y1, v0, v1 in ((0, b, 0, b), (b, h - t, b, th_ - t), (h - t, h, th_ - t, th_)):
+                if x1 > x0 and y1 > y0: parts.append(((x0 - px * w) * sx, (x1 - px * w) * sx, (y0 - py * h) * sy, (y1 - py * h) * sy, u0, u1, v0, v1))
+        self.items.append((np.ascontiguousarray(im), parts, (x, y, th), col, fade, spin))
+
+    def picture(self, t, W, H, seed=0):
+        import event_particles as EVP
+        if self.last and self.last[0] == (t, W, H): return self.last[1]
+        k = min(W / 1280.0, H / 720.0); todo = []; out = np.zeros((H, W, 4), np.float32)
+        for im, parts, (x, y, th), col, fade, spin in self.items:
+            a = min(1.0, max(0.0, fade(t))) if fade else col[3]; g = th + (math.radians(spin(t)) if spin else 0.0); c, s = math.cos(g), math.sin(g)
+            if a <= 0: continue
+            for x0, x1, y0, y1, u0, u1, v0, v1 in parts:
+                P = np.array([[W / 2 + (x + c * p - s * q) * k, H / 2 - (y + s * p + c * q) * k] for p, q in ((x0, y1), (x1, y1), (x1, y0), (x0, y0))]); lo = np.floor(P.min(0)).astype(int); hi = np.ceil(P.max(0)).astype(int) + 1
+                if hi[0] <= 0 or hi[1] <= 0 or lo[0] >= W or lo[1] >= H: continue
+                B = np.linalg.inv(np.stack([P[1] - P[0], P[3] - P[0]], 1)); uv = np.concatenate([B, (B @ (0.5 - P[0]))[:, None]], 1); M = np.diag([u1 - u0, v1 - v0]).astype(float) @ uv; M[:, 2] += [u0 - 0.5, im.shape[0] - v1 - 0.5]
+                todo.append((max(lo[1], 0), min(hi[1], H), max(lo[0], 0), min(hi[0], W), im, M, uv, np.array(col[:3]) / 255.0, a / 255.0, True))
+        if todo and not EVP.blend(out, todo, 1):
+            for q in todo: p, a = EVP.sample(q, q[0], q[1]); R = out[q[0]:q[1], q[2]:q[3], :3]; R += p * a[..., None]; np.minimum(R, 1.0, out=R)
+        out[..., 3] = 0.0; self.last = ((t, W, H), out); return out      # opacity 0: only adds light
 
 
 class EventPrefab:
     """Layers of one prefab from back to front: dict(kind='image', ...) or dict(kind='spine', ...). Positions in canvas units (centre of the picture, y up)."""
 
     def __init__(self, res, name, cache, root=ROOT_RECT):
-        self.res = Path(res); self.name = name; self.cache = Path(cache); self.layers = []; self._img = {}; self._clip = None; self._views = {}; self._fades = {}; self.page = root != ROOT_RECT; self.left_out = []; self._sub = []
+        self.res = Path(res); self.name = name; self.cache = Path(cache); self.layers = []; self._img = {}; self._clip = None; self._views = {}; self._fades = {}; self._spins = {}; self.page = root != ROOT_RECT; self.left_out = []; self._sub = []
         rel = 'background/prefabs/%s.prefab' % name
         env = _load(res, rel); af = next(iter(env.assets)); self.ext = [x.path for x in af.externals]
         self.O = {o.path_id: o for o in env.objects}; self.T = {}
@@ -158,6 +190,10 @@ class EventPrefab:
         for p, o in self.O.items():
             if o.type.name == 'MonoBehaviour' and self.cls.get(self.tree(p)['m_Script']['m_PathID']) == 'AlterSimpleAnimation' and self.tree(p)['m_Enabled'] and self.tree(p)['playOnEnable'] and self._active(p):
                 for q in self.tree(p)['animationProperty']:
+                    if q['animationType'] == 2:
+                        r = q['rectTransform']['m_PathID']
+                        if r in self._spins or not r or self.tree(r)['m_Children']: raise NichtUmgesetzt('AlterSimpleAnimation: turning object')
+                        self._spins[r] = _fade(q); continue
                     if q['image']['m_PathID'] in self._fades: raise NichtUmgesetzt('AlterSimpleAnimation: two fades of one Image')
                     self._fades[q['image']['m_PathID']] = _fade(q)
         self._visit(roots[0], (root[0], root[1], 0.5, 0.5, 1.0, 1.0, 0.0, 0.0, 0.0), None)
@@ -189,7 +225,7 @@ class EventPrefab:
         if 'm_AnchorMin' not in t and len(go['m_Component']) == 1 and not t['m_Children']: return      # empty object
         if 'm_AnchorMin' not in t: raise NichtUmgesetzt('object without RectTransform')
         q = t['m_LocalRotation']
-        if abs(q['x']) > 1e-6 or abs(q['y']) > 1e-6: raise NichtUmgesetzt('rotation around the x/y axis')
+        if 2.0 * (q['x'] ** 2 + q['y'] ** 2) > 2e-4 or (abs(q['x']) > 1e-6 or abs(q['y']) > 1e-6) and t['m_Children']: raise NichtUmgesetzt('rotation around the x/y axis')      # tilted by at most 1.1 degrees: the camera looks straight on (orthographic), sizes change by less than 0.02 percent
         pw, ph, ppx, ppy, sx, sy, x0, y0, th0 = par; sc = t['m_LocalScale']; sd = t['m_SizeDelta']; pv = t['m_Pivot']; ap = t['m_AnchoredPosition']; amn = t['m_AnchorMin']; amx = t['m_AnchorMax']
         if not sc['x'] or not sc['y'] or (sc['x'] < 0 or sc['y'] < 0) and t['m_Children']: raise NichtUmgesetzt('mirrored or empty scale')      # mirrored: only a figure (see _spine)
         th = th0 + 2.0 * math.atan2(q['z'], q['w']); th = math.atan2(math.sin(th), math.cos(th))
@@ -212,7 +248,7 @@ class EventPrefab:
             elif n == 'Animator': self._animator(m, path)
             elif n == 'Canvas':
                 if m['m_SortingOrder']: raise NichtUmgesetzt('Canvas with its own order')      # overrideSorting with order 0 and nothing of the prefab behind it: stays the uppermost layer
-            elif n == 'MonoBehaviour': self._behaviour(m, self.cls.get(m['m_Script']['m_PathID'], '?'), me, path, i, moves)
+            elif n == 'MonoBehaviour': self._behaviour(m, self.cls.get(m['m_Script']['m_PathID'], '?'), me, path, i, moves, self._spins.get(p))
             else: raise NichtUmgesetzt('component %s' % n)
         for ch in t['m_Children']:
             n = self.tree(self.tree(ch['m_PathID'])['m_GameObject']['m_PathID'])['m_Name']; sub = path + '/' + n if path else n; self._visit(ch['m_PathID'], me, sub, moves)
@@ -234,10 +270,10 @@ class EventPrefab:
         paths(next(p for p, o in self.O.items() if o.type.name in ('RectTransform', 'Transform') and self.tree(p)['m_Father']['m_PathID'] == 0), '')
         self._moved = {b['path'] for b in self._clip['m_ClipBindingConstant']['genericBindings']} & (known | {0})      # everything else has no object here
 
-    def _behaviour(self, m, cls, me, path, own, moves=()):
+    def _behaviour(self, m, cls, me, path, own, moves=(), spin=None):
         if not m['m_Enabled'] and cls != 'RawImage' or cls in ('BackgroundBehaviour', 'AdjustScale', 'AlterSimpleAnimation'): return      # AdjustScale: factor 1 at 16:9
         if cls == 'Image':
-            try: self._image(m, me, self._colour(path), self._fades.get(own), moves)
+            try: self._image(m, me, self._colour(path), self._fades.get(own), moves, spin)
             except NichtUmgesetzt as ex:
                 if not self.page or not self.layers: raise
                 self.left_out.append(str(ex))      # preview: without this one picture, reported by the caller
@@ -250,6 +286,7 @@ class EventPrefab:
                 if m['m_Enabled'] and m['m_Texture']['m_PathID']: raise NichtUmgesetzt('RawImage')
                 if m['m_Enabled'] and not self.page: raise NichtUmgesetzt('RawImage')
                 return
+            if v['particleScale']['x'] == 0.0 == v['particleScale']['y']: return      # effect with size 0: nothing is visible
             c = m['m_Color']; u = m['m_UVRect']; w, h, px, py, sx, sy, x, y, th = me
             if m['m_Material']['m_PathID'] or any(c[k] != 1.0 for k in 'rgba') or (u['x'], u['y'], u['width'], u['height']) != (0.0, 0.0, 1.0, 1.0) or th: raise NichtUmgesetzt('RawImage setting')
             import event_particles, particles_lines
@@ -265,8 +302,9 @@ class EventPrefab:
         if self._clip is None or h not in self._moved: return None
         self._moved.discard(h); return Colour(self._clip, h)
 
-    def _image(self, m, me, moved=None, fade=None, moves=()):
-        if m['m_Type'] != 0 or m['m_PreserveAspect'] or m['m_UseSpriteMesh']: raise NichtUmgesetzt('image type')
+    def _image(self, m, me, moved=None, fade=None, moves=(), spin=None):
+        if spin or m['m_Type'] == 1: self._light(m, me, moved, fade, moves, spin); return
+        if m['m_Type'] not in (0, 2) or m['m_PreserveAspect'] or m['m_UseSpriteMesh'] or m['m_Type'] == 2 and (moved or not m['m_Material']['m_PathID'] or not m['m_Sprite']['m_PathID'] or m['m_PixelsPerUnitMultiplier'] != 1.0): raise NichtUmgesetzt('image type')
         c = m['m_Color']; col = (c['r'], c['g'], c['b'], c['a']); add = False; flow = None; shader = None; glow = None
         if m['m_Material']['m_PathID']:
             rel, pid = self._external(m['m_Material']); env = _load(self.res, rel); obj = {o.path_id: o for o in env.objects}; mt = obj[pid].read_typetree()
@@ -283,16 +321,18 @@ class EventPrefab:
         w, h, px, py, sx, sy, x, y, th = me
         if w * sx < 0 or h * sy < 0: raise NichtUmgesetzt('mirrored image')
         if (fade or moves) and not shader: raise NichtUmgesetzt('fading or moving Image without material')
+        tile = self._tiles(*self._external(m['m_Sprite']), w, h) if m['m_Type'] == 2 else None
         ox = (0.5 - px) * w * sx; oy = (0.5 - py) * h * sy; c, s = math.cos(th), math.sin(th)
         own = bool(m['m_Sprite']['m_PathID']) or not shader
-        if flow and own and not (moved or th or col != (1.0, 1.0, 1.0, 1.0) or fade or moves):      # moving picture (event_flow): must cover the screen
+        if tile and not shader: raise NichtUmgesetzt('image type')
+        if flow and own and not (tile or moved or th or col != (1.0, 1.0, 1.0, 1.0) or fade or moves):      # moving picture (event_flow): must cover the screen
             import event_flow, ui_shader
             try: flow = event_flow.Flow(flow[0], flow[1], im, (x + ox, y + oy, w * sx, h * sy)); shader = None
             except ui_shader.NichtUmgesetzt: flow = None      # other settings of this shader: its own program
         else: flow = None
         if shader:
             if moved: raise NichtUmgesetzt('Animator colours an Image with a material')
-            pf = self._program(*shader, im if own else None, dict(cx=x + c * ox - s * oy, cy=y + s * ox + c * oy, w=w * sx, h=h * sy, rot=th, color=dict(zip('rgba', col)), order=0))
+            pf = self._program(*shader, im if own else None, dict(cx=x + c * ox - s * oy, cy=y + s * ox + c * oy, w=w * sx, h=h * sy, rot=th, color=dict(zip('rgba', col)), order=0), tile)
             self.layers.append(dict(kind='shader', flow=None, moved=None, pf=pf, fade=fade, moves=moves)); return
         self.layers.append(dict(kind='image', flow=flow, im=im, cx=x + c * ox - s * oy, cy=y + s * ox + c * oy, w=w * sx, h=h * sy, rot=th, col=col, add=add, moved=moved))
 
@@ -303,7 +343,25 @@ class EventPrefab:
         if o is None: raise NichtUmgesetzt('texture not found in %s' % rel)
         return np.array(o.read().image.convert('RGBA'))
 
-    def _program(self, env, pid, rel, im, img):
+    def _light(self, m, me, moved, fade, moves, spin):
+        """Image that turns or is sliced: only with the additive particle material."""
+        if m['m_Type'] not in (0, 1) or m['m_PreserveAspect'] or m['m_UseSpriteMesh'] or m['m_Type'] == 1 and (not m['m_FillCenter'] or m['m_PixelsPerUnitMultiplier'] != 1.0) or moved or moves or not m['m_Material']['m_PathID'] or not m['m_Sprite']['m_PathID']: raise NichtUmgesetzt('image type')
+        rel, pid = self._external(m['m_Material']); obj = {o.path_id: o for o in _load(self.res, rel).objects}; mt = obj[pid].read_typetree(); sh = obj.get(mt['m_Shader']['m_PathID']) if not mt['m_Shader']['m_FileID'] else None; st = dict(mt['m_SavedProperties']['m_TexEnvs'])['_MainTex']
+        if sh is None or sh.read_typetree()['m_ParsedForm']['m_Name'] != 'Mobile/Particles/Additive' or (st['m_Scale']['x'], st['m_Scale']['y'], st['m_Offset']['x'], st['m_Offset']['y']) != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('turning or sliced image with another material')
+        rel, pid = self._external(m['m_Sprite']); im = self._sprite(rel, pid); s = next(o for o in _load(self.res, rel).objects if o.path_id == pid).read_typetree(); b = s['m_Border']; c = m['m_Color']
+        if m['m_Type'] == 1 and s['m_PixelsToUnits'] != 100.0 or me[4] <= 0 or me[5] <= 0: raise NichtUmgesetzt('sliced image')
+        if not (self.layers and self.layers[-1].get('lights')): v = Lights(); self.layers.append(dict(kind='particles', view=v, lights=True, flow=None, moved=None))
+        self.layers[-1]['view'].add(im, [b[k] for k in 'xyzw'] if m['m_Type'] == 1 else (0, 0, 0, 0), me, [c[k] for k in 'rgba'], fade, spin)
+
+    def _tiles(self, rel, pid, w, h):
+        """How often a tiled Image repeats its sprite. UnityEngine.UI.Image.GenerateTiledSprite: without border and with a repeating texture it is one rectangle whose uv goes from 0 to size / size of the sprite (100 points per unit in the canvas)."""
+        objs = {o.path_id: o for o in _load(self.res, rel).objects}; t = objs[pid].read_typetree(); b = t['m_Border']; p = t['m_RD']['texture']; r = t['m_Rect']; q = t['m_RD']['textureRect']
+        if any(b[k] for k in 'xyzw') or t['m_PixelsToUnits'] != 100.0 or p['m_FileID'] or t['m_RD'].get('settingsRaw', 0) & 1: raise NichtUmgesetzt('tiled image')
+        x = objs[p['m_PathID']].read_typetree(); s = x['m_TextureSettings']
+        if (s['m_WrapU'], s['m_WrapV']) != (0, 0) or (r['x'], r['y'], r['width'], r['height']) != (0.0, 0.0, float(x['m_Width']), float(x['m_Height'])) or (q['width'], q['height']) != (r['width'], r['height']): raise NichtUmgesetzt('tiled image')
+        return w / r['width'], h / r['height']
+
+    def _program(self, env, pid, rel, im, img, tile=None):
         """An Image drawn by the program of its material (ui_shader.PrefabEffekt with this one picture; the texture of the sprite is _MainTex)."""
         import ui_shader as U
         obj = {o.path_id: o for o in env.objects}; T = {}; ext = [x.path for x in next(iter(env.assets)).externals]
@@ -324,9 +382,16 @@ class EventPrefab:
             if im is not None: tex.setdefault('_MainTex', ('sprite', (1.0, 1.0, 0.0, 0.0)))
             elif tex.get('_MainTex') is None: tex['_MainTex'] = ('sprite', (1.0, 1.0, 0.0, 0.0)); pf._tcache['sprite'] = U._Tex(np.full((4, 4, 4), 255, np.uint8), 1, 1, 1)
             kw = set(m.get('m_ValidKeywords') or []) | set((m.get('m_ShaderKeywords') or '').split())
-            sh = U.shader_programs(obj[m['m_Shader']['m_PathID']])
+            so = obj[m['m_Shader']['m_PathID']]; twin = TWINS.get(so.path_id)
+            if twin and 4 not in so.read_typetree()['platforms']: so = next(o for o in _load(self.res, twin).objects if o.path_id == so.path_id)
+            sh = U.shader_programs(so)
+            if tile:
+                if tex['_MainTex'][1] != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('tiled image')
+                tex['_MainTex'] = ('sprite', (tile[0], tile[1], 0.0, 0.0)); pf._tcache['sprite'] = U._Tex(im, 0, 0, 1)
             if sh['name'].startswith('Mobile/Particles/'): sh = U.particle_program(sh)
-            mat = dict(shader=sh, kw=kw, floats=U._pairs(sp['m_Floats']), colors=U._pairs(sp['m_Colors']), tex=tex, cache={}); pf.imgs = [dict(img, mat=mat)]
+            mat = dict(shader=sh, kw=kw, floats=U._pairs(sp['m_Floats']), colors=U._pairs(sp['m_Colors']), tex=tex, cache={}); tint = U.vertex_tint(mat)
+            if tint and tint != (1.0, 1.0, 1.0, 1.0): img = dict(img, color={k: img['color'][k] * c for k, c in zip('rgba', tint)}, tint=tint)
+            pf.imgs = [dict(img, mat=mat)]
             pf._shade(mat, np.full((1, 1, 2), 0.5, np.float32), np.ones(4, np.float32), 0.0)      # refuses now, not while playing
             return pf
         except U.NichtUmgesetzt as ex: raise NichtUmgesetzt('image material %s: %s' % (rel.rsplit('/', 1)[-1], ex))
@@ -425,7 +490,7 @@ class EventPrefab:
         """Shader layer i at time t: ui_shader.PrefabEffekt with the colour and place of this moment."""
         l = self.layers[i]; pf = l['pf']; im = pf.imgs[0]
         if 'home' not in l: l['home'] = im['cx'], im['cy']
-        if l['fade']: im['color'] = dict(im['color'], a=min(1.0, max(0.0, l['fade'](t))))
+        if l['fade']: im['color'] = dict(im['color'], a=min(1.0, max(0.0, l['fade'](t))) * im.get('tint', (1.0,) * 4)[3])
         if l['moves']:
             d = [(a.at(t), fx, fy) for a, fx, fy in l['moves']]; im['cx'] = l['home'][0] + sum(q[0] * fx for q, fx, _ in d); im['cy'] = l['home'][1] + sum(q[1] * fy for q, _, fy in d)
         return pf

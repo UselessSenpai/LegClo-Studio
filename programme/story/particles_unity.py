@@ -101,7 +101,7 @@ class System:
         # shape
         self.shape = None
         if H['enabled']:
-            if H['type'] not in (0, 4, 5, 10): raise no('shape %s' % H['type'])
+            if H['type'] not in (0, 4, 5, 10, 12): raise no('shape %s' % H['type'])
             if H['alignToDirection'] or H['m_Texture']['m_PathID'] or H['placementMode'] or H['arc']['value'] != 360.0 or H['arc']['mode'] or H['radius']['mode'] or H['sphericalDirectionAmount'] or H['type'] != 4 and (H['randomDirectionAmount'] or H['randomPositionAmount']): raise no('shape setting')
             self.angle = math.radians(float(H['angle'])); self.rdir, self.rpos = float(H['randomDirectionAmount']), float(H['randomPositionAmount'])
             self.shape = H['type']; self.radius = float(H['radius']['value']); self.thick = float(H['radiusThickness']); q = lambda k: np.array([H[k][a] for a in 'xyz'], float)
@@ -140,7 +140,23 @@ class System:
         self.pivot = float(r['m_Pivot']['y'])      # stretched particles, see particles_lines.stretched
         if r['m_RenderMode'] == 0 and r['m_RenderAlignment'] not in (0, 2) or r['m_RenderMode'] == 1 and (self.rot3 or self.size3): raise no('alignment')
         self.mode = r['m_RenderMode']; self.align = r['m_RenderAlignment']; self.order = int(r['m_SortingOrder']); self.lim = (float(r['m_MinParticleSize']), float(r['m_MaxParticleSize'])); self.ls = float(r['m_LengthScale']); self.vs = float(r['m_VelocityScale'])
-        self.unsure_order = self.noise is None      # the engine may use other (analytic) bounds then
+        self.centre = None if self.world or self.noise else self._centre(d); self.unsure_order = self.centre is False
+
+    def _centre(self, d):
+        """Centre of the bounds in the space of the system if the engine takes the analytic bounds, None = from the particles, False = not known.
+        0xb93540: systems in world space or with noise never have analytic bounds. Otherwise 0xb923f8: box of the shape (0xd07034), extended by (lowest and highest start speed) x longest lifetime along the box of the directions;
+        the size of the particles adds the same on both sides. Only read for constant or random start values without modules that move the particles."""
+        I = d['InitialModule']; H = d['ShapeModule']
+        if self.vel or self.orb or self.orby or self.clamp or not _zero(I['gravityModifier']) or I['startSpeed']['minMaxState'] not in (0, 3) or d['ringBufferMode']: return False
+        k = I['startSpeed']; v = [float(k['scalar'])] + ([float(k['minScalar'])] if k['minMaxState'] == 3 else []); lo, hi = (min(v + [0.0]) if len(v) == 1 else min(v)) * self.maxlife, (max(v + [0.0]) if len(v) == 1 else max(v)) * self.maxlife
+        def turn(M, a, b): c, e = (a + b) / 2, (b - a) / 2; return M @ c, np.abs(M) @ e
+        if self.shape is None: z = [min(lo, hi, 0.0), max(lo, hi, 0.0)]; return np.array([0.0, 0.0, sum(z) / 2])
+        r = self.radius; b = {4: ([-r, -r, 0], [r, r, 0]), 5: ([-.5] * 3, [.5] * 3), 10: ([-r, -r, -.1], [r, r, .1]), 12: ([-r, -.1, -.1], [r, .1, .1])}.get(self.shape); R = _rot_euler(*[float(H['m_Rotation'][a]) for a in 'xyz'])
+        a = math.sin(self.angle); g = {4: ([-a, -a, 0], [a, a, 1]), 5: ([0, 0, 0], [0, 0, 1]), 10: ([-1] * 3, [1] * 3), 12: ([-1, -1, 0], [1, 1, 0])}.get(self.shape)
+        if b is None or self.shape == 4 and self.rdir or self.shape == 12 and (lo or hi): return False
+        c, e = turn(self.M1, *(np.array(q, float) for q in b)); c = c + self.T1; m, x = turn(R, *(np.array(q, float) for q in g)); A, B = c - e, c + e; D0, D1 = m - x, m + x
+        A, B = np.minimum(np.minimum(A, A + D0 * hi), np.minimum(D0 * lo, D1 * lo)), np.maximum(np.maximum(B, B + D1 * hi), np.maximum(D0 * lo, D1 * lo))
+        return (A + B) / 2
 
     def is_white(self):
         x = np.linspace(0, 1, 101); return all(np.abs(f(x, np.full(101, r))[:, :3] - 1).max() < 1e-6 for f in (self.col0, self.colm) if f for r in (0.0, 1.0))
@@ -165,6 +181,7 @@ class System:
             xy = disc(); to = xy + (disc() - xy) * self.rdir if self.rdir else xy; pos = np.concatenate([self.radius * xy, np.zeros((k, 1))], 1); dr = np.concatenate([math.sin(self.angle) * to, np.full((k, 1), math.cos(self.angle))], 1)
             if self.rpos: pos = pos + _unit_sphere(rs, k) * self.rpos
         elif self.shape == 5: pos = u((k, 3)) - 0.5
+        elif self.shape == 12: dr = np.tile([0.0, 1.0, 0.0], (k, 1)); pos = np.zeros((k, 3)); pos[:, 0] = (2 * u(k) - 1) * self.radius      # edge 0xd03d78
         elif self.shape == 10: ph = 2 * np.pi * u(k); w = u(k); dr = np.stack([np.cos(ph), np.sin(ph), np.zeros(k)], 1); pos = dr * (self.radius * np.sqrt(1 - w + w * (1 - self.thick) ** 2))[:, None]
         if self.shape is not None:
             dr = dr @ self.M1.T; dr /= np.maximum(np.linalg.norm(dr, axis=1, keepdims=True), 1e-12); pos = pos @ self.M1.T + self.T1
@@ -232,6 +249,7 @@ class System:
     def place(self, p): return p if self.world else (p * self.S) @ self.R.T + self.T
 
     def depth(self):
+        if self.centre is not None and self.centre is not False: return float(self.place(self.centre[None])[0, 2])
         if not self.n: return float(self.T[2])
         a = self.a; p = a['p']
         if self.mode == 1: v = a['v'] + a['anim']; ln = np.linalg.norm(v, axis=1); p = np.concatenate([p, p - v * (self.vs + np.where(ln > 1e-9, self.ls * a['size'][:, 0] / np.maximum(ln, 1e-12), 0.0))[:, None]])

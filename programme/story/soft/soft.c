@@ -499,7 +499,33 @@ API int soft_sprite(Job *J, const float *vt, int nv, const uint32_t *ix, const d
 typedef float F4 __attribute__((vector_size(16))); typedef uint8_t B4 __attribute__((vector_size(4)));
 static inline F4 texel(const uint8_t *t, int w, int x, int y) { B4 b; memcpy(&b, t + ((size_t)y * w + x) * 4, 4); return __builtin_convertvector(b, F4); }
 static void inside(double a, double b, double *lo, double *hi) { if (a == 0) { if (b < 0 || b >= 1) *hi = *lo; return; } double p = -b / a, q = (1 - b) / a; if (p > q) { double z = p; p = q; q = z; } if (p > *lo) *lo = p; if (q < *hi) *hi = q; }
+typedef float F8 __attribute__((vector_size(32), aligned(4)));
+/* One upright quad (texture rows parallel to the picture rows) on the rows b0..b1: the two texture rows a picture row lies between are stretched to its width once and kept while the picture rows stay between them. */
+static void upright(float *out, int W, int b0, int b1, const double *q, const uint8_t *t, float *buf) {
+  const double *M = q + 6, *U = q + 12; int w = (int)q[4], h = (int)q[5], add = q[22] != 0, have[2] = {-1, -1}, xa0 = -1, xb0 = -1; F4 c = {(float)q[18], (float)q[19], (float)q[20], (float)q[21]}; float *R[2] = {buf, buf + (size_t)W * 4};
+  int ya = (int)q[0] > b0 ? (int)q[0] : b0, yb = (int)q[1] < b1 ? (int)q[1] : b1;
+  for (int y = ya; y < yb; y++) {
+    double lo = q[2], hi = q[3]; inside(U[0], U[1] * y + U[2], &lo, &hi); inside(U[3], U[4] * y + U[5], &lo, &hi); int xa = (int)ceil(lo), xb = (int)ceil(hi); if (xa >= xb) continue;
+    if (xa != xa0 || xb != xb0) { have[0] = have[1] = -1; xa0 = xa; xb0 = xb; }
+    float ux = (float)M[0], u = (float)(M[0] * xa + M[1] * y + M[2]), v = (float)(M[3] * xa + M[4] * y + M[5]), fv = floorf(v); int y0 = (int)fv, y1 = y0 + 1, n = xb - xa; fv = v - fv; y0 = y0 < 0 ? 0 : y0 >= h ? h - 1 : y0; y1 = y1 < 0 ? 0 : y1 >= h ? h - 1 : y1;
+    if (have[1] == y0 || have[0] == y1) { float *z = R[0]; R[0] = R[1]; R[1] = z; int k = have[0]; have[0] = have[1]; have[1] = k; }
+    for (int k = 0; k < 2; k++) { int yy = k ? y1 : y0; if (have[k] == yy) continue; have[k] = yy; float *r = R[k];
+      for (int x = 0; x < n; x++) { float su = u + ux * x, fu = floorf(su); int x0 = (int)fu, x1 = x0 + 1; fu = su - fu; x0 = x0 < 0 ? 0 : x0 >= w ? w - 1 : x0; x1 = x1 < 0 ? 0 : x1 >= w ? w - 1 : x1; F4 a = texel(t, w, x0, yy), p = (a + (texel(t, w, x1, yy) - a) * fu) * c; memcpy(r + x * 4, &p, 16); } }
+    float *d = out + ((size_t)y * W + xa) * 4; const float *A = R[0], *B = R[1]; int x = 0; const F8 one = {1, 1, 1, 1, 1, 1, 1, 1};
+    for (; x + 2 <= n; x += 2) { F8 a, b, e; memcpy(&a, A + x * 4, 32); memcpy(&b, B + x * 4, 32); memcpy(&e, d + x * 4, 32); a += (b - a) * fv; F8 al = __builtin_shufflevector(a, a, 3, 3, 3, 3, 7, 7, 7, 7);
+      e = add ? e + a * al : e + (a - e) * al; __typeof__(e > one) m = e > one; e = (F8)(((__typeof__(m))e & ~m) | ((__typeof__(m))one & m)); memcpy(d + x * 4, &e, 32); }
+    for (; x < n; x++) for (int k = 3, z = 0; z < 1; z++) { float p[4]; for (int i = 0; i < 4; i++) p[i] = A[x * 4 + i] + (B[x * 4 + i] - A[x * 4 + i]) * fv; for (int i = 0; i < 4; i++) { float e = d[x * 4 + i]; e = add ? e + p[i] * p[k] : e + (p[i] - e) * p[k]; d[x * 4 + i] = e > 1 ? 1 : e; } } } }
+
 API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, int n, const double *par, const uint8_t *const *tex) {
+  float *buf = 0; int all = 1; for (int i = 0; i < n; i++) if (par[i * 23 + 7] != 0 || par[i * 23 + 9] != 0 || par[i * 23 + 13] != 0 || par[i * 23 + 15] != 0) all = 0;
+  if (all && (buf = malloc((size_t)W * 32 + 32))) {      /* same order for every point as below, but one quad at a time */
+    int *e = malloc(sizeof(int) * 2 * (b1 - b0)); if (!e) { free(buf); goto slow; }
+    for (int y = b0; y < b1; y++) { int l = W, r = 0; const double *q = par; for (int i = 0; i < n; i++, q += 23) if (y >= q[0] && y < q[1]) { if (q[2] < l) l = (int)q[2]; if (q[3] > r) r = (int)q[3]; } e[(y - b0) * 2] = l; e[(y - b0) * 2 + 1] = r;
+      if (!mode) { float *row = out + (size_t)y * W * 4; for (int x = l; x < r; x++) { row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = clear; row[x * 4 + 3] = 0; } } }
+    for (int i = 0; i < n; i++) upright(out, W, b0, b1, par + i * 23, tex[i], buf);
+    if (!mode) for (int y = b0; y < b1; y++) { float *row = out + (size_t)y * W * 4; for (int x = e[(y - b0) * 2]; x < e[(y - b0) * 2 + 1]; x++) { float al = row[x * 4 + 3]; row[x * 4] *= al; row[x * 4 + 1] *= al; row[x * 4 + 2] *= al; } }
+    free(e); free(buf); return; }
+slow:;
   for (int y = b0; y < b1; y++) { int a = W, b = 0; const double *q = par;
     for (int i = 0; i < n; i++, q += 23) if (y >= q[0] && y < q[1]) { if (q[2] < a) a = (int)q[2]; if (q[3] > b) b = (int)q[3]; }
     if (a >= b) continue;
@@ -514,4 +540,12 @@ API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, in
         F4 d; memcpy(&d, row + x * 4, 16); d = add ? d + p * al : d + (p - d) * al; __typeof__(d > one) m = d > one; d = (F4)(((__typeof__(m))d & ~m) | ((__typeof__(m))one & m)); memcpy(row + x * 4, &d, 16); } }
     if (!mode) for (int x = a; x < b; x++) { float al = row[x * 4 + 3]; row[x * 4] *= al; row[x * 4 + 1] *= al; row[x * 4 + 2] *= al; } } }
 
-API int soft_version(void) { return 2; }
+/* Smoke of the volcano weather (weather_volcano.Embers.light): noise in n sizes from tables of random numbers, smooth between them. su, sv = still coordinates of every point; q = sum of the noise, out = light that is added (3 floats per point). */
+API void soft_embers(const float *su, const float *sv, float dx, float dy, int W, int y0, int y1, int n, const double *par, const float *const *lat, const float *aura, float gain, float *q, float *out) {
+  for (int y = y0; y < y1; y++) { const float *u = su + (size_t)y * W, *v = sv + (size_t)y * W; float *Q = q + (size_t)y * W, *O = out + (size_t)y * W * 3; for (int x = 0; x < W; x++) Q[x] = 0;
+    for (int k = 0; k < n; k++) { float s = (float)par[k * 5], g = (float)par[k * 5 + 1]; int x0 = (int)par[k * 5 + 2], yy = (int)par[k * 5 + 3], st = (int)par[k * 5 + 4]; const float *T = lat[k];
+      for (int x = 0; x < W; x++) { float a = (u[x] + dx) * s, b = (v[x] + dy) * s, fa = floorf(a), fb = floorf(b); const float *p = T + (size_t)((int)fb - yy) * st + ((int)fa - x0); a -= fa; b -= fb; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+        float l = p[0] + (p[1] - p[0]) * a, r = p[st] + (p[st + 1] - p[st]) * a; Q[x] += (l + (r - l) * b) * g; } }
+    for (int x = 0; x < W; x++) { float al = Q[x] * aura[3]; al = (al > 1 ? 1 : al) * gain; for (int c = 0; c < 3; c++) { float e = Q[x] * aura[c]; O[x * 3 + c] = (e < 0 ? 0 : e > 1 ? 1 : e) * al; } } } }
+
+API int soft_version(void) { return 3; }

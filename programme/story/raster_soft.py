@@ -45,8 +45,8 @@ def lib():
             l.soft_new.restype = P; l.soft_new.argtypes = [I, I]; l.soft_free.argtypes = l.soft_drop.argtypes = [P]; l.soft_run.argtypes = [P, P, I, I, P]; l.soft_op.argtypes = [P, I, P, P, I]; l.soft_full.restype = P; l.soft_full.argtypes = [P]
             l.soft_texture.argtypes = [P, I, I, P]; l.soft_sprite.argtypes = [P, P, I, P, P, I, P, P, I, I, F, F, I, F, F, P, P, I]
             l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
-            l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]
-            if l.soft_version() != 2: raise OSError('wrong version')
+            l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]
+            if l.soft_version() != 3: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
