@@ -209,10 +209,11 @@ class Komageki:
                 u_['t_out'] = t
             elif c == 'PLAY_EFFECT':
                 ax = list(a) + [0] * 7
-                if ax[4] == 1: _nb(self.sr, 'PLAY_EFFECT with loop (arg5 = 1, ended only by STOP_EFFECT) is not implemented: %s' % (a,))
-                self.fx.append(dict(t=t, cell=(float(a[0]), float(a[1])), eid=a[2], sub=ax[3]))
+                self.fx.append(dict(t=t, cell=(float(a[0]), float(a[1])), eid=a[2], sub=ax[3], loop=ax[4] == 1, stop=None))      # arg 5 = 1: AlterKomagekiCommand.PlayEffect (0x25a485c) hands isLoop on to EffectController.Play, the effect repeats until STOP_EFFECT
             elif c == 'STOP_EFFECT':
-                if any(f_['t'] <= t < f_['t'] + self._fxdur(f_['eid']) for f_ in self.fx): _nb(self.sr, 'STOP_EFFECT while an effect is running is not implemented: %s' % (a,))
+                ax = list(a) + [0] * 2      # (type, number): StopEffect (0x25a422c) takes all handles that AddAnimationEffectHandle (0x25a4e30) stored under [type][number] and calls EffectController.Stop: gone at once, no fading
+                for f_ in self.fx:
+                    if f_['eid'] == ax[0] and f_['sub'] == ax[1] and f_['stop'] is None: f_['stop'] = t
 
     @staticmethod
     def _clamp(x, y):
@@ -391,8 +392,8 @@ class Komageki:
             fr = fr * (1 - sp[..., 3:4]) + sp[..., :3]
         for e in self.fx:
             r = self._fxr(e['eid'])
-            if not r or not (e['t'] <= t < e['t'] + self._fxdur(e['eid'])): continue
-            d = self._pose(r, self._fxan(e['eid'])[0], (t - e['t']) * FX_SPEED); sx, sy = self._screen(e['cell'], cam, W, H)
+            if not r or t < e['t'] or (e['stop'] is not None and t >= e['stop']) or (not e['loop'] and t >= e['t'] + self._fxdur(e['eid'])): continue
+            d = self._pose(r, self._fxan(e['eid'])[0], ((t - e['t']) % self._fxdur(e['eid'])) * FX_SPEED); sx, sy = self._screen(e['cell'], cam, W, H)
             sp = sr.DRAW(d, r['tex'], H, W, FX_SCALE * r['scale'] * ppu, sx, sy)
             fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
         return fr

@@ -486,6 +486,10 @@ def effekt_typ(name):
         raise LayoutNichtBelegt('Effect %s is not in the AdvEffectTypeList - behaviour without evidence, no clip is created' % name)
     return _EFFTYP[name]
 
+def effekt_bekannt(nm):
+    try: effekt_typ(nm); return True
+    except LayoutNichtBelegt: return False
+
 def _mahou(nm):
     try: return bool(effekt_typ(nm).get('mahou'))
     except LayoutNichtBelegt: return False
@@ -1006,13 +1010,11 @@ def compile_script(path, lengths=True, wahl=None):
                     break
         elif nm in ('DARK_EFFECT_ON', 'DARK_EFFECT_OFF'):      # (ms, Flag): AdvDarkEffectView, Frames = changeMillisecToFrame; Flag != 0 = Skript wartet nicht
             fr_ = ms2fr(v[0]); on_ = nm.endswith('_ON')
-            if not on_ and not any(e_['k'] == 'dark' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('DARK_EFFECT_OFF without DARK_EFFECT_ON before - initial state without evidence, no clip is created')
-            ev.append(dict(t=t, k='dark', on=on_, frames=fr_))
+            ev.append(dict(t=t, k='dark', on=on_, frames=fr_, prev=_last_dark(ev, 'dark', t)))      # OFF without ON before: AdvDarkEffectView.playHidingAnimation (0x280d4cc) runs all the same, opacity 1 - k/n from the first update on; before that the value written last, 0 at the start (ctor 0x280d94c)
             if int(v[1]) == 0: t += fr_ / float(UPDATE_FPS)
         elif nm in ('BLACK_FRAME_ON', 'BLACK_FRAME_OFF'):      # (ms, Flag): AdvStageScreen.startShow/HideBlackFrame -> AdvBlackFrameView.playShowing/HidingAnimation (Frames = changeMillisecToFrame, Farbe weiss); Flag != 0 = Skript wartet nicht
             fr_ = ms2fr(v[0]); on_ = nm.endswith('_ON')
-            if not on_ and not any(e_['k'] == 'bframe' and e_['on'] for e_ in ev): raise LayoutNichtBelegt('BLACK_FRAME_OFF without BLACK_FRAME_ON before - initial state without evidence, no clip is created')
-            ev.append(dict(t=t, k='bframe', on=on_, frames=fr_))
+            ev.append(dict(t=t, k='bframe', on=on_, frames=fr_, prev=_last_dark(ev, 'bframe', t)))      # OFF without ON before: as for the dark effect (AdvBlackFrameView.playHidingAnimation 0x2809de8, ctor 0x280a4c8)
             if int(v[1]) == 0: t += fr_ / float(UPDATE_FPS)
         elif nm == 'GRAY_SCALE':      # (Ebene, Typ, Staerke, ms, Flag): procCommand_UserInstructionSetGrayScale (libil2cpp 0x238ea30) -> AdvGrayScaleManager.setGrayScale (Typ sofort, Fuellwert linear ueber Frames = changeMillisecToFrame, Frames 0 = sofort); Ebene 3 = alle drei Ebenen
             # Flag 0: das Skript wartet, bis isEndGrayScale (bei Ebene 3 alle drei Ebenen) true ist, Flag != 0: kein Warten
@@ -1081,7 +1083,8 @@ def compile_script(path, lengths=True, wahl=None):
         elif nm in ('CHARA_EFFECT_ANIMATION', 'EFFECT_ANIMATION_COORDINATE'):      # (uniqueId, Effekt, Pose, Platz, Schleife, zOrder, Flag) bzw. COORDINATE (uniqueId, Effekt, Pose, x, y, Schleife, zOrder, Flag): animationPosition = (x, y) statt GetPosition(Platz) (0x238fba0 vs 0x238e060), sonst gleicher Ablauf:
             if nm == 'EFFECT_ANIMATION_COORDINATE': v = [v[0], v[1], v[2], (float(v[3]), float(v[4])), v[5], v[6], v[7] if len(v) > 7 else 0]      # AdvBehaviourCommandDelegate.PlayAnimation startet den Effekt und ruft den Skript-Rueckruf SOFORT danach auf -> das Skript wartet nie auf das Effektende (Flag egal)
             for o_ in eff_open.pop(v[0], []): o_['stop'] = min(o_.get('stop', 1e9), t)      # PlaySpineEffect stoppt zuerst einen laufenden Effekt mit gleicher uniqueId (StopEffectControllerNode)
-            e_ = dict(t=t, k='effect', args=v, loop=int(v[4]) != 0, uid=v[0]); ev.append(e_); eff_open.setdefault(v[0], []).append(e_)
+            if not effekt_bekannt(str(v[1])): ev.append(dict(t=t, k='op', name=nm, args=v))      # name not in the AdvEffectTypeList (two scripts use the display name): PlayEffectAnimation (0x2bbed5c) returns at once when IsPlayableEffectAnimation (0x2bbee84) is false -> nothing is drawn, the script goes on
+            else: e_ = dict(t=t, k='effect', args=v, loop=int(v[4]) != 0, uid=v[0]); ev.append(e_); eff_open.setdefault(v[0], []).append(e_)
             if (int(v[6]) if len(v) > 6 else 0) == 0: t += 1.0 / UPDATE_FPS      # procCommand_UserInstructionEffectAnimationPlay (0x238e060): Zustand 0 startet, setzt Zustand 1 und gibt bei Flag (7. Arg) == 0 nicht 'fertig' zurueck; der sofort aufgerufene Rueckruf setzt den Zustand weiter, fertig meldet erst der naechste Aufruf = 1 Update (1 Frame); Flag != 0 = sofort fertig
         elif nm == 'EFFECT_ANIMATION_STOP':      # (uniqueId, Nr, Flag): StopEffectAnimation -> EffectController.Stop (AnimationEffect.Stop: GameObject.SetActive(false)) + RemoveEffectNode, danach sofort Rueckruf (kein Warten)
             # 2. Argument (Nr) wird im Spielcode nicht gelesen: StopAnimationParams.Nr ist in AdvBehaviourEffectAnimationManager.StopEffectAnimation (libil2cpp 0x2bc00a0) unbenutzt, jeder Wert wirkt gleich
@@ -1159,10 +1162,14 @@ def benoetigte_belege(ev, kg_on):
 
 
 _DK = {}
+def _last_dark(ev, kind, t):
+    """Opacity of the dark effect / black frame written last before a new command at time t (0 = never switched on)."""
+    return dark_factor(next((e for e in reversed(ev) if e['k'] == kind), None), t)
 def dark_factor(e, t):
     """Deckkraft-Faktor (0..1) der Abdunklung zur Zeit t (AdvDarkEffectView.updateAnimation: linear je Spiel-Frame; Frames 0 = sofort)."""
     if e is None: return 0.0
     fi = int(math.floor((t - e['t']) * UPDATE_FPS + 1e-6)); n = e['frames']
+    if n > 0 and fi < 1 and 'prev' in e: return e['prev']      # first update only in the picture after the command
     pr = 1.0 if n <= 0 else min(1.0, max(0, fi) / float(n))
     return pr if e['on'] else (1.0 - pr if pr < 1.0 else 0.0)
 def dark_overlay(H, W):
@@ -2062,7 +2069,7 @@ class Scene:
             if not fd_:      # film covers the zoomed layers: film frame stays as it is (fade root below is still zoomed)
                 M = np.float32([[zk, 0, W / 2 - zk * cxc], [0, zk, H / 2 - zk * cyc]])
                 fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
+        bfk = dark_factor(st['bf'], t) if st['bf'] else 0.0
         if bfk > 0:      # BLACK_FRAME: eigene Canvas (Sortierung Basis*256 + 2) ueber der Buehne (BG/Figuren/Standbild/Effekte), unter Blende (3) und Textfenster (4)
             if self.kg is not None and self.kg.active(t): raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during the battle card - layer without evidence, no clip is created' % self.name)
             if st['ov'] and st['ov'][0] != 'still': raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during a movie - layer of the movie without evidence, no clip is created' % self.name)
@@ -2134,7 +2141,7 @@ class Scene:
         kg_on = self.kg is not None and self.kg.active(t)
         gy = st['gray']; gbg = gy.get(1, (0, 0.0)); gch = gy.get(0, (0, 0.0)); gst = gy.get(2, (0, 0.0))
         dk = dark_factor(st['dark'], t)
-        bfk = dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
+        bfk = dark_factor(st['bf'], t) if st['bf'] else 0.0
         film = bool(ov) and ov[0] != 'still'
         # Faelle, in denen Scene.frame mit Abbruch antwortet -> GPU-Weg gibt None (frame() meldet den Grund)
         if gbg[1] > 0 and kg_on: return self._nein('Grey on background + battle card (stops in frame)')
