@@ -636,8 +636,9 @@ class ReprintPage(Page):
         e = self.entry()
         if e:
             if not e["summary"] and not e["release"]: return
-            br = QRectF(160, 440, 420, 100); nine_slice(p, "reprint_event_baloon", br)
-            plain_text(p, br.adjusted(22, 6, -22, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
+            if e["summary"]:
+                br = QRectF(160, 440, 420, 100); nine_slice(p, "reprint_event_baloon", br)
+                plain_text(p, br.adjusted(22, 6, -22, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
             p.save(); p.translate(20 + 150, 410); p.scale(-1, 1)
             draw_sprite(p, "reprint_littly_wing_left", QRectF(70, 0, 85, 105)); draw_sprite(p, "reprint_littly_wing_right", QRectF(10, 10, 58, 99)); draw_sprite(p, "reprint_littly", QRectF(18, 10, 114, 143))
             p.restore()

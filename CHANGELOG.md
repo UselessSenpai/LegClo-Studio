@@ -2,6 +2,16 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.6-beta (23 December 2026)
+
+### Added
+- **Watch:** titles, summaries, preview pictures, event names, dates and logos, episode titles, profiles and voice lines of the Japanese-only entries, taken from the master tables of the Japanese version. Up to 55 chapters (151 to 205), 19 events (97 to 115) and 48 characters, as far as the scenes are in the game folder. The texts are Japanese.
+- Characters and voice lines that also exist in English keep their English name. Characters that exist only in Japan show the name of their files with the Japanese name behind it.
+- Events of the Japanese version carry its dates, marked "(Japan)".
+
+### Fixed
+- **Watch, Reprint Events:** events without a summary no longer show an empty speech balloon.
+
 ## 0.1.5-beta (23 December 2026)
 
 ### Fixed

@@ -15,9 +15,13 @@ Sources (table -> what it gives):
   Event/Event.csv + Event/ReEventGroup.csv    Reprint events (name, release text, summary, logo, background, event character)
 Scene order of one album entry = the game's album player (AlbumPlayerPageBehaviour): before-ADV list, komageki list, after-ADV list.
 
+Japanese-only entries: Data/Watch_Texts/watch_jp.json, made once from the master tables of the Japanese version (same tables, same columns; the tables themselves are not
+part of the program). It holds only what the global tables do not have; watch_extra.py uses an entry when its scenes are in the game folder.
+
 Usage: python watch_texts.py [Master_Tables.zip] [output folder]
+       python watch_texts.py --jp <zip with the Japanese tables>
 """
-__version__ = "0.1.0"
+__version__ = "0.1.6"
 import collections
 import csv
 import io
@@ -33,15 +37,17 @@ import paths
 ZIP_DEFAULT = paths.MASTER_ZIP      # 17.12.: master tables are part of the program (Data/Master); the personal save data is not
 OUT_DEFAULT = paths.DATA / "Watch_Texts"
 FILES = ("watch_main.json", "watch_theater.json", "watch_reprint.json")
+FILE_JP = "watch_jp.json"
 
 
 class Tables:
+    """Tables of a zip file; the tables may lie in a folder of the zip (master/...)."""
     def __init__(self, zpath):
-        self.z = zipfile.ZipFile(zpath)
+        self.z = zipfile.ZipFile(zpath); n = next((x for x in self.z.namelist() if x.endswith("Quest/Album.csv")), "Quest/Album.csv"); self.top = n[:-len("Quest/Album.csv")]
 
     def rows(self, name):
         """[dict(column -> value)] for every data row (row 0 = Japanese header, row 1 = English header)."""
-        with self.z.open(name) as f:
+        with self.z.open(self.top + name) as f:
             r = list(csv.reader(io.TextIOWrapper(f, encoding="utf-8-sig")))
         h = r[1]
         return [dict(zip(h, x)) for x in r[2:]]
@@ -182,6 +188,42 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
     return len(main), sum(len(v) for v in theater.values()), sum(len(v) for v in reprint.values())
 
 
+def _versions(chars, own):
+    """Version label of the characters in own: the part of the scene name behind what all characters of the same name have in common (cs_littley_legend, cs_littley_mizugi -> mizugi)."""
+    byname = collections.defaultdict(list)
+    for c in chars: byname[c["name"]].append(c["base"].split("_")[1:])
+    for c in own:
+        l = byname[c["name"]]; n = 0
+        while all(len(x) > n and x[n] == l[0][n] for x in l): n += 1
+        c["version"] = "_".join(c["base"].split("_")[1:][max(1, n):]) or "base" if len(l) > 1 else "base"
+
+
+def extract_jp(zjp, out=OUT_DEFAULT, zpath=ZIP_DEFAULT):
+    """Texts of the entries that only the Japanese version has -> watch_jp.json. Names of characters and voice lines that also exist in English are taken over in English
+    (same character id / same line number in both versions); a character without an English name gets the name of its files with the Japanese name behind it."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+        extract(zpath, a); extract(zjp, b); (gm, gt, gr), (jm, jt, jr) = ([json.loads((Path(d) / f).read_text(encoding="utf-8")) for f in FILES] for d in (a, b))
+    known = {s.lower() for l in gt.values() for e in l for s in e["scenes"]} | {s.lower() for l in gr.values() for e in l for s in e["scenes"]}; new = lambda e: bool(e["scenes"]) and not any(s.lower() in known for s in e["scenes"])
+    chapters = [dict(e, no="Ch." + re.match(r"\d+", e["no"]).group(0), jp=True) for e in jt["main2"] if new(e)]
+    events = []; dates = {e["EventId"]: e for e in Tables(zjp).rows("Event/Event.csv")}; day = lambda s: "-".join(x.zfill(2) for x in re.findall(r"\d+", s)[:3])
+    for e in (e for l in jr.values() for e in l if new(e)): d = dates[e["id"]]; events.append(dict(e, release="%s ~ %s (Japan)" % (day(d["Start"]), day(d["End"])), jp=True))
+    G, J = Tables(zpath), Tables(zjp); english = {}; line = collections.defaultdict(collections.Counter); jname = {r["CharacterID"]: r["CharacterName"] for r in J.rows("Character/Character.csv")}
+    for r in G.rows("Character/Character.csv"):
+        if jname.get(r["CharacterID"]) and r["CharacterName"].strip(): english.setdefault(jname[r["CharacterID"]], collections.Counter())[r["CharacterName"].strip()] += 1
+    jv = {(r["CharacterID"], r["Index"]): r["VoiceName"].strip() for r in J.rows("Character/CharacterVoice.csv")}
+    for r in G.rows("Character/CharacterVoice.csv"):
+        n = jv.get((r["CharacterID"], r["Index"]))
+        if n and r["VoiceName"].strip(): line[n][r["VoiceName"].strip()] += 1
+    have = {c["base"].lower() for c in gm}; chars = [c for c in jm if c["base"].lower() not in have]
+    for c in chars:
+        files = " ".join(x.capitalize() for x in c["base"].split("_")[1:]); c["jp"] = True
+        c["name"] = english[c["name"]].most_common(1)[0][0] if c["name"] in english else "%s (%s)" % (files, c["name"]) if c["name"] else files
+        for v in c["voices"]: v["name"] = line[v["name"]].most_common(1)[0][0] if v["name"] in line else v["name"]
+    _versions(gm + chars, chars); p = Path(out) / FILE_JP; p.write_text(json.dumps({"chapters": chapters, "events": events, "characters": chars}, ensure_ascii=False, indent=0), encoding="utf-8")
+    return len(chapters), len(events), len(chars)
+
+
 def ensure(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
     """Texts present? Else build them from the master tables when the zip exists. Returns the output folder or None."""
     out = Path(out)
@@ -194,6 +236,8 @@ def ensure(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--jp"]:
+        print("Japanese only: %d chapters, %d events, %d characters" % extract_jp(sys.argv[2])); raise SystemExit
     z = Path(sys.argv[1]) if len(sys.argv) > 1 else ZIP_DEFAULT
     o = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT_DEFAULT
     print("characters %d, theater entries %d, reprint events %d" % extract(z, o))
