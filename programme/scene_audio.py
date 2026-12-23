@@ -251,7 +251,7 @@ def cue_volume(wav, res):
     """Volume that the cue sheet (ACB) of the game gives this sound (1.0 = unchanged), see acbcues.wave_volumes."""
     import acbcues, re
     m = re.search(r"_(\d+)$", Path(wav).stem); p = _acb_of_wav(wav, res); v = acbcues.wave_volumes(p) if p is not None and Path(p).exists() else None
-    if m is None or v is None or v.get(int(m.group(1))) is None: raise RuntimeError("Sound %s: volume not readable (ACB missing or unclear) - no clip is created" % wav)
+    if m is None or v is None or v.get(int(m.group(1))) is None: raise RuntimeError("Sound %s: volume not readable (cue sheet or sound/native/alter.acf.bytes missing or unclear) - no clip is created" % wav)
     return v[int(m.group(1))]
 
 

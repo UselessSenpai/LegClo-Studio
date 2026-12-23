@@ -2,6 +2,29 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.9-beta (23 December 2026)
+
+The 124 scenes that were still refused play now, and the sound follows the rules of the game.
+
+### Added
+- **Sandstorm** (49 scenes) and **blizzard** (5 scenes).
+- **Event finales** (7 scenes: events 14, 16, 22, 25, 27, 35, 40): particles and the moving light effect.
+- **Battle cards** (63 scenes): the last two particle effects.
+- **Sounds of the battle effects** on battle cards. They were missing completely.
+
+### Fixed
+- **Missing sound effects:** when a script started the same sound effect again without stopping it first, the earlier one was dropped. About 2400 sounds in 625 scenes were missing.
+- **Volume of music and sound effects:** the volume stored in the sound files of the game was ignored. Most music was too loud compared with the voices, and pieces differed in loudness from the game.
+- A new sound effect with its own volume now also changes the sound effects that are still playing, as in the game.
+- Music that is started again while it plays goes on instead of starting from the beginning. A stop command with the name of another piece no longer stops the music.
+- Two sound effects that consist of several sounds (56 and 136) played only the first one.
+- A sound effect that is cut off by the script fades out instead of ending hard.
+- **Battle cards:** effects are drawn behind the characters, as in the game. They were in front.
+- **Concentration lines** had the wrong size.
+
+### Known issues
+- Battle cards: the sounds that belong to the movements of the small characters (attack, charge) are still missing.
+
 ## 0.1.8-beta (23 December 2026)
 
 ### Added

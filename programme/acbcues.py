@@ -173,9 +173,43 @@ def _commands(b):
     return out
 
 
+_BUS = {}
+def bus_levels(acb_path):
+    """{name of the mixer bus: volume with which it arrives at the output}, None for a bus with effect; from the mixer setting of the game (sound/native/alter.acf, DspBusSetting_0, attached when the ACF is registered: libcri 0xdc0e4).
+    Volume of the bus x level of its link to MasterOut x volume of MasterOut. The music is sent to BUS3 (0.79) and not to MasterOut."""
+    f = Path(acb_path).parent.parent / "alter.acf.bytes"; key = str(f)
+    if key in _BUS: return _BUS[key]
+    r = None
+    try:
+        top = utf(acb_bytes(f))[0]; tb = lambda n: utf(bytes(top[n])); nm = [x["StringValue"] for x in tb("BusNameTable")]; lk = tb("BusLinkTable"); bs = tb("BusTable"); r = {}
+        if len(tb("DspSettingTable")) != 1: raise ValueError("mixer settings")
+        ma = next(x for x in bs if nm[x["BusNameIndex"]] == "MasterOut")
+        ok = lambda x: x["NumFxs"] == 0 and x["Pan3dVolume"] == 1 and x["Pan3dAngle"] == 0 and x["Pan3dDistance"] == 1
+        for x in bs:
+            n = nm[x["BusNameIndex"]]
+            if x is ma: r[n] = float(x["Volume"]) if ok(x) else None; continue
+            l = lk[x["StartBusLinkIndex"]] if x["NumBusLinks"] == 1 else None
+            r[n] = float(x["Volume"]) * float(l["SendLevel"]) * float(ma["Volume"]) if ok(x) and ok(ma) and l is not None and nm[l["BusNameIndex"]] == "MasterOut" else None
+    except Exception:
+        r = None
+    _BUS[key] = r
+    return r
+
+
+def _bus(acb_path, top, commands):
+    """Volume by the sends of a sequence to the mixer buses (command 111: name number, level / 10000; libcri 0x77ff4); without the command: all to MasterOut."""
+    x = [struct.unpack(">HH", d[:4]) for c, d in commands if c == 111]; g = bus_levels(acb_path)
+    if g is None: raise ValueError("mixer setting (alter.acf) not readable")
+    if not x: return g["MasterOut"]
+    nm = [v["StringValue"] for v in utf(bytes(top["StringValueTable"]))]; s = 0.0
+    for i, lv in x:
+        if lv: s += lv / 10000.0 * g[nm[i]]      # a bus with effect is None -> TypeError -> not readable
+    return s
+
+
 _VOLUMES = {}
 def wave_volumes(path):
-    """{number of the WAV file: volume of its cue (1.0 = unchanged)}, None if not readable.
+    """{number of the WAV file: volume of its cue with mixer bus (1.0 = unchanged)}, None if not readable.
     Evidence: libcri_ware_unity.so 0x79600: command 87 (2 bytes) = volume in percent, multiplied with the volume so far; AcbVolume = volume of the whole cue sheet. The music of the game uses it (bgm_scene_0001: 75 %), some sound effects too.
     Command 89 (random volume) is refused; a cue with several tracks is refused (None as value) - no estimate."""
     key = str(path)
@@ -196,7 +230,10 @@ def wave_volumes(path):
             if ci not in num: continue
             v = [float(top.get("AcbVolume", 1.0))]
             if q["ReferenceType"] == 3:
-                s = seq[q["ReferenceIndex"]]; v.append(vol("SeqCommandTable", s) if s["NumTracks"] == 1 else None)
+                s = seq[q["ReferenceIndex"]]; sc = cmd["SeqCommandTable"] or cmd["CommandTable"]; i = s.get("CommandIndex", 65535)
+                try: v.append(_bus(path, top, _commands(sc[i]["Command"]) if i < len(sc) else []))
+                except (TypeError, KeyError, IndexError): v.append(None)
+                v.append(vol("SeqCommandTable", s) if s["NumTracks"] == 1 else None)
                 if s["NumTracks"] == 1: v.append(vol("TrackCommandTable", trk[struct.unpack(">H", bytes(s["TrackIndex"])[:2])[0]]))
             f = None if None in v else 1.0
             for x in v: f = f * x if f is not None else None
@@ -225,7 +262,7 @@ def layers(path):
                 elif c == 36 and x[2] == 0: r["attack"] = struct.unpack(">H", x[:2])[0] / 1000.0
                 elif c not in (34, 40, 65, 68, 69, 79, 111, 117, 121): raise ValueError("command %d" % c)
             return r
-        sq = seq[cue[0]["ReferenceIndex"]]; p0 = par("SeqCommandTable", sq, dict(volume=float(top.get("AcbVolume", 1.0)), cents=0, attack=0.0)); out = []
+        sq = seq[cue[0]["ReferenceIndex"]]; p0 = par("SeqCommandTable", sq, dict(volume=float(top.get("AcbVolume", 1.0)), cents=0, attack=0.0)); out = []; sc = tb("SeqCommandTable"); i = sq.get("CommandIndex", 65535); p0["volume"] *= _bus(path, top, _commands(sc[i]["Command"]) if i < len(sc) else [])
         for i in range(sq["NumTracks"]):
             t = trk[struct.unpack_from(">H", bytes(sq["TrackIndex"]), 2 * i)[0]]; p1 = par("TrackCommandTable", t, p0); at = 0.0
             for c, x in _commands(ev[t["EventIndex"]]["Command"]):
