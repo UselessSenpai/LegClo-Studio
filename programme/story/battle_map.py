@@ -40,6 +40,9 @@ def of_script(stem):
     return dict(map=m, size=tuple(t['maps'][m]), weather=w, effect=c[0], ending=c[1])
 
 
+FIELD = 64
+
+
 def material_path(m): return 'battle/simulationmap/%s/%s%s.mat' % (m['map'], m['map'], m['ending'])
 
 
@@ -118,12 +121,55 @@ class Map:
         import shader_soft as S
         if self._soft is None: self._soft = S.Program(self.prog, {k: v for k, v in self.params(0.0).items() if k != self.time}, self.time, self.tex, self.v1, self.v3)
 
+    def moves(self):
+        """Fields (FIELD x FIELD texels of the largest picture) whose colour changes with time, or None if nothing changes. Many materials use the time, but only where a mask picture says so (water, light).
+        Looked up once: the whole map, one point per texel, at five times; a field counts with its neighbours."""
+        if self.time is None: return None
+        if not hasattr(self, '_moves'):
+            import cv2, shader_soft as S, raster_soft
+            self.prepare(); N = 1024; c = raster_soft.SoftCompositor(N, N); tw = max(x.u8.shape[1] for x in self.tex.values()); th = max(x.u8.shape[0] for x in self.tex.values()); m = np.zeros((-(-th // FIELD), -(-tw // FIELD)), np.uint8)
+            for y in range(0, th, N):
+                for x in range(0, tw, N):
+                    first = None
+                    for tt in (0.0, 0.37, 3.1, 17.9, 61.3):
+                        c.fill(CAMERA); S.draw(c, self._soft, tt, (float(-x), float(-y), float(tw), float(th)), self.blend, CAMERA); p = c.read_f()
+                        if first is None: first = p; continue
+                        d = (p != first).any(-1); d = np.add.reduceat(np.add.reduceat(d.astype(np.int32), range(0, N, FIELD), 0), range(0, N, FIELD), 1) > 0
+                        q = m[y // FIELD:(y + N) // FIELD, x // FIELD:(x + N) // FIELD]; q |= d[:q.shape[0], :q.shape[1]]
+            self._moves = cv2.dilate(m, np.ones((3, 3), np.uint8)) if m.any() else None
+        return self._moves
+
     def soft(self, comp, tt, rect):
+        """The camera stands still most of the time: then the map is kept as a picture and only its moving fields are calculated."""
         import shader_soft as S
-        self.prepare()
-        x, y, w, h = rect
+        self.prepare(); k = (tuple(rect), comp.W, comp.H); x, y, w, h = rect; m = self.moves()
+        if getattr(self, '_still', (None,))[0] == k:
+            comp.begin_u8('battle map', self._still[1])
+            for c in self._still[2]: S.draw(comp, self._soft, tt, rect, self.blend, CAMERA, clip=c)
+            return
         if x > 0 or y > 0 or x + w < comp.W or y + h < comp.H: comp.fill(CAMERA)
         S.draw(comp, self._soft, tt, rect, self.blend, CAMERA)
+        if getattr(self, '_last', None) == k:      # second picture with the same view: keep it
+            import raster_soft
+            u8 = np.ascontiguousarray((np.clip(comp.read_f(), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)); raster_soft._BG.pop('battle map', None); self._still = (k, u8, [] if m is None else self._clips(m, rect, comp.W, comp.H))
+        self._last = k
+
+    @staticmethod
+    def _clips(m, rect, W, H):
+        """Moving fields as few rectangles on the screen (x0, x1, y0, y1)."""
+        x, y, w, h = rect; ny, nx = m.shape; out = []; last = {}
+        for r in range(ny):
+            ya, yb = max(0, int(np.floor(y + h * r / ny))), min(H, int(np.floor(y + h * (r + 1) / ny))); now = {}
+            if yb <= ya: continue
+            e = np.flatnonzero(np.diff(np.concatenate([[0], m[r], [0]])))
+            for a, b in zip(e[::2], e[1::2]):
+                xa, xb = max(0, int(np.floor(x + w * a / nx))), min(W, int(np.ceil(x + w * b / nx)))
+                if xb <= xa: continue
+                if last.get((xa, xb)) is not None and out[last[xa, xb]][3] == ya: n = last[xa, xb]; out[n][3] = yb
+                else: n = len(out); out.append([xa, xb, ya, yb])
+                now[xa, xb] = n
+            last = now
+        return out if len(out) <= 60 else [[0, W, 0, H]]
 
     def draw(self, comp, tt, rect):
         """New base picture of a compositor (raster_gl or raster_soft)."""

@@ -3,6 +3,8 @@ Pages: Title -> Char Story (hub) -> Story Theater / Reprint Events; Back on Thea
 Every picture comes from the game files (watch_bilder), every text from the master tables (watch_texte); nothing is drawn or written by hand.
 """
 __version__ = "0.1.0"
+import datetime
+import random
 import re
 
 from PySide6.QtCore import QObject, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
@@ -264,6 +266,18 @@ def episodes(scenes, parts=None):
     return sorted([r for r in rows if r[2]] + [("", T("Opening") if n == scenes[0] else part_name(n), [n]) for n in scenes if n not in known], key=lambda r: scenes.index(r[2][0]))
 
 
+def tap_lines(voices, now=None):
+    """Voice lines the game chooses from when a character is tapped: My Page 1 to 3, and the Season lines on their days (GetMyPageSeasonVoice 0x2c10e38: start <= now < end, both with the year of today)."""
+    now = now or datetime.datetime.now(); out = []
+    for v in voices:
+        if v.get("tap") is None: continue
+        if v["tap"]:
+            a, b = [[int(x) for x in re.findall(r"\d+", s)][-5:] for s in v["tap"]]
+            if not (datetime.datetime(now.year, *a) <= now < datetime.datetime(now.year, *b)): continue
+        out.append(v)
+    return out
+
+
 def part_name(n):
     """Name of a scene in the list, from its number in the game: sc_event2_1_3 -> Scene 1-3; _koma = dialogue during a battle."""
     m = re.match(r"sc_[a-z_]+?\d+_(\d+(?:_\d+)*)(_koma)?$", n, re.I)
@@ -450,6 +464,12 @@ class FigureView(QObject):
         if self.right < W: self.page.update(0, 0, self.right, H)      # nothing of the picture is visible further to the right
         else: self.page.update()
 
+    def hit(self, x, y):
+        """Is there something of the figure at this point of the page (units)?"""
+        if self.img is None: return False
+        base, _, *at = self.img; ax, ay, fw, fh = at[0] if at else (0, 0, base.width(), base.height()); u, v = int(x * fw / W) - ax, int(y * fh / H) - ay
+        return 0 <= u < base.width() and 0 <= v < base.height() and base.pixelColor(u, v).alpha() > 0
+
     def paint(self, p, k, x=0.0):
         """In points of the screen (k = points per unit)."""
         if self.img is None: return
@@ -532,6 +552,12 @@ class CharStoryPage(Page):
         for b in self.tabs.values():
             b.update()
         self._build_content(); self.update()
+
+    def mousePressEvent(self, e):
+        """The character is tapped: one of its lines at random, like in the game."""
+        q = e.position(); l = tap_lines(self.data[self.sel]["voices"]) if self.data and e.button() == Qt.LeftButton and 318 < q.x() < self.px0 and self.figure.hit(q.x(), q.y()) else []
+        if l: self.f.play_voice(random.choice(l), self.figure)
+        else: super().mousePressEvent(e)
 
     def select(self, i):
         if i < 0 or i >= len(self.data):
@@ -632,7 +658,7 @@ class TheaterPage(Page):
         up.painter = lambda p, r, h, d: (p.save(), p.translate(r.center()), p.rotate(180), p.translate(-r.center()), draw_sprite(p, "ui_Album_Block_Btn", r), p.restore())
         down = sprite_button(self, (1212, 586, 56, 56), "ui_Album_Block_Btn", T("Scroll down"))
         sbar = self.scroll.verticalScrollBar(); up.clicked.connect(lambda: sbar.setValue(sbar.value() - 136 * 3)); down.clicked.connect(lambda: sbar.setValue(sbar.value() + 136 * 3))
-        self.gear = GearMenu(self); self.parts = PartsWindow(self)
+        self.gear = GearMenu(self)
         self.set_tab(0)
 
     def set_tab(self, j):
@@ -675,7 +701,7 @@ class _FilmStrip(QWidget):
     def __init__(self, page, i, e):
         super().__init__(); self.s = page; self.i = i; self.e = e; self.setFixedSize(408, 128); self.setCursor(Qt.PointingHandCursor)
         self.play = Button(self, (279, 16, 86, 46), self._play_painter, T("Play")); self.play.setEnabled(any(page.f.scene_available(x) for x in e["scenes"]))
-        self.play.clicked.connect(lambda: (page.select(i), page.parts.open(("%s  %s" % (e["no"], e["title"])).strip(), e["scenes"], lambda k, key=page.KEYS[page.tab]: page.f.play_theater(key, i, k))))
+        self.play.clicked.connect(lambda: (page.select(i), page.f.play_theater(page.KEYS[page.tab], i)))
 
     @staticmethod
     def _play_painter(p, r, h, d):

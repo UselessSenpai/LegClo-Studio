@@ -141,12 +141,15 @@ _FS_OVL = """#version 330
 in vec2 t; uniform sampler2D tx; out vec4 o; void main(){ o = texture(tx, t); }"""
 # Figur mit Sonderbehandlung: mode 1 = Maske (AdvUIImageAlphaMask: k_ je Bildpunkt aus mk), mode 2 = Graustufe/Sepia auf der Figur (AdvCharacterView, gray_premult)
 _FS_SPRX = """#version 330
-in vec2 t; uniform sampler2D tx; uniform sampler2D mk; uniform float k; uniform float tone; uniform int mode; uniform int H; uniform float S; uniform float fill; out vec4 o;
+in vec2 t; uniform sampler2D tx; uniform sampler2D mk; uniform float k; uniform float tone; uniform int mode; uniform int H; uniform float S; uniform float fill; uniform ivec2 mz; uniform vec2 mo; uniform vec2 ms; uniform float rate; out vec4 o;
+float mx(ivec2 i){ return texelFetch(mk, clamp(i, ivec2(0), mz - 1), 0).r; }
+float edge(){ vec2 q = (vec2(gl_FragCoord.x, float(H) - gl_FragCoord.y) - mo) * ms; if (q.x < 0.0 || q.y < 0.0 || q.x > float(mz.x) || q.y > float(mz.y)) return 0.0;      // outside the picture of the character: no effect
+  q -= 0.5; ivec2 i = ivec2(floor(q)); vec2 f = q - vec2(i); return (1.0 - mix(mix(mx(i), mx(i + ivec2(1, 0)), f.x), mix(mx(i + ivec2(0, 1)), mx(i + ivec2(1, 1)), f.x), f.y)) * rate; }
 void main(){ vec4 c = clamp(texture(tx, t), 0.0, 1.0);
-  if (mode == 1) { float kk = texelFetch(mk, ivec2(int(gl_FragCoord.x), H - 1 - int(gl_FragCoord.y)), 0).r;
+  if (mode == 1) { float kk = edge();
     o = vec4(c.rgb*tone*c.a*max(0.0, k - kk), max(0.0, c.a*k - kk)); }
   else { float cv = c.a*k; vec3 p = c.rgb*tone*cv;
-    if (mode == 3) { float kk = texelFetch(mk, ivec2(int(gl_FragCoord.x), H - 1 - int(gl_FragCoord.y)), 0).r; p = c.rgb*tone*c.a*max(0.0, k - kk); cv = max(0.0, cv - kk); }
+    if (mode == 3) { float kk = edge(); p = c.rgb*tone*c.a*max(0.0, k - kk); cv = max(0.0, cv - kk); }
     float L = max(dot(p, vec3(0.3, 0.6, 0.1)) - 0.04, 0.0);
     vec3 G = vec3(min(L + S*cv, 1.0), L, max(L - S*cv, 0.0)); o = vec4(G*fill + p*(1.0 - fill), cv); } }"""
 # Verschiebung (SHAKE): warpAffine(Translation, bilinear, Rand schwarz)
@@ -279,8 +282,8 @@ class Compositor:
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)
 
     def sprite(self, data, tex, scale, ox, oy, a, tone, extra=None):
-        """extra: None (normal), ('mask', kfeld) = AdvUIImageAlphaMask (kfeld H x W float32 = (1-Maske)*Rate je Bildpunkt), ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur,
-        ('maskgray', kfeld, S, fill) = both: first the mask, then the grey on its result (order in AdvUIImageAlphaMaskRenderTextureShader)."""
+        """extra: None (normal), ('mask', story_render.MaskField) = AdvUIImageAlphaMask, ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur,
+        ('maskgray', MaskField, S, fill) = both: first the mask, then the grey on its result (order in AdvUIImageAlphaMaskRenderTextureShader)."""
         W, H, ss = self.W, self.H, self.ss
         if not data['draw'] or a <= 0: return
         g = data.get('_g')
@@ -328,9 +331,9 @@ class Compositor:
         else:
             pr_, nm_ = self.p_sprx, 'sprx'; pr_['tx'].value = 0; pr_['k'].value = float(a); pr_['tone'].value = float(tone); pr_['H'].value = H
             if extra[0] == 'maskgray':
-                pr_['mode'].value = 3; pr_['mk'].value = 1; pr_['S'].value = float(extra[2]); pr_['fill'].value = float(extra[3]); self._mk_tex(extra[1]).use(1)
+                pr_['mode'].value = 3; pr_['mk'].value = 1; pr_['S'].value = float(extra[2]); pr_['fill'].value = float(extra[3]); self._mask(pr_, extra[1])
             elif extra[0] == 'mask':
-                pr_['mode'].value = 1; pr_['mk'].value = 1; pr_['S'].value = 0.0; pr_['fill'].value = 0.0; self._mk_tex(extra[1]).use(1)
+                pr_['mode'].value = 1; pr_['mk'].value = 1; pr_['S'].value = 0.0; pr_['fill'].value = 0.0; self._mask(pr_, extra[1])
             else:
                 pr_['mode'].value = 2; pr_['mk'].value = 1; pr_['S'].value = float(extra[1]); pr_['fill'].value = float(extra[2]); self.ss_t.use(1)
         TW, TH = W * ss, H * ss
@@ -350,14 +353,13 @@ class Compositor:
         c = np.broadcast_to(np.asarray(col, np.float32), (3,)); self.p_sol['col'].value = (float(c[0]) * a, float(c[1]) * a, float(c[2]) * a, float(a))
         self._quad('sol', -1, 1, 1, -1, 0, 0, 1, 1)
 
-    def _mk_tex(self, kf):
-        """k field (H x W float32) as a texture. The same field (character stands still, story_render.mask_rate) is sent only once; the last four are kept."""
-        T = self.__dict__.setdefault('_mkt', {}); e = T.pop(id(kf), None)
-        if e is None:
-            if len(T) >= 4: tx = T.pop(next(iter(T)))[1]
-            else: tx = _ctx.texture((self.W, self.H), 1, dtype='f4'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False
-            tx.write(np.ascontiguousarray(kf, np.float32).tobytes()); e = (kf, tx)      # kf is kept, so its id stays unique
-        T[id(kf)] = e; return e[1]
+    def _mask(self, pr, m):
+        """Mask picture of a character (story_render.MaskField) and its place for the program; bilinear like story_render.cmask_field."""
+        T = self.__dict__.setdefault('_mkt', {})
+        if m.kind not in T:
+            a = m.texture(); tx = _ctx.texture((a.shape[1], a.shape[0]), 1, np.ascontiguousarray(a, np.float32).tobytes(), dtype='f4'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); T[m.kind] = (a, tx)
+        a, tx = T[m.kind]; th, tw = a.shape; tx.use(1); w, h = 1920.0 * m.pxu, 1080.0 * m.pxu
+        pr['mz'].value = (tw, th); pr['mo'].value = (m.ox - w / 2.0, m.oy - h / 2.0); pr['ms'].value = (tw / w, th / h); pr['rate'].value = float(m.rate)
 
     def read_f(self):
         """aktuelles Arbeitsbild als float32 H x W x 3 (oberste Zeile zuerst) - fuer Schritte, die nur auf der CPU laufen (Hybrid)"""

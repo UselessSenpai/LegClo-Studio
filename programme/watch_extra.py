@@ -105,6 +105,10 @@ def add(main, theater, reprint, resource, names, log=print):
     if events:      # behind the last year in the order of their numbers, together with the undated ones of the tables: their dates are those of the Japanese version, which was ahead of the global one
         last = list(reprint)[-1] if reprint else ""; l = reprint.setdefault(last, []); num = lambda e: next((_key(s)[0] for s in e["scenes"] if s.lower().startswith("sc_event")), 0)
         own = {id(e) for _, e in events}; tail = [e for e in l if not e["release"]] + [e for _, e in events]; l[:] = [e for e in l if e["release"] and id(e) not in own] + sorted(tail, key=num)
+    try: more = {k.lower(): v for k, v in json.loads(TEXTS.read_text(encoding="utf-8")).get("voices", {}).items()}
+    except (OSError, ValueError): more = {}
+    for c in main:      # voice lines of a known character that only the Japanese version has
+        c["voices"] = c["voices"] + [v for v in more.get(c["base"].lower(), []) if not any(q["cue"] == w["cue"] for q in v["parts"] for o in c["voices"] for w in o["parts"])]
     if chars: main.extend(chars); main.sort(key=lambda r: (r["name"].lower(), r["version"]))
     try: info.save()
     except OSError as ex: log("watch_cache: %s" % ex)

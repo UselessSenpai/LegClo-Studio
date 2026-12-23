@@ -2,6 +2,24 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.18-beta (23 December 2026)
+
+### New
+- **Tapping characters:** a click on the character on the Char Story page plays one of her My Page lines, on her season days also the season line, as in the game. Three Japanese lines of Asklepios (Engage Voice 1 to 3) are added.
+
+### Changed
+- **Story Theater:** the play button of a chapter plays all of its scenes in a row at once, without the list of parts. The arrows in the player jump between the scenes. Events keep their list of episodes.
+
+### Fixed
+- **Short hiccups when a character slides in** during battle dialogues: the soft edge is now calculated on the graphics card instead of being sent to it in every picture.
+- sc_main283_1 (the camera zooms out beyond the picture) is no longer refused.
+- **Battle maps without a graphics card:** while the camera stands still, only the moving parts of the map (water, light) are calculated again.
+
+### Known issues
+- One Japanese scene (sc_main239_2_koma, volcano weather) is refused: a part of its weather effect has no evidence yet.
+- Six older event pictures lack one effect each: events 4, 8 and 10, bg_event_story_013, bg_event_story_015 and bg_event_legeslot_001.
+- Not yet tested on Windows.
+
 ## 0.1.17-beta (23 December 2026)
 
 ### Fixed
