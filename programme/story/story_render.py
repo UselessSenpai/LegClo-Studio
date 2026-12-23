@@ -1245,7 +1245,17 @@ def dark_overlay_2d(H, W, ox, oy):
 def _os_env(k, d):
     return os.environ.get(k, d)
 _BF = {}
-_CM = {}
+_CM = {}; _CM_DONE = {}; _CM_RATE = {}
+def mask_rate(cm, pp, H, W):
+    """k = (1 - mask) x rate per picture point (H, W) for a character; kept while it stands still."""
+    k = (tuple(cm), pp['cx'] + pp['dx'], pp['cy_slot'] + pp['dy'], H, W, pp['PXU']); m = _CM_RATE.get(k)
+    if m is None:
+        m = ((1.0 - cmask_field(cm[0], k[1], H / 2.0 + k[2], H, W, pp['PXU'])) * cm[1])[..., 0]
+        if len(_CM_RATE) >= 8: _CM_RATE.pop(next(iter(_CM_RATE)), None)
+        _CM_RATE[k] = m
+    return m
+
+
 def cmask_field(kind, ox, oy, H, W, pxu, rt=(1920.0, 1080.0)):
     """Alpha der Masken-Textur (alpha_L/LR/R/LRU, 1136x640 Texel, Datei chara_mask.json) je Bildpunkt (H,W,1). Das Maskenbild wird im Shader mit den UV des RenderTexture-Bildes der Figur
     (RawImage, Mitte/Anker 0.5, Position 0/0 im View) abgetastet, es wird also auf das ganze RenderTexture-Bild gespannt, nicht in Texelgroesse gelegt. Dieses Bild ist die 1920x1080-RT der
@@ -1264,18 +1274,20 @@ def cmask_field(kind, ox, oy, H, W, pxu, rt=(1920.0, 1080.0)):
     if key not in _CM:
         if kind == 99: _CM[key] = np.stack([_un(d['LRU']['zeilen'][i]) for i in d['LRU']['index']])
         else: _CM[key] = np.tile(_un(d[{0: 'L', 1: 'LR', 2: 'R'}[kind]])[None, :], (th, 1))
-    tex = _CM[key]
+    tex = _CM[key]; kx = (kind, ox, oy, H, W, pxu, rt); m = _CM_DONE.get(kx)
+    if m is not None: return m
     sx_ = rt[0] * pxu / tw; sy_ = rt[1] * pxu / th      # Bildpunkte je Maskentexel (Maske auf das RT-Bild gespannt)
     xs = (np.arange(W, dtype=np.float32) + 0.5 - (ox - rt[0] * pxu / 2.0)) / sx_      # Texel-Koordinate (Pixelmitte)
     ys = (np.arange(H, dtype=np.float32) + 0.5 - (oy - rt[1] * pxu / 2.0)) / sy_
     inx = (xs >= 0) & (xs <= tw); iny = (ys >= 0) & (ys <= th)
     x0 = np.clip(np.floor(xs - 0.5).astype(np.int64), 0, tw - 1); x1 = np.clip(x0 + 1, 0, tw - 1); fx = np.clip(xs - 0.5 - x0, 0.0, 1.0)
     y0 = np.clip(np.floor(ys - 0.5).astype(np.int64), 0, th - 1); y1 = np.clip(y0 + 1, 0, th - 1); fy = np.clip(ys - 0.5 - y0, 0.0, 1.0)
-    top = tex[y0][:, x0] * (1 - fx)[None, :] + tex[y0][:, x1] * fx[None, :]
-    bot = tex[y1][:, x0] * (1 - fx)[None, :] + tex[y1][:, x1] * fx[None, :]
-    m = top * (1 - fy)[:, None] + bot * fy[:, None]
-    m = np.where(iny[:, None] & inx[None, :], m, 1.0)
-    return m[..., None].astype(np.float32)
+    fx = fx.astype(np.float32); fy = fy.astype(np.float32); row = tex[:, x0] * (1 - fx) + tex[:, x1] * fx; row[:, ~inx] = 1.0      # first along the rows of the mask (640 rows), then between them
+    m = row[y0]; m *= (1 - fy)[:, None]; b_ = row[y1]; b_ *= fy[:, None]; m += b_; m[~iny] = 1.0
+    m = m[..., None]; m.flags.writeable = False
+    if len(_CM_DONE) >= 8: _CM_DONE.pop(next(iter(_CM_DONE)), None)
+    _CM_DONE[kx] = m      # a character that stands still needs the same field in every picture
+    return m
 
 def bframe_rows(H, W):
     """Schwarzer Rahmen (Sprite black_frame, Image.Type Sliced, Datei black_frame.json): Deckkraft je Bildzeile (H,1,1) und Farbe. Rahmen = Bildschirmhoehe 720 Canvas-Einheiten
@@ -1387,6 +1399,9 @@ class Scene:
             try: j[0](j[1])
             except Exception: pass  # noqa: BLE001
         with ThreadPoolExecutor(max_workers=faeden) as ex_: list(ex_.map(_eins, jobs))
+        if self.kg is not None:
+            try: self.kg.prepare(self.total)
+            except Exception: pass  # noqa: BLE001  (reported while drawing, as before)
         for e in self.ev:      # open the film files now, not when the film starts
             if e['k'] == 'movie': _eins((self._mv_meta, e))
         return len(jobs)
@@ -2352,13 +2367,13 @@ class Scene:
             args = (pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             extra = None
             if gch[1] > 0 and mon:
-                k_ = ((1.0 - cmask_field(cm[0], pp['cx'] + pp['dx'], H / 2.0 + pp['cy_slot'] + pp['dy'], H, W, pp['PXU'])) * cm[1])[..., 0]
+                k_ = mask_rate(cm, pp, H, W)
                 if raster_gl.soft is None: extra = ('maskgray', k_, GRAY_STRENGTH[int(gch[0])], gch[1])
                 else:      # processor: calculated like Scene.frame
                     _h0 = time.perf_counter(); fr = mask_gray(comp.read_f(), DRAW(*args), pp['tone'], pp['a'], k_[..., None], gch); comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Character with mask and grey (CPU)', _h0); continue
             elif gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
             elif mon:      # AdvUIImageAlphaMask: k = (1 - Maske) x Rate je Bildpunkt (Maske auf das RT-Bild gespannt, s. cmask_field)
-                extra = ('mask', ((1.0 - cmask_field(cm[0], pp['cx'] + pp['dx'], H / 2.0 + pp['cy_slot'] + pp['dy'], H, W, pp['PXU'])) * cm[1])[..., 0])
+                extra = ('mask', mask_rate(cm, pp, H, W))
             _h0 = time.perf_counter(); comp.sprite(args[0], args[1], args[4], args[5], args[6], pp['a'], pp['tone'], extra); self._hy('Drawing character (GPU)', _h0)
         self._co = (0.0, 0.0)
         if shx or shy: comp.shift(shx, shy)

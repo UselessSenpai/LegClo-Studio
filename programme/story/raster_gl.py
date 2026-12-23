@@ -51,6 +51,9 @@ def release_textures():
     for comp in _COMP.values():
         for t in comp.bgt.values(): t.release()
         comp.bgt.clear()
+        for n in ('_qt', '_mkt'):
+            d = comp.__dict__.pop(n, None) or {}
+            for _, t in d.values(): t.release()
 def pack(data):
     """One pose ready for the graphics card: corner points + texture positions and triangles of all parts as bytes, neighbouring parts with the same blending
     and colour joined (same triangles in the same order -> same picture), and the outer limits. Depends only on the pose, so Watch prepares it in the background."""
@@ -125,6 +128,15 @@ _FS_COLS = """#version 330
 in vec2 t; uniform sampler2D ax; uniform vec3 col; uniform int axis; uniform int H; out vec4 o;
 void main(){ int i = (axis == 0) ? int(gl_FragCoord.x) : (H - 1 - int(gl_FragCoord.y));      // axis 0: Deckkraft je Spalte, 1: je Bildzeile (Zeile 0 = oben)
   float a = texelFetch(ax, ivec2(i, 0), 0).r; o = vec4(col * a, a); }"""
+# Particles (event_particles.visible): tc = texture point in texels, uv = place in the picture of the particle (nothing outside 0 .. 1); bilinear as in soft.c (soft_quads)
+_VS_QUADS = """#version 330
+in vec2 p; in vec2 tc; in vec2 uv; in vec4 col; noperspective out vec2 vt; noperspective out vec2 vu; flat out vec4 vc; void main(){ gl_Position = vec4(p, 0.0, 1.0); vt = tc; vu = uv; vc = col; }"""
+_FS_QUADS = """#version 330
+noperspective in vec2 vt; noperspective in vec2 vu; flat in vec4 vc; uniform sampler2D tx; uniform ivec2 sz; uniform float add; out vec4 o;
+vec4 px(ivec2 i){ return texelFetch(tx, clamp(i, ivec2(0), sz - 1), 0); }
+void main(){ if (vu.x < 0.0 || vu.x >= 1.0 || vu.y < 0.0 || vu.y >= 1.0) discard;
+  ivec2 i = ivec2(floor(vt)); vec2 f = vt - vec2(i); vec4 c = mix(mix(px(i), px(i + ivec2(1, 0)), f.x), mix(px(i + ivec2(0, 1)), px(i + ivec2(1, 1)), f.x), f.y) * vc;
+  o = vec4(c.rgb * c.a, add > 0.5 ? 0.0 : c.a); }"""
 _FS_OVL = """#version 330
 in vec2 t; uniform sampler2D tx; out vec4 o; void main(){ o = texture(tx, t); }"""
 # Figur mit Sonderbehandlung: mode 1 = Maske (AdvUIImageAlphaMask: k_ je Bildpunkt aus mk), mode 2 = Graustufe/Sepia auf der Figur (AdvCharacterView, gray_premult)
@@ -339,11 +351,13 @@ class Compositor:
         self._quad('sol', -1, 1, 1, -1, 0, 0, 1, 1)
 
     def _mk_tex(self, kf):
-        """k-Feld (H x W float32) als Textur (je Bild neu beschrieben)"""
-        if getattr(self, '_mkt', None) is None:
-            self._mkt = _ctx.texture((self.W, self.H), 1, dtype='f4'); self._mkt.filter = (moderngl.NEAREST, moderngl.NEAREST); self._mkt.repeat_x = self._mkt.repeat_y = False
-        self._mkt.write(np.ascontiguousarray(kf, np.float32).tobytes())
-        return self._mkt
+        """k field (H x W float32) as a texture. The same field (character stands still, story_render.mask_rate) is sent only once; the last four are kept."""
+        T = self.__dict__.setdefault('_mkt', {}); e = T.pop(id(kf), None)
+        if e is None:
+            if len(T) >= 4: tx = T.pop(next(iter(T)))[1]
+            else: tx = _ctx.texture((self.W, self.H), 1, dtype='f4'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False
+            tx.write(np.ascontiguousarray(kf, np.float32).tobytes()); e = (kf, tx)      # kf is kept, so its id stays unique
+        T[id(kf)] = e; return e[1]
 
     def read_f(self):
         """aktuelles Arbeitsbild als float32 H x W x 3 (oberste Zeile zuerst) - fuer Schritte, die nur auf der CPU laufen (Hybrid)"""
@@ -382,6 +396,33 @@ class Compositor:
         """SHAKE: Bild um (shx, shy) Bildpunkte verschieben (cv2.warpAffine Translation, bilinear, Rand schwarz)"""
         self.p_shift['sh'].value = (float(shx), float(shy)); self.p_shift['W'].value = self.W; self.p_shift['H'].value = self.H
         self._pass('shift', self.p_shift)
+
+    def quads(self, todo):
+        """Particles (list of event_particles.visible) in their order into the working picture; neighbours with the same texture and blending in one go."""
+        if not todo: return
+        T = self.__dict__.setdefault('_qt', {}); W, H = self.W, self.H; runs = []; v = np.empty((len(todo), 6, 10), np.float32)
+        P = np.array([[q[0], q[1], q[2], q[3]] for q in todo], np.float64); M = np.array([q[5] for q in todo], np.float64); U = np.array([q[6] for q in todo], np.float64); C = np.array([[*q[7], q[8]] for q in todo], np.float64) * 255.0
+        for k, (yi, xi) in enumerate(((0, 2), (0, 3), (1, 2), (1, 2), (0, 3), (1, 3))):
+            x, y = P[:, xi], P[:, yi]; v[:, k, 0] = x / W * 2 - 1; v[:, k, 1] = 1 - y / H * 2; x, y = x - 0.5, y - 0.5      # the matrices count whole picture points from their middle
+            for c in (0, 1): v[:, k, 2 + c] = M[:, c, 0] * x + M[:, c, 1] * y + M[:, c, 2]; v[:, k, 4 + c] = U[:, c, 0] * x + U[:, c, 1] * y + U[:, c, 2]
+            v[:, k, 6:] = C
+        for i, q in enumerate(todo):
+            k = (id(q[4]), bool(q[9]))
+            if runs and runs[-1][0] == k: runs[-1][2] += 1
+            else: runs.append([k, i, 1])
+            if id(q[4]) not in T:
+                a = np.ascontiguousarray(q[4]); tx = _ctx.texture((a.shape[1], a.shape[0]), 4, a.tobytes(), dtype='f1'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); T[id(q[4])] = (q[4], tx)      # the picture is kept, so its id stays unique
+        if getattr(self, 'p_quads', None) is None: self.p_quads = _ctx.program(vertex_shader=_VS_QUADS, fragment_shader=_FS_QUADS); self._qb = None
+        if self._qb is None or self._qb[0].size < v.nbytes:
+            if self._qb is not None: self._qb[1].release(); self._qb[0].release()
+            b = _ctx.buffer(reserve=max(v.nbytes * 3 // 2, 65536), dynamic=True); self._qb = (b, _ctx.vertex_array(self.p_quads, [(b, '2f 2f 2f 4f', 'p', 'tc', 'uv', 'col')]))
+        self._qb[0].orphan(); self._qb[0].write(v.tobytes()); last = None
+        for (tid, add), first, n in runs:
+            if last and not add: self.clamp01()      # light that was added is cut at 1 before something lies over it
+            self.out.use(); self.out.viewport = (0, 0, W, H); _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+            a, tx = T[tid]; tx.use(0); self.p_quads['tx'].value = 0; self.p_quads['sz'].value = (a.shape[1], a.shape[0]); self.p_quads['add'].value = 1.0 if add else 0.0
+            self._qb[1].render(moderngl.TRIANGLES, vertices=6 * n, first=6 * first); last = add
+        if last: self.clamp01()
 
     def clamp01(self):
         """Arbeitsbild auf [0, 1] begrenzen (die CPU-Effekte rechnen mit np.clip nach jedem Effekt)"""
