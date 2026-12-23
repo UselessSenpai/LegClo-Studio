@@ -11,6 +11,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Fixed
 - **Watch, Reprint Events:** events without a summary no longer show an empty speech balloon.
+- **Watch, Reprint Events:** newer events had no large background picture (it lies in another file than for the older ones).
 
 ## 0.1.5-beta (23 December 2026)
 

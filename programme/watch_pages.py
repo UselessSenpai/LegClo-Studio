@@ -622,7 +622,7 @@ class ReprintPage(Page):
         p.fillRect(self.rect(), QColor("#d8cdb5"))
         e = self.entry()
         if e and e.get("bg"):
-            cover(p, G.res(self.f.images.find(e["bg"], "background/materials", (".mat", ".png"))), QRectF(0, 0, 830, H))
+            cover(p, G.res(self.f.images.event_background(e["bg"])), QRectF(0, 0, 830, H))
         tile(p, "reprint_pattern", QRectF(860, 0, 420, 720), 128, 128, 0.9)
         tile(p, "dot_pattern_side", QRectF(790, 0, 88, 720), 88, 12)
         self.header(p, T("Reprint Events"), 330)

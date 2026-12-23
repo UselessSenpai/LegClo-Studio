@@ -8,6 +8,7 @@ QImage only (thread-safe); the window turns them into QPixmap.
 """
 __version__ = "0.1.0"
 import json
+import struct
 import threading
 from pathlib import Path
 
@@ -29,6 +30,20 @@ reprint_pattern dot_pattern_side reevent_title_plate reprint_detail_icon masterr
 reprint_littly_wing_left reprint_littly_wing_right reprint_label CommonPlateWhite CommonSubPlateC02 TitleLogo TitleFont buttongamestart""".split()
 
 
+def _md4(m):
+    """MD4 (RFC 1320); newer versions of OpenSSL no longer offer it."""
+    s = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476]; n = len(m); m += b"\x80" + b"\0" * ((55 - n) % 64) + struct.pack("<Q", n * 8)
+    rounds = ((lambda x, y, z: (x & y) | (~x & z), 0, range(16), (3, 7, 11, 19)), (lambda x, y, z: (x & y) | (x & z) | (y & z), 0x5A827999, [i + 4 * j for i in range(4) for j in range(4)], (3, 5, 9, 13)),
+              (lambda x, y, z: x ^ y ^ z, 0x6ED9EBA1, (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15), (3, 9, 11, 15)))
+    for o in range(0, len(m), 64):
+        x = struct.unpack("<16I", m[o:o + 64]); a, b, c, d = s
+        for f, k0, order, turn in rounds:
+            for i, k in enumerate(order):
+                v = (a + (f(b, c, d) & 0xFFFFFFFF) + x[k] + k0) & 0xFFFFFFFF; r = turn[i % 4]; a, b, c, d = d, ((v << r) | (v >> (32 - r))) & 0xFFFFFFFF, b, c
+        s = [(p + q) & 0xFFFFFFFF for p, q in zip(s, (a, b, c, d))]
+    return struct.pack("<4I", *s).hex()
+
+
 class Images:
     def __init__(self, project, resource):
         self.du = Path(project) / "legeclo-x_95" / "assets" / "bin" / "Data" / "data.unity3d"
@@ -36,7 +51,7 @@ class Images:
         self.lock = threading.Lock()
         self.meta = {}
         self.img = {}
-        self._fi = None
+        self._fi = None; self._event_bg = {}
         (ASSETS / "sprites").mkdir(parents=True, exist_ok=True)
         (CACHE / "res").mkdir(parents=True, exist_ok=True)
         mp = ASSETS / "sprites.json"
@@ -107,6 +122,25 @@ class Images:
             if hits:
                 return hits[0]
         return None
+
+    def event_background(self, rid):
+        """Background picture of an event (relative path). The older ones are materials of their own. The newer ones exist only as a template (background/prefabs/<id>.prefab) whose picture lies in
+        another bundle; the template names that bundle by its internal name CAB-<MD4 of the bundle name>, so the file list of the game says exactly which picture it is."""
+        rel = self.find(rid, "background/materials", (".mat", ".png"))
+        if rel or not self.res: return rel
+        if rid not in self._event_bg:
+            self._event_bg[rid] = None; pre = self.find(rid, "background/prefabs", (".prefab",))
+            try:
+                import UnityPy
+                for f in (UnityPy.load(str(self.res / pre)).assets if pre and (self.res / pre).is_file() else []):
+                    for o in f.objects.values():
+                        s = o.read_typetree().get("m_Sprite") if o.type.name == "MonoBehaviour" else None
+                        if s and 0 < s["m_FileID"] <= len(f.externals):
+                            cab = f.externals[s["m_FileID"] - 1].path.rsplit("CAB-", 1)[-1].lower()
+                            self._event_bg[rid] = next((n for l in self.fileinfo().values() for n in l if n.startswith(("adv/back/", "background/", "adv/still/")) and _md4(n.lower().encode()) == cab), None)
+            except Exception:  # noqa: BLE001  (no picture as before)
+                pass
+        return self._event_bg[rid]
 
     def res_image(self, rel):
         """First texture of a resource bundle as QImage (cached as PNG). None if missing/unreadable."""
