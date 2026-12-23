@@ -6,7 +6,7 @@ Evidence (prefab, bundles, data.unity3d):
 - 'Flash': sliced Image SP_Gradation_01 with the default material, black. The Animator of the prefab is switched off, so the colour stays as it is in the prefab.
 - Order: the particles are in the sorting layer 'BackEffect' (2), the canvas of the battle ('2d/Canvas') is in the layer 'UI' (7): particles first, then moya, then Flash.
 With a graphics card the source of the game itself runs; Embers.light is the same calculation for the processor and the reference and only accepts exactly this source."""
-import re, struct, zlib
+import ctypes, struct, zlib
 import cv2
 import numpy as np
 import event_prefab as EP
@@ -56,16 +56,16 @@ class Embers:
         """What does not depend on the time: uv of every point, texture there, shifted uv."""
         if self._st is None:
             f = np.float32; u = ((np.arange(self.W) + 0.5 - self.W / 2.0) / self.w + 0.5).astype(f); v = (0.5 - (np.arange(self.H) + 0.5 - self.H / 2.0) / self.h).astype(f); th, tw = self.tex.shape[:2]; mx, my = np.meshgrid(u * tw - f(0.5), v * th - f(0.5))
-            t = cv2.remap(self.tex.astype(f) / f(255.0), mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP); s = f(self.f['_ScrollNoisePower']); self._st = (u, v, t, t[..., 0] * s + u[None], t[..., 1] * s + v[:, None])
+            t = cv2.remap(self.tex.astype(f) / f(255.0), mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP); s = f(self.f['_ScrollNoisePower']); self._st = (u, v, t, np.ascontiguousarray(t[..., 0] * s + u[None], f), np.ascontiguousarray(t[..., 1] * s + v[:, None], f)); self._ends = [f(q(z)) for z in self._st[3:] for q in (np.min, np.max)]
         return self._st
 
     def light(self, t):
         """(H, W, 3): what the embers add to the picture. The fragment program step by step."""
-        f = np.float32; u, v, tx, su, sv = self._still(); sx, sy = self.c['_ScrollSpeed'][:2]; dx, dy = f(t * sx), f(t * sy); out = np.zeros((self.H, self.W, 3), f); n = f(self.f['_NoisePower']); aura = np.array(self.c['_AuraColor'], f); gain = f(self.col[3])
+        f = np.float32; u, v, tx, su, sv = self._still(); umin, umax, vmin, vmax = self._ends; sx, sy = self.c['_ScrollSpeed'][:2]; dx, dy = f(t * sx), f(t * sy); out = np.zeros((self.H, self.W, 3), f); n = f(self.f['_NoisePower']); aura = np.array(self.c['_AuraColor'], f); gain = f(self.col[3])
         if self.col[:3] != [1.0, 1.0, 1.0]: raise NichtUmgesetzt('colour of the embers')
         lat = []
         for scale, weight in ((n, 0.125), (n * f(0.5), 0.25), (n * f(0.25), 0.5)):      # noise in three sizes: a random number at every corner, smooth between them
-            x0, y0 = int(np.floor((su.min() + dx) * scale)), int(np.floor((sv.min() + dy) * scale)); x1, y1 = int(np.floor((su.max() + dx) * scale)) + 2, int(np.floor((sv.max() + dy) * scale)) + 2
+            x0, y0 = int(np.floor((umin + dx) * scale)), int(np.floor((vmin + dy) * scale)); x1, y1 = int(np.floor((umax + dx) * scale)) + 2, int(np.floor((vmax + dy) * scale)) + 2
             gx, gy = np.meshgrid(np.arange(x0, x1 + 1, dtype=f), np.arange(y0, y1 + 1, dtype=f)); lat.append((scale, f(weight), x0, y0, _hash(gx, gy)))
         def rows(a, b):
             q = np.zeros((b - a, self.W), f)
@@ -74,7 +74,12 @@ class Embers:
                 for s, d, o in ((su, dx, x0), (sv, dy, y0)): p = (s[a:b] + d) * scale; i = np.floor(p); p -= i; m.append(i - f(o) + p * p * (f(3.0) - f(2.0) * p))
                 q += cv2.remap(g, m[0], m[1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) * weight
             al = np.minimum(q * aura[3], 1.0) * gain; out[a:b] = np.clip(q[..., None] * aura[:3], 0.0, 1.0) * al[..., None]; self._q[a:b] = q
-        self._q = np.empty((self.H, self.W), f); EVP.bands(self.H, rows)
+        import raster_soft
+        lib = raster_soft.lib(); self._q = np.empty((self.H, self.W), f)
+        if lib is None: EVP.bands(self.H, rows)
+        else:      # the same in soft/soft.c
+            par = np.array([[z, w, x0, y0, g.shape[1]] for z, w, x0, y0, g in lat], np.float64); tb = [np.ascontiguousarray(g) for *_, g in lat]; tp = (ctypes.c_void_p * 3)(*[g.ctypes.data for g in tb])
+            EVP.bands(self.H, lambda a, b: lib.soft_embers(su.ctypes.data, sv.ctypes.data, float(dx), float(dy), self.W, a, b, 3, par.ctypes.data, tp, aura.ctypes.data, float(gain), self._q.ctypes.data, out.ctypes.data), 34)
         # sparks: one moving point per field of a 24 x 24 grid; only its close surroundings are bright
         lo, hi = self.f['_SparksMin'], self.f['_SparksMax']; r = 1.0 - lo; c = self.c['_SparksColor']; U, V = (u + dx) * f(24.0), (v + dy) * f(24.0); X, Y = np.meshgrid(np.arange(np.floor(U[0]) - 1, np.floor(U[-1]) + 2, dtype=f), np.arange(np.floor(V[-1]) - 1, np.floor(V[0]) + 2, dtype=f)); X, Y = X.ravel(), Y.ravel()
         def rnd(a, b): q = (X * f(a) + Y * f(b)) * f(0.159154937); p = np.abs(q); p -= np.floor(p); q = np.sin(np.where(q >= 0, p, -p) * f(6.28318548)); return q - np.floor(q)
@@ -124,5 +129,5 @@ class Pictures:
 
     def draw(self, comp, t):
         if hasattr(comp, 'quads'): self.embers.draw(comp, t)
-        else: comp.begin_f(np.ascontiguousarray(np.minimum(comp.read_f() + self.embers.light(t), 1.0), np.float32))
+        else: q = cv2.cvtColor(self.embers.light(t), cv2.COLOR_RGB2RGBA); q[..., 3] = 0.0; comp.overlay_pm(q); comp.clamp01()      # opacity 0: only adds light
         comp.overlay_pm(self.over, key='volcano gradient')

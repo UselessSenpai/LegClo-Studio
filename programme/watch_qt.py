@@ -404,7 +404,7 @@ class WatchWindow(QGraphicsView):
     def _played(self):
         """A part has played to its end: the next one follows by itself; behind the last part of the entry only with Auto play (then the list goes on)."""
         run, i = self._run_no, self._at
-        QTimer.singleShot(300, lambda: self._go(i + 1) if self._player_window is not None and (run, i) == (self._run_no, self._at) and self._shown == i else None)
+        QTimer.singleShot(0, lambda: self._go(i + 1) if self._player_window is not None and (run, i) == (self._run_no, self._at) and self._shown == i else None)
 
     def _closed(self):
         """The viewer has closed the window: that is the end, nothing more opens."""

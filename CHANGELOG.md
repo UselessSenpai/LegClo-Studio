@@ -2,6 +2,20 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.19-beta (23 December 2026)
+
+### New
+- **Check_Files.bat** checks the game files in the background and writes Logs/File_check.txt: missing files, event pictures, battle maps, weathers and movies that cannot be read.
+
+### Fixed
+- **Event pictures:** the last missing effects are shown (events 4, 8 and 10, bg_event_story_013 and bg_event_legeslot_001). The stage of bg_event_story_012 with its moving spotlights was not shown at all.
+- **No pause between scenes:** the next scene starts at once instead of after 0.3 seconds.
+- **Without a graphics card:** sandstorms are about 3 times faster.
+
+### Known issues
+- Without a graphics card, rain, thunderstorms, sandstorms and the volcano weather are not smooth on processors with few cores.
+- Not yet tested on Windows.
+
 ## 0.1.18-beta (23 December 2026)
 
 ### New
