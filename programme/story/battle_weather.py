@@ -40,13 +40,17 @@ def _material(res, env, ext, ptr, what):
 class Weather:
     def __init__(self, res, name, stem, W, H):
         """W, H = size of the picture (= the screen of the game)."""
-        self.name = name; self.W, self.H = W, H; self.k = k = min(W / 1280.0, H / 720.0); self.seed = zlib.crc32(('%s|%s' % (stem, name)).encode()) & 0x7fffffff; self.pf = self.flash = None; self.sys = []
+        self.name = name; self.W, self.H = W, H; self.k = k = min(W / 1280.0, H / 720.0); self.seed = zlib.crc32(('%s|%s' % (stem, name)).encode()) & 0x7fffffff; self.pf = self.flash = self.under = None; self.sys = []
         rel = 'battle/map/effect/%s/%s.prefab' % (name, name); env = EP._load(res, rel); kinds = {o.type.name for o in env.objects}; ext = [x.path for x in next(iter(env.assets)).externals]; self.c = CAM_H / (H / k)
         path = Path(res) / rel; root = (W / k + 400.0, H / k + 400.0)
         if 'ParticleSystem' in kinds:
-            if 'MonoBehaviour' in kinds and self._images(env): raise NichtUmgesetzt('%s: pictures together with particles' % name)
-            self.sys = EVP.systems(env, lambda p, what: _material(res, env, ext, p, what), name, (self.c,) * 3, ('CanvasRenderer', 'Animator'))
-            if 'Animator' in kinds: self._clip(res, env, ext)
+            n = len(self._images(env)) if 'MonoBehaviour' in kinds else 0; what = dict(other=('CanvasRenderer', 'Animator'))
+            if n:      # pictures above the particles
+                import weather_volcano as V
+                if name != 'ae_nxn_volcano_all': raise NichtUmgesetzt('%s: pictures together with particles' % name)
+                self.under = V.Pictures(res, env, ext, root, k, W, H); what = dict(other=('CanvasRenderer', 'Animator', 'MonoBehaviour'), layer=V.LAYER)
+            self.sys = EVP.systems(env, lambda p, w: _material(res, env, ext, p, w), name, (self.c,) * 3, **what)
+            if 'Animator' in kinds and not n: self._clip(res, env, ext)
         elif 'Animator' in kinds: self._storm(res, env, ext, path, root, (W, H))
         else: self.pf = PrefabEffekt(path, root, (W, H), ('RainMask',))
 
@@ -116,7 +120,8 @@ class Weather:
         """Reference: on a float picture."""
         if self.pf: fr = np.array(fr, np.float32); self.pf.draw(t, fr, self.k); fr = np.clip(fr, 0.0, 1.0)
         if self.flash: q = self._flash(t); fr = fr if q is None else np.minimum(fr + q, 1.0)
-        return self.particles(fr, t) if self.sys else fr
+        if self.sys: fr = self.particles(fr, t)
+        return self.under.frame(fr, t) if self.under else fr
 
     def draw(self, comp, t):
         """On the picture of a compositor (graphics card or processor)."""
@@ -129,3 +134,4 @@ class Weather:
         elif q is not None: comp.begin_f(np.ascontiguousarray(np.minimum(comp.read_f() + q, 1.0), np.float32))
         if self.sys and gl: comp.quads(self._todo(t))
         elif self.sys: comp.begin_f(np.ascontiguousarray(self.particles(comp.read_f(), t), np.float32))
+        if self.under: self.under.draw(comp, t)

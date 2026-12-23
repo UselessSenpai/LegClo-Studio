@@ -474,6 +474,7 @@ class Komageki:
     def prepare(self, total):
         """Real time (Watch): all poses of the scene in advance (one round of every animation in use, the blendings, mirrored figures), so that no picture waits for them."""
         fps = float(self.sr.P['SPR_FPS']); need = {}
+        if self.sr.raster_gl is not None and self.sr.raster_gl.soft is not None: self._map_draw().moves()      # drawing by the processor: find out now whether the map can be kept
 
         def want(r, anim, pv, last, flip):
             um = 0 if pv else self._cycle(r, anim, fps); last = min(last, um - 1) if um else last; k = (r['stem'], anim, pv, um); o = need.get(k, (r, -1, -1))

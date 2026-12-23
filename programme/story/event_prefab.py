@@ -37,6 +37,7 @@ class NichtUmgesetzt(RuntimeError):
 
 
 _CAB = {}
+COMMON = ('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/', 'particleeffect/', 'battle/simulationmap/', 'battle/map/effect/', 'battle/materials/', 'ui/quest/sp/', 'ui/event/slot/', 'ui/gacha/production/gachatoppageproduction/material/', 'ui/components/pages/characterlist/materials/')      # where most references point to; the rest of the list is only read when it is needed
 def bundle_of(res, external):
     """Relative path of the bundle a reference points to, from the file list of the game (resource/fileInfo)."""
     res = Path(res); key = str(res)
@@ -44,8 +45,10 @@ def bundle_of(res, external):
         f = res / 'fileInfo'
         if not f.is_file(): raise NichtUmgesetzt('file list of the game (resource/fileInfo) not found')
         names = [x['Name'] for x in json.loads(f.read_text(encoding='utf-8'))['List']]
-        _CAB[key] = {'cab-' + md4(n.lower().encode()): n for n in names if n.startswith(('background/', 'ui/common/effect/', 'adv/back/', 'adv/still/', 'particleeffect/', 'battle/simulationmap/', 'battle/map/effect/', 'battle/materials/', 'ui/quest/sp/', 'ui/event/slot/', 'ui/gacha/production/gachatoppageproduction/material/', 'ui/components/pages/characterlist/materials/'))}
-    n = _CAB[key].get(external.replace('\\', '/').rsplit('/', 1)[-1].lower())
+        _CAB[key] = ({'cab-' + md4(n.lower().encode()): n for n in names if n.startswith(COMMON)}, names)
+    known, names = _CAB[key]; cab = external.replace('\\', '/').rsplit('/', 1)[-1].lower()
+    if cab not in known and names: known.update({'cab-' + md4(n.lower().encode()): n for n in names if not n.startswith(COMMON)}); _CAB[key] = (known, None)
+    n = known.get(cab)
     if n is None: raise NichtUmgesetzt('reference %s is not in the file list of the game' % external)
     return n
 

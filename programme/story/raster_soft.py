@@ -124,7 +124,7 @@ class SoftCompositor:
         if extra is not None:
             if extra[0] == 'effekt': mode = 3
             elif extra[0] == 'alone': mode = 4
-            elif extra[0] == 'mask': mode = 1; mask = np.ascontiguousarray(extra[1], np.float32)
+            elif extra[0] == 'mask': mode = 1; mask = np.ascontiguousarray(extra[1].array(), np.float32)
             else: mode = 2; f[0] = float(extra[1]); f[1] = float(extra[2])
         if fp:
             if mode == 2: raise RuntimeError('magic colour and grey on one figure')

@@ -222,7 +222,7 @@ class _Order(C.Structure):
                 ('tw', C.c_int32 * 8), ('th', C.c_int32 * 8), ('wrap', C.c_int32 * 8), ('sep', (C.c_void_p * 6) * 16)]
 
 
-def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0.0)):
+def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0.0), clip=None):
     """Put the program into the picture of raster_soft.SoftCompositor. rect = (x0, y0, width, height) of the picture on the screen (points, not rounded); blend = (source, destination) of the shader pass;
     base = colour that lies under it (otherwise what has been drawn so far); angle = rotation around the centre (counterclockwise, as in Unity; only if the picture then still covers the screen);
     st = _MainTex_ST (size and offset of the texture)."""
@@ -233,6 +233,7 @@ def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0
         xa, xb, ya, yb = 0, W, 0, H; gx = np.arange(max(W, 64)) + 0.5 - mx; gy = np.arange(H) + 0.5 - my; u = [gx * c / w + 0.5, -gx * s / h + 0.5]; v = [-gy * s / w, -gy * c / h]
     else:
         xa, xb = max(0, int(math.ceil(x0 - 0.5))), min(W, int(math.floor(x0 + w - 0.5)) + 1); ya, yb = max(0, int(math.ceil(y0 - 0.5))), min(H, int(math.floor(y0 + h - 0.5)) + 1)
+        if clip: xa, xb, ya, yb = max(xa, clip[0]), min(xb, clip[1]), max(ya, clip[2]), min(yb, clip[3])      # only this part of the screen
         if xb <= xa or yb <= ya: return
         u = [(np.arange(xa, max(xb, xa + 64)) + 0.5 - x0) / w] * 2; v = [1.0 - (np.arange(ya, yb) + 0.5 - y0) / h] * 2
     if blend[0] not in BLEND or blend[1] not in BLEND: raise NichtUmgesetzt('Blend factor %d/%d not implemented' % tuple(blend))

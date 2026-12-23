@@ -337,7 +337,7 @@ class RealtimeDialog(QDialog):
     def set_part(self, i, n, scene, scenes, before, more):
         """Part i of n of the event or chapter, scene of scenes within this part; before / more = something lies before / follows. Without other parts the buttons are not shown."""
         for w in (self.b_prev, self.part, self.b_next): w.setVisible(n > 1 or scenes > 1 or before or more)
-        self.part.setText(T("Part %d / %d") % (i, n) + (" (%d/%d)" % (scene, scenes) if scenes > 1 else "")); self.b_prev.setEnabled(before); self.b_next.setEnabled(more)
+        self.part.setText(T("Scene %s") % ("%d / %d" % (scene, scenes)) if n < 2 else T("Part %d / %d") % (i, n) + (" (%d/%d)" % (scene, scenes) if scenes > 1 else "")); self.b_prev.setEnabled(before); self.b_next.setEnabled(more)
 
     def hold(self, text):
         """The next part is still being prepared: the scene stops, the text says what is going on."""

@@ -1246,22 +1246,26 @@ def _os_env(k, d):
     return os.environ.get(k, d)
 _BF = {}
 _CM = {}; _CM_DONE = {}; _CM_RATE = {}
-def mask_rate(cm, pp, H, W):
-    """k = (1 - mask) x rate per picture point (H, W) for a character; kept while it stands still."""
-    k = (tuple(cm), pp['cx'] + pp['dx'], pp['cy_slot'] + pp['dy'], H, W, pp['PXU']); m = _CM_RATE.get(k)
-    if m is None:
-        m = ((1.0 - cmask_field(cm[0], k[1], H / 2.0 + k[2], H, W, pp['PXU'])) * cm[1])[..., 0]
-        if len(_CM_RATE) >= 8: _CM_RATE.pop(next(iter(_CM_RATE)), None)
-        _CM_RATE[k] = m
-    return m
+class MaskField:
+    """Soft edge of one character: k = (1 - mask) x rate. The graphics card calculates it from the small mask picture (raster_gl), the processor uses array(), which is kept while the character stands still."""
+    def __init__(self, cm, ox, oy, pxu, H, W): self.kind, self.rate = cm; self.ox, self.oy, self.pxu, self.H, self.W = float(ox), float(oy), float(pxu), H, W
+
+    def texture(self): return cmask_texture(self.kind)
+
+    def array(self):
+        k = (self.kind, self.rate, self.ox, self.oy, self.pxu, self.H, self.W); m = _CM_RATE.get(k)
+        if m is None:
+            m = ((1.0 - cmask_field(self.kind, self.ox, self.oy, self.H, self.W, self.pxu)) * self.rate)[..., 0]
+            if len(_CM_RATE) >= 8: _CM_RATE.pop(next(iter(_CM_RATE)), None)
+            _CM_RATE[k] = m
+        return m
 
 
-def cmask_field(kind, ox, oy, H, W, pxu, rt=(1920.0, 1080.0)):
-    """Alpha der Masken-Textur (alpha_L/LR/R/LRU, 1136x640 Texel, Datei chara_mask.json) je Bildpunkt (H,W,1). Das Maskenbild wird im Shader mit den UV des RenderTexture-Bildes der Figur
-    (RawImage, Mitte/Anker 0.5, Position 0/0 im View) abgetastet, es wird also auf das ganze RenderTexture-Bild gespannt, nicht in Texelgroesse gelegt. Dieses Bild ist die 1920x1080-RT der
-    Figur (Kamera Ortho 5, 108 px/Einheit), gezeigt mit 1,5 Bildpunkten je RT-Punkt (= der Figurenmassstab K aus der Spielcode-Kette, in der Aufnahme bestaetigt): rt = (1920, 1080) in
-    Canvas-Einheiten x pxu. [14.12.] Frueher stand hier 1136x640 Einheiten in Texelgroesse (Streifen 1,5 px/Texel) - das war falsch (Aufnahme sc_main1_2: Streifen ca. 2,4-2,5 px/Texel).
-    View-Ursprung (ox, oy) in Pixeln = Bildmitte + Platzposition; ausserhalb des Bildes 1 (keine Wirkung). Bilineare Abtastung (Texelmitten)."""
+def mask_rate(cm, pp, H, W): return MaskField(cm, pp['cx'] + pp['dx'], H / 2.0 + pp['cy_slot'] + pp['dy'], pp['PXU'], H, W)
+
+
+def cmask_texture(kind):
+    """Alpha of the mask picture (640 x 1136, 0 .. 1)."""
     if not _CM:
         import json as _j
         _CM['d'] = _j.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'chara_mask.json'), encoding='utf-8'))
@@ -1274,7 +1278,16 @@ def cmask_field(kind, ox, oy, H, W, pxu, rt=(1920.0, 1080.0)):
     if key not in _CM:
         if kind == 99: _CM[key] = np.stack([_un(d['LRU']['zeilen'][i]) for i in d['LRU']['index']])
         else: _CM[key] = np.tile(_un(d[{0: 'L', 1: 'LR', 2: 'R'}[kind]])[None, :], (th, 1))
-    tex = _CM[key]; kx = (kind, ox, oy, H, W, pxu, rt); m = _CM_DONE.get(kx)
+    return _CM[key]
+
+
+def cmask_field(kind, ox, oy, H, W, pxu, rt=(1920.0, 1080.0)):
+    """Alpha der Masken-Textur (alpha_L/LR/R/LRU, 1136x640 Texel, Datei chara_mask.json) je Bildpunkt (H,W,1). Das Maskenbild wird im Shader mit den UV des RenderTexture-Bildes der Figur
+    (RawImage, Mitte/Anker 0.5, Position 0/0 im View) abgetastet, es wird also auf das ganze RenderTexture-Bild gespannt, nicht in Texelgroesse gelegt. Dieses Bild ist die 1920x1080-RT der
+    Figur (Kamera Ortho 5, 108 px/Einheit), gezeigt mit 1,5 Bildpunkten je RT-Punkt (= der Figurenmassstab K aus der Spielcode-Kette, in der Aufnahme bestaetigt): rt = (1920, 1080) in
+    Canvas-Einheiten x pxu. [14.12.] Frueher stand hier 1136x640 Einheiten in Texelgroesse (Streifen 1,5 px/Texel) - das war falsch (Aufnahme sc_main1_2: Streifen ca. 2,4-2,5 px/Texel).
+    View-Ursprung (ox, oy) in Pixeln = Bildmitte + Platzposition; ausserhalb des Bildes 1 (keine Wirkung). Bilineare Abtastung (Texelmitten)."""
+    tex = cmask_texture(kind); th, tw = tex.shape; kx = (kind, ox, oy, H, W, pxu, rt); m = _CM_DONE.get(kx)
     if m is not None: return m
     sx_ = rt[0] * pxu / tw; sy_ = rt[1] * pxu / th      # Bildpunkte je Maskentexel (Maske auf das RT-Bild gespannt)
     xs = (np.arange(W, dtype=np.float32) + 0.5 - (ox - rt[0] * pxu / 2.0)) / sx_      # Texel-Koordinate (Pixelmitte)
@@ -1891,7 +1904,7 @@ class Scene:
     def zoom_rand(self, t, W, H):
         """True, wenn der gezoomte Ausschnitt ueber den gerechneten Bildbereich hinausreicht und der Buehnenversatz (_versatz) den Fall nicht abdeckt."""
         if not self._zoom_rand_alt(t, W, H): return False
-        return not self._versatz(self.state(t), t, W, H)['om']
+        st = self.state(t); V = self._versatz(st, t, W, H); return not V['om'] and not (V['wide'] and self._wide_ok(st, t))
 
     def _zoom_rand_alt(self, t, W, H):
         """Alte Regel: gezoomter Ausschnitt ueber den gerechneten Bildbereich hinaus (gueltiger Bereich = Buehne, ggf. um die Schuettel-Verschiebung verschoben)."""
@@ -1977,6 +1990,41 @@ class Scene:
         if float(ax).is_integer() and float(ay).is_integer(): return full[int(ay):int(ay) + H, int(ax):int(ax) + W].copy()
         return cv2.warpAffine(full, np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
+    def _wide_ok(self, st, t):
+        """Camera zoomed out beyond the picture (scale below 1): implemented for background and characters."""
+        return not (st['ov'] or st['bgx'] or st['prefab'] or self.kg is not None and self.kg.active(t) or any(v[1] > 0 for v in st['gray'].values()) or dark_factor(st['dark'], t) > 0
+                    or str(st['bg']).startswith('ab_ep_') or any(e['k'] == 'effect' and len(e['args']) > 3 and e['t'] <= t < e.get('stop', 1e9)
+                    and (effekt_typ(str(e['args'][1]))['kind'] != 0 or e['loop'] or t - e['t'] < eff_dur(effekt_skelett(str(e['args'][1])))) for e in self.ev))      # finished one-shot effects show nothing
+
+    def _wide_map(self, t, V, W, H):
+        """(scale, x, y): point p of the stage -> scale x p + (x, y) on the screen (AdvZoomControl.GetZoomMatrix), shaking included."""
+        zk, zx, zy = self.camera(t); k = min(W / 1280.0, H / 720.0); return zk, W / 2 + zk * (V['sh'][0] - (W / 2 + zx * k)), H / 2 + zk * (V['sh'][1] - (H / 2 - zy * k))
+
+    def _wide_bg(self, st, m, W, H):
+        """Background as large as it is (1500 x 845 units), behind it the colour behind the stage."""
+        n = st['bg']
+        if n in ('ab_997_black', 'ab_998_white'): full = np.full((int(845 * H / 720), int(1500 * W / 1280), 3), 0.0 if n == 'ab_997_black' else 1.0, np.float32)
+        elif n == 'ab_999_clear': raise LayoutNichtBelegt('Scene %s: transparent background with the camera zoomed out - no clip is created' % self.name)
+        else: full = self.bg_full(n)
+        z, x, y = m; h, w = full.shape[:2]
+        return cv2.warpAffine(full, np.float32([[z, 0, x - z * ((w - W) // 2)], [0, z, y - z * ((h - H) // 2)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=behind_stage(self.name))
+
+    @staticmethod
+    def _wide_char(pp, m, H):
+        """Place and size of a character (_char_params) on the screen."""
+        z, x, y = m; return dict(pp, sc=pp['sc'] * z, ox=pp['ox'] * z + x, oy=pp['oy'] * z + y, PXU=pp['PXU'] * z, cx=(pp['cx'] + pp['dx']) * z + x, dx=0.0, cy_slot=(H / 2.0 + pp['cy_slot'] + pp['dy']) * z + y - H / 2.0, dy=0.0)
+
+    def _stage_wide(self, st, t, dim_all, V, W, H):
+        """Stage with the camera zoomed out: every layer is drawn in its final size, so that what lies beside the 1280 x 720 picture is there."""
+        m = self._wide_map(t, V, W, H); fr = self._wide_bg(st, m, W, H)
+        for cid in sorted(st['ch'], key=lambda q: st['ch'][q]['z']):
+            pp = self._char_params(st, cid, t, dim_all, W, H)
+            if pp is None: continue
+            pp = self._wide_char(pp, m, H); sp = DRAW(pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy']); c = sp[..., 3:4]; a = pp['a']; cm = st['cmask'].get(cid)
+            k = mask_rate(cm, pp, H, W).array()[..., None] if cm and cm[1] > 0 else 0.0
+            fr = sp[..., :3] * pp['tone'] * c * np.maximum(0.0, a - k) + fr * np.minimum(1.0, 1.0 - c * a + k)
+        return fr
+
     def _versatz(self, st, t, W, H):
         """Buehnenversatz statt Bildverschiebung: Schuetteln und Zoom-Rand werden gerechnet, indem alle Buehnen-Ebenen (Hintergrund aus dem ganzen 1500x845-Bild, hintere Effekte,
         Abdunklung, Figuren) um o verschoben gezeichnet werden. Beleg: AdvMaskView-Maske ist nur bei Masken-Uebergaengen an (setMask 0x2813230), die Buehne wird sonst nicht auf 1280x720 beschnitten.
@@ -1997,8 +2045,8 @@ class Scene:
                     if k_ == 0: ozx = v_
                     else: ozy = v_
         ob = (ozx + shx, ozy + shy); of = (ozx, ozy)
-        r = dict(ob=ob, of=of, sh=(shx, shy), om=False, alt=False)
-        if ob == (0.0, 0.0) and of == (0.0, 0.0): return r
+        r = dict(ob=ob, of=of, sh=(shx, shy), om=False, alt=False, wide=not geht)
+        if not geht or ob == (0.0, 0.0) and of == (0.0, 0.0): return r
         kg_on = self.kg is not None and self.kg.active(t) and cam_      # SHAKE during a battle card: only the stage (MaskViewRoot: characters, back effects) moves, the map stands still. The command (0x238ca5c) does not ask
         # for IsKomageki, and the map is drawn by a camera of its own (UIAlbumPlayerPage > KomagekiGroup > 3d > SimulationMapCamera), outside MaskViewRoot. A battle card with camera zoom does not occur.
         nein = (not geht) or bool(st['ov']) or kg_on or (st['bgx'] and st['bgx'][2] not in (1, 2))
@@ -2124,6 +2172,7 @@ class Scene:
         if (st['ov'] or (self.kg is not None and self.kg.active(t) and not self._versatz(st, t, W, H)['om'])) and self.schuettel_px(t, W, H) != (0.0, 0.0) and not fd_:
             raise LayoutNichtBelegt('Scene %s: SHAKE together with still/movie/battle card - edge/interaction without evidence from game data, no clip is created' % self.name)
         V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
+        if V['wide'] and self._wide_ok(st, t): return self._stage_wide(st, t, dim_all, V, W, H)
         fr = self._bg_off(st['bg'], ob) if om else self.bg(st['bg']).copy()
         if st['bgx']:
             ob_, p_, ty_ = st['bgx']
@@ -2283,7 +2332,7 @@ class Scene:
         if ov and gst[1] > 0 and film: return self._nein('Grey on still layer + movie (stops in frame)')
         if bfk > 0 and (kg_on or film): return self._nein('BLACK_FRAME + battle card/movie (stops in frame)')
         self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
-        V = self._versatz(st, t, W, H) if not pf else dict(om=False, ob=(0.0, 0.0), of=(0.0, 0.0)); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
+        V = self._versatz(st, t, W, H) if not pf else dict(om=False, ob=(0.0, 0.0), of=(0.0, 0.0), wide=False); wide = self._wide_map(t, V, W, H) if V['wide'] and self._wide_ok(st, t) else None; om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         zk, zx, zy = self.camera(t); kam = None
         tw_ = self._text_window.at(t) if getattr(self, '_text_window', None) is not None and not dim_all else None
         rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_REPEAT_FRAME', '1') != '0') else None
@@ -2297,11 +2346,11 @@ class Scene:
             if getattr(self, '_kam_ok', None) is False: return self._nein('Camera (GPU trial not passed)')
             if film: return self._nein('Camera + movie')
             PXZ = min(W / 1280.0, H / 720.0); cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
-            if not om and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
+            if not om and wide is None and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
             kam = (zk, cxp, cyp)
         sdx, sdy = (0.0, 0.0) if pf else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
         if om and ov: return self._nein('Shake + still/movie/battle card (stops in frame)')
-        if om: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
+        if om or wide: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
         shx = shy = 0.0
         if sdx or sdy:
             if ov or kg_on: return self._nein('Shake + still/movie/battle card (stops in frame)')
@@ -2328,7 +2377,11 @@ class Scene:
             if gst[1] > 0: comp.gray(GRAY_STRENGTH[int(gst[0])], gst[1])
         else:
             kg_bg = kg_on and (st['bg'] == 'ab_999_clear' or not any(e['k'] == 'bg' and self.kg.start <= e['t'] <= t for e in self.ev))
-            if om and not kg_bg:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
+            if wide:
+                key_ = (st['bg'], wide, W, H)
+                if getattr(self, '_wide_last', (None,))[0] != key_: self._wide_last = (key_, np.ascontiguousarray((np.clip(self._wide_bg(st, wide, W, H), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)))
+                comp.begin_u8(None, self._wide_last[1])
+            elif om and not kg_bg:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
                 _h0 = time.perf_counter()
                 if st['bgx']:
                     fr = self._bg_off(st['bg'], ob); fr = self._bg_off(st['bgx'][0], ob) * (1.0 - st['bgx'][1]) + fr * st['bgx'][1]
@@ -2363,6 +2416,7 @@ class Scene:
         for cid in sorted(st['ch'], key=lambda q: st['ch'][q]['z']):
             _h0 = time.perf_counter(); pp = self._char_params(st, cid, t, dim_all, W, H); self._hy('Character pose (CPU)', _h0)
             if pp is None: continue
+            if wide: pp = self._wide_char(pp, wide, H)
             cm = st['cmask'].get(cid); mon = bool(cm and cm[1] > 0)
             args = (pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             extra = None
@@ -2370,7 +2424,7 @@ class Scene:
                 k_ = mask_rate(cm, pp, H, W)
                 if raster_gl.soft is None: extra = ('maskgray', k_, GRAY_STRENGTH[int(gch[0])], gch[1])
                 else:      # processor: calculated like Scene.frame
-                    _h0 = time.perf_counter(); fr = mask_gray(comp.read_f(), DRAW(*args), pp['tone'], pp['a'], k_[..., None], gch); comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Character with mask and grey (CPU)', _h0); continue
+                    _h0 = time.perf_counter(); fr = mask_gray(comp.read_f(), DRAW(*args), pp['tone'], pp['a'], k_.array()[..., None], gch); comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Character with mask and grey (CPU)', _h0); continue
             elif gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
             elif mon:      # AdvUIImageAlphaMask: k = (1 - Maske) x Rate je Bildpunkt (Maske auf das RT-Bild gespannt, s. cmask_field)
                 extra = ('mask', mask_rate(cm, pp, H, W))
@@ -2380,7 +2434,7 @@ class Scene:
         if om: self._eo = V['of']
         if not pf and self._eff_aktiv(t, False): self._effekte_gpu(comp, t, W, H, False)      # vordere Effekte
         self._eo = (0.0, 0.0)
-        if kam: comp.zoom(kam[0], kam[1] + V['of'][0], kam[2] + V['of'][1]) if om else comp.zoom(*kam)
+        if kam and not wide: comp.zoom(kam[0], kam[1] + V['of'][0], kam[2] + V['of'][1]) if om else comp.zoom(*kam)
         if bfk > 0:      # BLACK_FRAME ueber der Buehne, unter Blende und Textfenster
             al_, col_ = bframe_rows(H, W); comp.cover_lines(col_, al_[:, 0, 0] * bfk, 1)
         cv = st['cover']

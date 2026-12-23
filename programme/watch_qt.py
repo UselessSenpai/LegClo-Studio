@@ -338,9 +338,9 @@ class WatchWindow(QGraphicsView):
             self.save_run.start(self.settings(), have[start:], self.opt_value("export_folder", ""), True)
 
     def _part_marks(self, scenes):
-        """For every scene of an entry (part, number of parts, scene, number of scenes of this part). Events: a part = an episode of the game. Otherwise every scene is a part."""
+        """For every scene of an entry (part, number of parts, scene, number of scenes of this part). Events: a part = an episode of the game. A chapter of the Story Theater is one part and plays through like in the game's album."""
         e = next((e for l in self.reprint.values() for e in l if e.get("parts") and any(n.lower() == scenes[0].lower() for n in e["scenes"])), None) if scenes else None
-        if e is None: return [(k + 1, len(scenes), 1, 1) for k in range(len(scenes))]
+        if e is None: return [(1, 1, k + 1, len(scenes)) for k in range(len(scenes))]
         import watch_pages
         low = [n.lower() for n in scenes]; rows = [[n.lower() for n in l if n.lower() in low] for _, _, l in watch_pages.episodes(e["scenes"], e["parts"])]; rows = [l for l in rows if l]
         at = {n: (p + 1, len(rows), k + 1, len(l)) for p, l in enumerate(rows) for k, n in enumerate(l)}

@@ -6,7 +6,7 @@ READ:
   - Limit velocity: v = velocity + moved velocity, s = |v|; above the limit m: s += (m - s) * (1 - (1 - dampen) ^ (30 dt)); after that drag: s = max(0, s - dt * drag * area * v^2), area = pi (size / 2)^2 if
     multiplyDragByParticleSize (else 1), v^2 if multiplyDragByParticleVelocity (else 1). New velocity = direction * s - moved velocity.
   - Rotation over lifetime "between two constants": ONE random number per particle for all three axes (the salt does not depend on the axis). Start rotation: one random number per axis (0xb66774).
-  - Orbital velocity 0xd437c8 (the real code was run in an emulator, deviation 5e-5): moved velocity += (Rz(orbital * dt) * position - position) / dt, counterclockwise around +z, before noise and limit velocity.
+  - Orbital velocity 0xd437c8 (the real code was run in an emulator, deviation 5e-5): moved velocity += (Rz(orbital * dt) * position - position) / dt, counterclockwise around +z (Y in the same way around +y), before noise and limit velocity.
   - Velocity over lifetime between two constants or curves (0xd3e354, start value + 0xe0fbd834): one generator per particle gives three numbers one after the other, one for each axis (23.12.).
   - Emission: rate 0xb43aec/0xb437d0: an accumulator that starts at 0 grows by rate * dt, whole parts are emitted. Bursts 0xb439bc: inside [time before, time after), age and time of birth exact. Without loop (0xb9a948, 0xb9ac2c)
     the step in which the time reaches the duration emits nothing any more. Prewarm only when the system starts, looping, without particles (0xb8c714).
@@ -107,11 +107,11 @@ class System:
             self.shape = H['type']; self.radius = float(H['radius']['value']); self.thick = float(H['radiusThickness']); q = lambda k: np.array([H[k][a] for a in 'xyz'], float)
             self.M1 = _rot_euler(*q('m_Rotation')) @ np.diag(q('m_Scale')); self.T1 = q('m_Position')
         # modules
-        V = d['VelocityModule']; self.vel = None; self.orb = 0.0; self.velrand = False
+        V = d['VelocityModule']; self.vel = None; self.orb = self.orby = 0.0; self.velrand = False
         if V['enabled']:
-            if any(not _zero(V[k]) for k in ('orbitalX', 'orbitalY', 'orbitalOffsetX', 'orbitalOffsetY', 'radial')) or V['orbitalZ']['minMaxState'] != 0 or self.world and not _zero(V['orbitalZ']) or V['speedModifier']['minMaxState'] != 0 or V['speedModifier']['scalar'] != 1.0 or V['inWorldSpace'] or self.world and any(not _zero(V[k]) for k in 'xyz') and np.abs(np.asarray(S, float) - 1.0).max() > 1e-6: raise no('velocity setting')
+            if any(not _zero(V[k]) for k in ('orbitalX', 'orbitalOffsetX', 'orbitalOffsetY', 'radial')) or V['orbitalZ']['minMaxState'] != 0 or V['orbitalY']['minMaxState'] != 0 or V['orbitalY']['scalar'] and (self.world or V['orbitalZ']['scalar'] or not _zero(V['orbitalOffsetZ'])) or self.world and not _zero(V['orbitalZ']) or V['speedModifier']['minMaxState'] != 0 or V['speedModifier']['scalar'] != 1.0 or V['inWorldSpace'] or self.world and any(not _zero(V[k]) for k in 'xyz') and np.abs(np.asarray(S, float) - 1.0).max() > 1e-6: raise no('velocity setting')
             self.velrand = any(V[k]['minMaxState'] in (2, 3) for k in 'xyz')
-            self.orb = float(V['orbitalZ']['scalar'])
+            self.orb = float(V['orbitalZ']['scalar']); self.orby = float(V['orbitalY']['scalar'])
             if any(not _zero(V[k]) for k in 'xyz'): self.vel = [_curve(V[k], 'Velocity') for k in 'xyz']
         Z = d['SizeModule']; self.szm = None
         if Z['enabled']:
@@ -189,6 +189,7 @@ class System:
             if self.vel:
                 q = np.stack([f(x, r[:, 5 + j] if self.velrand else r[:, 1]) for j, f in enumerate(self.vel)], 1); an += q @ self.R.T if self.world else q      # own axes of the object, turned into the world (0xd3f5fc)
             if self.orb: c, s = math.cos(self.orb * DT) - 1.0, math.sin(self.orb * DT); q = a['p']; an[:, 0] += (c * q[:, 0] - s * q[:, 1]) / DT; an[:, 1] += (s * q[:, 0] + c * q[:, 1]) / DT
+            if self.orby: c, s = math.cos(self.orby * DT) - 1.0, math.sin(self.orby * DT); q = a['p']; an[:, 0] += (c * q[:, 0] + s * q[:, 2]) / DT; an[:, 2] += (c * q[:, 2] - s * q[:, 0]) / DT
             if self.noise: f, s, dmp, pa, oc, om, os_ = self.noise; an += noise_velocity(a['p'], self.rvec, self.scr, f, s, dmp, pa(x, None)[:, None] if callable(pa) else pa, oc, om, os_)
             if self.clamp:
                 lim, dampen, drag, bysize, byvel = self.clamp; m = lim(x, None); v = a['v'] + an; s = np.linalg.norm(v, axis=1); e = v / np.maximum(s, 1e-12)[:, None]

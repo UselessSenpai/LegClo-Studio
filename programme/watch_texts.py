@@ -102,7 +102,9 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
             if cue:
                 parts.append({"cue": cue, "text": r.get("VoiceText" + k, ""), "face": r.get("FaceType" + k, "")})
         if r["VoiceName"].strip() and parts:
-            voices[r["CharacterID"]].append((int(r["Index"] or 0), {"name": r["VoiceName"].strip(), "sheet": r["CueSheetName"], "parts": parts}))
+            v = {"name": r["VoiceName"].strip(), "sheet": r["CueSheetName"], "parts": parts}
+            if r["VoiceType"] in ("4", "5"): v["tap"] = [r["StartDateTime"], r["EndDateTime"]] if r["VoiceType"] == "5" else []      # said when the character is tapped: My Page always, Season on its days (GetMyPageSeasonVoice 0x2c10e38)
+            voices[r["CharacterID"]].append((int(r["Index"] or 0), v))
     groups = collections.OrderedDict()
     for r in story:
         adv = r["AdvResourceID"]
@@ -225,7 +227,11 @@ def extract_jp(zjp, out=OUT_DEFAULT, zpath=ZIP_DEFAULT):
         files = " ".join(x.capitalize() for x in c["base"].split("_")[1:]); c["jp"] = True
         c["name"] = english[c["name"]].most_common(1)[0][0] if c["name"] in english else "%s (%s)" % (files, c["name"]) if c["name"] else files
         for v in c["voices"]: v["name"] = line[v["name"]].most_common(1)[0][0] if v["name"] in line else v["name"]
-    _versions(gm + chars, chars); p = Path(out) / FILE_JP; p.write_text(json.dumps({"chapters": chapters, "events": events, "characters": chars}, ensure_ascii=False, indent=0), encoding="utf-8")
+    more = {}; own = {c["base"].lower(): {q["cue"] for v in c["voices"] for q in v["parts"]} for c in gm}      # voice lines of a known character that only the Japanese version has (Asklepios: Engage Voice 1 to 3)
+    for c in jm:
+        l = [v for v in c["voices"] if not any(q["cue"] in own[c["base"].lower()] for q in v["parts"])] if own.get(c["base"].lower()) else []
+        if l: more[c["base"]] = [dict(v, name=line[v["name"]].most_common(1)[0][0] if v["name"] in line else v["name"]) for v in l]
+    _versions(gm + chars, chars); p = Path(out) / FILE_JP; p.write_text(json.dumps({"chapters": chapters, "events": events, "characters": chars, "voices": more}, ensure_ascii=False, indent=0), encoding="utf-8")
     return len(chapters), len(events), len(chars)
 
 

@@ -68,7 +68,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 
 **Char Story** (main page)
 - Left: all characters, sorted by name (variants such as *(valentine)* in brackets). Pick one.
-- Middle: the character's standing model, animated like on the game's character page.
+- Middle: the character's standing model, animated like on the game's character page. Click the character to hear one of her lines at random, like in the game (on special days also the line of that day).
 - Right, tab **Episode**: the character story episodes. Click one to play it.
 - Tab **Voice**: the character's voice lines. Click one to hear it; the model shows the matching face and the line appears in a balloon.
 - **Search field** above the list: part of a name or version, for example `arthur wedding`.
@@ -82,7 +82,7 @@ then the scene after the quest. Battles themselves are not shown.
 
 **Reprint Events** – use **−** / **+** to choose the year and click an event to see its background, character and summary.
 The **Story** button opens the list of its episodes, numbered like in the game: play all, or start at any episode. A double click on the event plays it from the beginning.
-Story Theater has the same list behind the play button of a chapter. Closing the player ends the playback.
+In the Story Theater, the play button of a chapter plays all of its scenes in a row; the arrows in the player jump between them. Closing the player ends the playback.
 
 On every page, the gear at the top right opens the options.
 

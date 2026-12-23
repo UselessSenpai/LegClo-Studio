@@ -78,9 +78,9 @@ def _plain(so, m, what):
     except (U.NichtUmgesetzt, KeyError) as ex: raise NichtUmgesetzt('%s: shader %s (%s)' % (what, sh['name'], ex))
 
 
-def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=(), root=None):
+def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=(), root=None, layer=0):
     """Active particle systems of a prefab with their materials, in the space of the prefab's parent. material_of(ptr) -> material. scale = scale of the parent (counts for systems with scaling mode 'hierarchy');
-    other = further components that the caller takes care of; root = (position, scale) the game gives the outermost object when it runs."""
+    other = further components that the caller takes care of; root = (position, scale) the game gives the outermost object when it runs; layer = sorting layer the caller takes care of."""
     O = {o.path_id: o for o in env.objects}; T = {}; out = []
     def tree(p):
         if p not in T: T[p] = O[p].read_typetree()
@@ -95,7 +95,9 @@ def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=(), root=None):
         for k in g['m_Component']:
             i = k['component']['m_PathID']; n = O[i].type.name
             if n == 'ParticleSystem': ps = tree(i)
-            elif n == 'ParticleSystemRenderer': pr = tree(i)
+            elif n == 'ParticleSystemRenderer':
+                pr = tree(i)
+                if layer and pr['m_SortingLayer'] == layer: pr = dict(pr, m_SortingLayer=0)
             elif n not in ('Transform', 'RectTransform') + tuple(other): raise NichtUmgesetzt('%s: component %s' % (name, n))
         if ps is not None and pr is not None and pr['m_Enabled'] and ps['InitialModule']['maxNumParticles'] > 0:
             what = '%s/%s' % (name, g['m_Name'])
