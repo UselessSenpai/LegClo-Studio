@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.5-beta (23 December 2026)
+
+### Fixed
+- **Fades:** scenes that change the colour of a fade while it is still visible were refused (among them the last main story chapters 204 and 205). The behaviour is now taken from the game code.
+
 ## 0.1.4-beta (23 December 2026)
 
 ### Added
