@@ -325,6 +325,10 @@ class Komageki:
                 self.res[k] = dict(dir=d, stem=stem, tex=tex, names=names, scale=sc_, mix=mix_)
         return self.res[k]
 
+    def sounds(self):
+        """[(time, cue)] of the sounds that PLAY_EFFECT starts (EFFECT_SOUND); without entry the effect is silent in the game."""
+        return [(e['t'], EFFECT_SOUND[n]) for e in self.fx for n in [PARTICLE_EFFECTS.get(e['eid']) or EFFECTS.get(e['eid'])] if n in EFFECT_SOUND]
+
     def _fxres(self, name):
         k = ('fx', name)
         if k not in self.res:

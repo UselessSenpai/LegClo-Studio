@@ -247,6 +247,42 @@ def _acb_of_wav(wav, res=None):
     return None if res is None else Path(res) / "sound/native" / p.parent.name / (nm + ".acb.bytes")
 
 
+def cue_volume(wav, res):
+    """Volume that the cue sheet (ACB) of the game gives this sound (1.0 = unchanged), see acbcues.wave_volumes."""
+    import acbcues, re
+    m = re.search(r"_(\d+)$", Path(wav).stem); p = _acb_of_wav(wav, res); v = acbcues.wave_volumes(p) if p is not None and Path(p).exists() else None
+    if m is None or v is None or v.get(int(m.group(1))) is None: raise RuntimeError("Sound %s: volume not readable (ACB missing or unclear) - no clip is created" % wav)
+    return v[int(m.group(1))]
+
+
+def layered(path, res, load, SR):
+    """Sound effect whose cue starts several waveforms (acbcues.layers): the finished sum with volume, or None for an ordinary cue with one waveform."""
+    import acbcues, numpy as np
+    acb = _acb_of_wav(path, res); ly = acbcues.layers(acb) if acb is not None and Path(acb).exists() else None
+    if ly is None or (len(ly) == 1 and ly[0]["delay"] == 0 and ly[0]["attack"] == 0 and ly[0]["cents"] == 0): return None
+    if acbcues.wave_loops(acb) is not False: raise RuntimeError("Sound effect %s: several layers with a loop - no clip is created" % path)
+    parts = []
+    for l in ly:
+        f = Path(path).with_name(re.sub(r"_\d+$", "_%d" % l["n"], Path(path).stem) + ".wav")
+        if not f.exists(): raise RuntimeError("Sound effect %s: layer %s missing - no clip is created" % (path, f.name))
+        x = load(f, 2)
+        if l["cents"]:      # pitch = playback speed 2^(cents/1200)
+            t = np.arange(int(len(x) / 2 ** (l["cents"] / 1200.0))) * 2 ** (l["cents"] / 1200.0); k = np.minimum(t.astype(np.int64), len(x) - 2); u = (t - k)[:, None].astype(np.float32); x = x[k] * (1 - u) + x[k + 1] * u
+        if l["attack"]: x = x * np.minimum(np.arange(len(x)) / (l["attack"] * SR), 1).astype(np.float32)[:, None]
+        parts.append((int(round(l["delay"] * SR)), x * np.float32(l["volume"])))
+    out = np.zeros((max(i + len(x) for i, x in parts), 2), np.float32)
+    for i, x in parts: out[i:i + len(x)] += x
+    return out
+
+
+def _level(vol, t):
+    """Volume at the times t: a number, or steps [(time, volume)] = volume of the sound category, set anew by every sound that starts (story/sound_plan.py)."""
+    import numpy as np
+    if not isinstance(vol, list): return np.float32(vol)
+    tt = np.array([x[0] for x in vol]); vv = np.array([x[1] for x in vol], np.float32)
+    return vv[np.clip(np.searchsorted(tt, t + 1e-6, side="right") - 1, 0, len(vv) - 1)][:, None]
+
+
 def loop_sequence(b, info, skip, need, what):
     """Wellenform wie CRI sie abspielt: HCA-Schleife (acbcues.hca_loop): erster Durchlauf Sample 0..end, danach springt die Wiedergabe immer nach 'start' zurueck (Einleitung nur einmal).
     Die exportierte WAV enthaelt Einleitung + 2 Schleifen + 10 s Ausblenden (vgmstream) - nur die ersten 'end' Samples sind das Original, der Rest darf nie benutzt werden.
@@ -297,8 +333,9 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
             if i >= N or len(x) == 0:
                 continue
             n = min(len(x), N - i)
-            mix[i:i + n, 0] += x[:n] * voice_gain      # Stimmen-Lautstaerke (Studio-Regler Voice; 1,0 = wie bisher)
-            mix[i:i + n, 1] += x[:n] * voice_gain
+            voice_gain_ = voice_gain * cue_volume(e["wav"], res)
+            mix[i:i + n, 0] += x[:n] * voice_gain_      # Stimmen-Lautstaerke (Studio-Regler Voice; 1,0 = wie bisher)
+            mix[i:i + n, 1] += x[:n] * voice_gain_
     # Musik: bgm = [(wav, t0, t1, fade_ein_s, fade_aus_s, lautstaerke)] in Video-Zeit (Quelle: Spielcode, siehe belege.TON_*):
     # Lautstaerke = Skript-Lautstaerke (0 -> 1) x Sound-Einstellung 0,5; Schleife = ganze Wellenform (ACB LoopFlag 2) nahtlos; Ein-/Ausblenden linear ueber die Skript-Zeit
     for bg_ in (bgm or []):
@@ -316,11 +353,12 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
             continue
         skip = int(max(t_off - t0, 0) * SR)              # Musik lief schon vor dem Ausschnitt: an der richtigen Stelle der Schleife weiter
         import acbcues
-        seg = loop_sequence(b, acbcues.hca_loop(_acb_of_wav(path, res)), skip, need, "Music " + str(path)) * vol      # CRI-Schleife (Start-/Endpunkt aus dem HCA-Kopf), keine ganze Datei neu starten
+        seg = loop_sequence(b, acbcues.hca_loop(_acb_of_wav(path, res)), skip, need, "Music " + str(path)) * np.float32(vol if len(bg_) == 3 else cue_volume(path, res))      # CRI-Schleife (Start-/Endpunkt aus dem HCA-Kopf), keine ganze Datei neu starten
         need = len(seg)
         if need == 0: continue
         z = a + need
         tt = (np.arange(need) + a) / SR + t_off          # absolute Zeit je Sample
+        if len(bg_) > 3: seg = seg * _level(vol, tt)
         env = np.ones(need, np.float32)
         if fi > 0:
             env = np.minimum(env, np.clip((tt - t0) / fi, 0, 1).astype(np.float32))
@@ -330,24 +368,27 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
     for se_ in (se or []):                               # Effekttoene: ab t0, bis t1; Schleife nur wenn die ACB-Wellenform eine Schleife ist (LoopFlag 2), sonst einmal
         path, t0, t1, fo = se_[:4]
         loop = se_[4] if len(se_) > 4 else True
-        vol = se_[5] if len(se_) > 5 else 1.0
-        x = load(path, 2)
+        vol = se_[5] if len(se_) > 5 else 1.0; once = len(se_) > 6 and se_[6]; cut = se_[7] if len(se_) > 7 else None      # once: a single sound out of a large cue sheet, plays exactly once
+        ly = None if once else layered(path, res, load, SR); x = load(path, 2) if ly is None else ly
         a, z = int(max(t0 - t_off, 0) * SR), min(int((t1 - t_off) * SR), N)
         need = z - a
         if need <= 0 or len(x) < 10:
             continue
         import acbcues
-        inf_ = acbcues.hca_loop(_acb_of_wav(path, res))
+        inf_ = None if once or ly is not None else acbcues.hca_loop(_acb_of_wav(path, res))
+        skip = int(max(t_off - t0, 0) * SR)      # sound began before this part of the scene: continue at the right place
         if inf_ is not None or loop:      # gleiche CRI-Schleife wie bei der Musik (Export-WAV = Einleitung + 2 Schleifen + Ausblenden darf nicht als Ganzes wiederholt werden)
-            x = loop_sequence(x, inf_, 0, need, "Sound effect " + str(path))
+            x = loop_sequence(x, inf_, skip, need, "Sound effect " + str(path))
             if len(x) < need: need = len(x); z = a + need      # einmaliger Ton endet von selbst (kein Schleifen, kein Ausblenden)
-        elif len(x) < need:
-            need = len(x); z = a + need
-        seg = x[:need].copy() * vol
-        if (loop or need < len(x)) and fo > 0:
-            f = max(1, min(int(fo * SR), need))
-            seg[-f:] *= np.linspace(1, 0, f)[:, None]
-        mix[a:z] += seg
+        else:
+            x = x[skip:skip + need]; need = len(x); z = a + need
+            if need == 0: continue
+        seg = x[:need] * np.float32(1.0 if ly is not None else cue_volume(path, res)) * _level(vol, (np.arange(need) + a) / SR + t_off)
+        if fo > 0:      # stop of the script: linear fade that ends at t1
+            seg = seg * np.clip((t1 - t_off - (np.arange(need) + a) / SR) / fo, 0, 1).astype(np.float32)[:, None]
+        if cut is not None:      # the same cue starts anew: the running sound stops at once, also in the middle of its fade
+            z = max(a, min(z, int((cut - t_off) * SR)))
+        mix[a:z] += seg[:z - a]
     mix = mix[:int(total * SR)]
     w = wave.open(str(out_wav), "wb")
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)

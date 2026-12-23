@@ -725,6 +725,15 @@ def card_len():
     if v <= 0: raise NichtBelegt('No data evidence: length of the chapter card clip (chapter_card_data/clip.json) not readable - no substitute value')
     return v
 
+def battle_sound(cue):
+    """Sound of a battle effect: cue of se_bui.acb -> (WAV file, length in s); without evidence no clip is created."""
+    from evidence import NichtBelegt
+    import acbcues
+    try: n, _, ln = acbcues.one_shot(_res() / 'sound/native/se/se_bui.acb.bytes', cue)
+    except (ValueError, OSError, TypeError, KeyError) as ex: raise NichtBelegt('No data evidence: battle sound %s (se_bui.acb: %s) - no clip' % (cue, ex))
+    return ROOT / ('Sound/sound/native/se/se_bui_%d.wav' % n), ln
+
+
 def jingle_wav(cue=JINGLE_CUE):
     """Kartenton: Cue 'se_jingle_0001' aus se_jingle.acb -> (WAV-Datei, Laenge in s); fehlt ein Beleg, wird kein Clip erzeugt"""
     from evidence import NichtBelegt

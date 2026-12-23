@@ -133,6 +133,17 @@ def ensure(scene_path, export, resource, log=print):
                     _ex([resource / "sound/native/se" / "se_jingle.acb.bytes"], resource, export, log, vgm)
                 if not any(sed.glob("se_jingle_*.wav")):
                     miss.append("Card sound se_jingle")
+        # Sounds of the battle effects: sound/native/se/se_bui.acb, only the waves that are needed (the file holds about 700)
+        if getattr(sc, 'kg', None) is not None and have_res:
+            for cue in sorted({c for _, c in sc.kg.sounds()}):
+                f, _ = s.battle_sound(cue)
+                if f.exists(): continue
+                import subprocess, tempfile, acbcues
+                _log(f"  Fetching battle sound: {cue}"); f.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory() as td:
+                    a = Path(td) / 'se_bui.acb'; a.write_bytes(acbcues.acb_bytes(resource / "sound/native/se/se_bui.acb.bytes"))
+                    r = subprocess.run([str(vgm), "-s", f.stem.rsplit('_', 1)[1], "-o", str(f), str(a)], capture_output=True, text=True) if vgm else None
+                if r is None or r.returncode or not f.exists(): miss.append(f"Battle sound {cue}")
         # Musik
         bg = export / "Sound/sound/native/bgm"
         for e in sc.ev:

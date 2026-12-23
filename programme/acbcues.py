@@ -23,10 +23,11 @@ def utf(d,off=0):
             if t in (0,1): const=d[p]; p+=1
             elif t in (2,3): const=struct.unpack_from('>H',d,p)[0]; p+=2
             elif t in (4,5): const=struct.unpack_from('>I',d,p)[0]; p+=4
-            elif t==6: const=struct.unpack_from('>f',d,p)[0]; p+=4
+            elif t==8: const=struct.unpack_from('>f',d,p)[0]; p+=4
             elif t==10: const=S(struct.unpack_from('>I',d,p)[0]); p+=4
             elif t==11: const=('data',)+struct.unpack_from('>II',d,p); p+=8
-            elif t in (8,9): const=struct.unpack_from('>Q',d,p)[0]; p+=8
+            elif t in (6,7): const=struct.unpack_from('>Q',d,p)[0]; p+=8
+            elif t==9: const=struct.unpack_from('>d',d,p)[0]; p+=8
         cols.append((nm,t,st,const))
     rows=[]
     for r in range(nrows):
@@ -37,11 +38,12 @@ def utf(d,off=0):
             if t in(0,1): v=d[q]; q+=1
             elif t in(2,3): v=struct.unpack_from('>H',d,q)[0]; q+=2
             elif t in(4,5): v=struct.unpack_from('>I',d,q)[0]; q+=4
-            elif t==6: v=struct.unpack_from('>f',d,q)[0]; q+=4
+            elif t==8: v=struct.unpack_from('>f',d,q)[0]; q+=4
             elif t==10: v=S(struct.unpack_from('>I',d,q)[0]); q+=4
             elif t==11:
                 o,s=struct.unpack_from('>II',d,q); q+=8; v=d[data+o:data+o+s]
-            elif t in(8,9): v=struct.unpack_from('>Q',d,q)[0]; q+=8
+            elif t in(6,7): v=struct.unpack_from('>Q',d,q)[0]; q+=8
+            elif t==9: v=struct.unpack_from('>d',d,q)[0]; q+=8
             else: v=None
             row[nm]=v
         rows.append(row)
@@ -125,6 +127,7 @@ def _lengths_ok(top, m):
         sid = r.get("StreamAwbId", 65535)
         by_id[(sid if r.get("Streaming") and sid != 65535 else r["MemoryAwbId"]) + 1] = r["NumSamples"] / float(r["SamplingRate"] or 44100) * 1000.0
     for ci, r in enumerate(cue):
+        if ci not in m and r["ReferenceType"] not in (1, 2, 3): continue
         if m.get(ci) not in by_id or abs(by_id[m[ci]] - r["Length"]) > 25: return False
     return True
 
@@ -143,17 +146,114 @@ def _wav_by_cue(top):
         return (sid if r.get("Streaming") and sid != 65535 else r["MemoryAwbId"]) + 1
     def syn_wf(i):
         ri = syn[i]["ReferenceItems"]; return struct.unpack(">HH", bytes(ri)[:4])[1]
-    out = {}
+    ev = tb("TrackEventTable"); out = {}
+    def synth_of(ti):      # the event list of the track names the synth ("note on", command 2000/2003: type 2 = synth, number); EventIndex itself is not always the number of the synth (se_bui.acb)
+        i = trk[ti]["EventIndex"]
+        if not ev: return i
+        on = [struct.unpack(">HH", x[:4]) for c, x in _commands(ev[i]["Command"]) if c in (2000, 2003)]
+        if len(on) != 1 or on[0][0] != 2: raise ValueError("event list of the track")
+        return on[0][1]
     for ci, r in enumerate(cue):
         t_, ref = r["ReferenceType"], r["ReferenceIndex"]
-        if t_ == 1: w = ref
-        elif t_ == 2: w = syn_wf(ref)
-        elif t_ == 3:
-            ti = struct.unpack(">H", bytes(seq[ref]["TrackIndex"])[:2])[0]
-            w = syn_wf(trk[ti]["EventIndex"])
-        else: return None
-        out[ci] = wf_id(w)
+        try:
+            if t_ == 1: w = ref
+            elif t_ == 2: w = syn_wf(ref)
+            elif t_ == 3: w = syn_wf(synth_of(struct.unpack(">H", bytes(seq[ref]["TrackIndex"])[:2])[0]))
+            else: continue
+            out[ci] = wf_id(w)
+        except (ValueError, IndexError, struct.error): continue      # cue with another structure: no number
     return out
+
+
+def _commands(b):
+    """Command list of a sequence/track/synth: [(code, data)] (code 2 bytes, length 1 byte, data)."""
+    out, p = [], 0
+    while p + 3 <= len(b):
+        c, n = struct.unpack_from(">HB", b, p); out.append((c, bytes(b[p + 3:p + 3 + n]))); p += 3 + n
+    return out
+
+
+_VOLUMES = {}
+def wave_volumes(path):
+    """{number of the WAV file: volume of its cue (1.0 = unchanged)}, None if not readable.
+    Evidence: libcri_ware_unity.so 0x79600: command 87 (2 bytes) = volume in percent, multiplied with the volume so far; AcbVolume = volume of the whole cue sheet. The music of the game uses it (bgm_scene_0001: 75 %), some sound effects too.
+    Command 89 (random volume) is refused; a cue with several tracks is refused (None as value) - no estimate."""
+    key = str(path)
+    if key in _VOLUMES: return _VOLUMES[key]
+    r = None
+    try:
+        d = acb_bytes(path); top = utf(d)[0]
+        tb = lambda n: utf(bytes(top[n])) if isinstance(top.get(n), (bytes, bytearray)) and len(top[n]) else []
+        cue, seq, trk, syn = tb("CueTable"), tb("SequenceTable"), tb("TrackTable"), tb("SynthTable"); num = _wav_by_cue(top) or {}; r = {}
+        cmd = {k: tb(k) for k in ("SeqCommandTable", "TrackCommandTable", "SynthCommandTable", "TrackEventTable", "CommandTable")}
+        def vol(tab, row):      # product of the volume commands of one object
+            i = row.get("CommandIndex", 65535); rows = cmd[tab] or cmd["CommandTable"]; v = 1.0
+            for c, x in (_commands(rows[i]["Command"]) if i < len(rows) else []):
+                if c == 89: return None
+                if c == 87: v *= struct.unpack(">H", x[:2])[0] / 100.0
+            return v
+        for ci, q in enumerate(cue):
+            if ci not in num: continue
+            v = [float(top.get("AcbVolume", 1.0))]
+            if q["ReferenceType"] == 3:
+                s = seq[q["ReferenceIndex"]]; v.append(vol("SeqCommandTable", s) if s["NumTracks"] == 1 else None)
+                if s["NumTracks"] == 1: v.append(vol("TrackCommandTable", trk[struct.unpack(">H", bytes(s["TrackIndex"])[:2])[0]]))
+            f = None if None in v else 1.0
+            for x in v: f = f * x if f is not None else None
+            if num[ci] in r and r[num[ci]] != f: f = None      # two cues with different volume share one waveform: not clear from the file name
+            r[num[ci]] = f
+    except Exception:
+        r = None
+    _VOLUMES[key] = r
+    return r
+
+
+def layers(path):
+    """Sound that a cue sheet with ONE cue starts: [dict(n=number of the WAV file, delay=s, volume, attack=s, cents)], None if anything in it is not known.
+    A cue can have several tracks that play together, and a track several sounds one after the other (se_scene_0056_01, se_scene_0136_01).
+    Evidence (libcri_ware_unity.so): event 2000 = start of a synth, 2001 = wait in ms (cue length in the sheet = delay + length of the last sound); commands 0x77620: 87 = volume in percent, 5 = pitch in cents (criAtomExPlayer_SetPitch),
+    36 = attack of the envelope in ms (SetEnvelopeAttackTime; curve 0 = linear). Without effect on the sound: 34 priority, 40 release (only heard after a stop without fader), 65 category, 68/69 distance, 79 limit per cue, 111 bus, 117 loop limit, 121 highest pitch."""
+    try:
+        top = utf(acb_bytes(path))[0]; tb = lambda n: utf(bytes(top[n])) if isinstance(top.get(n), (bytes, bytearray)) and len(top[n]) else []
+        cue, seq, trk, syn, wf, ev = (tb(n) for n in ("CueTable", "SequenceTable", "TrackTable", "SynthTable", "WaveformTable", "TrackEventTable"))
+        if len(cue) != 1 or cue[0]["ReferenceType"] != 3: return None
+        def par(tab, row, base):
+            i = row.get("CommandIndex", 65535); rows = tb(tab); r = dict(base)
+            for c, x in (_commands(rows[i]["Command"]) if i < len(rows) else []):
+                if c == 87: r["volume"] *= struct.unpack(">H", x[:2])[0] / 100.0
+                elif c == 5: r["cents"] += struct.unpack(">h", x[:2])[0]
+                elif c == 36 and x[2] == 0: r["attack"] = struct.unpack(">H", x[:2])[0] / 1000.0
+                elif c not in (34, 40, 65, 68, 69, 79, 111, 117, 121): raise ValueError("command %d" % c)
+            return r
+        sq = seq[cue[0]["ReferenceIndex"]]; p0 = par("SeqCommandTable", sq, dict(volume=float(top.get("AcbVolume", 1.0)), cents=0, attack=0.0)); out = []
+        for i in range(sq["NumTracks"]):
+            t = trk[struct.unpack_from(">H", bytes(sq["TrackIndex"]), 2 * i)[0]]; p1 = par("TrackCommandTable", t, p0); at = 0.0
+            for c, x in _commands(ev[t["EventIndex"]]["Command"]):
+                if c == 0: break
+                if c == 2001: at += struct.unpack(">I", x)[0] / 1000.0
+                elif c == 2000 and struct.unpack(">H", x[:2])[0] == 2:
+                    y = syn[struct.unpack(">H", x[2:4])[0]]; it = struct.unpack(">%dH" % (len(y["ReferenceItems"]) // 2), bytes(y["ReferenceItems"]))
+                    if len(it) != 2 or it[0] != 1: return None      # not exactly one waveform
+                    w = wf[it[1]]; sid = w.get("StreamAwbId", 65535)
+                    out.append(dict(par("SynthCommandTable", y, p1), delay=at, n=(sid if w.get("Streaming") and sid != 65535 else w["MemoryAwbId"]) + 1))
+                else: return None
+        return out or None
+    except Exception:
+        return None
+
+
+def one_shot(path, cue):
+    """(WAV number, volume, length in s) of a cue that plays exactly one waveform once; ValueError if it is anything else or the length does not fit."""
+    top = utf(acb_bytes(path))[0]; names = {r["CueName"]: r["CueIndex"] for r in utf(bytes(top["CueNameTable"]))}
+    if cue not in names: raise ValueError("cue %s not in %s" % (cue, Path(path).name))
+    n = (_wav_by_cue(top) or {}).get(names[cue]); v = (wave_volumes(path) or {}).get(n); q = utf(bytes(top["CueTable"]))[names[cue]]
+    for w in utf(bytes(top["WaveformTable"])):
+        sid = w.get("StreamAwbId", 65535)
+        if (sid if w.get("Streaming") and sid != 65535 else w["MemoryAwbId"]) + 1 == n:
+            ms = w["NumSamples"] / float(w["SamplingRate"]) * 1000.0
+            if v is None or int(w["LoopFlag"]) == 2 or abs(ms - q["Length"]) > 25: break
+            return n, v, ms / 1000.0
+    raise ValueError("cue %s of %s is not a single sound that plays once" % (cue, Path(path).name))
 
 
 def write_cues(acb_path, out_dir):
