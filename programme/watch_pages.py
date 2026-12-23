@@ -664,11 +664,13 @@ class ReprintPage(Page):
         self.data = window.reprint; self.years = list(self.data.keys()); self.yi = 0; self.sel = 0
         self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("char"))
         self.figure = FigureView(self, right=868)
-        self.scroll = QScrollArea(self); self.scroll.setGeometry(760, 60, 500, 486); self.scroll.setFrameShape(QFrame.NoFrame); self.scroll.setWidgetResizable(True)
+        self.scroll = QScrollArea(self); self.scroll.setGeometry(872, 72, 400, 532); self.scroll.setFrameShape(QFrame.NoFrame); self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.scroll.setStyleSheet("QScrollArea{background:transparent}" + scroll_qss(window.image_cache))
         self.scroll.viewport().setAutoFillBackground(False)
-        self.minus = Button(self, (921 - 3, 554 + 10, 68, 46), self._year_painter("ー", lambda: self.yi > 0), T("Previous year")); self.minus.clicked.connect(lambda: self.change_year(-1))
-        self.plus = Button(self, (921 + 275, 554 + 10, 68, 46), self._year_painter("+", lambda: self.yi < len(self.years) - 1), T("Next year")); self.plus.clicked.connect(lambda: self.change_year(1))
+        self.minus = Button(self, (900, 631, 72, 46), self._year_painter("ー", lambda: self.yi > 0), T("Previous year")); self.minus.clicked.connect(lambda: self.change_year(-1))
+        self.plus = Button(self, (1166, 631, 72, 46), self._year_painter("+", lambda: self.yi < len(self.years) - 1), T("Next year")); self.plus.clicked.connect(lambda: self.change_year(1))
+        self.story = Button(self, (720, 556, 138, 152), lambda p, r, h, d: draw_sprite(p, "reprint_story_button", r.adjusted(3, 3, -3, -3) if d else r), T("Play"))
+        self.story.clicked.connect(lambda: self.f.play_reprint(self.years[self.yi], self.sel))
         self.gear = GearMenu(self)
         self.change_year(0)
 
@@ -684,7 +686,7 @@ class ReprintPage(Page):
         if not self.years:
             return
         self.yi = max(0, min(len(self.years) - 1, self.yi + d)); self.sel = 0
-        w = QWidget(); w.setStyleSheet("background:transparent"); v = QVBoxLayout(w); v.setContentsMargins(0, 10, 0, 20); v.setSpacing(18)
+        w = QWidget(); w.setStyleSheet("background:transparent"); v = QVBoxLayout(w); v.setContentsMargins(0, 2, 0, 12); v.setSpacing(16)
         for i, e in enumerate(self.data[self.years[self.yi]]):
             v.addWidget(_EventRow(self, i, e))
         v.addStretch(1); self.scroll.setWidget(w); self.minus.update(); self.plus.update(); self._show_figure(); self.update()
@@ -697,7 +699,7 @@ class ReprintPage(Page):
         self.sel = i; self.scroll.widget().update(); self._show_figure(); self.update()
 
     def _show_figure(self):
-        e = self.entry(); self.figure.set_image(None)
+        e = self.entry(); self.figure.set_image(None); self.story.setEnabled(bool(e) and any(self.f.scene_available(x) for x in e["scenes"]))
         if e and self.isVisible(): self.f.show_event(e, self.figure)
 
     def on_enter(self):
@@ -711,52 +713,61 @@ class ReprintPage(Page):
     def _paint_front(self, p):
         """In front of the event picture: list ground, balloon, mascot, date plate, like the game's layer order."""
         e = self.entry()
+        p.save(); p.setOpacity(0.9); g = G.tinted("Guild_Effect_LowerGradation", "#faf3e1"); p.drawPixmap(QRectF(0, 560, 868, 160), g, QRectF(g.rect())); p.restore()
         tile(p, "reprint_pattern", QRectF(860, 0, 420, 720), 128, 128, tint=TILING)
         tile(p, "dot_pattern_side", QRectF(780, 0, 88, 720), 88, 12, tint=TILING)
         self.header(p, T("Reprint Events"), 330)
-        yr = QRectF(921, 554, 340, 64); nine_slice(p, "CommonPlateWhite", yr)
-        cr = QRectF(921 + 98, 554 + 12, 144, 40); nine_slice(p, "CommonSubPlateC02", cr)
-        outlined_text(p, cr, self.years[self.yi] if self.years else "", 24)
-        if e:
-            if not e["summary"] and not e["release"]: return
-            if e["summary"]:
-                br = QRectF(160, 440, 420, 100); nine_slice(p, "reprint_event_baloon", br)
-                plain_text(p, br.adjusted(44, 6, -30, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
-            p.save(); p.translate(20 + 150, 410); p.scale(-1, 1)
+        yr = QRectF(884, 622, 370, 64); nine_slice(p, "CommonPlateWhite", yr)
+        cr = QRectF(990, 634, 158, 40); nine_slice(p, "CommonSubPlateC02", cr)
+        outlined_text(p, cr, self.years[self.yi] if self.years else "", 26)
+        if not e: return
+        pm = _event_logo(self.f, e)
+        if pm.isNull(): outlined_text(p, QRectF(24, 84, 640, 50), e["name"], 30, align=Qt.AlignLeft | Qt.AlignVCenter)
+        else: _fit(p, pm, QRectF(24, 78, 330, 165), False)
+        if e["summary"]:
+            br = QRectF(170, 560, 500, 96); nine_slice(p, "reprint_event_baloon", br)
+            plain_text(p, br.adjusted(48, 6, -30, -6), e["summary"], 19, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
+            p.save(); p.translate(170, 540); p.scale(-1, 1)
             draw_sprite(p, "reprint_littly_wing_left", QRectF(70, 0, 85, 105)); draw_sprite(p, "reprint_littly_wing_right", QRectF(10, 10, 58, 99)); draw_sprite(p, "reprint_littly", QRectF(18, 10, 114, 143))
             p.restore()
-            if not e["release"]: return
-            mr = QRectF(40, 580, 560, 44); nine_slice(p, "masterrank_page_mask_01", mr, opacity=0.851); outlined_text(p, mr, e["release"], 22)
+
+
+def _event_logo(window, e):
+    return G.res(window.images.find(e["logo"], "ui/event/banner")) if e.get("logo") else QPixmap()
+
+
+def _fit(p, pm, r, centre=True):
+    """Whole picture inside r, centred or in the upper left corner."""
+    k = min(r.width() / pm.width(), r.height() / pm.height()); w, h = pm.width() * k, pm.height() * k
+    p.drawPixmap(QRectF(r.center().x() - w / 2 if centre else r.x(), r.center().y() - h / 2 if centre else r.y(), w, h), pm, QRectF(pm.rect()))
 
 
 class _EventRow(QWidget):
+    """One event of the list: card with the logo, above it the dates. A click selects, a double click plays."""
     def __init__(self, page, i, e):
-        super().__init__(); self.s = page; self.i = i; self.e = e; self.setFixedSize(486, 180); self.setCursor(Qt.PointingHandCursor)
-        self.play = Button(self, (398, 80, 86, 46), _FilmStrip._play_painter, T("Play")); self.play.setEnabled(any(page.f.scene_available(x) for x in e["scenes"]))
-        self.play.clicked.connect(lambda: page.f.play_reprint(page.years[page.yi], i))
+        super().__init__(); self.s = page; self.i = i; self.e = e; self.setFixedSize(388, 176); self.setCursor(Qt.PointingHandCursor); self.setToolTip(e["name"])
 
     def mousePressEvent(self, _e):
         self.s.select(self.i)
 
     def mouseDoubleClickEvent(self, _e):
-        if self.play.isEnabled():
-            self.play.click()
+        if self.s.story.isEnabled():
+            self.s.story.click()
 
     def paintEvent(self, _e):
-        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
-        if self.s.sel == self.i:
-            p.fillRect(self.rect(), QColor(77, 66, 43, 64)); p.setPen(QPen(QColor("#806e4f"), 2)); p.drawLine(0, 1, self.width(), 1); p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
-        fm = QFontMetricsF(font(16)); tw = fm.horizontalAdvance(self.e["release"])
-        tr = QRectF(70, 2, max(200.0, tw + 70), 30)
-        if self.e["release"]:
-            nine_slice(p, "reevent_title_plate", tr, opacity=0.9)
-            draw_sprite(p, "reprint_detail_icon", QRectF(tr.x() + 6, tr.y() + 1, 28, 28))
-        outlined_text(p, QRectF(tr.x() + 40, tr.y(), tr.width() - 44, tr.height()), self.e["release"], 16, align=Qt.AlignLeft | Qt.AlignVCenter)
-        banner = QRectF(110, 34, 280, 140); p.fillRect(banner, QColor("#cfc2a8"))
-        pm = G.res(self.s.f.images.find(self.e["logo"], "ui/event/banner"))
-        if not pm.isNull():
-            k = min(banner.width() / pm.width(), banner.height() / pm.height()); w_, h_ = pm.width() * k, pm.height() * k
-            p.drawPixmap(QRectF(banner.center().x() - w_ / 2, banner.center().y() - h_ / 2, w_, h_), pm, QRectF(pm.rect()))
-        if self.e["release"]:
-            draw_sprite(p, "reprint_label", QRectF(92, 26, 92, 41))
-        plain_text(p, QRectF(110, 150, 280, 26), self.e["name"] + (" - JP" if self.e.get("jp") else ""), 13, QColor("#5a3a22"), Qt.AlignHCenter | Qt.AlignVCenter)
+        """Painted once, then copied."""
+        p = QPainter(self); k = p.deviceTransform().m11(); key = (self.s.sel == self.i, round(k, 4))
+        if getattr(self, "_pic", (None,))[0] != key:
+            pm = QPixmap(max(1, int(round(self.width() * k))), max(1, int(round(self.height() * k)))); pm.fill(Qt.transparent); q = QPainter(pm); q.scale(pm.width() / self.width(), pm.height() / self.height()); self._paint(q); q.end(); self._pic = (key, pm)
+        p.drawPixmap(self.rect(), self._pic[1])
+
+    def _paint(self, p):
+        p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        on = self.s.sel == self.i; e = self.e; r = QRectF(10, 16, 366, 156); path = QPainterPath(); path.addRoundedRect(r, 16, 16)
+        p.fillPath(path, QColor(255, 252, 243) if on else QColor(255, 255, 255, 150)); p.setPen(QPen(QColor("#ff8a2a" if on else "#d7c49a"), 5 if on else 2)); p.drawPath(path)
+        pm = _event_logo(self.s.f, e)
+        if pm.isNull(): plain_text(p, r.adjusted(20, 16, -20, -8), e["name"], 18, BROWN, Qt.AlignCenter | Qt.TextWordWrap)
+        else: _fit(p, pm, r.adjusted(28, 20, -28, -6))
+        if e["release"]:
+            d = QRectF(24, 0, 338, 32); draw_sprite(p, "CommonPlateLabelA", d); outlined_text(p, d, e["release"].replace(" held", "").replace(" (Japan)", ""), 15, width_=1.8)
+        if e.get("jp"): c = QRectF(r.right() - 48, r.bottom() - 34, 38, 24); nine_slice(p, "CommonSubPlateC02", c, scale=0.8); plain_text(p, c, "JP", 13, BROWN, Qt.AlignCenter)

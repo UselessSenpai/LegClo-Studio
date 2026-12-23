@@ -19,6 +19,7 @@ Characters and events in Watch are shown like in the game.
 ### Added
 - **Search field** for the characters.
 - **Options** open in a window of their own, the same on every page (gear at the top right).
+- **Reprint Events** rearranged: large logo, clearer list without doubled names, one Story button for the selected event (or double-click it).
 - The tabs Episode and Voice hang on the panel like in the game.
 - Particle effects: random direction of movement, movement noise that changes with age, shifted stretched particles.
 

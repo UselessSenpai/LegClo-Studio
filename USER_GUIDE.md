@@ -80,8 +80,8 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 then the play button to watch it. A chapter plays like the game's album player: the scene before the quest, the komageki of its battle,
 then the scene after the quest. Battles themselves are not shown.
 
-**Reprint Events** – use **−** / **+** to choose the year, click an event to see its background, character and summary,
-then the play button (or double-click) to watch the event's story.
+**Reprint Events** – use **−** / **+** to choose the year and click an event to see its background, character and summary.
+The **Story** button (or a double click on the event) plays its scenes one after the other.
 
 On every page, the gear at the top right opens the options.
 
