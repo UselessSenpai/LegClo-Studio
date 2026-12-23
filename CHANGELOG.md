@@ -2,6 +2,16 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.17-beta (23 December 2026)
+
+### Fixed
+- **Battle dialogues are smooth:** they took 200 to 300 ms per picture. The poses of the small figures come from the pose program that is already running and are calculated before the scene starts; before, Node was started anew all the time. The soft edge of the talking characters is calculated once instead of in every picture.
+- Particle effects and weather in battles are drawn by the graphics card without fetching the picture back (about 90 scenes).
+
+### Known issues
+- One scene is still refused: sc_main283_1 (the camera zooms out beyond the picture).
+- Not yet tested on Windows.
+
 ## 0.1.16-beta (23 December 2026)
 
 ### Fixed

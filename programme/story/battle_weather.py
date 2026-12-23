@@ -93,11 +93,16 @@ class Weather:
         u = np.interp(x, [0.0, bl, w - br, w], [0.0, bl, tw - br, tw]) - 0.5; v = y / h * th - 0.5; mx, my = np.meshgrid(u.astype(np.float32), v.astype(np.float32))
         q = cv2.remap(tex, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); return np.minimum(q[..., :3] * np.float32(c[:3]), 1.0) * np.minimum(q[..., 3:] * np.float32(c[3]), 1.0)
 
-    def particles(self, fr, t):
-        """fr (H, W, 3) float RGB with the particles at time t."""
+    def _todo(self, t):
+        """Visible particles at time t."""
         for y in self.sys: y.at(t, self.seed)
         todo = []; k = self.H / CAM_H
         for y in EVP.ordered(self.sys): todo += EVP.visible(y, CAM_H * self.W / self.H, CAM, k, self.W / 2.0, self.H / 2.0, self.W, self.H, FAR)
+        return todo
+
+    def particles(self, fr, t):
+        """fr (H, W, 3) float RGB with the particles at time t."""
+        todo = self._todo(t)
         if not todo: return fr
         out = cv2.cvtColor(fr, cv2.COLOR_RGB2RGBA)
         if not EVP.blend(out, todo, 1):
@@ -119,5 +124,8 @@ class Weather:
             if getattr(comp, 'soft', False): import shader_soft as S; S.draw_prefab(self.pf, t, comp, self.k)
             else: import ui_shader_gl as G; G.draw(self.pf, t, comp, self.k)
         q = self._flash(t) if self.flash else None
-        if q is not None: comp.begin_f(np.ascontiguousarray(np.minimum(comp.read_f() + q, 1.0), np.float32))
-        if self.sys: comp.begin_f(np.ascontiguousarray(self.particles(comp.read_f(), t), np.float32))
+        gl = hasattr(comp, 'quads')
+        if q is not None and gl: comp.overlay_pm(np.dstack([q, np.zeros(q.shape[:2], np.float32)])); comp.clamp01()      # added light: opacity 0
+        elif q is not None: comp.begin_f(np.ascontiguousarray(np.minimum(comp.read_f() + q, 1.0), np.float32))
+        if self.sys and gl: comp.quads(self._todo(t))
+        elif self.sys: comp.begin_f(np.ascontiguousarray(self.particles(comp.read_f(), t), np.float32))

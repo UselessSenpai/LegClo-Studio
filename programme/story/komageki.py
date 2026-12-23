@@ -99,6 +99,7 @@ EFFECTS = {
     4161: 'ef_kouka_unique_enemy_astaroth_01',
 }   # EffectType (= PLAY_EFFECT-arg3) -> Effektname (effectspine); 6 and 7: PARTICLE_EFFECTS
 EFFECT_NO = {18: 0, 19: 1, 20: 2}      # AnimationEffectNoDictionary (cctor 0x25a8c00..0x25a8c40); alle anderen Typen: Animation 0
+BATCH = 48      # poses per request
 PARTICLE_EFFECTS = {6: 'ef_ba_charge_common_shuriken', 7: 'ef_slg_trigger_skill'}      # ParticleEffectNameDictionary (same class constructor): particleeffect/prefabs/common/<name>.prefab
 # Sound of an effect: EffectController.PlayEffectSound (0x2abc0a8) plays the cue of EffectSoundDataAsset (Resources 'Common/EffectSoundDataAsset', first entry of a name counts, 0x2abe188) through BattleSoundManager.PlaySe,
 #   once per PLAY_EFFECT, cue sheet sound/native/se/se_bui.acb (BattleController.LoadBattleSound 0x24cf7e8, also for the album). Effects that are not listed have no sound in the game.
@@ -425,6 +426,7 @@ class Komageki:
         c = np.array([(cam[0] - cell[0]) * CELL_UNITS, -(cam[1] - cell[1]) * CELL_UNITS, CAM_Z + 0.1 * cell[1] + 0.1])      # camera seen from the effect
         for y in EVP.ordered(inst.sys): todo += EVP.visible(y, W / ppu, c, ppu, sx, sy, W, H)
         if not todo: return
+        if hasattr(comp, 'quads'): comp.quads(todo); return      # graphics card: without fetching the picture back
         out = cv2.cvtColor(comp.read_f(), cv2.COLOR_RGB2RGBA)
         if not EVP.blend(out, todo, 1):
             for q in todo:
@@ -449,24 +451,58 @@ class Komageki:
     def _pose(self, r, anim, tt, loop=1, prev=None):
         """Pose zur Animationszeit tt. prev = (vorherige Animation, Schleife, deren Laufzeit): SetAnimation ueberblendet ueber SkeletonDataAsset.defaultMix (AnimationState, Spine-Unity)."""
         fps = float(self.sr.P['SPR_FPS']); fi = int(max(tt, 0.0) * fps + 1e-6)
-        pv = '|'.join([prev[0], '1' if prev[1] else '0', '%.5f' % prev[2], '%.5f' % r['mix'], '1' if loop else '0']) if prev else ''
-        key = (r['stem'], anim, pv, fi)
-        if key not in self.cache:
-            n_ = 24
-            p = subprocess.run([self.sr.NODE, self.sr.SPINE, 'pose', r['dir'], r['stem'], anim, ','.join('%.5f' % ((fi + j) / fps) for j in range(n_))],
-                               capture_output=True, text=True, check=True, env=dict(os.environ, STORY_PREV=pv))
-            for j, d in enumerate(json.loads(p.stdout)): self.cache[(r['stem'], anim, pv, fi + j)] = d
-        return self.cache[key]
+        pv = self._prev_text(r, loop, prev); um = 0 if pv else self._cycle(r, anim, fps); fi = fi % um if um else fi
+        d = self.cache.get((r['stem'], anim, pv, fps, fi))
+        if d is None: self._load(r, anim, pv, fps, fi // BATCH * BATCH, um); d = self.cache[(r['stem'], anim, pv, fps, fi)]
+        return d
 
     @staticmethod
-    def _flip(d):
+    def _prev_text(r, loop, prev):
+        return '|'.join([prev[0], '1' if prev[1] else '0', '%.5f' % prev[2], '%.5f' % r['mix'], '1' if loop else '0']) if prev else ''
+
+    def _cycle(self, r, anim, fps):
+        """Pictures after which the animation repeats itself (its length is a whole number of pictures), otherwise 0; the poses of one round are used again (like story_render._umlauf)."""
+        self._anim_len(r, anim); n = self.res[('len', r['stem'])].get(anim, 0.0) * fps; return int(round(n)) if n >= 1 and abs(n - round(n)) < 1e-3 else 0
+
+    def _load(self, r, anim, pv, fps, lo, um=0, n=0):
+        """Poses lo .. lo + n - 1 from the pose server that runs all the time. Before, every 24 poses of every figure started Node anew (150 ms on a fast computer)."""
+        n = min(n or BATCH, um - lo) if um else n or BATCH; sr = self.sr
+        for j, d in enumerate(sr.pose_daten([r['dir'], r['stem'], anim, ','.join('%.5f' % ((lo + k) / fps) for k in range(n))], dict(os.environ, STORY_PREV=pv))):
+            if sr.raster_gl is not None and d.get('draw'): d['_g'] = sr.raster_gl.pack(d)
+            self.cache[(r['stem'], anim, pv, fps, lo + j)] = d
+
+    def prepare(self, total):
+        """Real time (Watch): all poses of the scene in advance (one round of every animation in use, the blendings, mirrored figures), so that no picture waits for them."""
+        fps = float(self.sr.P['SPR_FPS']); need = {}
+
+        def want(r, anim, pv, last, flip):
+            um = 0 if pv else self._cycle(r, anim, fps); last = min(last, um - 1) if um else last; k = (r['stem'], anim, pv, um); o = need.get(k, (r, -1, -1))
+            need[k] = (r, max(o[1], last), max(o[2], last if flip else -1))
+        for u in self.units.values():
+            r = self._sd(u['chara']); names = r['names'] if r else []; nm = lambda x: names[x] if 0 <= x < len(names) else names[0]
+            if not r: continue
+            for i, a in enumerate(u['anim']):
+                end = u['anim'][i + 1][0] if i + 1 < len(u['anim']) else total; dur = max(0.0, end - a[0]); an = nm(a[1])
+                if i > 0 and r['mix'] > 0:
+                    pa = u['anim'][i - 1]; want(r, an, self._prev_text(r, a[2], (nm(pa[1]), pa[2], a[0] - pa[0])), int(min(dur, r['mix']) * fps + 1e-6), u['dir'] == 1)
+                if not i or dur >= r['mix']: want(r, an, '', int((dur if a[2] else min(dur, max(self._anim_len(r, an) - 1e-3, 0.0))) * fps + 1e-6), u['dir'] == 1)
+        for e in self.fx:
+            if e['eid'] not in PARTICLE_EFFECTS: want(self._fxr(e['eid']), self._fxan(e['eid'])[0], '', int(self._fxdur(e['eid']) * FX_SPEED * fps + 1e-6), False)
+        for (stem, anim, pv, um), (r, last, flip) in need.items():
+            for lo in range(0, last + 1, BATCH):
+                if any((stem, anim, pv, fps, k) not in self.cache for k in range(lo, min(lo + BATCH, last + 1))): self._load(r, anim, pv, fps, lo, um, min(BATCH, last + 1 - lo) if pv else 0)
+            for k in range(flip + 1): self._flip(self.cache[(stem, anim, pv, fps, k)])
+        return sum(last + 1 for _, last, _ in need.values())
+
+    def _flip(self, d):
         """Mirrored pose (kept with the pose, a loop shows it again). Entries beginning with _ are what the compositors keep for the other pose."""
         if '_flip' not in d:
             e2 = []
             for e in d['draw']:
-                v = np.array(e['verts'], np.float32); v[0::2] *= -1
-                e2.append({**e, 'verts': v.tolist()})
-            d['_flip'] = {**{k: v for k, v in d.items() if k[0] != '_'}, 'draw': e2}
+                v = np.array(e['verts'], np.float32); v[0::2] *= -1; e2.append({**e, 'verts': v})
+            f = {**{k: v for k, v in d.items() if k[0] != '_'}, 'draw': e2}
+            if self.sr.raster_gl is not None and e2: f['_g'] = self.sr.raster_gl.pack(f)
+            d['_flip'] = f
         return d['_flip']
 
     # ------------------------------------------------------------------ Bild
