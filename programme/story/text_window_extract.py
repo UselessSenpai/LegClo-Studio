@@ -4,7 +4,9 @@ Needs: UnityPy, TypeTreeGeneratorAPI, scipy. Call: python text_window_extract.py
 Sources: resources.assets prefab AdvUIView (GameObjects AdvWindow, NameBaseImage, NameText, MessageText, PageIamge, WindowFadeSlider), sprites ADVBackgroundWindow,
 AdvNamePlate, ADVIconWindow; sharedassets0.assets TMP fonts and materials used there; line break rules of TextMesh Pro.
 Characters that the finished font pictures do not contain are drawn by the game at run time from the fallback font's source font (dynamic TMP font). Here they are
-calculated the same way (signed distance field, point size and padding of the fallback font) for all characters of the given scripts and the usual Japanese characters."""
+calculated the same way (signed distance field, point size and padding of the fallback font) for all characters of the given scripts and the usual Japanese characters.
+Kana and kanji: the global app only has a Chinese fallback font (SourceHanSansTW) for the message text, in which many Japanese characters are missing. The message font itself
+(FOT-UDMarugo_LargePr6N-B) is in resources.assets as a complete Japanese font, so Japanese characters are taken from it."""
 import io, json, sys
 from pathlib import Path
 import numpy as np
@@ -52,9 +54,9 @@ def main():
     lay['line_break'] = ta
     seen = set()
     for f in scripts: seen |= set(Path(f).read_text(encoding='utf-8'))
-    for a in range(0x21, 0x7F):      # usual Japanese characters: JIS X 0208 rows 1-8 and level 1 kanji
+    for a in range(0x21, 0x7F):      # usual Japanese characters: JIS X 0208
         for b in range(0x21, 0x7F):
-            if a <= 0x4F:
+            if a <= 0x74:      # level 1 and 2
                 try: seen.add(bytes((a + 0x80, b + 0x80)).decode('euc_jp'))
                 except UnicodeDecodeError: pass
     for key, name in (('name', 'NameText'), ('text', 'MessageText')):
@@ -74,9 +76,14 @@ def main():
                 cells.append((c['m_Unicode'], np.pad(A, pad)[y0 + pad:y1 + pad, x0 + pad:x1 + pad]))
         raw = bytes(sa.objects[fb['m_SourceFontFile']['m_PathID']].read_typetree()['m_FontData']); fs = fb['m_FaceInfo']['m_PointSize']; fonts = {SRC: ImageFont.truetype(io.BytesIO(raw), fs * SRC, layout_engine=ImageFont.Layout.BASIC)}
         from fontTools.ttLib import TTFont
-        cmap = TTFont(io.BytesIO(raw), fontNumber=0).getBestCmap(); more = sorted(ord(c) for c in seen if ord(c) >= 32 and ord(c) not in chars and ord(c) in cmap)
+        cmap = TTFont(io.BytesIO(raw), fontNumber=0).getBestCmap()
+        own = next((q for o in ra.objects.values() if o.type.name == 'Font' for q in (o.read_typetree(),) if q['m_Name'] == fa['m_Name'].replace(' SDF', '') and len(q['m_FontData']) > 1000), None); ofonts = ocmap = None
+        if own: oraw = bytes(own['m_FontData']); ocmap = TTFont(io.BytesIO(oraw), fontNumber=0).getBestCmap(); ofonts = {SRC: ImageFont.truetype(io.BytesIO(oraw), fs * SRC, layout_engine=ImageFont.Layout.BASIC)}
+        jp = lambda u: 0x3041 <= u <= 0x30FF or 0x3400 <= u <= 0x9FFF or u in (0x3005, 0x3006, 0x3007)      # kana, kanji, repetition signs
+        more = sorted(u for u in {ord(c) for c in seen} if u >= 32 and u not in chars and (u in cmap or ocmap and jp(u) and u in ocmap)); n_own = 0
         for u in more:
-            mt, pic = sdf_glyph(fonts, chr(u), fs, fb['m_AtlasPadding'], fb['m_AtlasPadding'] + 1)
+            japanese = bool(ocmap) and jp(u) and u in ocmap; n_own += japanese
+            mt, pic = sdf_glyph(ofonts if japanese else fonts, chr(u), fs, fb['m_AtlasPadding'], fb['m_AtlasPadding'] + 1)
             chars[u] = [mt['adv'], mt['bx'], mt['by'], mt['w'], mt['h']]
             if pic is not None: cells.append((u, pic))
         cells.sort(key=lambda c: -c[1].shape[0]); W = 1024
@@ -91,7 +98,7 @@ def main():
         Image.fromarray(at).save(out / ('font_%s.png' % key), optimize=False)
         fi = fa['m_FaceInfo']; json.dump(dict(font=fa['m_Name'], fallback=fb['m_Name'], point_size=fi['m_PointSize'], ascent=fi['m_AscentLine'], descent=fi['m_DescentLine'], line_height=fi['m_LineHeight'], padding=pad,
                        fields='advance, bearing x, bearing y, width, height, atlas x, atlas y (from the top, incl. padding)', chars={str(k): [round(v, 4) for v in q] for k, q in chars.items()}), open(out / ('font_%s.json' % key), 'w', encoding='utf-8'), separators=(',', ':'))
-        print(key, fa['m_Name'], 'characters from the game', len(fa['m_CharacterTable']), '+ from the fallback font', len(more), 'atlas', at.shape)
+        print(key, fa['m_Name'], 'characters from the game', len(fa['m_CharacterTable']), '+ from the font itself (Japanese)', n_own, '+ from the fallback font', len(more) - n_own, 'atlas', at.shape)
     (out / 'layout.json').write_text(json.dumps(lay, ensure_ascii=False, indent=1), encoding='utf-8'); print('done:', out)
 
 

@@ -486,7 +486,13 @@ def _prepare_data(log):
         log("Master texts missing: %s" % watch_texts.ZIP_DEFAULT)
         return images, ([], {}, {})
     rd = lambda n: _json.loads((out / n).read_text(encoding="utf-8"))
-    return images, (rd("watch_main.json"), rd("watch_theater.json"), rd("watch_reprint.json"))
+    data = rd("watch_main.json"), rd("watch_theater.json"), rd("watch_reprint.json")
+    if r:
+        try:
+            import watch_extra; watch_extra.add(*data, r, scenes_in(r), log)
+        except Exception as ex:  # noqa: BLE001  (without the additional scenes Watch works as before)
+            log("Additional scenes not listed: %s: %s" % (type(ex).__name__, ex))
+    return images, data
 
 
 def main():

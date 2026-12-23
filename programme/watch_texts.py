@@ -151,6 +151,21 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
             "id": e["EventId"], "name": e["EventName"], "release": g["ReleaseDateText"], "summary": g["Summary"], "group": g["ReleaseGroupDateText"],
             "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
 
+    # ---- events the game never listed under Reprint Events (names and scenes are in the tables, a release date is not) ----
+    done = {e["id"] for l in reprint.values() for e in l}; seen = {s for l in reprint.values() for e in l for s in e["scenes"]}
+    others = []
+    for e in sorted(events.values(), key=lambda r: r["EventId"]):
+        if e["EventId"] in done:
+            continue
+        scenes = [e["AdvId"]] if e.get("AdvId") else []
+        for q in eq.get(e["QuestGroupId"], []):
+            scenes += [s for s in _quest_scenes(q, sim) if s not in scenes]
+        if any(s.startswith("sc_") and s not in seen for s in scenes):
+            seen.update(scenes)
+            others.append({"id": e["EventId"], "name": e["EventName"], "release": "", "summary": "", "group": "", "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
+    if others:
+        reprint["Others"] = others
+
     for name, data in zip(FILES, (main, theater, reprint)):
         tmp = out / (name + ".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
