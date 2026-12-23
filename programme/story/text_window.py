@@ -8,7 +8,7 @@ the .ass subtitles. All values from the game data (text_window/, made by text_wi
 - In front of each line stands a transparent "m" in the size and height of ruby text (GetMessageTextAdjustOffsetTag 0x28147a4): the first row always has room for ruby.
 - Opacity: only the box picture (setting of the game's slider WindowFadeSlider, 1.0 when new).
 Line layout like TextMesh Pro: word wrapping, automatic size between size_min and size_max, line height 100 %, line spacing in 1/100 em."""
-__version__ = "0.1.1"
+__version__ = "0.1.3"
 import json
 import math
 import re
@@ -236,7 +236,80 @@ class TextWindow:
         g['geo'][key] = e
         return e
 
+    # ---- processor alone (raster_soft): the same rectangles and formulas, finished pieces are kept ----
+    @staticmethod
+    def _sample(tex, q, x0, y0, w, h):
+        """Bilinear texture values at the middles of the picture points x0.., y0.. (w x h) for the rectangle q = x0 y0 x1 y1 (picture points) u0 v0 u1 v1 (texture points)."""
+        def axis(o, n, a, b, ta, tb, size):
+            p = np.clip(ta + (np.arange(o, o + n) + 0.5 - a) / (b - a) * (tb - ta) - 0.5, 0.0, size - 1.0); i = np.minimum(p.astype(np.int64), size - 2 if size > 1 else 0); return i, (p - i).astype(np.float32)
+        ix, fx = axis(x0, w, q[0], q[2], q[4], q[6], tex.shape[1]); iy, fy = axis(y0, h, q[1], q[3], q[5], q[7], tex.shape[0])
+        s = tex[iy[0]:iy[-1] + 2]; fx = fx.reshape((1, -1) + (1,) * (tex.ndim - 2)); fy = fy.reshape((-1, 1) + (1,) * (tex.ndim - 2)); iy = iy - iy[0]
+        row = s[:, ix] * (1.0 - fx) + s[:, ix + 1] * fx
+        return row[iy] * (1.0 - fy) + row[iy + 1] * fy
+
+    @staticmethod
+    def _inside(q):
+        x0, y0, x1, y1 = (int(math.ceil(v - 0.5)) for v in q[:4]); return x0, y0, x1 - x0, y1 - y0      # points whose middle lies inside
+
+    def _soft_tex(self, key):
+        g = _C.setdefault('soft', {})
+        if key not in g:
+            if key in ('name', 'text'): g[key] = cv2.imread(str(D / ('font_%s.png' % key)), cv2.IMREAD_UNCHANGED).astype(np.float32) / 255.0
+            else: g[key] = cv2.cvtColor(cv2.imread(str(D / (_data()['lay'][key]['sprite'] + '.png')), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA).astype(np.float32) / 255.0
+        return g[key]
+
+    def _soft_picture(self, key, r, k, cx, cy):
+        s = _data()['lay'][key]; tex = self._soft_tex(key); th, tw = tex.shape[:2]; x, y, w, h = r; bl, bb, br, bt = s['border'] if s['sliced'] else (0, 0, 0, 0); col = np.asarray(s['colour'], np.float32)
+        xs = [cx + v * k for v in (x, x + bl, x + w - br, x + w)]; ys = [cy - v * k for v in (y + h, y + h - bt, y + bb, y)]; us = [0, bl, tw - br, tw]; vs = [0, bt, th - bb, th]
+        X, Y, BW, BH = self._inside((xs[0], ys[0], xs[3], ys[3])); out = np.zeros((BH, BW, 4), np.float32)
+        for j in range(3):
+            for i in range(3):
+                if xs[i + 1] <= xs[i] or ys[j + 1] <= ys[j]: continue
+                q = (xs[i], ys[j], xs[i + 1], ys[j + 1], us[i], vs[j], us[i + 1], vs[j + 1]); a, b, c, d = self._inside(q)
+                if c <= 0 or d <= 0: continue
+                p = self._sample(tex, q, a, b, c, d) * col; p[..., :3] *= p[..., 3:]; out[b - Y:b - Y + d, a - X:a - X + c] = p
+        return np.rint(out * 16320.0).astype(np.int16), X, Y
+
+    def _soft_words(self, key, tx, n, k, cx, cy, fr):
+        """Row of letters up to number n; new letters are added to the piece of the picture before."""
+        ln = self._line(key, tx); v = ln.visible(n)
+        if not v: return None
+        c = self.__dict__.setdefault('_soft_w', {}); id_ = (key, tx, self.player, k, fr); e = c.pop(id_, None); s = _data()['lay'][key]; q = ln.q
+        if e is None or e[4] > v:
+            x0 = cx + q[:, 0] * k; y0 = cy - q[:, 1] * k; X, Y, W, H = self._inside((x0.min(), y0.min(), (x0 + q[:, 2] * k).max(), (y0 + q[:, 3] * k).max())); e = [np.zeros((H, W, 4), np.float32), np.zeros((H, W, 4), np.int16), X, Y, 0]
+        while len(c) >= 6: c.pop(next(iter(c)))
+        c[id_] = e; acc, fin, X, Y, done = e; M = s['material']; vc = np.asarray(s['colour'], np.float32); face, oc, uc = (np.asarray(M[z], np.float32) for z in ('_FaceColor', '_OutlineColor', '_UnderlayColor')); tex = self._soft_tex(key)
+        gs = M['_GradientScale'] * (M['_Sharpness'] + 1); wt = M['_WeightNormal'] / 4.0 + M['_FaceDilate'] * M['_ScaleRatioA'] * 0.5; ow = M['_OutlineWidth'] * M['_ScaleRatioA']; os_ = M['_OutlineSoftness'] * M['_ScaleRatioA']; ud = M['_UnderlayDilate'] * M['_ScaleRatioC']; us = M['_UnderlaySoftness'] * M['_ScaleRatioC']
+        fc = face * vc; fp = np.append(fc[:3] * fc[3], fc[3]); op = np.append(oc[:3] * oc[3], oc[3]); up = np.append(uc[:3] * uc[3], uc[3]) * vc[3]
+        for i in range(done, v):      # the same calculation as _FS_SDF
+            a, b, w, h, u, w0, tw, th = (float(z) for z in q[i]); r = (cx + a * k, cy - b * k, cx + (a + w) * k, cy - (b - h) * k, u, w0, u + tw, w0 + th); px, py, pw, ph = self._inside(r)
+            if pw <= 0 or ph <= 0: continue
+            d = self._sample(tex, r, px, py, pw, ph); sc = gs / (tw / (r[2] - r[0])); sd = ((0.5 - wt) + 0.5 / sc - d) * sc; ol = ow * sc; so = os_ * sc
+            fa = 1.0 - np.clip((sd - ol * 0.5 + so * 0.5) / (1.0 + so), 0.0, 1.0); oa = np.clip(sd + ol * 0.5, 0.0, 1.0) * math.sqrt(min(1.0, ol)); o = (fp + (op - fp) * oa[..., None]) * fa[..., None]
+            bs = sc / (1.0 + us * sc); bb = (0.5 - wt) * bs - 0.5 - ud * 0.5 * bs; ua = np.clip(d * bs - bb, 0.0, 1.0)[..., None]; o = o + up * ua * (1.0 - o[..., 3:])
+            z = np.s_[py - Y:py - Y + ph, px - X:px - X + pw]; acc[z] = o + acc[z] * (1.0 - o[..., 3:]); fin[z] = np.rint(acc[z] * 16320.0)
+        e[4] = v
+        return fin, X, Y
+
+    def _soft_draw(self, comp, st):
+        name, text, n, arrow, dx, dy = st; L = _data()['lay']; k = min(comp.W / float(L['canvas'][0]), comp.H / float(L['canvas'][1])); sx, sy = dx * k, -dy * k; ix, iy = math.floor(sx + 1e-6), math.floor(sy + 1e-6); fr = (round(sx - ix, 4), round(sy - iy, 4))
+        cx, cy = comp.W / 2.0 + fr[0], comp.H / 2.0 + fr[1]; c = self.__dict__.setdefault('_soft_p', {})
+        def picture(key, r, op=1.0):
+            i = (key, k, fr)
+            if i not in c:
+                import raster_soft
+                a, x, y = self._soft_picture(key, r, k, cx, cy); c[i] = (a, x, y, raster_soft.opaque_rows(a) if key == 'window' else None)
+            a, x, y, o = c[i]; comp.patch(a, x + ix, y + iy, op, o)
+        def words(key, tx, m):
+            r = self._soft_words(key, tx, m, k, cx, cy, fr)
+            if r is not None: comp.patch(r[0], r[1] + ix, r[2] + iy)
+        if self.opacity > 0: picture('window', self.box, self.opacity)
+        if arrow: picture('page', self.page)
+        if name: picture('plate', self.plate); words('name', name, 10 ** 6)
+        if text: words('text', text, n)
+
     def draw(self, comp, st):
+        if getattr(comp, 'soft', False): return self._soft_draw(comp, st)
         import moderngl
         import raster_gl as RG
         name, text, n, arrow, dx, dy = st; L = _data()['lay']; g = self._gl(RG); c = g['ctx']; W, H = comp.W, comp.H; k = min(W / float(L['canvas'][0]), H / float(L['canvas'][1])); ax, ay = 2.0 * k / W, 2.0 * k / H

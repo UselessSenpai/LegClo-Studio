@@ -14,8 +14,20 @@ void main(){ vec4 c = texture(tx, t); vec3 r = c.rgb*col.rgb*col.a;
     vec3 h = vec3(dot(hr0, r), dot(hr1, r), dot(hr2, r)); vec3 x = ha*h + vec3(hb); float L = dot(x, vec3(0.39, 0.59, 0.11));
     r = clamp(vec3(L) + hs*(x - vec3(L)), 0.0, 1.0); }
   o = vec4(r, c.a*col.a); }"""
+soft = None      # raster_soft when the processor draws alone (no usable graphics card, see use_processor)
+def use_processor():
+    """From now on the processor draws everything (raster_soft). False = its library is not usable here."""
+    global soft
+    import raster_soft
+    if raster_soft.lib() is None: return False
+    soft = raster_soft
+    return True
+def software():
+    """Is this OpenGL only imitated by the processor? (slower than raster_soft)"""
+    return _ctx is not None and any(k in str(_ctx.info.get('GL_RENDERER', '')).lower() for k in ('llvmpipe', 'softpipe', 'gdi generic', 'swiftshader', 'basic render', 'software'))
 def _init():
     global _ctx, _prog
+    if soft is not None: return
     if _ctx is None:
         if context_source is not None: _ctx = context_source()      # Watch: context of the window, so that finished pictures need not be copied (window_gl.py)
         if _ctx is None:
@@ -23,6 +35,7 @@ def _init():
             except Exception: _ctx = moderngl.create_standalone_context(backend='egl')
         _prog = _ctx.program(vertex_shader=VS, fragment_shader=FS)
 def _texture(tex):
+    if soft is not None: return soft._texture(tex)
     k = id(tex)
     if k not in _tex:
         h, w = tex.shape[:2]
@@ -32,6 +45,7 @@ def _texture(tex):
     return _tex[k]
 def release_textures():
     """Free all cached figure textures and full-size pictures (call in the OpenGL thread when a scene or a preview figure is finished)."""
+    if soft is not None: soft.release()
     for t, _, _ in _tex.values(): t.release()
     _tex.clear()
     for comp in _COMP.values():
@@ -54,6 +68,7 @@ def pack(data):
     return (np.hstack([v, np.concatenate(uvl)]).tobytes(), np.concatenate(tl).tobytes(), runs, tuple(float(x) for x in v.min(0)) + tuple(float(x) for x in v.max(0)))
 def draw(data, tex, H, W, scale, ox, oy, ss=2):
     _init()
+    if soft is not None: return soft.draw(data, tex, H, W, scale, ox, oy, ss)
     if not data['draw']: return np.zeros((H, W, 4), np.float32)
     allv = np.concatenate([np.array(e['verts'], np.float32).reshape(-1, 2) for e in data['draw']])
     px = ox + allv[:, 0] * scale; py = oy + allv[:, 1] * scale
@@ -418,6 +433,11 @@ class Spaet:
 
 
 def get_comp(W, H):
+    if soft is None and _ctx is None:
+        try: _init()
+        except Exception:      # no OpenGL on this computer
+            if not use_processor(): raise
+    if soft is not None: return soft.get_comp(W, H)
     k = (W, H)
     if k not in _COMP: _COMP[k] = Compositor(W, H)
     return _COMP[k]

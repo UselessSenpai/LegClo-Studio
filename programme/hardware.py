@@ -2,12 +2,13 @@
 The way of drawing is chosen by what works on this computer, tried out and not assumed from a name:
   direct     the graphics card draws straight into the window (NVIDIA, AMD, Intel, Qualcomm - every driver with OpenGL 3.3)
   copy       the graphics card draws, the finished picture is copied through the main memory (no OpenGL in windows)
-  processor  no usable OpenGL: everything is drawn by the processor (slow, but complete)"""
-__version__ = "0.1.1"
+  processor  no usable graphics card: everything is drawn by all cores of the processor (raster_soft, same picture)"""
+__version__ = "0.1.3"
 import os
 import platform
+import sys
 
-WAYS = {"direct": "graphics card, straight into the window", "copy": "graphics card, copied through the main memory", "processor": "processor (no usable OpenGL 3.3)"}
+WAYS = {"direct": "graphics card, straight into the window", "copy": "graphics card, copied through the main memory", "processor": "processor alone, all cores"}
 _VENDORS = (("NVIDIA", ("nvidia", "geforce", "quadro", "rtx")), ("AMD", ("amd", "radeon", "ati ")), ("Intel", ("intel",)), ("Qualcomm", ("qualcomm", "adreno")),
             ("ARM", ("mali", "immortalis")), ("Apple", ("apple",)), ("software", ("llvmpipe", "softpipe", "gdi generic", "swiftshader", "basic render", "software")))
 
@@ -75,6 +76,9 @@ def report(way, renderer, version, reason=""):
     if h["cards"]: o.append("Graphics cards: " + ", ".join("%s (driver %s)" % c for c in h["cards"]))
     o.append("Used: %s [%s], OpenGL %s" % (renderer or "none", used, version or "-"))
     o.append("Drawing: %s%s" % (WAYS[way], " - %s" % reason if reason and way != "direct" else ""))
+    if way == "processor":
+        rs = sys.modules.get("raster_soft"); lib = rs.lib() if rs is not None else None
+        o.append("Drawing core: %s" % ("%s, %d threads" % (lib.name, lib.threads) if lib is not None else "not usable (%s), slow way" % (rs.why() if rs is not None else "not loaded")))
     strong = [c[0] for c in h["cards"] if vendor(c[0]) in ("NVIDIA", "AMD") and vendor(c[0]) != used]
     if used in ("Intel", "software") and strong:
         o.append("Note: Windows runs Watch on this one although there is also: %s. Windows Settings > System > Display > Graphics: set python.exe of the Tools folder to 'High performance'." % ", ".join(strong))

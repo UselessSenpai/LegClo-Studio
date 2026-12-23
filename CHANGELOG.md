@@ -2,6 +2,20 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.3-beta (23 December 2026)
+
+### Changed
+- **Watch without a usable graphics card:** a new drawing core lets all cores of the processor draw the scene, with the same resolution and quality (at most 5 of 255 brightness levels different, a little more at the edges of the text box while it shakes). Measured with 2 processor cores and no graphics card, 1080p, full screen: about 60 pictures per second with one or two figures. Before, one picture took 55 ms (one figure) to 80 ms (two figures). Text box, full screen and the character page work the same way. Used automatically if there is no OpenGL 3.3 or if it is only imitated by the processor; computers with a graphics card draw as before.
+- **Watch, on every computer:** the poses of a looping animation are calculated once and then used again. Before, every round was calculated anew for as long as the figure was visible. In one minute of a test scene this took 14.8 s of processor time, now 3.3 s; it also needs less memory.
+
+### Added
+- `LEGECLO_DRAW=processor` or `LEGECLO_DRAW=opengl` forces one way of drawing (for tests).
+
+### Known issues
+- The new drawing core has not been tried on a real Windows computer yet, only its libraries in a Windows emulation (Wine). The ARM library was tested in an emulator under Linux.
+- Some prefab effects are drawn by a slow way if there is no graphics card; the picture can stutter while they are visible.
+- Very old processors (before about 2009, for example Core 2) still cannot start LegeClo, because Python packages it needs do not support them.
+
 ## 0.1.2-beta (23 December 2026)
 
 ### Fixed
@@ -29,7 +43,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - `Logs/Performance_log.txt`: after every scene played, Watch writes the hardware and the measured times. If a picture takes longer than 20 ms, the log also names the place in the program where it was waiting. Please send this file when playback is slow.
 
 ### Known issues
-- Computers without a usable graphics card do not reach 60 pictures per second in full quality.
+- Computers without a usable graphics card do not reach 60 pictures per second in full quality (improved in 0.1.3-beta).
 - Tested on Windows with an NVIDIA card only. AMD, Intel and Windows on ARM: please send `Logs/Performance_log.txt`.
 - Single short hangs are still possible; the performance log names the place.
 - The known issues of 0.1.0-beta remain.

@@ -1,4 +1,4 @@
-# LegeClo Studio 0.1.2-beta
+# LegeClo Studio 0.1.3-beta
 
 > **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
@@ -53,7 +53,7 @@ Development material (test tools, reports, change log, backups) is kept outside 
 1. **Script** (`.evsc` from `resource/adv/scenario`): commands come from the Japanese script, text from the English one (`evsc.py`). Jumps, conditions and choice menus are executed by the script VM (`skript_vm.py`, evidence from the game code).
 2. **Timeline** (`story_render.compile_script`): every command waits exactly as long as in the game; voice lengths come from the ACB files.
 3. **Run plan + pre-check** (`story_plan.py`, `engine_blocker_scan.py`): everything needed must be present with file evidence, otherwise the build aborts before rendering.
-4. **Drawing**: GPU path (`Scene.frame8`, OpenGL via moderngl) with a CPU fallback (`Scene.frame`). Spine poses come from a persistent node process (`spine_pose.bundle.js`).
+4. **Drawing**: GPU path (`Scene.frame8`, OpenGL via moderngl). Without a usable graphics card the processor draws the same picture (`raster_soft.py`, library in `soft/`, source `soft.c`, built with `soft/build.py`). `Scene.frame` is the slow reference in Python. Spine poses come from a persistent node process (`spine_pose.bundle.js`).
 5. **Audio**: voices, music (loops per ACB/HCA) and sound effects are mixed (`scene_audio.py`). Subtitles are written as `.ass`/`.srt` or burned in.
 6. **Video**: static sections go fast through ffmpeg, the rest is drawn frame by frame on the GPU. Encoding uses x264; NVENC is optional.
 
@@ -69,7 +69,7 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 ## Notes
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
-- Version: `0.1.2-beta` for Studio and Watch. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
+- Version: `0.1.3-beta` for Studio and Watch. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
 - *legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.

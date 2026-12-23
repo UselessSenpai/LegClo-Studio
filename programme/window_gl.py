@@ -4,7 +4,7 @@ Before, every finished picture was copied from the graphics card into the main m
 belongs to the window, so the picture never leaves the graphics card. Everything of the context happens in the drawing thread; only the surfaces are
 created in the GUI thread (Qt rule). If a system does not offer this, available() stays False and the player uses the former way.
 """
-__version__ = "0.1.1"
+__version__ = "0.1.3"
 import os
 import threading
 import time
@@ -59,11 +59,15 @@ def _create():
 def attach(raster_gl):
     """Drawing thread: find the way of drawing that works on this computer (see hardware.py). raster_gl keeps the context for the whole program."""
     if raster_gl is None: return "processor"
+    if raster_gl.soft is not None: return "processor"
     try:
         if raster_gl._ctx is None and _S["off"] is not None and _S["ctx"] is None: raster_gl.context_source = _create
         raster_gl._init()
     except Exception as ex:      # noqa: BLE001  (no OpenGL at all)
-        _S["why"] = "%s: %s" % (type(ex).__name__, ex); return "processor"
+        _S["why"] = "%s: %s" % (type(ex).__name__, ex); raster_gl.use_processor(); return "processor"
+    way = os.environ.get("LEGECLO_DRAW", "")      # "processor" or "opengl" forces a way (for tests)
+    if way == "processor" or way != "opengl" and raster_gl.software():      # OpenGL only imitated by the processor: the own drawing core is several times faster
+        if raster_gl.use_processor(): _S["why"] = "chosen by LEGECLO_DRAW" if way == "processor" else "OpenGL is only imitated by the processor"; return "processor"
     return "direct" if available() else "copy"
 
 
