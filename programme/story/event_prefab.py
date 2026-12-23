@@ -10,6 +10,7 @@ Evidence (libil2cpp of the game, prefabs in resources.assets / the resource fold
   texture). pmaVertexColors + additive slot -> alpha 0; without pmaVertexColors additive slots are blended normally and the material (_CANVAS_GROUP_COMPATIBLE) multiplies the colour by alpha.
 - Animator: one state with one looping clip. A curve reaches its object by the CRC32 of the object's path; in 29 of the 36 prefabs with an active Animator the clip (copied from event_story014_02)
   names an object that the prefab does not have, so it changes nothing. Implemented for objects that exist: colour of an Image (mo_event11_01/02: object 'light').
+- Image with the material shader Techcross/Effect/UVEffect (mo_event07_01/02): event_flow.py.
 Everything that is not listed here (particles, other materials, clipping, several atlas pages, ...) stops with NichtUmgesetzt: no clip is created."""
 import json, math, struct, sys, zlib
 from pathlib import Path
@@ -175,19 +176,25 @@ class EventPrefab:
 
     def _image(self, m, me, moved=None):
         if m['m_Type'] != 0 or m['m_PreserveAspect'] or m['m_UseSpriteMesh']: raise NichtUmgesetzt('image type')
-        c = m['m_Color']; col = (c['r'], c['g'], c['b'], c['a']); add = False
+        c = m['m_Color']; col = (c['r'], c['g'], c['b'], c['a']); add = False; flow = None
         if m['m_Material']['m_PathID']:
             rel, pid = self._external(m['m_Material']); env = _load(self.res, rel); obj = {o.path_id: o for o in env.objects}; mt = obj[pid].read_typetree()
             sh = obj.get(mt['m_Shader']['m_PathID']) if mt['m_Shader']['m_FileID'] == 0 else None
             nm = sh.read_typetree()['m_ParsedForm']['m_Name'] if sh is not None else '?'
-            if nm != 'Mobile/Particles/Additive': raise NichtUmgesetzt('image material %s (%s)' % (rel.rsplit('/', 1)[-1], nm))      # Blend SrcAlpha One, texture (= sprite of the Image) x vertex colour
+            if nm == 'Techcross/Effect/UVEffect': flow = (env, pid)
+            elif nm != 'Mobile/Particles/Additive': raise NichtUmgesetzt('image material %s (%s)' % (rel.rsplit('/', 1)[-1], nm))      # Blend SrcAlpha One, texture (= sprite of the Image) x vertex colour
             st = {k: v for k, v in mt['m_SavedProperties']['m_TexEnvs']}['_MainTex']
             if (st['m_Scale']['x'], st['m_Scale']['y'], st['m_Offset']['x'], st['m_Offset']['y']) != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('image material with texture offset')
-            add = True
+            add = flow is None
         if m['m_Sprite']['m_PathID'] == 0: im = np.full((2, 2, 4), 255, np.uint8)
         else: im = self._sprite(*self._external(m['m_Sprite']))
         w, h, px, py, sx, sy, x, y, th = me; ox = (0.5 - px) * w * sx; oy = (0.5 - py) * h * sy; c, s = math.cos(th), math.sin(th)
-        self.layers.append(dict(kind='image', im=im, cx=x + c * ox - s * oy, cy=y + s * ox + c * oy, w=w * sx, h=h * sy, rot=th, col=col, add=add, moved=moved))
+        if flow:      # moving picture (event_flow): must cover the screen
+            import event_flow, ui_shader
+            if moved or th or col != (1.0, 1.0, 1.0, 1.0): raise NichtUmgesetzt('moving picture with colour or rotation')
+            try: flow = event_flow.Flow(flow[0], flow[1], im, (x + ox, y + oy, w * sx, h * sy))
+            except ui_shader.NichtUmgesetzt as ex: raise NichtUmgesetzt(str(ex))
+        self.layers.append(dict(kind='image', flow=flow, im=im, cx=x + c * ox - s * oy, cy=y + s * ox + c * oy, w=w * sx, h=h * sy, rot=th, col=col, add=add, moved=moved))
 
     def _sprite(self, rel, pid):
         o = next((o for o in _load(self.res, rel).objects if o.path_id == pid), None)
@@ -203,7 +210,7 @@ class EventPrefab:
         for k, v in SETTINGS_FIXED.items():
             if g[k] != v: raise NichtUmgesetzt('SkeletonGraphic setting %s = %s' % (k, g[k]))
         c = m['m_Color']
-        if any(c[k] != 1.0 for k in 'rgba') or me[8]: raise NichtUmgesetzt('SkeletonGraphic with colour or rotation')
+        if any(c[k] != 1.0 for k in 'rgba') : raise NichtUmgesetzt('SkeletonGraphic with colour')
         if abs(me[4] - me[5]) > 1e-6: raise NichtUmgesetzt('SkeletonGraphic with uneven scale')
         mp = m['m_Material']
         if mp['m_FileID'] or mp['m_PathID'] not in self.O: raise NichtUmgesetzt('SkeletonGraphic material in another bundle')
@@ -214,7 +221,7 @@ class EventPrefab:
         pma = bool(g['pmaVertexColors']); n = int(pma) + int(bool(kw))      # how often the slot colour is multiplied by its alpha (vertex colour, shader)
         if n == 0: raise NichtUmgesetzt('SkeletonGraphic without premultiplied colour')
         d, stem, scale, tex = self._skeleton(self._external(m['skeletonDataAsset'])[0])
-        self.layers.append(dict(kind='spine', dir=d, stem=stem, anim=m['startingAnimation'], tex=tex, scale=scale * REF_PPU * me[4], x=me[6], y=me[7], pma=pma, again=n == 2))
+        self.layers.append(dict(kind='spine', dir=d, stem=stem, anim=m['startingAnimation'], tex=tex, scale=scale * REF_PPU * me[4], x=me[6], y=me[7], rot=me[8], pma=pma, again=n == 2))
 
     def _skeleton(self, rel):
         """Files of a SkeletonDataAsset (skeleton, atlas, texture next to it) -> folder for the Spine poses, base name, scale, texture (premultiplied RGBA)."""
@@ -245,7 +252,7 @@ class EventPrefab:
     # ---- drawing ----
     @staticmethod
     def _covers(l):
-        return (l['kind'] == 'image' and not l['add'] and not l['moved'] and not l['rot'] and l['col'][3] >= 1.0
+        return bool(l.get('flow')) or (l['kind'] == 'image' and not l['add'] and not l['moved'] and not l['rot'] and l['col'][3] >= 1.0
                 and l['cx'] - l['w'] / 2 <= -639.99 and l['cx'] + l['w'] / 2 >= 639.99 and l['cy'] - l['h'] / 2 <= -359.99 and l['cy'] + l['h'] / 2 >= 359.99
                 and EventPrefab._opaque(l))
 
@@ -280,7 +287,7 @@ class EventPrefab:
         key = ('base', W, H)
         if key not in self._img:
             fr = np.zeros((H, W, 3), np.float32); n = 0
-            while n < len(self.layers) and self.layers[n]['kind'] == 'image' and self.layers[n]['moved'] is None:
+            while n < len(self.layers) and self.layers[n]['kind'] == 'image' and self.layers[n]['moved'] is None and not self.layers[n]['flow']:
                 p = self.picture(n, W, H); fr = np.minimum(fr * (1.0 - p[..., 3:4]) + p[..., :3], 1.0); self._img.pop((n, W, H)); n += 1
             self._img[key] = (np.ascontiguousarray((fr * 255.0 + 0.5).astype(np.uint8)), n)
         return self._img[key]
@@ -292,5 +299,8 @@ class EventPrefab:
         for e in d['draw']:
             c = e['col']; add = e['blend'] == 1 and l['pma']
             if l['again']: c = [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]]
-            out.append({**e, 'col': c, 'blend': 1 if add else 0})
+            e = {**e, 'col': c, 'blend': 1 if add else 0}
+            if l['rot']:      # rotation of the object around its pivot (counter-clockwise; the points of the pose have y downwards)
+                v = np.asarray(e['verts'], np.float64).reshape(-1, 2); co, si = math.cos(l['rot']), math.sin(l['rot']); e['verts'] = np.stack([co * v[:, 0] + si * v[:, 1], co * v[:, 1] - si * v[:, 0]], 1).reshape(-1).tolist()
+            out.append(e)
         return {**d, 'draw': out}

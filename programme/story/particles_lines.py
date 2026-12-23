@@ -4,14 +4,10 @@ STATUS (14.12.): BELEGT. Datenquellen:
   - Prefab/Material/Shader/Textur des Spiels (Werte, Blend, Farbrechnung);
   - Unity-Laufzeit des Spiels (lib/arm64-v8a/libunity.so, 2022.3.62f2): Shape-Modul baut die Matrix R*S (Rotation, dann Skalierung m_Scale, Offset 0xb8) und wendet DIESELBE
     lineare Matrix auf Position und Flugrichtung an (Funktion 0xcf894c, Nachbearbeitung 0xd04a70, Richtung danach normalisiert) -> Richtung = normalisiert(S*Radialvektor), Linien laufen exakt radial;
-  - gestrecktes Billboard (Unity-Staff-Beitrag mit Engine-Code, Unity-Forum 6.2.2025): Kopf = Position + v*pivot.y*Groesse, Schwanz = Kopf - v*(lengthScale*Groesse + velocityScale*|v|), Breite = Groesse;
-    m_MaxParticleSize begrenzt nur die halbe Breite (hsize), nie die Laenge (hier ohnehin wirkungslos, Abbruch-Pruefung in draw);
-  - Textur-Ausrichtung (Herleitung aus Unity-Staff-Engine-Code + Unity-Entwickler-Beispiel): Der Engine-Code setzt die 4 Eckpunkte in der Reihenfolge Kopf+n0, Schwanz+n0, Schwanz-n0, Kopf-n0;
-    n0 = normalisiert(deltaVS) mit deltaVS = (p.z*e.y - p.y*e.z, p.x*e.z - p.z*e.x) im Unity-Sichtraum (Kamera blickt nach -z) = RECHTS der Flugrichtung (Rechenprobe: Flug nach +x, p=(0,0,-10), e=(-L,0,-10) -> n0 = (0,-1));
-    die Reihenfolge Kopf rechts -> Schwanz rechts -> Schwanz links -> Kopf links ist im Uhrzeigersinn = Vorderseite in Unity. Unity-Entwickler Richard Kettlewell (Unity Discussions, 4.3.2025): beim gestreckten Billboard muss die
-    Pfeil-Textur nach LINKS zeigen (Kopf = u 0), beim Billboard mit Ausrichtung 'Velocity' nach oben -> Streckung laeuft entlang Textur-u, Kopf bei u = 0, Schwanz bei u = 1. Mit der im Uhrzeigersinn
-    gefuehrten Eckenfolge und derselben UV-Folge wie beim normalen Billboard (Textur dort nie gespiegelt) liegt Textur-OBEN rechts der Flugrichtung: reine Drehung, keine Spiegelung (so umgesetzt). Wirkt nur auf das Wolkenmuster
-    innerhalb der Linie (weiss; schwarz ist nahezu symmetrisch). Die UV-Tabelle selbst wurde in libunity.so nicht gefunden (kein Tabellenzugriff, Werte werden im Code erzeugt) - dieses eine Glied ist hergeleitet, nicht gelesen;
+  - stretched particle (23.12., libunity.so job 0xd8eb08, branch 0xd8fb40; the real code was run in an emulator, details in particles_shuriken.py): head = position + direction * 2 * pivot.y * size, tail = head - direction *
+    (length scale * size + velocity scale * speed), width = size. Before, the head was at 1 * pivot.y * size (from a forum post, wrong): the lines reached too far into the middle of the picture.
+    m_MaxParticleSize limits only the width: share of the width of the view (0xb7f9e0, 0x995980);
+  - texture: corners in the order head right, tail right, tail left, head left (seen in flight direction) with the texture table 0xd8ec60..0xd8eca0 = (0,1) (1,1) (1,0) (0,0): head at u = 0, right side = upper edge;
   - Mischung (14.12. nachgeprueft): weisse Linien (ui = true, AdvEffectType._isUseUiDefaultMaterial): RawImage-Material TechcrossUIDefaultMaterialAdd (One/One, SetEffectAnimationView 0x2bbf864) -> Bild = Hintergrund + RGB der Render-Textur (RT R8G8B8A8_UNorm, auf 1 begrenzt);
     schwarze Linien (ui = false): RT-Shader forRenderTexture/RawImage/Default (One/SrcAlpha): Bild = Hintergrund * Alpha_RT + RGB_RT; in der RT mischt Mobile/Particles/Alpha Blended Farbe UND Alpha mit SrcAlpha/OneMinusSrcAlpha (rtBlend0), Hintergrund (0,0,0,1):
     Alpha' = a*a + Alpha*(1-a), RGB' = c*a + RGB*(1-a), teilchenweise (vorher: Produkt der (1-a), das stimmte mit dem Shader-Zustand nicht ueberein).
@@ -172,15 +168,14 @@ class Linien:
         if tt < 0 or (not loop and tt >= self.ende()): return fr
         if ui is not None and ui != (self.mode == 'add'): raise NichtUmgesetzt('Effect material (AdvEffectType._isUseUiDefaultMaterial = %s) does not match shader mode %s' % (ui, self.mode))      # ui: RawImage-Material Add (One/One); sonst RT-Shader (One/SrcAlpha, Alpha = Durchlaessigkeit)
         H, W = fr.shape[:2]
-        # Unity (Staff-Code): m_MaxParticleSize begrenzt NUR die halbe Breite (hsize, Anteil der Viewport-Hoehe), nie die Laenge. Unter jeder Auslegung (voll oder halb, Hoehe oder halbe Hoehe) greift es nur, wenn Groesse > Grenze/2 waere -> sonst Abbruch.
-        if self.size[1] > self.max_part * (H / px_per_unit) * 0.5: raise NichtUmgesetzt('Size %.3f could be limited by m_MaxParticleSize %.3f (rule without evidence)' % (self.size[1], self.max_part))
+        if self.size[1] > self.max_part * 1920.0 / 108.0 or self.size[0] > self.max_part * 1920.0 / 108.0: raise NichtUmgesetzt('Size %s above the limit m_MaxParticleSize %.3f not implemented' % (self.size, self.max_part))
         P = self.particles_looped(seed, tt) if loop else self.teilchen(seed); age = tt - P['b']; ok = (age >= 0) & (age < self.life)
         if not ok.any(): return fr
         idx = np.nonzero(ok)[0]; ids, ws = [], []
         for i in idx:
             a = age[i]; d = P['d'][i]; pos = P['p'][i] + d * P['v'][i] * a; sz = P['s'][i]
-            L = sz * self.len_scale + P['v'][i] * self.vel_scale; Wd = sz                # Unity-Engine (Staff-Code): Laenge = lengthScale*Groesse + velocityScale*|v|, Breite = Groesse (2*hsize)
-            hi = self.pivot_y * sz; lo = hi - L                                          # Kopf = Position + v*pivot.y*Groesse (vorwaerts), Schwanz = Kopf - v*Laenge
+            L = sz * self.len_scale + P['v'][i] * self.vel_scale; Wd = sz
+            hi = 2.0 * self.pivot_y * sz; lo = hi - L      # libunity 0xd8fc5c
             rgb, al = self.grad(a / self.life); cc = rgb * self.start_col * self.mat_col; aa = al * self.start_a
             n_l = max(2, int(np.ceil((hi - lo) * px_per_unit))); n_w = max(1, int(np.ceil(Wd * px_per_unit)))
             u = (np.arange(n_l) + 0.5) / n_l; v = (np.arange(n_w) + 0.5) / n_w
