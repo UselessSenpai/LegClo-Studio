@@ -25,7 +25,7 @@ Zufall: autoRandomSeed = true -> das Spiel wuerfelt bei jedem Abspielen neu; hie
 Fehlt/weicht etwas ab (Modul, Modus, Skalierung, Blend), bricht Shuriken mit NichtUmgesetzt ab (kein Clip)."""
 import numpy as np
 import cv2
-from partikel_linien import NichtUmgesetzt, _grad, _range, _const, seed_fuer   # noqa: F401
+from particles_lines import NichtUmgesetzt, _grad, _range, _const, seed_fuer   # noqa: F401
 
 DT = 1.0 / 60.0
 CAM_Z = -15.0; NEAR = 0.0; FAR = 1000.0                 # Kamera relativ zum Effektknoten
@@ -81,7 +81,7 @@ def noise_velocity(pos, rvec, S, freq, strength, damping, pos_amount, octaves, o
 def _hermite(keys):
     ks = sorted(keys, key=lambda k: k['time'])
     for k in ks:
-        if not (np.isfinite(k['inSlope']) and np.isfinite(k['outSlope'])) or k.get('weightedMode', 0) != 0: raise NichtUmgesetzt('Kurve mit unendlicher/gewichteter Steigung nicht umgesetzt')
+        if not (np.isfinite(k['inSlope']) and np.isfinite(k['outSlope'])) or k.get('weightedMode', 0) != 0: raise NichtUmgesetzt('Curve with infinite/weighted slope not implemented')
     T = np.array([k['time'] for k in ks]); V = np.array([k['value'] for k in ks]); mi = np.array([k['inSlope'] for k in ks]); mo = np.array([k['outSlope'] for k in ks])
     def f(x):
         x = np.clip(x, T[0], T[-1]); i = np.clip(np.searchsorted(T, x, side='right') - 1, 0, len(T) - 2)
@@ -96,9 +96,9 @@ def _mmc(c, what):
         v = float(c['scalar']); return lambda x: np.full_like(np.asarray(x, float), v)
     if c['minMaxState'] == 1:
         ks = c['maxCurve']['m_Curve']
-        if len(ks) < 2: raise NichtUmgesetzt('%s: Kurve ohne Schluessel' % what)
+        if len(ks) < 2: raise NichtUmgesetzt('%s: curve without keys' % what)
         h = _hermite(ks); sc = float(c['scalar']); return lambda x: h(x) * sc
-    raise NichtUmgesetzt('%s: Kurvenmodus %s nicht umgesetzt' % (what, c['minMaxState']))
+    raise NichtUmgesetzt('%s: curve mode %s not implemented' % (what, c['minMaxState']))
 
 
 def _is_const(c, v):
@@ -126,33 +126,33 @@ class _System:
     def __init__(self, d, r, Rw, Tw, prefab, mat, idx):
         self.name = '%s#%d' % (prefab, idx); self.idx = idx
         bad = [k for k, v in d.items() if k.endswith('Module') and isinstance(v, dict) and v.get('enabled') and k not in MODULE_OK]
-        if bad: raise NichtUmgesetzt('%s: Modul %s nicht umgesetzt' % (self.name, bad))
+        if bad: raise NichtUmgesetzt('%s: module %s not implemented' % (self.name, bad))
         I = d['InitialModule']; S = d['ShapeModule']; E = d['EmissionModule']
-        if not d['looping']: raise NichtUmgesetzt('%s: ohne Schleife nicht umgesetzt' % self.name)
-        if d['moveWithTransform'] != 0: raise NichtUmgesetzt('%s: Simulationsraum nicht lokal' % self.name)
-        if d['startDelay']['minMaxState'] != 0 or d['startDelay']['scalar'] != 0.0 or d['simulationSpeed'] != 1.0 or d['useUnscaledTime']: raise NichtUmgesetzt('%s: Verzoegerung/Geschwindigkeit nicht umgesetzt' % self.name)
-        if d['scalingMode'] != 1: raise NichtUmgesetzt('%s: scalingMode %s nicht umgesetzt' % (self.name, d['scalingMode']))
-        if not d['autoRandomSeed']: raise NichtUmgesetzt('%s: fester Zufallswert nicht umgesetzt' % self.name)
+        if not d['looping']: raise NichtUmgesetzt('%s: without loop not implemented' % self.name)
+        if d['moveWithTransform'] != 0: raise NichtUmgesetzt('%s: simulation space not local' % self.name)
+        if d['startDelay']['minMaxState'] != 0 or d['startDelay']['scalar'] != 0.0 or d['simulationSpeed'] != 1.0 or d['useUnscaledTime']: raise NichtUmgesetzt('%s: delay/speed not implemented' % self.name)
+        if d['scalingMode'] != 1: raise NichtUmgesetzt('%s: scalingMode %s not implemented' % (self.name, d['scalingMode']))
+        if not d['autoRandomSeed']: raise NichtUmgesetzt('%s: fixed random seed not implemented' % self.name)
         self.prewarm = bool(d['prewarm'])
-        if I['size3D'] or I['rotation3D'] or not _is_const(I['startRotation'], 0.0) or I['randomizeRotationDirection'] != 0.0 or I['gravitySource'] != 0: raise NichtUmgesetzt('%s: 3D-Groesse/Rotation/Schwerkraftquelle nicht umgesetzt' % self.name)
+        if I['size3D'] or I['rotation3D'] or not _is_const(I['startRotation'], 0.0) or I['randomizeRotationDirection'] != 0.0 or I['gravitySource'] != 0: raise NichtUmgesetzt('%s: 3D size/rotation/gravity source not implemented' % self.name)
         if any(I['customEmitterVelocity'][k] != 0.0 for k in 'xyz'): raise NichtUmgesetzt('%s: customEmitterVelocity' % self.name)
-        if I['gravityModifier']['minMaxState'] != 0: raise NichtUmgesetzt('%s: Schwerkraft-Faktor nicht konstant' % self.name)
+        if I['gravityModifier']['minMaxState'] != 0: raise NichtUmgesetzt('%s: gravity factor not constant' % self.name)
         self.gmod = float(I['gravityModifier']['scalar'])
-        if E['rateOverDistance']['scalar'] != 0.0 or int(E['m_BurstCount']) != 0: raise NichtUmgesetzt('%s: Ausstoss ueber Strecke/Burst nicht umgesetzt' % self.name)
-        if E['rateOverTime']['minMaxState'] != 0: raise NichtUmgesetzt('%s: Ausstossrate nicht konstant' % self.name)
+        if E['rateOverDistance']['scalar'] != 0.0 or int(E['m_BurstCount']) != 0: raise NichtUmgesetzt('%s: emission over distance/burst not implemented' % self.name)
+        if E['rateOverTime']['minMaxState'] != 0: raise NichtUmgesetzt('%s: emission rate not constant' % self.name)
         self.rate = float(E['rateOverTime']['scalar']); self.maxn = int(I['maxNumParticles'])
         self.life = _range(I['startLifetime'], 'startLifetime'); self.speed = _range(I['startSpeed'], 'startSpeed'); self.size = _range(I['startSize'], 'startSize')
         sc = I['startColor']
-        if sc['minMaxState'] != 0: raise NichtUmgesetzt('%s: Startfarbe nicht konstant' % self.name)
+        if sc['minMaxState'] != 0: raise NichtUmgesetzt('%s: start colour not constant' % self.name)
         c = sc['maxColor']; self.start_col = np.array([c['r'], c['g'], c['b']], np.float32); self.start_a = float(c['a'])
-        if not d['ColorModule']['enabled']: raise NichtUmgesetzt('%s: ohne Farbverlauf nicht umgesetzt' % self.name)
+        if not d['ColorModule']['enabled']: raise NichtUmgesetzt('%s: without colour gradient not implemented' % self.name)
         g = d['ColorModule']['gradient']
-        if g['minMaxState'] != 1 or g['maxGradient']['m_Mode'] != 0: raise NichtUmgesetzt('%s: Farbverlauf-Modus nicht umgesetzt' % self.name)
+        if g['minMaxState'] != 1 or g['maxGradient']['m_Mode'] != 0: raise NichtUmgesetzt('%s: gradient mode not implemented' % self.name)
         self.grad = _grad(g['maxGradient'])
         # Form
-        if not S['enabled'] or S['type'] not in (4, 5): raise NichtUmgesetzt('%s: Form %s nicht umgesetzt (nur Kegel/Quader)' % (self.name, S['type']))
-        if S['type'] == 4 and (S['radiusThickness'] != 1.0 or S['arc']['value'] != 360.0 or S['arc']['mode'] != 0 or S['radius']['mode'] != 0): raise NichtUmgesetzt('%s: Kegel mit Dicke/Bogen nicht umgesetzt' % self.name)
-        if S['alignToDirection'] or S['m_Texture']['m_PathID'] != 0 or S['placementMode'] != 0: raise NichtUmgesetzt('%s: Form-Textur/Ausrichtung nicht umgesetzt' % self.name)
+        if not S['enabled'] or S['type'] not in (4, 5): raise NichtUmgesetzt('%s: shape %s not implemented (only cone/box)' % (self.name, S['type']))
+        if S['type'] == 4 and (S['radiusThickness'] != 1.0 or S['arc']['value'] != 360.0 or S['arc']['mode'] != 0 or S['radius']['mode'] != 0): raise NichtUmgesetzt('%s: cone with thickness/arc not implemented' % self.name)
+        if S['alignToDirection'] or S['m_Texture']['m_PathID'] != 0 or S['placementMode'] != 0: raise NichtUmgesetzt('%s: shape texture/alignment not implemented' % self.name)
         self.stype = S['type']; self.angle = float(S['angle']); self.radius = float(S['radius']['value'])
         self.s0 = float(S['randomDirectionAmount']); self.s1 = float(S['sphericalDirectionAmount']); self.s2 = float(S['randomPositionAmount'])
         sc_ = S['m_Scale']; self.M1 = _rot_euler(S['m_Rotation']['x'], S['m_Rotation']['y'], S['m_Rotation']['z']) @ np.diag([sc_['x'], sc_['y'], sc_['z']])
@@ -161,25 +161,25 @@ class _System:
         V = d['VelocityModule']; self.vel = None
         if V['enabled']:
             for k in ('orbitalX', 'orbitalY', 'orbitalZ', 'orbitalOffsetX', 'orbitalOffsetY', 'orbitalOffsetZ', 'radial'):
-                if not _is_const(V[k], 0.0): raise NichtUmgesetzt('%s: Velocity.%s nicht umgesetzt' % (self.name, k))
-            if not _is_const(V['speedModifier'], 1.0) or V['inWorldSpace']: raise NichtUmgesetzt('%s: Velocity speedModifier/Weltraum nicht umgesetzt' % self.name)
+                if not _is_const(V[k], 0.0): raise NichtUmgesetzt('%s: Velocity.%s not implemented' % (self.name, k))
+            if not _is_const(V['speedModifier'], 1.0) or V['inWorldSpace']: raise NichtUmgesetzt('%s: velocity speedModifier/world space not implemented' % self.name)
             self.vel = [_mmc(V[k], 'Velocity.' + k) for k in 'xyz']
         # Groesse ueber Lebenszeit
         Z = d['SizeModule']; self.sizecurve = None
         if Z['enabled']:
-            if Z['separateAxes']: raise NichtUmgesetzt('%s: Size getrennte Achsen' % self.name)
+            if Z['separateAxes']: raise NichtUmgesetzt('%s: Size separate axes' % self.name)
             self.sizecurve = _mmc(Z['curve'], 'Size')
         # Rauschen
         N = d['NoiseModule']; self.noise = None
         if N['enabled']:
-            if N['separateAxes'] or N['remapEnabled'] or N['quality'] != 2: raise NichtUmgesetzt('%s: Rauschen getrennte Achsen/Remap/Qualitaet %s nicht umgesetzt' % (self.name, N['quality']))
-            if not (_is_const(N['rotationAmount'], 0.0) and _is_const(N['sizeAmount'], 0.0)): raise NichtUmgesetzt('%s: Rauschen Rotation/Groesse nicht umgesetzt' % self.name)
+            if N['separateAxes'] or N['remapEnabled'] or N['quality'] != 2: raise NichtUmgesetzt('%s: noise separate axes/remap/quality %s not implemented' % (self.name, N['quality']))
+            if not (_is_const(N['rotationAmount'], 0.0) and _is_const(N['sizeAmount'], 0.0)): raise NichtUmgesetzt('%s: noise rotation/size not implemented' % self.name)
             self.noise = dict(freq=float(N['frequency']), strength=_const(N['strength'], 'noise.strength'), damping=bool(N['damping']), pos=_const(N['positionAmount'], 'noise.positionAmount'),
                               scroll=_const(N['scrollSpeed'], 'noise.scrollSpeed'), octaves=int(N['octaves']), oct_mult=float(N['octaveMultiplier']), oct_scale=float(N['octaveScale']))
         # Renderer
-        if r['m_RenderMode'] not in (0, 1): raise NichtUmgesetzt('%s: Render-Modus %s nicht umgesetzt' % (self.name, r['m_RenderMode']))
-        if r['m_SortMode'] != 0 or r['m_MinParticleSize'] != 0.0 or r['m_CameraVelocityScale'] != 0.0 or any(r['m_Flip'][k] != 0.0 for k in 'xyz') or r['m_Pivot']['x'] != 0.0 or r['m_Pivot']['z'] != 0.0: raise NichtUmgesetzt('%s: Renderer-Einstellung nicht umgesetzt' % self.name)
-        if r['m_RenderMode'] == 0 and r['m_Pivot']['y'] != 0.0: raise NichtUmgesetzt('%s: Pivot im Billboard' % self.name)
+        if r['m_RenderMode'] not in (0, 1): raise NichtUmgesetzt('%s: render mode %s not implemented' % (self.name, r['m_RenderMode']))
+        if r['m_SortMode'] != 0 or r['m_MinParticleSize'] != 0.0 or r['m_CameraVelocityScale'] != 0.0 or any(r['m_Flip'][k] != 0.0 for k in 'xyz') or r['m_Pivot']['x'] != 0.0 or r['m_Pivot']['z'] != 0.0: raise NichtUmgesetzt('%s: renderer setting not implemented' % self.name)
+        if r['m_RenderMode'] == 0 and r['m_Pivot']['y'] != 0.0: raise NichtUmgesetzt('%s: pivot in the billboard' % self.name)
         self.mode = r['m_RenderMode']; self.len_scale = float(r['m_LengthScale']); self.vel_scale = float(r['m_VelocityScale']); self.pivot_y = float(r['m_Pivot']['y']); self.max_part = float(r['m_MaxParticleSize'])
         self.mat = mat; self.Rw = Rw; self.Tw = Tw; self.Rinv = Rw.T
         self.zkey = float(Tw[2])
@@ -267,21 +267,21 @@ def _material(env, objs, deps, mp, res, UnityPy, what, ext):
     menv, mobjs = env, objs
     if mp['m_FileID'] != 0:
         e_ = ext[mp['m_FileID'] - 1]; e_ = e_.path if hasattr(e_, 'path') else str(e_)
-        if not e_.startswith('archive:'): raise NichtUmgesetzt('%s: Material aus %s nicht umgesetzt' % (what, e_))
+        if not e_.startswith('archive:'): raise NichtUmgesetzt('%s: material from %s not implemented' % (what, e_))
         k_ = sum(1 for x in ext[:mp['m_FileID']] if str(getattr(x, 'path', x)).startswith('archive:')) - 1      # Reihenfolge der Archiv-Abhaengigkeiten = AssetBundle.m_Dependencies
         dep = res / deps[k_]
-        if not dep.exists(): raise NichtUmgesetzt('%s: Material-Datei fehlt: %s' % (what, dep))
+        if not dep.exists(): raise NichtUmgesetzt('%s: material file missing: %s' % (what, dep))
         menv = UnityPy.load(str(dep)); mobjs = {o.path_id: o for o in menv.objects}
-    if mp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: Material nicht gefunden' % what)
+    if mp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: material not found' % what)
     m = mobjs[mp['m_PathID']].read_typetree(); sp = m['m_SavedProperties']
     fl = {k: v for k, v in sp['m_Floats']}; col = {k: v for k, v in sp['m_Colors']}; tx = {k: v for k, v in sp['m_TexEnvs']}
     shp = m['m_Shader']
-    if shp['m_FileID'] != 0 or shp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: Shader liegt nicht im Material-Buendel' % what)
+    if shp['m_FileID'] != 0 or shp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: shader is not in the material bundle' % what)
     sh = mobjs[shp['m_PathID']].read_typetree()['m_ParsedForm']; shname = sh['m_Name']
-    if shname not in ('Particles/Standard Unlit', 'Techcross/Default'): raise NichtUmgesetzt('%s: Shader %s nicht umgesetzt' % (what, shname))
+    if shname not in ('Particles/Standard Unlit', 'Techcross/Default'): raise NichtUmgesetzt('%s: shader %s not implemented' % (what, shname))
     for k in ('_FlipbookMode', '_DistortionEnabled', '_CameraFadingEnabled', '_SoftParticlesEnabled', '_EmissionEnabled', '_LightingEnabled'):
-        if fl.get(k, 0.0) != 0.0: raise NichtUmgesetzt('%s: Material-Merkmal %s nicht umgesetzt' % (what, k))
-    if shname == 'Particles/Standard Unlit' and (fl.get('_ColorMode', 0.0) != 0.0 or fl.get('_Mode', 0.0) not in (2.0,)): raise NichtUmgesetzt('%s: Standard-Unlit-Modus %s/%s nicht umgesetzt' % (what, fl.get('_Mode'), fl.get('_ColorMode')))
+        if fl.get(k, 0.0) != 0.0: raise NichtUmgesetzt('%s: material keyword %s not implemented' % (what, k))
+    if shname == 'Particles/Standard Unlit' and (fl.get('_ColorMode', 0.0) != 0.0 or fl.get('_Mode', 0.0) not in (2.0,)): raise NichtUmgesetzt('%s: Standard Unlit mode %s/%s not implemented' % (what, fl.get('_Mode'), fl.get('_ColorMode')))
     # Blend-Zustand der Vorwaerts-Pass (Eigenschaften -> Werte)
     cand = []
     for sub in sh['m_SubShaders']:
@@ -290,15 +290,15 @@ def _material(env, objs, deps, mp, res, UnityPy, what, ext):
             for k, v in rb.items():
                 nm = v['name']; res_[k] = fl[nm] if nm.startswith('_') and nm in fl else v['val']
             if res_['srcBlend'] == 5.0 and res_['destBlend'] == 10.0: cand.append(res_)
-    if len(cand) != 1: raise NichtUmgesetzt('%s: Blend-Zustand nicht eindeutig (%d Passes mit SrcAlpha/OneMinusSrcAlpha)' % (what, len(cand)))
+    if len(cand) != 1: raise NichtUmgesetzt('%s: blend state not clear (%d passes with SrcAlpha/OneMinusSrcAlpha)' % (what, len(cand)))
     b = cand[0]
-    if b['srcBlendAlpha'] != 5.0 or b['destBlendAlpha'] != 10.0 or b['blendOp'] != 0.0 or b['blendOpAlpha'] != 0.0: raise NichtUmgesetzt('%s: Alpha-Mischung nicht SrcAlpha/OneMinusSrcAlpha' % what)
+    if b['srcBlendAlpha'] != 5.0 or b['destBlendAlpha'] != 10.0 or b['blendOp'] != 0.0 or b['blendOpAlpha'] != 0.0: raise NichtUmgesetzt('%s: alpha blending not SrcAlpha/OneMinusSrcAlpha' % what)
     mask = int(b['colMask'])
-    if mask & 14 != 14: raise NichtUmgesetzt('%s: Farbkanal-Maske %d nicht umgesetzt' % (what, mask))
+    if mask & 14 != 14: raise NichtUmgesetzt('%s: colour channel mask %d not implemented' % (what, mask))
     te = tx['_MainTex']
-    if (te['m_Scale']['x'], te['m_Scale']['y'], te['m_Offset']['x'], te['m_Offset']['y']) != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('%s: Textur-Skalierung/Versatz nicht umgesetzt' % what)
+    if (te['m_Scale']['x'], te['m_Scale']['y'], te['m_Offset']['x'], te['m_Offset']['y']) != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('%s: texture scale/offset not implemented' % what)
     tp = te['m_Texture']
-    if tp['m_FileID'] != 0 or tp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: Textur liegt nicht im Material-Buendel' % what)
+    if tp['m_FileID'] != 0 or tp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: texture is not in the material bundle' % what)
     im = np.array(mobjs[tp['m_PathID']].read().image.convert('RGBA'), np.float32) / 255.0
     mc = col.get('_Color', dict(r=1.0, g=1.0, b=1.0, a=1.0))
     return dict(mips=_mip(im), shader=shname, color=np.array([mc['r'], mc['g'], mc['b']], np.float32), alpha=float(mc['a']), write_alpha=bool(mask & 1))
@@ -311,14 +311,14 @@ class Shuriken:
         from pathlib import Path
         prefab = Path(prefab); env = UnityPy.load(str(prefab)); objs = {o.path_id: o for o in env.objects}
         extra = {o.type.name for o in objs.values()} - {'Transform', 'GameObject', 'ParticleSystem', 'ParticleSystemRenderer', 'AssetBundle', 'Material', 'Texture2D', 'Shader'}
-        if extra: raise NichtUmgesetzt('Prefab %s: Komponenten %s nicht umgesetzt' % (prefab.name, sorted(extra)))
+        if extra: raise NichtUmgesetzt('Prefab %s: components %s not implemented' % (prefab.name, sorted(extra)))
         tf = {}; go_tf = {}
         for o in objs.values():
             if o.type.name == 'Transform':
                 t = o.read(); tf[o.path_id] = t; go_tf[t.m_GameObject.m_PathID if hasattr(t.m_GameObject, 'm_PathID') else t.m_GameObject.path_id] = o.path_id
         def world(pid):
             t = tf[pid]; q = t.m_LocalRotation; s = t.m_LocalScale
-            if (s.x, s.y, s.z) != (1.0, 1.0, 1.0): raise NichtUmgesetzt('Prefab %s: Skalierung != 1 nicht umgesetzt' % prefab.name)
+            if (s.x, s.y, s.z) != (1.0, 1.0, 1.0): raise NichtUmgesetzt('Prefab %s: scale != 1 not implemented' % prefab.name)
             R = _rot_quat(q.x, q.y, q.z, q.w); T = np.array([t.m_LocalPosition.x, t.m_LocalPosition.y, t.m_LocalPosition.z])
             if t.m_Father.path_id == 0: return R, T
             Rp, Tp = world(t.m_Father.path_id); return Rp @ R, Rp @ T + Tp
@@ -328,13 +328,13 @@ class Shuriken:
             if o.type.name == 'ParticleSystemRenderer': r = o.read_typetree(); rends[r['m_GameObject']['m_PathID']] = r
         self.sys = []; cache = {}
         pss = sorted([o for o in objs.values() if o.type.name == 'ParticleSystem'], key=lambda o: o.path_id)
-        if not pss: raise NichtUmgesetzt('Prefab %s: kein Partikelsystem' % prefab.name)
+        if not pss: raise NichtUmgesetzt('Prefab %s: no particle system' % prefab.name)
         for i, o in enumerate(pss):
             d = o.read_typetree(); gid = d['m_GameObject']['m_PathID']
-            if gid not in rends or gid not in go_tf: raise NichtUmgesetzt('Prefab %s: Renderer/Transform fehlt' % prefab.name)
+            if gid not in rends or gid not in go_tf: raise NichtUmgesetzt('Prefab %s: renderer/transform missing' % prefab.name)
             r = rends[gid]; Rw, Tw = world(go_tf[gid])
             mats = [m for m in r['m_Materials'] if m['m_PathID'] != 0]
-            if len(mats) < 1: raise NichtUmgesetzt('Prefab %s: kein Material' % prefab.name)
+            if len(mats) < 1: raise NichtUmgesetzt('Prefab %s: no material' % prefab.name)
             key = (mats[0]['m_FileID'], mats[0]['m_PathID'])
             if key not in cache: cache[key] = _material(env, objs, deps, mats[0], res, UnityPy, prefab.name, ext)
             self.sys.append(_System(d, r, Rw, Tw, prefab.stem, cache[key], i))
@@ -344,7 +344,7 @@ class Shuriken:
     def draw(self, tt, fr, ppu, cx, cy, seed, ui=True):
         """Zeichnet in fr (H,W,3 float32; 0..1): tt = Zeit seit Start (>= 0), ppu = Pixel je Welt-Einheit (108 * Pixel je Canvas-Einheit), (cx, cy) = Pixel der Effekt-Mitte."""
         if tt < 0: return fr
-        if not ui: raise NichtUmgesetzt('%s: Effekt ohne UI-Material (RT-Shader mit Durchlaessigkeit) nicht umgesetzt' % self.name)      # ui = AdvEffectType._isUseUiDefaultMaterial
+        if not ui: raise NichtUmgesetzt('%s: effect without UI material (RT shader with transparency) not implemented' % self.name)      # ui = AdvEffectType._isUseUiDefaultMaterial
         H, W = fr.shape[:2]
         rgb_rt = np.zeros((H, W, 3), np.float32); t_rt = np.ones((H, W), np.float32)
         x0c = int(max(0, np.ceil(cx - HALF_W * ppu - 1e-6))); x1c = int(min(W, np.floor(cx + HALF_W * ppu + 1e-6))); y0c = int(max(0, np.ceil(cy - HALF_H * ppu - 1e-6))); y1c = int(min(H, np.floor(cy + HALF_H * ppu + 1e-6)))

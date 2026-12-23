@@ -1,5 +1,5 @@
 """Auswahlmenue (BRANCH_DISP) als Bild wie im Spiel: Knoepfe StoryChoiceButton1/2 des Prefabs AdvUIView mit Platte AdvChoicePlate und Text (TextMeshPro).
-Alle Werte aus den Spieldaten (auswahl/layout.json, auswahl/font.json, Bilder dort; Quelle je Datei im Feld 'quelle', Auszug: auswahl_auszug.py):
+Alle Werte aus den Spieldaten (auswahl/layout.json, auswahl/font.json, Bilder dort; Quelle je Datei im Feld 'quelle', Auszug: choice_menu_extract.py):
 - AdvCanvas-CanvasScaler 1280x720, ScaleWithScreenSize + Expand -> Massstab k = min(W/1280, H/720), Mitte = Bildmitte.
 - Knopf 1 bei (0, +54), Knopf 2 bei (0, -55) Einheiten um die Mitte, je 720 x 72; Platte als 9-Teil-Bild (Sliced, Rand links/rechts 40 Einheiten bei 100 px/Einheit).
 - Text: Schrift FOT-HummingStd-B (TMP-Schriftatlas, SDF), Groesse 24, Farbe 0,4 grau, mittig/mittig, kein Umbruch; Material 'Outline1':
@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import numpy as np, cv2
 
-D = Path(__file__).resolve().parent / 'auswahl'
+D = Path(__file__).resolve().parent / 'choice_menu'
 _C = {}
 
 
@@ -22,7 +22,7 @@ def _daten():
         _C['atlas'] = (a.astype(np.float32) / 255.0)
         p = cv2.imread(str(D / 'AdvChoicePlate.png'), cv2.IMREAD_UNCHANGED)
         _C['platte'] = cv2.cvtColor(p, cv2.COLOR_BGRA2RGBA).astype(np.float32) / 255.0
-        _C['fehlt'] = set()
+        _C['missing'] = set()
     return _C
 
 
@@ -63,7 +63,7 @@ def _text(buf, text, cx, cy, k):
     gl = []
     for ch in text:
         gi = F['zeichen'].get(str(ord(ch)))
-        if gi is None: C['fehlt'].add(ch); continue
+        if gi is None: C['missing'].add(ch); continue
         gl.append(F['glyphen'][str(gi)])
     breite = sum(g['m']['m_HorizontalAdvance'] for g in gl) * s
     x = cx - breite / 2.0; base = cy + (asc + desc) / 2.0 * s      # Mitte/Mitte: Mitte zwischen Ober- und Unterlaenge auf die Knopfmitte
@@ -102,4 +102,4 @@ def bild(texte, W, H):
 
 
 def fehlende_zeichen():
-    return sorted(_daten()['fehlt'])
+    return sorted(_daten()['missing'])

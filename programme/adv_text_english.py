@@ -9,8 +9,8 @@ Ablauf : Je Datei wird die Sprache des Textes bestimmt (Kana/Ideogramme gegen la
          Nichts wird geloescht. Export wird NICHT angefasst (neu umwandeln = Adv_Neu_Aus_Import-Schritt 'umwandeln' bzw. Studio-Sync).
 Zusatz : Liegt Handy_Text\\scenario (Kopie vom Handy, Handy_Text_Pruefen.bat) neben dem Programm, werden dort ENGLISCHE Buendel, deren Gegenstueck in resource nicht englisch ist
          (z. B. weil die Sicherung nur japanisch hatte), unveraendert nach resource kopiert (das alte Buendel vorher ebenfalls nach Sicherung_Text_Chinesisch).
-Aufruf : adv_text_englisch.py [--zaehlen] [--sicherung <Ordner>]     (--zaehlen: nur zaehlen/Bericht, nichts schreiben)"""
-__version__ = "1.1.1"
+Aufruf : adv_text_english.py [--zaehlen] [--sicherung <Ordner>]     (--zaehlen: nur zaehlen/Bericht, nichts schreiben)"""
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -20,8 +20,8 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent
 HERE = APP.parent
-BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
-DAT = HERE / "Daten"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
+BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
+DAT = HERE / "Data"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
 def _d(n):
     """Daten\\<n>; liegt sie nur noch am alten Platz (Hauptordner), wird die benutzt (bis aufraeumen.py sie verschoben hat)."""
     return HERE / n if (not (DAT / n).exists() and (HERE / n).exists()) else DAT / n
@@ -41,7 +41,7 @@ def sprache(data):
     t = data.decode("utf-8", "ignore")
     lat = sum(len(m) for m in SATZ.findall(t) if m.count(" ") >= 3)
     kana = len(KANA.findall(t)); han = len(HAN.findall(t)); cjk = kana + han
-    if lat == 0 and cjk == 0: return "leer", lat, cjk
+    if lat == 0 and cjk == 0: return "empty", lat, cjk
     if cjk == 0: return "en", lat, cjk
     if lat >= 3 * cjk: return "en", lat, cjk
     if cjk >= 3 * lat: return ("ja" if kana > han * 0.05 else "zh"), lat, cjk
@@ -60,25 +60,25 @@ def text_von_buendel(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--zaehlen", action="store_true")
-    ap.add_argument("--sicherung")
+    ap.add_argument("--count", "--zaehlen", dest="zaehlen", action="store_true")
+    ap.add_argument("--backup", "--sicherung", dest="sicherung", metavar="BACKUP")
     a = ap.parse_args()
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
     res = Path(cfg["resource"])
     if a.sicherung: sich = Path(a.sicherung)
     else:
         c = sorted(p for p in HERE.parent.glob("Sicherung_adv_*") if p.is_dir())
-        if not c: sys.exit("Keine Sicherung_adv_* neben dem Studio-Ordner gefunden.")
+        if not c: sys.exit("No Sicherung_adv_* backup found next to the Studio folder.")
         sich = c[-1]
     src = sich / "Export/Text/adv/scenario"
-    if not src.is_dir(): sys.exit(f"In der Sicherung fehlt {src}")
+    if not src.is_dir(): sys.exit(f"Missing in the backup: {src}")
     dst = None
     for p in res.iterdir():
         if p.is_dir() and p.name.lower() == "adv":
             for q in p.iterdir():
                 if q.is_dir() and q.name.lower() == "scenario": dst = q
-    if dst is None: sys.exit(f"{res}\\adv\\scenario nicht gefunden")
-    log(f"Sicherung: {sich}"); log(f"Ziel     : {dst}")
+    if dst is None: sys.exit(f"{res}\\adv\\scenario not found")
+    log(f"Backup: {sich}"); log(f"Target   : {dst}")
     if not a.zaehlen:       # Reste eines abgebrochenen frueheren Laufs (eigene Zwischendateien) entfernen
         for p in dst.glob("*.evsc.bytes.tmp"):
             try: p.unlink()
@@ -87,9 +87,9 @@ def main():
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     zh_dir = HERE.parent / f"Sicherung_Text_Chinesisch_{stamp}" / "resource" / "adv" / "scenario"
     files = sorted(src.glob("*.evsc"))
-    log(f"{len(files)} alte Skripte in der Sicherung")
+    log(f"{len(files)} old scripts in the backup")
     from collections import Counter
-    zaehl = Counter(); listen = {k: [] for k in ("zh", "ja", "gemischt", "leer", "ohne_ziel", "fehler", "gleich", "vom_handy")}
+    zaehl = Counter(); listen = {k: [] for k in ("zh", "ja", "gemischt", "empty", "ohne_ziel", "fehler", "gleich", "vom_handy")}
     fertig = 0
     busy = HERE / "sync_busy.flag"
     if not a.zaehlen:
@@ -108,7 +108,7 @@ def main():
                     listen["ohne_ziel"].append(f.stem); continue
                 e, o, t, cur = text_von_buendel(tz)
                 if o is None:
-                    listen["fehler"].append(f.stem + " (kein TextAsset im Buendel)"); continue
+                    listen["fehler"].append(f.stem + " (no TextAsset in the bundle)"); continue
                 if cur == data:
                     listen["gleich"].append(f.stem); continue
                 if a.zaehlen:
@@ -135,12 +135,12 @@ def main():
                 # Gegenprobe: neu laden und Byte fuer Byte vergleichen
                 _e, _o, _t, chk = text_von_buendel(tz)
                 if chk != data:
-                    shutil.copy2(kopie, tz); listen["fehler"].append(f.stem + " (Gegenprobe fehlgeschlagen, Original zurueckkopiert)"); continue
+                    shutil.copy2(kopie, tz); listen["fehler"].append(f.stem + " (cross-check failed, original copied back)"); continue
                 fertig += 1
             except Exception as ex:  # noqa: BLE001
                 listen["fehler"].append(f"{f.stem}: {type(ex).__name__}: {ex}")
-            if i % 200 == 0: log(f"  {i}/{len(files)}  zurueckgespielt: {fertig}")
-        hd = _d("Handy_Text") / "scenario"
+            if i % 200 == 0: log(f"  {i}/{len(files)}  restored: {fertig}")
+        hd = _d("Phone_Text") / "scenario"
         if hd.is_dir():
             for hf in sorted(hd.glob("*.evsc.bytes")):
                 try:
@@ -171,23 +171,23 @@ def main():
                         raise err
                     listen["vom_handy"].append(hf.name)
                 except Exception as ex:  # noqa: BLE001
-                    listen["fehler"].append(f"{hf.name} (Handy): {type(ex).__name__}: {ex}")
+                    listen["fehler"].append(f"{hf.name} (phone): {type(ex).__name__}: {ex}")
     finally:
         if not a.zaehlen:
             try:
                 if busy.exists(): busy.unlink()
             except OSError: pass
-    rep = BER / "Adv_Text_Englisch_Bericht.txt"
+    rep = BER / "Adv_Text_English_Report.txt"
     with open(rep, "w", encoding="utf-8") as fh:
-        fh.write(f"Adv_Text_Englisch {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  ({'nur gezaehlt' if a.zaehlen else 'angewendet'})\nSicherung: {sich}\nZiel: {dst}\n")
-        if not a.zaehlen: fh.write(f"Chinesische Buendel gesichert in: {zh_dir.parent.parent.parent}\n")
-        fh.write(f"\nSprache der alten Skripte: {dict(zaehl)}\n{'zurueckzuspielen' if a.zaehlen else 'zurueckgespielt'} (englisch, anders als jetzt): {fertig}\n")
+        fh.write(f"Adv_Text_Englisch {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  ({'only counted' if a.zaehlen else 'applied'})\nBackup: {sich}\nZiel: {dst}\n")
+        if not a.zaehlen: fh.write(f"Chinese bundles backed up in: {zh_dir.parent.parent.parent}\n")
+        fh.write(f"\nLanguage of the old scripts: {dict(zaehl)}\n{'to restore' if a.zaehlen else 'restored'} (English, different from now): {fertig}\n")
         for k, v in listen.items():
             fh.write(f"\n=== {k}: {len(v)} ===\n")
             for n in v: fh.write(n + "\n")
-    log(f"Sprache: {dict(zaehl)}")
-    log(f"{'Zurueckzuspielen' if a.zaehlen else 'Zurueckgespielt'}: {fertig};  schon gleich: {len(listen['gleich'])};  ohne Ziel: {len(listen['ohne_ziel'])};  Fehler: {len(listen['fehler'])}")
-    log(f"Bericht: {rep}")
+    log(f"Language: {dict(zaehl)}")
+    log(f"{'To restore' if a.zaehlen else 'Restored'}: {fertig};  already the same: {len(listen['gleich'])};  without target: {len(listen['ohne_ziel'])};  errors: {len(listen['fehler'])}")
+    log(f"Report: {rep}")
 
 
 if __name__ == "__main__":

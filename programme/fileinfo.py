@@ -1,6 +1,6 @@
 """fileInfo des Spiels (Dateiliste des Servers) als EINZIGE Wahrheit fuer die Ablage von Dateien (resource und Export).
-Gemeinsam genutzt von import_source.py, live_sync.py, game_extract.py und export_duplikate.py."""
-__version__ = "1.0.0"
+Gemeinsam genutzt von import_source.py, live_sync.py, game_extract.py und export_duplicates.py."""
+__version__ = "0.1.0"
 import json
 import re
 from pathlib import Path
@@ -102,4 +102,4 @@ def effective_rel(mf, rel_posix):
     t = mf.place(rel_posix)
     if t:
         return t, "umgelegt"
-    return rel_posix, "unbekannt"
+    return rel_posix, "unknown"

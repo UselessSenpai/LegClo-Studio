@@ -5,18 +5,18 @@ und konvertiert sie sofort nach Export (game_extract.py). Parallel zum StoryBot 
 Neue Dateien werden erst geholt, wenn sie in zwei Abfragen hintereinander vorhanden waren
 (dann sind sie fertig heruntergeladen). Strg+C beendet.
 """
-__version__ = "6.3.1"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import argparse, os, re, shutil, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 import sys as _sys0
 _sys0.path.insert(0, str(Path(__file__).resolve().parent)); _sys0.path.insert(0, str(Path(__file__).resolve().parent / "story"))
-import resource_regeln as RR      # Regeln (11.12.): JP-Fassung / Global-Fassung / Skripte englisch + JP-Ablauf
+import resource_rules as RR      # Regeln (11.12.): JP-Fassung / Global-Fassung / Skripte englisch + JP-Ablauf
 
 APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
-BER = HERE / "Berichte"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
+BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 FLAG = HERE / "sync_now.flag"
 BUSY = HERE / "sync_busy.flag"
 TOOLS = paths.TOOLS
@@ -39,7 +39,7 @@ def find_adb():
     for c in (paths.TOOLS / "adb" / "platform-tools" / "adb.exe", paths.TOOLS / "adb" / "platform-tools" / "adb.exe"):
         if c.exists():
             return str(c)
-    sys.exit("adb nicht gefunden (platform-tools). Einmal den StoryBot im Studio starten, dann laedt er adb.")
+    sys.exit("adb not found (platform-tools). Start the StoryBot in the Studio once, then it downloads adb.")
 
 
 def exe_dirs():
@@ -61,9 +61,9 @@ def main():
     ap.add_argument("--out", type=Path, default=DEF_OUT)
     ap.add_argument("--interval", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=2)
-    ap.add_argument("--loop", type=float, default=30, help="Videos auf N Sekunden loopen (0 = aus, Original ca. 1 s)")
+    ap.add_argument("--loop", type=float, default=30, help="Loop videos to N seconds (0 = off, original about 1 s)")
     ap.add_argument("--serial", default=None)
-    ap.add_argument("--once", action="store_true", help="Einmal-Durchlauf (fuer den Rundlauf): alles Offene holen, einsortieren, exportieren und beenden, sobald nichts mehr offen ist")
+    ap.add_argument("--once", action="store_true", help="Single pass (for the sync cycle): fetch, sort and export everything open and end as soon as nothing is open")
     a = ap.parse_args()
     if a.serial and ":" in a.serial:                      # Emulator (BlueStacks): erst verbinden
         subprocess.run([find_adb(), "connect", a.serial], capture_output=True)
@@ -78,9 +78,9 @@ def main():
         if len(devs_) > 1:
             ok_ = [d_ for d_ in devs_ if subprocess.run([find_adb(), "-s", d_, "shell", "ls", PHONE_DIR], capture_output=True, text=True, timeout=60).returncode == 0]
             if len(ok_) == 1:
-                a.serial = ok_[0]; log(f"Mehrere Geraete ({', '.join(devs_)}) - Spiel-Ordner nur auf {a.serial} lesbar, nehme dieses.")
+                a.serial = ok_[0]; log(f"Several devices ({', '.join(devs_)}) - game folder only on {a.serial} readable, using this one.")
             else:
-                sys.exit(f"Mehrere Geraete verbunden ({', '.join(devs_)}), Spiel-Ordner auf {len(ok_)} davon lesbar - bitte in config.json 'adb_serial' setzen (z. B. 127.0.0.1:6610).")
+                sys.exit(f"Several devices connected ({', '.join(devs_)}), game folder on {len(ok_)} of them readable - please set 'adb_serial' in config.json (e.g. 127.0.0.1:6610).")
     adb = [find_adb()] + (["-s", a.serial] if a.serial else [])
     env = os.environ.copy()
     env["PATH"] = os.pathsep.join(sorted(exe_dirs())) + os.pathsep + env.get("PATH", "")
@@ -91,16 +91,16 @@ def main():
         try:
             return subprocess.run(adb + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=t, **kw)
         except subprocess.TimeoutExpired:
-            log(f"adb hat nicht geantwortet ({' '.join(args)[:60]} ... nach {t} s) - starte adb neu")
+            log(f"adb did not answer ({' '.join(args)[:60]} ... after {t} s) - restarting adb")
             subprocess.run(adb[:1] + ["kill-server"], capture_output=True, timeout=30)
             subprocess.run(adb[:1] + ["start-server"], capture_output=True, timeout=30)
             return subprocess.CompletedProcess(args, 1, "", "timeout")
 
     r = run("shell", "ls", PHONE_DIR)
     if r.returncode != 0 or not r.stdout.strip():
-        sys.exit(f"Handy-Ordner nicht lesbar ({PHONE_DIR}).\n{r.stdout}{r.stderr}\n"
-                 "-> Dann geht Live-Sync auf diesem Geraet nicht; bitte Bescheid sagen.")
-    log(f"Handy-Ordner lesbar. Lokal: {a.local}")
+        sys.exit(f"Phone folder not readable ({PHONE_DIR}).\n{r.stdout}{r.stderr}\n"
+                 "-> Then live sync does not work on this device.")
+    log(f"Phone folder readable. Local: {a.local}")
 
     def phone_files():
         r = run("shell", f"cd '{PHONE_DIR}' && find . -type f")
@@ -142,7 +142,7 @@ def main():
         got = _parse_sizes(r.stdout)
         if want < 0 or len(got) >= want or depth >= 12:
             if len(got) < want:
-                log(f"  Warnung: {rel}/{pre}*: nur {len(got)} von {want} Dateien gelistet")
+                log(f"  Warning: {rel}/{pre}*: only {len(got)} of {want} files listed")
             return got
         res = {}
         for ch in CHARS:
@@ -161,7 +161,7 @@ def main():
         if want < 0 or len(got) >= want:
             return got
         if depth >= 4:
-            log(f"  Warnung: {rel}: nur {len(got)} von {want} Dateien gelistet")
+            log(f"  Warning: {rel}: only {len(got)} of {want} files listed")
             return got
         split_mode["on"] = True
         res = _stat_flat(rel)
@@ -227,17 +227,17 @@ def main():
             return t
         if rel not in unz_:
             unz_.add(rel)
-            log(f"  WARNUNG: {rel} steht nicht in der fileInfo (Ablage wie auf dem Handy) - siehe sync_unzugeordnet.txt")
+            log(f"  WARNING: {rel} is not in fileInfo (placed as on the phone) - see sync_unassigned.txt")
             try:
-                with open(BER / "sync_unzugeordnet.txt", "a", encoding="utf-8") as uf:
+                with open(BER / "sync_unassigned.txt", "a", encoding="utf-8") as uf:
                     uf.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {rel}\n")
             except OSError:
                 pass
         return rel
-    log(f"Lokal vorhanden: {len(local_have)} Dateien")
+    log(f"Present locally: {len(local_have)} files")
     RG = RR.Regeln(HERE, a.local, log)
     if RG.aktiv:
-        log(f"Regeln aktiv (JP-Ordner {RG.jp_root}): JP-Fassung bleibt, ui = Handy-Fassung, Skripte = englischer Text + JP-Ablauf")
+        log(f"Rules active (JP folder {RG.jp_root}): JP version stays, ui = phone version, scripts = English text + JP flow")
     expected = {}                        # rel -> Groesse der (ggf. gemischten) Datei im Zwischenordner
     skript_info = {}
     fails = {}                           # rel -> Fehlversuche; ab 5 wird die Datei nicht mehr blockierend behandelt
@@ -255,14 +255,14 @@ def main():
                     FLAG.unlink()
                 except OSError:
                     pass
-                log("Sync erzwungen - pruefe Handy sofort (ohne Wartezeit)")
+                log("Sync forced - checking the phone now (no waiting)")
             sizes = phone_sizes()
             if not sizes:
                 empty_n += 1
                 if a.once and empty_n >= 3:
                     set_busy(False)
-                    sys.exit("Handy lieferte dreimal keine Dateiliste (gesperrt/getrennt?) - Durchlauf abgebrochen.")
-                log("Handy lieferte keine Dateiliste (gesperrt/getrennt?) - versuche es spaeter erneut")
+                    sys.exit("The phone returned no file list three times (locked/disconnected?) - pass stopped.")
+                log("The phone returned no file list (locked/disconnected?) - trying again later")
                 time.sleep(max(1, int(a.interval)))
                 continue
             empty_n = 0
@@ -272,8 +272,8 @@ def main():
                 n_new = sum(1 for rel, sz in sizes.items() if rel not in local_have and not covered(rel, sz))
                 n_diff = sum(1 for rel, sz in sizes.items() if rel in local_have and local_size(rel) < sz and not rel.lower().startswith('adv/scenario/'))
                 n_real = sum(1 for rel, sz in sizes.items() if rel in local_have and not rel.lower().startswith('adv/scenario/') and RG.holen(rel, sz, local_size(rel)))      # nach den Regeln wirklich zu holen
-                log(f"Pruefung: {len(sizes)} Dateien auf dem Handy, {n_new} neu, {n_real} mit anderer Groesse (werden geholt), {max(0, n_diff - n_real)} weitere weichen ab, bleiben aber (JP-Fassung gilt), {len(local_have)} lokal")
-            # Kandidaten nach den Regeln (resource_regeln.py): JP-Dateien werden nie ersetzt (fehlende kommen aus dem JP-Ordner), ui = Handy-Fassung (andere Groesse), Skripte nur wenn lokal nicht englisch und
+                log(f"Check: {len(sizes)} files on the phone, {n_new} new, {n_real} with a different size (are fetched), {max(0, n_diff - n_real)} more differ but stay (JP version applies), {len(local_have)} lokal")
+            # Kandidaten nach den Regeln (resource_rules.py): JP-Dateien werden nie ersetzt (fehlende kommen aus dem JP-Ordner), ui = Handy-Fassung (andere Groesse), Skripte nur wenn lokal nicht englisch und
             # das Handy-Skript englisch ist; alles andere wie bisher (fehlt lokal oder Handy-Datei groesser). Ohne erreichbaren JP-Ordner gelten die alten Regeln.
             cand = {rel for rel, sz in sizes.items() if RG.holen(rel, sz, local_size(rel) if rel in local_have else -1)}
             RG.speichern()
@@ -284,17 +284,17 @@ def main():
                 cand -= cov_
             if n_cov and not getattr(main, "_cov_logged", False):
                 main._cov_logged = True
-                log(f"{n_cov} Handy-Dateien liegen laut fileInfo unter anderem Pfad und sind lokal schon (gleich gross oder groesser) vorhanden - werden nicht erneut geholt")
+                log(f"{n_cov} phone files are at another path according to fileInfo and already present locally (same size or larger) - not fetched again")
             cand = {rel for rel in cand if fails.get(rel, 0) < 5}
             changed = {rel for rel in cand if rel in local_have}
             if a.once and not cand:
-                log("Einmal-Durchlauf: alles geholt, einsortiert und exportiert - nichts mehr offen, beende.")
+                log("Single pass: everything fetched, sorted and exported - nothing open, ending.")
                 set_busy(False)
                 break
             if forced:
-                log(f"Groessenvergleich: {len(sizes)} Dateien auf dem Handy, {len(cand) - len(changed)} neu, {len(changed)} mit anderer Groesse")
+                log(f"Size comparison: {len(sizes)} files on the phone, {len(cand) - len(changed)} new, {len(changed)} with a different size")
                 for rel in sorted(changed)[:20]:
-                    log(f"  abweichend: {rel} (Handy {sizes[rel]} B, lokal {local_size(rel)} B)")
+                    log(f"  different: {rel} (phone {sizes[rel]} B, local {local_size(rel)} B)")
                 if cand:
                     set_busy(True)
                     time.sleep(2)
@@ -302,7 +302,7 @@ def main():
                     ready = sorted(rel for rel in cand if s2.get(rel) == sizes[rel])
                 else:
                     ready = []
-                    log("Erzwungener Sync: alles vollstaendig und gleich gross")
+                    log("Forced sync: everything complete and the same size")
             else:
                 ready = sorted(rel for rel in cand if pending.get(rel) == sizes[rel])      # zweimal gleich gross = fertig
             pending = {rel: sizes[rel] for rel in cand}
@@ -321,17 +321,17 @@ def main():
                         if r.returncode == 0 and dst.exists() and dst.stat().st_size == sizes[rel]:
                             ok = True
                             break
-                        log(f"  {rel}: Uebertragung unvollstaendig (Versuch {attempt + 1}/3)")
+                        log(f"  {rel}: transfer incomplete (attempt {attempt + 1}/3)")
                     if ok:
                         got.append(rel)
                     _done_b += sizes[rel]
-                    print("@@P %d Uebertragung %d/%d" % (int(85 * _done_b / _tot_b), len(got), len(ready)), flush=True)
+                    print("@@P %d Transfer %d/%d" % (int(85 * _done_b / _tot_b), len(got), len(ready)), flush=True)
                 for rel in ready:
                     if rel not in got:
                         fails[rel] = fails.get(rel, 0) + 1
                         if fails[rel] == 5:
-                            log(f"  {rel}: 5x fehlgeschlagen - wird vorerst uebergangen")
-                log(f"{len(got)} Dateien geholt und auf Groesse geprueft ({len([x for x in got if x in changed])} davon ersetzt), konvertiere ...")
+                            log(f"  {rel}: failed 5x - skipped for now")
+                log(f"{len(got)} files fetched and size checked ({len([x for x in got if x in changed])} of them replaced), converting ...")
                 if RG.aktiv:             # Skripte: englisch? dann mit dem JP-Ablauf mischen, sonst nicht uebernehmen (lokales Englisch bleibt)
                     for rel in [x for x in got if RR.ist_skript(x)]:
                         bd_ = batch_dir / dest(rel)
@@ -340,7 +340,7 @@ def main():
                             expected[rel] = bd_.stat().st_size; skript_info[rel] = txt_
                         else:
                             got.remove(rel)
-                            log(f"  Skript {rel}: nicht uebernommen ({txt_})")
+                            log(f"  Script {rel}: not taken over ({txt_})")
                     RG.speichern()
                 if got:
                     try:
@@ -349,11 +349,11 @@ def main():
                                        + (["--loop", str(a.loop)] if a.loop else []) + (["--overwrite"] if any(x in changed for x in got) else []) + (["--manifest", str(a.local / "fileInfo")] if mf_ else []),
                                        env=env, timeout=3600)
                     except subprocess.TimeoutExpired:
-                        log("Umwandlung nach 60 Minuten abgebrochen (haengt?) - die Dateien werden trotzdem einsortiert")
+                        log("Conversion stopped after 60 minutes (stuck?) - the files are sorted anyway")
                     try:
-                        rep = (a.out / "bericht.txt").read_text(encoding="utf-8", errors="replace")
-                        with open(a.out / "sync_bericht.txt", "a", encoding="utf-8") as bf:
-                            bf.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S} ({len(got)} Dateien) ===\n{rep}")
+                        rep = (a.out / "report.txt").read_text(encoding="utf-8", errors="replace")
+                        with open(a.out / "sync_report.txt", "a", encoding="utf-8") as bf:
+                            bf.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S} ({len(got)} files) ===\n{rep}")
                     except OSError:
                         pass
                     for rel in got:
@@ -367,15 +367,15 @@ def main():
                             if d_ == rel:
                                 local_have.add(rel)
                             if rel in skript_info:
-                                RG.merke(rel, dst, "MISCH" if "gemischt" in skript_info[rel] else "QUELLE", f"Handy: {skript_info[rel]}")
-                                log(f"  Skript {rel}: {skript_info[rel]}")
+                                RG.merke(rel, dst, "MISCH" if "gemischt" in skript_info[rel] else "SOURCE", f"Phone: {skript_info[rel]}")
+                                log(f"  Script {rel}: {skript_info[rel]}")
                         else:
                             local_have.discard(rel)
                             fails[rel] = fails.get(rel, 0) + 1
-                            log(f"  {rel}: Groesse nach dem Einsortieren falsch - wird erneut geholt")
+                            log(f"  {rel}: wrong size after sorting - fetched again")
                     RG.speichern()
-                    log("Fertig, Dateien nach 'resource' einsortiert.")
-                    print("@@P 100 Fertig", flush=True)
+                    log("Done, files sorted into resource.")
+                    print("@@P 100 Done", flush=True)
                 shutil.rmtree(batch_dir, ignore_errors=True)
                 if len(got) == len(ready) and not (cand - set(ready)):
                     set_busy(False)
@@ -384,7 +384,7 @@ def main():
                     break
                 time.sleep(1)
     except KeyboardInterrupt:
-        log("Beendet.")
+        log("Ended.")
     finally:
         if a.once:
             set_busy(False)

@@ -1,6 +1,6 @@
 """Zusatzansichten fuer LegeClo Studio: Pipeline-Leiste, Produktion (Warteschlange + Vollstaendigkeit & Probleme),
 Pfad-Pruefung und Einrichtungsassistent."""
-__version__ = "6.2.8"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import importlib.util
 import shutil
 from pathlib import Path
@@ -30,25 +30,25 @@ def validate_path(key, text):
     """-> (stufe, Text); stufe: ok | warn | bad"""
     t = (text or "").strip()
     if not t:
-        return ("warn", "nicht gesetzt") if key == "extra_source" else (("warn", "leer - beim Exportieren wird jedes Mal gefragt") if key == "export_dir" else ("bad", "leer"))
+        return ("warn", "not set") if key == "extra_source" else (("warn", "empty - asks every time you export") if key == "export_dir" else ("bad", "empty"))
     p = Path(t)
     if key == "resource":
         if not p.is_dir():
-            return "bad", "Ordner existiert nicht"
+            return "bad", "folder does not exist"
         n = sum(1 for _ in p.glob("*"))
-        return ("ok", "Ordner gefunden") if n else ("warn", "Ordner ist leer (noch nichts synchronisiert?)")
+        return ("ok", "folder found") if n else ("warn", "folder is empty (nothing synced yet?)")
     if key == "export":
         if p.name.lower() in ("video", "video_szene_voll", "video_climax_blend", "bild"):
-            return "warn", "zeigt auf einen Unterordner - wird beim Start auf den Hauptordner Export korrigiert"
+            return "warn", "points to a subfolder - corrected to the main Export folder on start"
         if not p.is_dir():
-            return "bad", "Ordner existiert nicht"
-        return ("ok", "Export-Ordner mit Sound/Text/Video") if (p / "Sound").exists() or (p / "Text").exists() else ("warn", "Ordner ohne Sound/Text (noch leer?)")
+            return "bad", "folder does not exist"
+        return ("ok", "Export folder with Sound/Text/Video") if (p / "Sound").exists() or (p / "Text").exists() else ("warn", "folder without Sound/Text (still empty?)")
     if key == "export_dir":
         if p.is_dir():
-            return "ok", "Ordner gefunden"
-        return ("warn", "Ordner wird beim ersten Export angelegt") if p.parent.exists() else ("bad", "Laufwerk/Elternordner nicht erreichbar")
+            return "ok", "folder found"
+        return ("warn", "folder is created on first export") if p.parent.exists() else ("bad", "drive/parent folder not reachable")
     if key == "extra_source":
-        return ("ok", "Ordner gefunden") if p.is_dir() else ("bad", "Ordner existiert nicht")
+        return ("ok", "folder found") if p.is_dir() else ("bad", "folder does not exist")
     return ("ok", "")
 
 
@@ -62,7 +62,7 @@ def level_text(level, msg):
 
 # ------------------------------------------------------------------ Pipeline-Leiste
 class PipelineBar(QFrame):
-    NAMES = ("Handy", "Sync", "Umwandlung", "Produktion", "Export")
+    NAMES = ("Phone", "Sync", "Conversion", "Production", "Export")
 
     def __init__(self):
         super().__init__()
@@ -79,7 +79,7 @@ class PipelineBar(QFrame):
             l.setAlignment(Qt.AlignCenter)
             h.addWidget(l, 1)
             self.w.append(l)
-        self.set(0, "Handy", "—", MUTED)
+        self.set(0, "Phone", "—", MUTED)
 
     def set(self, i, name, detail, color):
         r, g, b = int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
@@ -90,12 +90,12 @@ class PipelineBar(QFrame):
 # ------------------------------------------------------------------ Produktion
 def _hint(item):
     if item.startswith("mo_"):
-        return "Clip fehlt - Sync holt ihn vom Handy (Handy & Bot → Live-Sync), danach Umwandlung"
+        return "Clip missing - sync fetches it from the phone (Phone & Bot → Live sync), then conversion"
     if item.startswith("st_"):
-        return "Standbild fehlt - Sync holt es vom Handy, danach Umwandlung"
-    if item.startswith("Sprache"):
-        return "Stimmdatei fehlt - Sync/Umwandlung nachholen; fehlt sie im Spiel, bleibt die Szene stumm"
-    return "Skript fehlt - Sync holt es; nach mehreren Prüfungen wird ohne Skript aus Bildern gebaut"
+        return "Still missing - sync fetches it from the phone, then conversion"
+    if item.startswith("Language"):
+        return "Voice file missing - catch up sync/conversion; if the game has none, the scene stays silent"
+    return "Script missing - sync fetches it; after several checks the video is built from pictures without a script"
 
 
 class ProductionPage(QWidget):
@@ -104,7 +104,7 @@ class ProductionPage(QWidget):
         self.m = main
         v = QVBoxLayout(self)
         v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(_lbl("Produktion", "h1"))
+        v.addWidget(_lbl("Production", "h1"))
         self.tabs = QTabWidget()
         self.tabs.setStyleSheet("QTabWidget::pane{border:none;} QTabBar::tab{background:#252937;padding:8px 16px;border-radius:8px;margin-right:6px;}"
                                 "QTabBar::tab:selected{background:#6c8cff;color:white;}")
@@ -114,21 +114,21 @@ class ProductionPage(QWidget):
         ql = QVBoxLayout(q)
         ql.setContentsMargins(0, 10, 0, 0)
         self.qtree = QTreeWidget()
-        self.qtree.setHeaderLabels(["Szene", "Stand"])
+        self.qtree.setHeaderLabels(["Scene", "Status"])
         self.qtree.setRootIsDecorated(False)
         self.qtree.setColumnWidth(0, 260)
         ql.addWidget(self.qtree, 1)
         r = QHBoxLayout()
-        b1 = QPushButton("Alle bereiten produzieren")
+        b1 = QPushButton("Produce all ready")
         b1.setObjectName("primary")
         b1.clicked.connect(self.m.produce_all)
-        b2 = QPushButton("Warteschlange leeren")
+        b2 = QPushButton("Clear queue")
         b2.clicked.connect(self.clear_queue)
         r.addWidget(b1)
         r.addWidget(b2)
         r.addStretch()
         ql.addLayout(r)
-        self.tabs.addTab(q, "Warteschlange")
+        self.tabs.addTab(q, "Queue")
 
         a = QWidget()
         al = QVBoxLayout(a)
@@ -136,23 +136,23 @@ class ProductionPage(QWidget):
         self.sum_lbl = _lbl("", "muted")
         al.addWidget(self.sum_lbl)
         self.atree = QTreeWidget()
-        self.atree.setHeaderLabels(["Szene / Punkt", "Was fehlt oder ist schiefgegangen"])
+        self.atree.setHeaderLabels(["Scene / item", "What is missing or went wrong"])
         self.atree.setColumnWidth(0, 300)
         self.atree.setAlternatingRowColors(True)
         al.addWidget(self.atree, 1)
         r = QHBoxLayout()
-        for txt, fn, tip in (("Liste unvollständiger Charaktere (txt)", self.export_incomplete, "schreibt Unvollstaendige_Charaktere.txt (nur Namen) und Bot_Namen.txt (fuer die Handy-App) in den Studio-Ordner"),
-                             ("Jetzt synchronisieren", self.m.sync_now, "holt fehlende Dateien vom Handy und wandelt sie um"),
-                             ("Alles umwandeln", self.m.convert_all, "wandelt bereits geholte Rohdateien nach Export um"),
-                             ("Prüfung neu beginnen", self.m.restart_check, "setzt die Prüfzähler zurück und liest alle Dateien neu ein"),
-                             ("Fehlgeschlagene neu prüfen", self.m.retry_failed, "vergisst die roten Fehler und versucht es erneut")):
+        for txt, fn, tip in (("List of incomplete characters (txt)", self.export_incomplete, "writes Incomplete_Characters.txt (names only) and Bot_Names.txt (for the phone app) into the Studio folder"),
+                             ("Sync now", self.m.sync_now, "fetches missing files from the phone and converts them"),
+                             ("Convert all", self.m.convert_all, "converts already fetched raw files into Export"),
+                             ("Restart check", self.m.restart_check, "resets the check counters and re-reads all files"),
+                             ("Re-check failed", self.m.retry_failed, "forgets the red errors and tries again")):
             b = QPushButton(txt)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, fn=fn: fn())
             r.addWidget(b)
         r.addStretch()
         al.addLayout(r)
-        self.tabs.addTab(a, "Vollständigkeit && Probleme")
+        self.tabs.addTab(a, "Completeness && problems")
 
     def export_incomplete(self):
         """Kompakte Namensliste: Unvollstaendige_Charaktere.txt = nur die Namen, genau so wie die Charaktere im Studio angezeigt werden (eine Version je Zeile).
@@ -186,14 +186,14 @@ class ProductionPage(QWidget):
         visit = names(need, True)
         seen = {n.lower() for n in visit}
         rest = [n for n in names(allc - need) if n.lower() not in seen]
-        out = core.HERE / "Unvollstaendige_Charaktere.txt"
-        out2 = core.HERE / "Bot_Namen.txt"
+        out = core.HERE / "Incomplete_Characters.txt"
+        out2 = core.HERE / "Bot_Names.txt"
         try:
             out.write_text("\n".join(first) + "\n", encoding="utf-8")
             out2.write_text("\n".join(visit + ["---"] + rest) + "\n", encoding="utf-8")
-            m.log(f"{T('Liste geschrieben')}: {out.name}, {out2.name} ({len(need)})")
+            m.log(f"{T('List written')}: {out.name}, {out2.name} ({len(need)})")
         except OSError as e:
-            m.log(f"{T('Liste nicht geschrieben')}: {e}")
+            m.log(f"{T('List not written')}: {e}")
             return
         try:
             import os
@@ -215,13 +215,13 @@ class ProductionPage(QWidget):
         for k in m.prod_jobs:
             nm = k.replace("hs_", "").replace("_mo_", " ")
             pr = m.prog.get(nm)
-            it = QTreeWidgetItem([nm, ("▶ %d %%  %s" % (pr[0], T(pr[1]))) if pr else "▶ " + T("läuft") + " …"])
+            it = QTreeWidgetItem([nm, ("▶ %d %%  %s" % (pr[0], T(pr[1]))) if pr else "▶ " + T("running") + " …"])
             it.setForeground(1, QColor(ACCENT))
             self.qtree.addTopLevelItem(it)
         for k in m.queue:
-            self.qtree.addTopLevelItem(QTreeWidgetItem([k.replace("hs_", "").replace("_mo_", " "), T("wartet")]))
+            self.qtree.addTopLevelItem(QTreeWidgetItem([k.replace("hs_", "").replace("_mo_", " "), T("waiting")]))
         if not m.prod_jobs and not m.queue:
-            self.qtree.addTopLevelItem(QTreeWidgetItem([T("Nichts in Arbeit"), ""]))
+            self.qtree.addTopLevelItem(QTreeWidgetItem([T("Nothing in progress"), ""]))
 
     def refresh_attention(self):
         m = self.m
@@ -230,7 +230,7 @@ class ProductionPage(QWidget):
         failed = [s for s in m.scenes if s.fail and not s.produced]
         incompl = [s for s in m.scenes if m.started(s) and not s.complete and not s.produced]
         unexp = [s for s in m.scenes if s.produced and not s.exported]
-        groups = (("Fehlgeschlagen", failed, RED, True), ("Unvollständig", incompl, AMBER, True), ("Fertig, noch nicht exportiert", unexp, ACCENT, False))
+        groups = (("Failed", failed, RED, True), ("Incomplete", incompl, AMBER, True), ("Done, not yet exported", unexp, ACCENT, False))
         for name, lst, col, exp in groups:
             g = QTreeWidgetItem([f"{T(name)}  ({len(lst)})", ""])
             g.setData(0, Qt.UserRole, name)
@@ -241,21 +241,21 @@ class ProductionPage(QWidget):
             self.atree.addTopLevelItem(g)
             for s in lst:
                 sc = QTreeWidgetItem([f"{s.char.replace('hs_', '')} · {s.scene}", ""])
-                if name == "Fehlgeschlagen":
+                if name == "Failed":
                     sc.setText(1, s.fail)
-                    sc.addChild(QTreeWidgetItem([T("Hinweis"), T("Ursache beheben, dann 'Fehlgeschlagene neu prüfen'. Details: produktion_fehler.txt")]))
-                elif name == "Unvollständig":
-                    sc.setText(1, f"{len(s.missing)} {T('Teil(e) fehlen')}")
+                    sc.addChild(QTreeWidgetItem([T("Note"), T("Fix the cause, then 'Re-check failed'. Details: produktion_fehler.txt")]))
+                elif name == "Incomplete":
+                    sc.setText(1, f"{len(s.missing)} {T('part(s) missing')}")
                     for it in s.missing:
                         sc.addChild(QTreeWidgetItem([it, T(_hint(it))]))
                 else:
-                    sc.setText(1, T("bereit zum Export"))
+                    sc.setText(1, T("ready to export"))
                 g.addChild(sc)
             g.setExpanded(keep.get(name, exp and bool(lst)))
         n = len(failed) + len(incompl)
-        self.sum_lbl.setText(T("Alles vollständig.") if not n else f"{len(failed)} {T('fehlgeschlagen')}, {len(incompl)} {T('unvollständig')} - {T('Eintrag aufklappen für Details.')}")
-        self.tabs.setTabText(0, T("Warteschlange"))
-        self.tabs.setTabText(1, T("Vollständigkeit & Probleme").replace("&", "&&") + (f"  ●{n}" if n else ""))
+        self.sum_lbl.setText(T("Everything complete.") if not n else f"{len(failed)} {T('failed')}, {len(incompl)} {T('incomplete')} - {T('expand an entry for details.')}")
+        self.tabs.setTabText(0, T("Queue"))
+        self.tabs.setTabText(1, T("Completeness & problems").replace("&", "&&") + (f"  ●{n}" if n else ""))
         self.tabs.tabBar().setTabTextColor(1, QColor("#ff8a84" if n else "#e8eaf0"))
         return n, len(unexp)
 
@@ -264,23 +264,23 @@ class ProductionPage(QWidget):
 def run_checks(cfg):
     """-> Liste (stufe, Titel, Text, Hilfe)"""
     out = []
-    for mod, nm in (("PySide6", "Oberfläche (PySide6)"), ("UnityPy", "UnityPy (Spieldateien lesen)"), ("PIL", "Pillow (Bilder)"),
-                    ("numpy", "NumPy"), ("cv2", "OpenCV (Bot-Bilderkennung)")):
+    for mod, nm in (("PySide6", "Interface (PySide6)"), ("UnityPy", "UnityPy (read game files)"), ("PIL", "Pillow (images)"),
+                    ("numpy", "NumPy"), ("cv2", "OpenCV (bot image recognition)")):
         ok = importlib.util.find_spec(mod) is not None
-        out.append(("ok" if ok else "bad", nm, "installiert" if ok else "fehlt", "Start über Start_Studio.bat installiert alles automatisch"))
+        out.append(("ok" if ok else "bad", nm, "installed" if ok else "missing", "Starting via Start_Studio.bat installs everything automatically"))
     import paths
     tools = {"ffmpeg": "build videos", "ffprobe": "check videos", "vgmstream-cli": "convert voices/music", "node": "story engine (Spine)", "adb": "phone connection"}
     for t, why in tools.items():
         found = paths.tool(t)      # 17.12.: only the central Tools folder counts
         out.append(("ok" if found else "bad", t, "found" if found else "not found", f"needed for: {why}. Missing programs are downloaded by the setup at the next start (Tools folder: {paths.TOOLS})"))
-    for k, nm in (("resource", "Quellordner resource"), ("export", "Export-Ordner"), ("export_dir", "Ziel für fertige Videos")):
+    for k, nm in (("resource", "Source folder resource"), ("export", "Export folder"), ("export_dir", "Target for finished videos")):
         lv, msg = validate_path(k, cfg.get(k, ""))
-        out.append((lv, nm, msg, "unter Einstellungen ändern"))
+        out.append((lv, nm, msg, "change under Settings"))
     try:
         ok, txt = core.adb_status()
     except Exception as e:  # noqa: BLE001
         ok, txt = False, str(e)
-    out.append(("ok" if ok else "warn", "Handy", txt, "USB-Debugging einschalten und Verbindung am Handy erlauben (nur für Sync/Bot nötig)"))
+    out.append(("ok" if ok else "warn", "Phone", txt, "Enable USB debugging and allow the connection on the phone (only needed for sync/bot)"))
     return out
 
 
@@ -288,22 +288,22 @@ class SetupDialog(QDialog):
     def __init__(self, main):
         super().__init__(main)
         self.m = main
-        self.setWindowTitle("Einrichtungsassistent")
+        self.setWindowTitle("Setup assistant")
         self.resize(720, 560)
         v = QVBoxLayout(self)
-        v.addWidget(_lbl("Einrichtungsassistent", "h1"))
+        v.addWidget(_lbl("Setup assistant", "h1"))
         self.head = _lbl("", "muted")
         v.addWidget(self.head)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Prüfpunkt", "Ergebnis", "Hilfe"])
+        self.tree.setHeaderLabels(["Check", "Result", "Help"])
         self.tree.setRootIsDecorated(False)
         self.tree.setColumnWidth(0, 220)
         self.tree.setColumnWidth(1, 230)
         v.addWidget(self.tree, 1)
         r = QHBoxLayout()
-        b = QPushButton("Erneut prüfen")
+        b = QPushButton("Check again")
         b.clicked.connect(self.run)
-        c = QPushButton("Schließen")
+        c = QPushButton("Close")
         c.setObjectName("primary")
         c.clicked.connect(self.accept)
         r.addWidget(b)
@@ -324,5 +324,5 @@ class SetupDialog(QDialog):
             self.tree.addTopLevelItem(it)
         bad = sum(1 for r in res if r[0] == "bad")
         warn = sum(1 for r in res if r[0] == "warn")
-        self.head.setText(T("Alles bereit.") if not bad and not warn else f"{bad} {T('Problem(e)')}, {warn} {T('Hinweis(e)')} - {T('Details in der Liste.')}")
+        self.head.setText(T("All set.") if not bad and not warn else f"{bad} {T('problem(s)')}, {warn} {T('note(s)')} - {T('details in the list.')}")
         return bad

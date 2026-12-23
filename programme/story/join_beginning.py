@@ -106,11 +106,11 @@ def main():
     snip, rew, dst, mode = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), (sys.argv[4] if len(sys.argv) > 4 else "sidecar")
     for p in (snip, rew):
         if not p.exists():
-            print(f"Fehlt: {p}", flush=True); sys.exit(3)
+            print(f"Missing: {p}", flush=True); sys.exit(3)
     a, b = probe(snip), probe(rew)
     W, H = a["w"], a["h"]
     fps = round(max(a["fps"], b["fps"]), 3)          # nie unter die Bildrate der Szenenclips (60) fallen
-    print(f"Schnipsel {a['dur']:.2f} s + Belohnungsszene {b['dur']:.2f} s -> {dst.name}", flush=True)
+    print(f"First part {a['dur']:.2f} s + reward scene {b['dur']:.2f} s -> {dst.name}", flush=True)
     ins = ["-i", str(snip), "-i", str(rew)]
     fc = (f"[0:v]fps={fps},format=yuv420p,setsar=1[v0];"
           f"[1:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps},format=yuv420p,setsar=1,fade=t=in:st=0:d={FADE_IN}[v1];")
@@ -144,8 +144,8 @@ def main():
     for v_ in (snip, rew):             # Teilvideos (Schnipsel, Belohnungsszene) sind nur voruebergehend
         for ext in (".mp4", ".ass", ".srt"):
             v_.with_suffix(ext).unlink(missing_ok=True)
-    print("@@P 100 Fertig", flush=True)
-    print(f"Fertig: {dst}", flush=True)
+    print("@@P 100 Done", flush=True)
+    print(f"Done: {dst}", flush=True)
 
 
 if __name__ == "__main__":

@@ -25870,10 +25870,10 @@ var require_render_multi = __commonJS({
         var keyed_ = [an].concat(PREV.length === 5 && data.findAnimation(PREV[0]) ? [data.findAnimation(PREV[0])] : []);       // Slots, deren Attachment die Animation selbst steuert (Gesicht), bleiben unberuehrt
         var si_ = sk.findSlotIndex(sn_);
         if (si_ >= 0 && keyed_.some(function (a_) { return a_.timelines.some(function (tl_) { return tl_.attachmentNames !== void 0 && tl_.slotIndex === si_; }); })) return;
-        if (!sk.findSlot(sn_)) { console.error('Hinweis: Dekorations-Slot nicht im Skeleton (nichts zu zeigen): ' + sn_); return; }      // das Dekorationsasset ist fuer mehrere Figuren gemeinsam: ein Slot, den dieses Skeleton nicht hat, kann nichts zeichnen
+        if (!sk.findSlot(sn_)) { console.error('Note: decoration slot not in the skeleton (nothing to show): ' + sn_); return; }      // das Dekorationsasset ist fuer mehrere Figuren gemeinsam: ein Slot, den dieses Skeleton nicht hat, kann nichts zeichnen
         // Spiel (libil2cpp 0x2698ae4 SpineAnimationDerived.ChangeAttachmentInSlot): slot.Attachment = Skeleton.GetAttachment(slot, name) - fehlt das Attachment, ist das null -> Slot leer (16.12.)
         var at_ = sk.getAttachmentByName(sn_, an_);
-        if (!at_) console.error('Hinweis: Dekorations-Attachment nicht im Skeleton -> Slot leer wie im Spiel: ' + sn_ + '=' + an_);
+        if (!at_) console.error('Note: decoration attachment not in the skeleton -> slot empty as in the game: ' + sn_ + '=' + an_);
         sk.findSlot(sn_).setAttachment(at_ || null);
       });
       sk.updateWorldTransform();
@@ -25884,16 +25884,26 @@ var require_render_multi = __commonJS({
         if (d === 270) return [rg.x + (1 - v) * rg.h, rg.y + u * rg.w];
         return [rg.x + u * rg.w, rg.y + v * rg.h];
       }
+      // Mesh UVs refer to the untrimmed region (orig/offset), like Spine 3.8 MeshAttachment.updateUVs
+      function mapMeshUV(rg, u, v) {
+        const d = rg.rotate || 0, W = rg.ow || rg.w, H = rg.oh || rg.h, l = rg.ox || 0, b = rg.oy || 0, r = W - l - rg.w, t = H - b - rg.h;
+        if (d === 90) return [rg.x - t + v * H, rg.y - r + (1 - u) * W];
+        if (d === 180) return [rg.x - r + (1 - u) * W, rg.y - b + (1 - v) * H];
+        if (d === 270) return [rg.x - b + (1 - v) * H, rg.y - l + u * W];
+        return [rg.x - l + u * W, rg.y - t + v * H];
+      }
       const out = [], types = {};
       const HIDE = new Set((process.env.STORY_HIDE || '').split(',').filter(Boolean));
+      // A slot whose attachment the animation switches itself is not hidden by the decoration pattern (same rule as STORY_SHOW above), e.g. "head" of ishikawagoemon
+      const KEYED = new Set([an].concat(PREV.length === 5 ? [data.findAnimation(PREV[0])] : []).filter(Boolean).flatMap((a_) => a_.timelines.filter((tl_) => tl_.attachmentNames !== void 0).map((tl_) => sk.slots[tl_.slotIndex].data.name)));
       for (const slot of sk.drawOrder) {
         const att = slot.getAttachment();
         if (!att) continue;
-        if (HIDE.has(slot.data.name) || [...HIDE].some((h) => h.endsWith('*') && slot.data.name.startsWith(h.slice(0, -1)))) continue;
+        if (!KEYED.has(slot.data.name) && (HIDE.has(slot.data.name) || [...HIDE].some((h) => h.endsWith('*') && slot.data.name.startsWith(h.slice(0, -1))))) continue;
         const c = slot.color, sc = sk.color, ac = att.color || { r: 1, g: 1, b: 1, a: 1 };
         const col = [sc.r * c.r * ac.r, sc.g * c.g * ac.g, sc.b * c.b * ac.b, sc.a * c.a * ac.a];
         if (col[3] <= 1e-3) continue;
-        const rg = reg[att.path || att.name];
+        const rg = reg[(att.path || att.name).trim()];
         types[att.constructor.name] = (types[att.constructor.name] || 0) + 1;
         if (!rg) {
           console.error("noregion", att.name);
@@ -25906,7 +25916,7 @@ var require_render_multi = __commonJS({
           tris = att.triangles;
           uvs = [];
           for (let k = 0; k < att.regionUVs.length; k += 2) {
-            const [px, py] = mapUV(rg, att.regionUVs[k], att.regionUVs[k + 1]);
+            const [px, py] = mapMeshUV(rg, att.regionUVs[k], att.regionUVs[k + 1]);
             uvs.push(px, py);
           }
         } else if (att.rotation !== void 0 && att.width !== void 0) {

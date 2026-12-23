@@ -2,7 +2,7 @@
 import sys, json, subprocess, os, tempfile
 steps = json.loads(sys.argv[1]); N = max(len(steps), 1); bad = 0
 for i, c in enumerate(steps):
-    name = "Aufraeumen" if c[0] == "@rm" else os.path.basename(c[3] if (c[0] != "@concat" and len(c) > 3) else (c[1] if c[0] == "@concat" else "Pruefung"))
+    name = "Cleaning up" if c[0] == "@rm" else os.path.basename(c[3] if (c[0] != "@concat" and len(c) > 3) else (c[1] if c[0] == "@concat" else "Check"))
     print(f"@@P {int(100 * i / N)} Schritt {i + 1}/{N}: {name}", flush=True)
     if c[0] == "@rm":
         for p_ in c[1:]:
@@ -19,6 +19,6 @@ for i, c in enumerate(steps):
         except OSError: pass
     else:
         r = subprocess.run(c)
-    if r.returncode: bad += 1; print(f"FEHLER {name} (Code {r.returncode})", flush=True)
-print("@@P 100 Fertig" if not bad else f"@@P 100 Fertig mit {bad} Fehler(n)", flush=True)
+    if r.returncode: bad += 1; print(f"ERROR {name} (Code {r.returncode})", flush=True)
+print("@@P 100 Done" if not bad else f"@@P 100 Done with {bad} error(s)", flush=True)
 sys.exit(1 if bad else 0)

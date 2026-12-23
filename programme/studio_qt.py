@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """LegeClo Studio (Qt) - Handy-Bot, Live-Sync, Bibliothek, Vorschau und Climax-Videos in einer Desktop-App."""
-__version__ = "6.4.27-test"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
+import paths as _paths; _paths.migrate()      # data folders of versions before 0.1.0
 import os
 import sys
 import threading
@@ -122,7 +123,7 @@ def sprach_badge_setzen(b, parent, sp):
     col = GREEN if sp == "en" else AMBER
     b.setStyleSheet(f"background: rgba(0,0,0,150); color:{col}; border-radius:8px; padding:2px 8px; font-weight:700;")
     b.setText({"en": "EN", "ja": "\u26a0 JP", "zh": "\u26a0 ZH", "gemischt": "\u26a0 JP+EN"}[sp])
-    b.setToolTip(i18n.tr("Untertitel englisch") if sp == "en" else i18n.tr("Untertitel nicht englisch - verschwindet von selbst, sobald ein englisches Skript importiert ist."))
+    b.setToolTip(i18n.tr("Subtitles English") if sp == "en" else i18n.tr("Subtitles not English - disappears by itself as soon as an English script is imported."))
     b.adjustSize(); b.move(max(0, parent.width() - b.width() - 8), 8); b.show(); b.raise_()
 
 
@@ -173,7 +174,7 @@ from video_player import PlayerDialog  # noqa: E402  (Video-Player: video_player
 
 class MiniBars(QWidget):
     """Sechs kleine Balken je Szene: Clips, Bilder, Skript, Stimme, Video, Export (gruen voll, gelb teilweise, rot fehlt, grau offen)."""
-    NAMES = ("Clips", "Bilder", "Skript", "Stimme", "Video", "Export")
+    NAMES = ("Clips", "Images", "Script", "Voice", "Video", "Export")
 
     def __init__(self, vals):
         super().__init__()
@@ -255,7 +256,7 @@ class Main(QMainWindow):
         sl.addWidget(t)
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
-        for n in ("Charakter-Story", "Story", "Produktion", "Handy & Bot", "Einstellungen", "Protokoll"):
+        for n in ("Character Story", "Story", "Production", "Phone & Bot", "Settings", "Log"):
             self.nav.addItem(QListWidgetItem(n))
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)       # Menue: feste Groesse, kein Scrollen/Ziehen
         self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -277,18 +278,18 @@ class Main(QMainWindow):
         ab.setObjectName("card")
         abl = QVBoxLayout(ab)
         abl.setContentsMargins(12, 10, 12, 10)
-        abl.addWidget(lbl("Automatik", "h2"))
+        abl.addWidget(lbl("Automatic", "h2"))
         self.auto_lbl = lbl("", "muted")
         self.auto_lbl.setWordWrap(True)
         abl.addWidget(self.auto_lbl)
-        self.auto_btn = QPushButton("Pausieren")
+        self.auto_btn = QPushButton("Pause")
         self.auto_btn.clicked.connect(self.toggle_auto)
         abl.addWidget(self.auto_btn)
         am = QHBoxLayout()
         am.setContentsMargins(8, 0, 8, 6)
         am.addWidget(ab)
         sl.addLayout(am)
-        self.adb_lbl = lbl("Handy: prüfe …", "muted")
+        self.adb_lbl = lbl("Phone: checking …", "muted")
         self.adb_lbl.setWordWrap(True)
         self.adb_lbl.setContentsMargins(18, 0, 12, 0)
         self.job_lbl = lbl("", "muted")
@@ -332,7 +333,7 @@ class Main(QMainWindow):
         self.nav.setCurrentRow(0)
         for b_ in self.findChildren(QPushButton):
             b_.clicked.connect(lambda _=False, b_=b_: self.flash(b_.text()))
-        i18n.set_lang(self.cfg.get("ui_lang", "de"))
+        i18n.set_lang(self.cfg.get("ui_lang", "en"))
         i18n.retranslate(self)
         self.log(version.summary())
 
@@ -375,47 +376,47 @@ class Main(QMainWindow):
         v = QVBoxLayout(w)
         v.setContentsMargins(22, 18, 22, 18)
         top = QHBoxLayout()
-        top.addWidget(lbl("Charakter-Story", "h1"))
+        top.addWidget(lbl("Character Story", "h1"))
         top.addStretch()
         self.chip_box = QHBoxLayout()
         top.addLayout(self.chip_box)
         v.addLayout(top)
         bar = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Suchen (Charakter, Szene) …")
+        self.search.setPlaceholderText("Search (character, scene) …")
         self.search.textChanged.connect(self.fill_tree)
         self.flt = QComboBox()
-        self.flt.addItems(["Handlungsbedarf", "Begonnene", "Alle", "Bereit zum Produzieren", "Fertig produziert", "Noch nicht exportiert", "Exportiert", "Fehlgeschlagen", "Unvollständig", "Nur nicht englisch"])
+        self.flt.addItems(["Needs attention", "Started", "All", "Ready to produce", "Produced", "Not yet exported", "Exported", "Failed", "Incomplete", "Only not English"])
         self.flt.currentIndexChanged.connect(self.fill_tree)
-        b = QPushButton("Aktualisieren")
-        b.setToolTip("liest Dateien neu ein und prüft nur die unvollständigen Einträge neu (fehlende Daten); komplette Einträge und ihre Prüfzähler bleiben unverändert. Alles zurücksetzen: \"Prüfung neu beginnen\"")
+        b = QPushButton("Refresh")
+        b.setToolTip("reads files again and checks only the incomplete entries again (missing data); complete entries and their check counters stay unchanged. Reset everything: \"Restart check\"")
         b.clicked.connect(lambda: self.restart_check(only_incomplete=True))
         self.chr_cb = QComboBox()
-        self.chr_cb.addItem("Alle Charaktere")
+        self.chr_cb.addItem("All characters")
         self.chr_cb.setMinimumWidth(150)
         self.chr_cb.currentIndexChanged.connect(self.fill_tree)
         self.sort_cb = QComboBox()
-        self.sort_cb.addItems(["Sortieren: Wichtigstes zuerst", "Sortieren: Name", "Sortieren: Fortschritt", "Sortieren: Status"])
+        self.sort_cb.addItems(["Sort: most important first", "Sort: name", "Sort: progress", "Sort: status"])
         self.sort_cb.currentIndexChanged.connect(self.apply_sort)
         bar.addWidget(self.search, 1)
         bar.addWidget(self.chr_cb)
         bar.addWidget(self.flt)
-        self.hide_epi = QCheckBox(i18n.tr("Episoden ausblenden"))
+        self.hide_epi = QCheckBox(i18n.tr("Hide episodes"))
         self.hide_epi.setChecked(bool(self.cfg.get("hide_episodes", False)))
         self.hide_epi.toggled.connect(lambda on: (self.cfg.__setitem__("hide_episodes", bool(on)), core.save_config(self.cfg) if hasattr(core, "save_config") else None, self.fill_tree()))
         bar.addWidget(self.hide_epi)
         bar.addWidget(self.sort_cb)
         bar.addWidget(b)
-        b_rc = QPushButton("Prüfung neu beginnen")
-        b_rc.setToolTip("setzt die Prüfzähler der unvollständigen Szenen (z. B. fehlendes Skript) zurück und liest alle Dateien neu ein")
+        b_rc = QPushButton("Restart check")
+        b_rc.setToolTip("Resets the check counters of incomplete scenes (e.g. missing script) and re-reads all files")
         b_rc.clicked.connect(lambda: self.restart_check())
         bar.addWidget(b_rc)
-        b_rs = QPushButton("Auswahl neu prüfen")
-        b_rs.setToolTip("setzt den Check nur der markierten Zeilen zurück (Prüfzähler) und prüft sie neu (Skripte und Dateien werden neu eingelesen); die übrige Liste bleibt unverändert")
+        b_rs = QPushButton("Recheck selection")
+        b_rs.setToolTip("resets the check of the selected rows only (check counter) and rechecks them (scripts and files are reread); the rest of the list stays unchanged")
         b_rs.clicked.connect(self.recheck_selected)
         bar.addWidget(b_rs)
-        b_ra = QPushButton("Merker zurücksetzen")
-        b_ra.setToolTip("löscht den Merker \"fertig/exportiert\" (auch von Hand gesetzte): für die gewählten Szenen, ohne Auswahl für alle. Danach gelten sie als offen, sofern kein Video im Ausgabeordner liegt. Dateien werden nicht gelöscht.")
+        b_ra = QPushButton("Reset marks")
+        b_ra.setToolTip("deletes the marker \"done/exported\" (also those set by hand): for the selected scenes, without a selection for all. After that they count as open unless a video is in the output folder. No files are deleted.")
         b_ra.clicked.connect(self.reset_all)
         bar.addWidget(b_ra)
         v.addLayout(bar)
@@ -429,8 +430,8 @@ class Main(QMainWindow):
         self.bulk_lbl = lbl("", "h2")
         bl.addWidget(self.bulk_lbl)
         bl.addStretch()
-        for txt, fn in (("Produzieren", self.produce_selected), ("Auswahl neu prüfen", self.recheck_selected), ("Merker zurücksetzen", self.reset_all), ("Neu produzieren", self.reset_selected), ("Fertig umschalten", self.set_complete_selected), ("Exportieren ...", self.export_clicked),
-                        ("Untertitel neu schreiben", self.rewrite_subs), ("Auswahl aufheben", lambda: self.tree.clearSelection())):
+        for txt, fn in (("Produce", self.produce_selected), ("Recheck selection", self.recheck_selected), ("Reset marks", self.reset_all), ("Produce again", self.reset_selected), ("Toggle done", self.set_complete_selected), ("Export ...", self.export_clicked),
+                        ("Rewrite subtitles", self.rewrite_subs), ("Clear selection", lambda: self.tree.clearSelection())):
             bb = QPushButton(txt)
             bb.clicked.connect(lambda _=False, fn=fn: fn())
             bl.addWidget(bb)
@@ -443,7 +444,7 @@ class Main(QMainWindow):
         self.tree.setColumnCount(8)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.tree_menu)
-        self.tree.setHeaderLabels(["Charakter", "Szene", "Fortschritt", "Teile", "Clips", "Bilder", "", "Status"])
+        self.tree.setHeaderLabels(["Character", "Scene", "Progress", "Parts", "Clips", "Images", "", "Status"])
         self.tree.setColumnHidden(6, True)
         self.tree.setAlternatingRowColors(True)
         self.tree.setRootIsDecorated(False)
@@ -470,13 +471,13 @@ class Main(QMainWindow):
         self._detail = d
         dl = QVBoxLayout(d)
         dl.setContentsMargins(16, 16, 16, 16)
-        self.d_title = lbl("Szene wählen", "h2")
+        self.d_title = lbl("Choose a scene", "h2")
         dl.addWidget(self.d_title)
         self.d_chip_row = QHBoxLayout()
         dl.addLayout(self.d_chip_row)
         g = QGridLayout()
-        self.img_start = lbl("Startbild", "img")
-        self.img_end = lbl("Abschlussbild", "img")
+        self.img_start = lbl("Start image", "img")
+        self.img_end = lbl("End image", "img")
         self.img_start.setMinimumSize(160, 90)
         self.img_start.setMaximumSize(1600, 900)
         self.img_start.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
@@ -519,37 +520,37 @@ class Main(QMainWindow):
         bg = QGridLayout()
         bg.setHorizontalSpacing(8)
         bg.setVerticalSpacing(8)
-        self.b_prod = QPushButton("Produzieren")
+        self.b_prod = QPushButton("Produce")
         self.b_prod.setObjectName("primary")
         self.b_prod.clicked.connect(self.produce_selected)
-        self.b_play = QPushButton("▶  Ansehen")
+        self.b_play = QPushButton("▶  Watch")
         self.b_play.clicked.connect(self.play)
-        b_all = QPushButton("Alle bereiten produzieren")
+        b_all = QPushButton("Produce all ready")
         b_all.clicked.connect(self.produce_all)
-        b_re = QPushButton("Fehlgeschlagene neu prüfen")
-        b_re.setToolTip("vergisst die Fehler (rot) und versucht diese Szenen erneut zu produzieren")
+        b_re = QPushButton("Re-check failed")
+        b_re.setToolTip("forgets the errors (red) and tries to produce these scenes again")
         b_re.clicked.connect(self.retry_failed)
-        b_exp = QPushButton("Exportieren …")
+        b_exp = QPushButton("Export …")
         b_exp.clicked.connect(self.export_clicked)
-        b_rst = QPushButton("Neu produzieren")
-        b_rst.setToolTip("Merker der markierten Szenen löschen, danach neu bauen")
+        b_rst = QPushButton("Produce again")
+        b_rst.setToolTip("Clear the record of the selected scenes, then rebuild")
         b_rst.clicked.connect(self.reset_selected)
-        b_xr = QPushButton("Export zurücksetzen")
-        b_xr.setToolTip("setzt bei den markierten (oder allen) Videos den Haken 'exportiert' zurück, damit sie erneut exportiert werden können")
+        b_xr = QPushButton("Reset export")
+        b_xr.setToolTip("clears the 'exported' mark on the selected (or all) videos so they can be exported again")
         b_xr.clicked.connect(self.reset_export)
-        b_sub = QPushButton("Untertitel neu schreiben")
-        b_sub.setToolTip("schreibt .ass und .srt aller (bzw. markierter) fertigen Videos mit dem aktuellen Spielernamen neu")
+        b_sub = QPushButton("Rewrite subtitles")
+        b_sub.setToolTip("rewrites .ass and .srt of all (or selected) finished videos with the current player name")
         b_sub.clicked.connect(self.rewrite_subs)
-        b_dir = QPushButton("Ordner öffnen")
+        b_dir = QPushButton("Open folder")
         b_dir.clicked.connect(lambda: open_path(core.out_dir(self.cfg)))
-        b_ph = QPushButton("Aufs Handy")
+        b_ph = QPushButton("To phone")
         b_ph.clicked.connect(self.push_to_phone)
         for i, b in enumerate((self.b_prod, self.b_play, b_all, b_re, b_exp, b_xr, b_rst, b_sub, b_dir, b_ph)):
             b.setMinimumHeight(34)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             bg.addWidget(b, i // 2, i % 2, 1, 2 if i == 9 else 1)
         dl.addLayout(bg)
-        self.v_move = QCheckBox("Beim Export verschieben (aus dem Ausgabeordner entfernen)")
+        self.v_move = QCheckBox("Move on export (remove from output folder)")
         self.v_move.setChecked(bool(self.cfg.get("move_on_export", False)))
         self.v_move.stateChanged.connect(lambda *a: self.save_cfg())
         dl.addWidget(self.v_move)
@@ -574,9 +575,9 @@ class Main(QMainWindow):
         try:
             n_ = core.forget_missing(self.cfg)
             if n_:
-                self.log(f"[Bibliothek] {n_} Videos nicht mehr vorhanden - Merker entfernt, Szenen gelten wieder als offen.")
+                self.log(f"[Library] {n_} videos no longer present - marker removed, scenes count as open again.")
         except Exception as e:  # noqa: BLE001
-            self.log(f"[Bibliothek] Merker-Prüfung: {e}")
+            self.log(f"[Library] Marker check: {e}")
         try:
             sys.path.insert(0, str(core.APP / "story"))
             import story_need
@@ -584,20 +585,20 @@ class Main(QMainWindow):
         except Exception:  # noqa: BLE001
             pass
         if only_incomplete:
-            self.log("[Bibliothek] Nur unvollständige Einträge werden neu geprüft - komplette und deren Prüfzähler bleiben unverändert.")
+            self.log("[Library] Only incomplete entries are checked again - complete ones and their check counters stay unchanged.")
         else:
-            self.log("[Bibliothek] Prüfung neu begonnen - alle Prüfzähler zurückgesetzt, Dateien werden neu eingelesen.")
+            self.log("[Library] Check restarted - all check counters reset, files are being read again.")
         self.refresh_library(only_incomplete=only_incomplete)
 
     def recheck_selected(self):
         """Nur die gewaehlten Eintraege neu pruefen (Skript/Dateien neu einlesen), der Rest der Liste bleibt unveraendert."""
         sel = self.selected()
         if not sel:
-            self.flash("Erst Einträge markieren")
-            self.log("[Bibliothek] Einzelprüfung: nichts markiert.")
+            self.flash("Select entries first")
+            self.log("[Library] Single check: nothing selected.")
             return
         if getattr(self, "_scanning", False) or getattr(self, "_deep", False):
-            self.log("[Bibliothek] Die volle Prüfung läuft noch - Einzelprüfung danach erneut starten.")
+            self.log("[Library] The full check is still running - start the single check again afterwards.")
             return
         core._SO_CACHE.clear()
         for s_ in sel:
@@ -611,7 +612,7 @@ class Main(QMainWindow):
         for s_ in sel:
             s_.deep_ok = False
         self.fill_tree()
-        self.log(f"[Bibliothek] {len(sel)} Eintrag/Einträge werden neu geprüft ...")
+        self.log(f"[Library] {len(sel)} entry/entries are being checked again ...")
         cfg_ = dict(self.cfg)
         beg = cfg_.get("h_from") == "beginning"
         keys = [s_.key for s_ in sel]
@@ -625,9 +626,9 @@ class Main(QMainWindow):
                         core.apply_need(cfg_, s_, ex)
                     elif s_ is not None:
                         s_.deep_ok = True
-                self.bridge.log.emit("[Bibliothek] Einzelprüfung abgeschlossen.")
+                self.bridge.log.emit("[Library] Single check finished.")
             except Exception as e:  # noqa: BLE001
-                self.bridge.log.emit(f"[Bibliothek] Einzelprüfung Fehler: {e}")
+                self.bridge.log.emit(f"[Library] Single check error: {e}")
                 for k_ in keys:
                     if k_ in self.by_key:
                         self.by_key[k_].deep_ok = True
@@ -668,7 +669,7 @@ class Main(QMainWindow):
                 skip = core.carry_complete(old_, sc, cfg_) if only_incomplete else None
                 self._deep = True
                 self.bridge.library.emit(sc)
-                self.bridge.log.emit(f"[Bibliothek] {len(sc)} Einträge geladen" + (" - Skript-Prüfung läuft im Hintergrund ..." if self._deep else ""))
+                self.bridge.log.emit(f"[Library] {len(sc)} entries loaded" + (" - script check running in the background ..." if self._deep else ""))
                 if self._deep:                                    # Stufe 2: Skripte/Daten im Hintergrund pruefen, Status fuellt sich nach und nach
                     core.deep_check(cfg_, sc, progress=lambda k, n: self.bridge.library.emit(sc) if (k % 300 == 0 and k < n and gen == self._scan_gen) else None,
                                     cancel=lambda: gen != self._scan_gen, skip=skip)
@@ -676,11 +677,11 @@ class Main(QMainWindow):
                         return
                     self._deep = False
                     self.bridge.library.emit(sc)
-                    self.bridge.log.emit("[Bibliothek] Prüfung abgeschlossen.")
+                    self.bridge.log.emit("[Library] Check finished.")
             except Exception as e:  # noqa: BLE001
                 if gen == self._scan_gen:
                     self._deep = False
-                    self.bridge.log.emit(f"[Bibliothek] Fehler: {e} (Pfad zu resource/fileInfo prüfen)")
+                    self.bridge.log.emit(f"[Library] Error: {e} (check the path to resource/fileInfo)")
                     self.bridge.library.emit([])
         threading.Thread(target=work, daemon=True).start()
 
@@ -703,7 +704,7 @@ class Main(QMainWindow):
                                 setattr(s, a, getattr(o, a))
                 self.bridge.library.emit(sc)
             except Exception as e:  # noqa: BLE001
-                self.bridge.log.emit(f"[Bibliothek] Fehler: {e}")
+                self.bridge.log.emit(f"[Library] Error: {e}")
         threading.Thread(target=work, daemon=True).start()
 
     def set_scenes(self, sc):
@@ -772,7 +773,7 @@ class Main(QMainWindow):
             return ("▶ " if s.is_episode else "") + own
         if s.is_episode:
             return "▶ " + i18n.tr("Episode")
-        return f"{i18n.tr('Szene')} {max(1, int(s.scene) - 1) if s.scene.isdigit() else s.scene}"
+        return f"{i18n.tr('Scene')} {max(1, int(s.scene) - 1) if s.scene.isdigit() else s.scene}"
 
     def _title(self, s):
         own = core.scene_names().get(s.key) or core.scene_names().get(s.key.replace("hs_", "", 1))
@@ -788,15 +789,15 @@ class Main(QMainWindow):
             _cur = self.chr_cb.currentData()
             self.chr_cb.blockSignals(True)
             self.chr_cb.clear()
-            self.chr_cb.addItem(i18n.tr("Alle Charaktere"), None)
+            self.chr_cb.addItem(i18n.tr("All characters"), None)
             for c_ in _chars:
                 self.chr_cb.addItem(c_, c_)
             if _cur in _chars:
                 self.chr_cb.setCurrentIndex(_chars.index(_cur) + 1)
             self.chr_cb.blockSignals(False)
-        _fl = ["Handlungsbedarf", "Begonnene", "Alle", "Bereit zum Produzieren", "Fertig produziert", "Noch nicht exportiert", "Exportiert", "Fehlgeschlagen", "Unvollständig", "Nur nicht englisch"]
+        _fl = ["Needs attention", "Started", "All", "Ready to produce", "Produced", "Not yet exported", "Exported", "Failed", "Incomplete", "Only not English"]
         _i = self.flt.currentIndex()
-        f, q = (_fl[_i] if 0 <= _i < len(_fl) else "Alle"), self.search.text().strip().lower()
+        f, q = (_fl[_i] if 0 <= _i < len(_fl) else "All"), self.search.text().strip().lower()
         self.tree.setSortingEnabled(False)
         self.tree.setUpdatesEnabled(False)
         self.tree.clear()
@@ -811,23 +812,23 @@ class Main(QMainWindow):
             n_ready += bool(s.has_climax and s.complete and not prod)
             n_exp += bool(prod and s.exported)
             n_fail += bool(s.fail)
-            if f == "Handlungsbedarf" and not self.needs_attention(s):
+            if f == "Needs attention" and not self.needs_attention(s):
                 continue
-            if f == "Begonnene" and not self.producing(s):
+            if f == "Started" and not self.producing(s):
                 continue
-            if f == "Bereit zum Produzieren" and not (s.has_climax and s.complete and not prod):
+            if f == "Ready to produce" and not (s.has_climax and s.complete and not prod):
                 continue
-            if f == "Fertig produziert" and not prod:
+            if f == "Produced" and not prod:
                 continue
-            if f == "Noch nicht exportiert" and not (prod and not s.exported):
+            if f == "Not yet exported" and not (prod and not s.exported):
                 continue
-            if f == "Exportiert" and not s.exported:
+            if f == "Exported" and not s.exported:
                 continue
-            if f == "Fehlgeschlagen" and not s.fail:
+            if f == "Failed" and not s.fail:
                 continue
-            if f == "Unvollständig" and not self.incomplete(s):
+            if f == "Incomplete" and not self.incomplete(s):
                 continue
-            if f == "Nur nicht englisch" and self.skript_sprache(s) not in ("ja", "zh", "gemischt"):
+            if f == "Only not English" and self.skript_sprache(s) not in ("ja", "zh", "gemischt"):
                 continue
             if q and q not in s.key.lower():
                 continue
@@ -839,12 +840,12 @@ class Main(QMainWindow):
             tot = len(s.clips) + len(s.stills) + len(s.extra_missing)
             pct = 100 if prod else (int(100 * have / tot) if tot else 0)
             if s.is_episode:                 # Episode: ein Balken = Anteil der benoetigten Dateien, die da sind oder beim Produzieren geholt werden
-                _tot = len(s.ep_list); _okn = sum(1 for x in s.ep_list if x[2] != "fehlt")
+                _tot = len(s.ep_list); _okn = sum(1 for x in s.ep_list if x[2] != "missing")
                 pct = 100 if prod else (int(100 * _okn / _tot) if _tot else 0)
-            it = QTreeWidgetItem([s.char.replace("hs_", ""), self._short(s), "%03d" % pct, "", ("" if s.is_episode else (i18n.tr("Standbilder") if s.stills_only else f"{sum(s.clips.values())}/{len(s.clips)}")),
+            it = QTreeWidgetItem([s.char.replace("hs_", ""), self._short(s), "%03d" % pct, "", ("" if s.is_episode else (i18n.tr("Stills only") if s.stills_only else f"{sum(s.clips.values())}/{len(s.clips)}")),
                                   "" if s.is_episode else f"{sum(s.stills.values())}/{len(s.stills)}",
                                   "",
-                                  (i18n.tr("exportiert") if s.exported else i18n.tr("fertig produziert - noch nicht exportiert")) if prod else i18n.tr(s.status)])
+                                  (i18n.tr("exported") if s.exported else i18n.tr("produced - not exported yet")) if prod else i18n.tr(s.status)])
             it.setData(0, Qt.UserRole, s.key)
             it.setIcon(0, self.avatar(s.char.replace("hs_", "")))
             if s.is_episode:
@@ -855,7 +856,7 @@ class Main(QMainWindow):
                 it.setForeground(7, QColor(AMBER))
             if prod:                       # fertige Szenen brauchen keine Balken: nur Text (spart Aufbau und Aktualisierung)
                 it.setText(2, "100 %")
-                it.setText(3, "✓ " + i18n.tr("komplett"))
+                it.setText(3, "✓ " + i18n.tr("complete"))
                 it.setForeground(2, QColor(GREEN))
                 it.setForeground(3, QColor(GREEN))
             else:
@@ -863,8 +864,8 @@ class Main(QMainWindow):
             it.setToolTip(2, "%d %%" % pct)
             self.tree.addTopLevelItem(it)
             _pcol = GREEN if prod else ("#e5534b" if s.fail else (ACCENT if pct >= 100 else AMBER))
-            _sk = [x for x in s.extra_missing if not x.startswith("Sprache")]
-            _vo = [x for x in s.extra_missing if x.startswith("Sprache")]
+            _sk = [x for x in s.extra_missing if not x.startswith("Language")]
+            _vo = [x for x in s.extra_missing if x.startswith("Language")]
             _fine = s.fallback or s.stills_only
             if s.is_episode and not prod:
               it.setData(0, Qt.UserRole + 1, (pct, _pcol, None))
@@ -892,10 +893,10 @@ class Main(QMainWindow):
                 w.deleteLater()
         T = i18n.tr
         n_need = sum(1 for x in self.scenes if self.needs_attention(x))
-        for txt, col, flt_ in ((("… " + T("Prüfung läuft")) if (getattr(self, "_scanning", False) or getattr(self, "_deep", False)) else f"{len(self.scenes)} {T('im Katalog')}", MUTED, "Alle"), (f"{n_need} {T('Handlungsbedarf')}", AMBER, "Handlungsbedarf"),
-                               (f"{n_started} {T('begonnen')}", AMBER, "Begonnene"), (f"{n_ready} {T('bereit')}", ACCENT, "Bereit zum Produzieren"),
-                               (f"{n_done} {T('fertig')}", GREEN, "Fertig produziert"), (f"{n_exp} {T('exportiert')}", GREEN, "Exportiert"),
-                               (f"{n_fail} {T('Fehler')}", "#e5534b", "Fehlgeschlagen")):
+        for txt, col, flt_ in ((("… " + T("check running")) if (getattr(self, "_scanning", False) or getattr(self, "_deep", False)) else f"{len(self.scenes)} {T('in catalog')}", MUTED, "All"), (f"{n_need} {T('Needs attention')}", AMBER, "Needs attention"),
+                               (f"{n_started} {T('started')}", AMBER, "Started"), (f"{n_ready} {T('ready')}", ACCENT, "Ready to produce"),
+                               (f"{n_done} {T('done')}", GREEN, "Produced"), (f"{n_exp} {T('exported')}", GREEN, "Exported"),
+                               (f"{n_fail} {T('errors')}", "#e5534b", "Failed")):
             b_ = QPushButton(txt)
             b_.setCursor(Qt.PointingHandCursor)
             r_, g_, bb_ = int(col[1:3], 16), int(col[3:5], 16), int(col[5:7], 16)
@@ -916,7 +917,7 @@ class Main(QMainWindow):
 
     def toggle_auto(self):
         self.auto_paused = not self.auto_paused
-        self.log("Automatik pausiert." if self.auto_paused else "Automatik läuft wieder.")
+        self.log("Automatic mode paused." if self.auto_paused else "Automatic mode is running again.")
         self.update_health()
 
     def update_health(self):
@@ -926,9 +927,9 @@ class Main(QMainWindow):
             self._free_t = time.time()
             self._free = core.free_gb(self.cfg.get("export", ""))
         lv, msg = V.validate_path("export", self.cfg.get("export", ""))
-        pills = [(T("Export-Ordner") + (" OK" if lv == "ok" else " !"), GREEN if lv == "ok" else (AMBER if lv == "warn" else RED)),
-                 (T("GPU (NVENC) an") if self.cfg.get("gpu", True) else T("CPU-Kodierung"), GREEN if self.cfg.get("gpu", True) else MUTED),
-                 (f"{getattr(self, '_free', 0):.0f} GB " + T("frei"), RED if getattr(self, "_free", 999) < float(self.cfg.get("min_free_gb", 5)) else MUTED)]
+        pills = [(T("Export folder") + (" OK" if lv == "ok" else " !"), GREEN if lv == "ok" else (AMBER if lv == "warn" else RED)),
+                 (T("GPU (NVENC) on") if self.cfg.get("gpu", True) else T("CPU encoding"), GREEN if self.cfg.get("gpu", True) else MUTED),
+                 (f"{getattr(self, '_free', 0):.0f} GB " + T("free"), RED if getattr(self, "_free", 999) < float(self.cfg.get("min_free_gb", 5)) else MUTED)]
         key = tuple(pills)
         if key != getattr(self, "_pill_key", None):
             self._pill_key = key
@@ -942,11 +943,11 @@ class Main(QMainWindow):
                 self.health_row.addWidget(chip(t, c))
             self.health_row.addStretch()
         on = bool(self.cfg.get("auto_sync") or self.v_auto.isChecked())
-        self.auto_lbl.setText(T("pausiert") if self.auto_paused else (T("Sync, Bot und Produktion laufen selbständig.") if on else T("Aus - unter Einstellungen → Produktion einschalten.")))
-        self.auto_btn.setText(T("Fortsetzen") if self.auto_paused else T("Pausieren"))
+        self.auto_lbl.setText(T("paused") if self.auto_paused else (T("Sync, bot and production run on their own.") if on else T("Off - enable under Settings → Production.")))
+        self.auto_btn.setText(T("Resume") if self.auto_paused else T("Pause"))
         self.auto_btn.setEnabled(on or self.auto_paused)
         n_att = sum(1 for x in self.scenes if (x.fail and not x.produced) or (self.started(x) and not x.complete and not x.produced))
-        for i, (nm, cnt) in ((0, ("Charakter-Story", len(self.scenes))), (2, ("Produktion", n_att))):
+        for i, (nm, cnt) in ((0, ("Character Story", len(self.scenes))), (2, ("Production", n_att))):
             it = self.nav.item(i)
             if it is not None and self.scenes:
                 it.setText(T(nm))
@@ -971,22 +972,22 @@ class Main(QMainWindow):
             n_unexp = sum(1 for s in self.scenes if s.produced and not s.exported)
         n_ready = sum(1 for s in self.scenes if s.has_climax and s.complete and not s.produced)
         ok = getattr(self, "_adb_ok", None)
-        self.pipe.set(0, "Handy", "—" if ok is None else ("verbunden" if ok else "getrennt"), MUTED if ok is None else (GREEN if ok else RED))
+        self.pipe.set(0, "Phone", "—" if ok is None else ("connected" if ok else "disconnected"), MUTED if ok is None else (GREEN if ok else RED))
         T = i18n.tr
-        sj = self.jobs.get("rundlauf") if self.cycle_running() else self.jobs.get("sync")
+        sj = self.jobs.get("rundlauf") if self.cycle_running() else self.jobs.get("Sync")
         busy = core.sync_busy()
-        sp_ = self.prog.get("sync")
+        sp_ = self.prog.get("Sync")
         sp_t = (" %d %%" % sp_[0]) if (sp_ and sp_[0] < 100 and (busy or (sj and sj.running))) else ""
-        self.pipe.set(1, "Sync", ("überträgt" + sp_t) if busy else ("wartet auf Neues" if (sj and sj.running) else "aus"), ACCENT if busy else (GREEN if (sj and sj.running) else MUTED))
+        self.pipe.set(1, "Sync", ("transferring" + sp_t) if busy else ("waiting for new files" if (sj and sj.running) else "off"), ACCENT if busy else (GREEN if (sj and sj.running) else MUTED))
         cj = self.jobs.get("convert")
-        cp_ = self.prog.get("konvertieren")
+        cp_ = self.prog.get("Converting")
         if cj and cj.running:
-            self.pipe.set(2, "Umwandlung", T("läuft") + ((" %d %%" % cp_[0]) if cp_ else ""), ACCENT)
+            self.pipe.set(2, "Conversion", T("running") + ((" %d %%" % cp_[0]) if cp_ else ""), ACCENT)
         else:
-            self.pipe.set(2, "Umwandlung", (f"{n_att} " + T("offen")) if n_att else "komplett", AMBER if n_att else GREEN)
+            self.pipe.set(2, "Conversion", (f"{n_att} " + T("open")) if n_att else "complete", AMBER if n_att else GREEN)
         run, q = len(self.prod_jobs), len(self.queue)
-        self.pipe.set(3, "Produktion", f"{run} " + T("läuft") + (" %d %%" % self._avg_prod() if self.prod_jobs and self._avg_prod() is not None else "") + f", {q} " + T("wartet") if (run or q) else f"{n_ready} " + T("bereit"), ACCENT if (run or q) else (AMBER if n_ready else MUTED))
-        self.pipe.set(4, "Export", f"{n_unexp} " + T("offen") if n_unexp else "alles exportiert", AMBER if n_unexp else GREEN)
+        self.pipe.set(3, "Production", f"{run} " + T("running") + (" %d %%" % self._avg_prod() if self.prod_jobs and self._avg_prod() is not None else "") + f", {q} " + T("waiting") if (run or q) else f"{n_ready} " + T("ready"), ACCENT if (run or q) else (AMBER if n_ready else MUTED))
+        self.pipe.set(4, "Export", f"{n_unexp} " + T("open") if n_unexp else "all exported", AMBER if n_unexp else GREEN)
 
     def _avg_prod(self):
         v = [self.prog[k.replace("hs_", "").replace("_mo_", " ")][0] for k in self.prod_jobs if k.replace("hs_", "").replace("_mo_", " ") in self.prog]
@@ -1082,7 +1083,7 @@ class Main(QMainWindow):
             k = it.data(0, Qt.UserRole)
             if k in run:
                 pr = run[k]
-                it.setText(7, ("▶ %d %%  %s" % (pr[0], i18n.tr(pr[1]))) if pr else "▶ " + i18n.tr("läuft"))
+                it.setText(7, ("▶ %d %%  %s" % (pr[0], i18n.tr(pr[1]))) if pr else "▶ " + i18n.tr("running"))
                 it.setForeground(7, QColor(ACCENT))
         self._live_shown = bool(run)
 
@@ -1108,7 +1109,7 @@ class Main(QMainWindow):
         n_sel = len(sel)
         self.bulk.setVisible(n_sel > 1)
         if n_sel > 1:
-            self.bulk_lbl.setText(f"{n_sel} " + i18n.tr("Szenen gewählt"))
+            self.bulk_lbl.setText(f"{n_sel} " + i18n.tr("scenes selected"))
         if not sel:
             return
         s = sel[0]
@@ -1120,9 +1121,9 @@ class Main(QMainWindow):
                 w.setParent(None)
                 w.deleteLater()
         col = GREEN if s.produced else (AMBER if (s.hol and self.cfg.get('h_from') == 'beginning') else (ACCENT if (s.has_climax and s.complete) else AMBER))
-        self.d_chip_row.addWidget(chip(i18n.tr(s.status) if len(s.status) < 40 else i18n.tr("Unvollständig"), col))
+        self.d_chip_row.addWidget(chip(i18n.tr(s.status) if len(s.status) < 40 else i18n.tr("Incomplete"), col))
         self.d_chip_row.addStretch()
-        for l, var, txt in ((self.img_start, "01", "Vorschau fehlt"),):
+        for l, var, txt in ((self.img_start, "01", "No preview"),):
             p = core.still_path(self.cfg, s, var)
             pm = QPixmap(str(p)) if p.exists() else QPixmap()
             self.img_pm = pm
@@ -1147,12 +1148,12 @@ class Main(QMainWindow):
         rec = core.load_state()["done"].get(s.climax_stem)
         hist = ""
         if rec:
-            hist = f"{T('produziert')} {rec.get('time', '')}"
+            hist = f"{T('produced')} {rec.get('time', '')}"
         head = ("<b>" + " · ".join(facts) + "</b><br>" if facts else "") + (f'<span style="color:{MUTED}">{hist}</span><br><br>' if hist else "")
         rows = []
         if self.cfg.get("h_from") == "beginning" or s.is_episode:     # Von Anfang an / Episode: Checkliste aus dem Skript (jeder Punkt einzeln)
             rows += [f"{ok_ if v else no_} {T('Clip')} {k}" for k, v in sorted(s.clips.items())]
-            rows += [f"{ok_ if v else no_} {T('Standbild')} {k}" for k, v in sorted(s.stills.items())]
+            rows += [f"{ok_ if v else no_} {T('Still')} {k}" for k, v in sorted(s.stills.items())]
             try:
                 sys.path.insert(0, str(core.APP / "story"))
                 import story_need
@@ -1160,8 +1161,8 @@ class Main(QMainWindow):
                 grp_rows = {}
                 cl_ = s.ep_list if (s.is_episode and s.ep_list) else story_need.checklist(self.cfg["export"], core.beginning_script(self.cfg, s.char, s.scene), self.cfg.get("resource"))
                 if s.is_episode:                              # Episode: jede Datei einzeln, scrollbar (Plan: alles mit Beleg)
-                    n_ok_ = sum(1 for x in cl_ if x[2] == "ok"); n_hol_ = sum(1 for x in cl_ if x[2] == "hol"); n_no_ = sum(1 for x in cl_ if x[2] == "fehlt")
-                    rows.append(f"<b>{len(cl_)} {T('Dateien')}</b>: {n_ok_} {T('vorhanden')}, {n_hol_} {T('werden geholt')}, {n_no_} {T('fehlen')}")
+                    n_ok_ = sum(1 for x in cl_ if x[2] == "ok"); n_hol_ = sum(1 for x in cl_ if x[2] == "hol"); n_no_ = sum(1 for x in cl_ if x[2] == "missing")
+                    rows.append(f"<b>{len(cl_)} {T('files')}</b>: {n_ok_} {T('present')}, {n_hol_} {T('will be fetched')}, {n_no_} {T('missing')}")
                     for grp_, nm_, zs_ in cl_:
                         rows.append(f"{ok_ if zs_ == 'ok' else (hol_ if zs_ == 'hol' else no_)}&nbsp;{T(grp_)}: {nm_}")
                 else:
@@ -1171,12 +1172,12 @@ class Main(QMainWindow):
                   for g_, items_ in grp_rows.items():            # eine Zeile je Gruppe (kompakt), Pfeil = liegt nur im Spielordner
                     rows.append(f"<b>{T(g_)}</b> " + " &nbsp; ".join(items_))
                 if any("↓" in r_ for r_ in rows):
-                    rows.append(f'<span style="color:{MUTED}">↓ = {T("wird beim Rendern geholt")}</span>')
+                    rows.append(f'<span style="color:{MUTED}">↓ = {T("fetched when rendering")}</span>')
             except Exception as e_:  # noqa: BLE001
-                rows.append(f"{no_} Checkliste: {e_}")
+                rows.append(f"{no_} checklist: {e_}")
         else:
             rows = [f"{ok_ if v else no_} {T('Clip')} {k}" for k, v in sorted(s.clips.items())]
-            rows += [f"{ok_ if v else no_} {T('Standbild')} {k}" for k, v in sorted(s.stills.items())]
+            rows += [f"{ok_ if v else no_} {T('Still')} {k}" for k, v in sorted(s.stills.items())]
             rows += [f"{no_} {x}" for x in s.extra_missing]
         rows.append(f"{ok_ if s.produced else '○'} {T('Video')}")
         rows.append(f"{ok_ if s.exported else '○'} {T('Export')}")
@@ -1209,16 +1210,16 @@ class Main(QMainWindow):
         self._enq_block = ""
         free = core.free_gb(self.cfg["export"])
         if free < float(self.cfg.get("min_free_gb", 5)):
-            self._enq_block = T("Nur noch {free} GB frei auf dem Export-Laufwerk (Mindestfreier Platz in den Einstellungen).").format(free=f"{free:.1f}")
+            self._enq_block = T("Only {free} GB left on the export drive (minimum free space in the settings).").format(free=f"{free:.1f}")
             if time.time() - getattr(self, "_disk_warn", 0) > 300:
                 self._disk_warn = time.time()
-                self.log(f"[Produktion] Nur noch {free:.1f} GB frei auf dem Export-Laufwerk - Produktion pausiert, bitte Platz schaffen.")
+                self.log(f"[Production] Only {free:.1f} GB free on the export drive - production paused, please free up space.")
             return 0
         if core.sync_busy():
-            self._enq_block = T("Live-Sync holt/prüft gerade Dateien - Produktion wartet, bis alles übertragen ist.")
+            self._enq_block = T("Live sync is fetching/checking files - production waits until everything is transferred.")
             if time.time() - getattr(self, "_sync_warn", 0) > 120:
                 self._sync_warn = time.time()
-                self.log("[Produktion] Live-Sync holt/prüft gerade Dateien - Produktion wartet, bis alles übertragen ist.")
+                self.log("[Production] Live sync is fetching/checking files - production waits until everything is transferred.")
             return 0
         for s in scenes:
             if s.has_climax and (s.can_produce if manual else s.complete) and not s.produced and s.climax_stem not in self.queue and s.climax_stem not in self.prod_jobs \
@@ -1226,7 +1227,7 @@ class Main(QMainWindow):
                 self.queue.append(s.climax_stem)
                 n += 1
         if n:
-            self.log(f"{n} Szene(n) zur Produktion eingereiht.")
+            self.log(f"{n} scene(s) queued for production.")
         self.run_queue()
         return n
 
@@ -1234,55 +1235,55 @@ class Main(QMainWindow):
         sel = [s for s in self.selected() if s.file_exists]
         if not sel:
             sel = [s for s in self.scenes if s.file_exists and not s.exported]
-            what = T("alle noch nicht exportierten fertigen Videos")
+            what = T("all finished videos not yet exported")
         else:
-            what = T("{n} markierte Video(s)").format(n=len(sel))
+            what = T("{n} selected video(s)").format(n=len(sel))
         if not sel:
-            QMessageBox.information(self, T("Hinweis"), T("Nichts zu exportieren (keine fertigen, noch nicht exportierten Videos im Ausgabeordner)."))
+            QMessageBox.information(self, T("Note"), T("Nothing to export (no finished, not yet exported videos in the output folder)."))
             return
         d = self.cfg.get("export_dir") or ""
         if not d or not Path(d).exists():
-            d = QFileDialog.getExistingDirectory(self, T("Zielordner für {what}").format(what=what), str(core.out_dir(self.cfg).parent))
+            d = QFileDialog.getExistingDirectory(self, T("Target folder for {what}").format(what=what), str(core.out_dir(self.cfg).parent))
             if not d:
                 return
             self.cfg["export_dir"] = d
             self.save_cfg()
-        if QMessageBox.question(self, T("Exportieren"), T("{what} nach\n{d}\n{verb}?").format(what=what, d=d, verb=T('verschieben' if self.v_move.isChecked() else 'kopieren'))) != QMessageBox.Yes:
+        if QMessageBox.question(self, T("Export"), T("{what} to\n{d}\n{verb}?").format(what=what, d=d, verb=T('move' if self.v_move.isChecked() else 'copy'))) != QMessageBox.Yes:
             return
         mv = self.v_move.isChecked()
-        self.log(f"[Export] {len(sel)} Video(s) -> {d} ({'verschieben' if mv else 'kopieren'}) ...")
+        self.log(f"[Export] {len(sel)} Video(s) -> {d} ({'move' if mv else 'copy'}) ...")
 
         def work():
             n = core.export_scenes(self.cfg, sel, d, mv, log=self.log)
-            self.log(f"[Export] fertig: {n} von {len(sel)} Video(s)")
+            self.log(f"[Export] done: {n} of {len(sel)} Video(s)")
             self.bridge.library.emit(core.scan_library(self.cfg))
         threading.Thread(target=work, daemon=True).start()
 
     def retry_failed(self):
         sel = [s for s in self.selected() if s.fail] or [s for s in self.scenes if s.fail]
         if not sel:
-            QMessageBox.information(self, T("Hinweis"), T("Keine fehlgeschlagenen Szenen (rot)."))
+            QMessageBox.information(self, T("Note"), T("No failed scenes (red)."))
             return
         st = core.load_state()
         for s in sel:
             st["failed"].pop(s.climax_stem, None)
             s.fail = ""
         core.save_state(st)
-        self.log(f"[Produktion] {len(sel)} fehlgeschlagene Szene(n) werden erneut versucht ...")
+        self.log(f"[Production] {len(sel)} failed scene(s) are being tried again ...")
         self.enqueue(sel, force=True)
         self.refresh_library(fast=True)
 
     def rewrite_subs(self):
         sel = [s for s in self.selected() if s.file_exists] or [s for s in self.scenes if s.file_exists]
         if not sel:
-            QMessageBox.information(self, T("Hinweis"), T("Keine fertigen Videos im Ausgabeordner."))
+            QMessageBox.information(self, T("Note"), T("No finished videos in the output folder."))
             return
         groups = {}
         neu_ = [s.climax_stem for s in sel if core.has_zeiten(self.cfg, s.climax_stem)]       # Videos mit gespeicherten Zeiten: Zeilen bleiben exakt wie im Video
         for s in sel:
             if s.climax_stem not in neu_:
                 groups.setdefault(s.climax_stem[-2:], []).append(s.climax_stem)
-        self.log(f"[Untertitel] schreibe {len(sel)} Untertitel-Datei(en) neu (Spielername: {self.cfg.get('player_name')}) ...")
+        self.log(f"[Subtitles] rewriting {len(sel)} subtitle file(s) (player name: {self.cfg.get('player_name')}) ...")
 
         def work():
             if neu_:
@@ -1295,7 +1296,7 @@ class Main(QMainWindow):
                 j = core.Job("untertitel", cmd, self.jobcb)
                 j.start()
                 j.wait()
-            self.log("[Untertitel] fertig")
+            self.log("[Subtitles] done")
         threading.Thread(target=work, daemon=True).start()
 
     def reset_export(self):
@@ -1303,15 +1304,15 @@ class Main(QMainWindow):
         what = f"{len(sel)} markierte(n) Video(s)"
         if not sel:
             sel = [s for s in self.scenes if s.exported]
-            what = T("alle {n} exportierten Videos").format(n=len(sel))
+            what = T("all {n} exported videos").format(n=len(sel))
         if not sel:
-            QMessageBox.information(self, T("Hinweis"), T("Keine exportierten Videos."))
+            QMessageBox.information(self, T("Note"), T("No exported videos."))
             return
         gone = [s for s in sel if not s.file_exists]
-        msg = T("Den Haken 'exportiert' bei {what} zurücksetzen?").format(what=what)
+        msg = T("Clear the 'exported' mark on {what}?").format(what=what)
         if gone:
-            msg += "\n\n" + T("{n} davon wurden beim Export verschoben und liegen nicht mehr im Ausgabeordner; sie müssen für einen erneuten Export neu produziert werden ('Neu produzieren').").format(n=len(gone))
-        if QMessageBox.question(self, T("Export zurücksetzen"), msg) != QMessageBox.Yes:
+            msg += "\n\n" + T("{n} of them were moved during export and are no longer in the output folder; they must be produced again for a new export ('Produce again').").format(n=len(gone))
+        if QMessageBox.question(self, T("Reset export"), msg) != QMessageBox.Yes:
             return
         st = core.load_state()
         n = 0
@@ -1322,14 +1323,14 @@ class Main(QMainWindow):
                 rec.pop("dest", None)
                 n += 1
         core.save_state(st)
-        self.log(f"[Export] Haken bei {n} Video(s) zurückgesetzt")
+        self.log(f"[Export] Checkmark reset for {n} video(s)")
         self.refresh_library(fast=True)
 
     def reset_selected(self):
         sel = self.selected()
         if not sel:
             return
-        if QMessageBox.question(self, T("Neu produzieren"), T("Merker für {n} Szene(n) löschen? Sie werden danach neu gebaut (vorhandene Datei bleibt, Neubau nur wenn sie fehlt).").format(n=len(sel))) != QMessageBox.Yes:
+        if QMessageBox.question(self, T("Produce again"), T("Delete the marks of {n} scene(s)? They will be rebuilt afterwards (an existing file is kept, rebuilt only if missing).").format(n=len(sel))) != QMessageBox.Yes:
             return
         st = core.load_state()
         for s in sel:
@@ -1347,12 +1348,12 @@ class Main(QMainWindow):
         if all(s.produced for s in sel):
             for s in sel:
                 st["done"].pop(s.climax_stem, None)
-            self.log(f"[Bibliothek] {len(sel)} Szene(n) auf offen gesetzt (vorhandene Videos zählen weiter als fertig).")
+            self.log(f"[Library] {len(sel)} scene(s) set to open (existing videos still count as done).")
         else:
             for s in sel:
                 st["done"].setdefault(s.climax_stem, {"time": time.strftime("%Y-%m-%d %H:%M"), "exported": False})["manual"] = True
                 st["failed"].pop(s.climax_stem, None)
-            self.log(f"[Bibliothek] {len(sel)} Szene(n) als fertig markiert.")
+            self.log(f"[Library] {len(sel)} scene(s) marked as done.")
         core.save_state(st)
         self.refresh_library(fast=True)
 
@@ -1360,7 +1361,7 @@ class Main(QMainWindow):
         if not self.selected():
             return
         m = QMenu(self)
-        for txt, fn in (("Produzieren", self.produce_selected), ("Check dieser Zeile zurücksetzen", self.recheck_selected), ("Neu produzieren", self.reset_selected), ("Merker zurücksetzen", self.reset_all), ("Fertig umschalten", self.set_complete_selected), ("Exportieren ...", self.export_clicked)):
+        for txt, fn in (("Produce", self.produce_selected), ("Reset check of this row", self.recheck_selected), ("Produce again", self.reset_selected), ("Reset marks", self.reset_all), ("Toggle done", self.set_complete_selected), ("Export ...", self.export_clicked)):
             m.addAction(i18n.tr(txt)).triggered.connect(lambda _=False, fn=fn: fn())
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
@@ -1369,18 +1370,18 @@ class Main(QMainWindow):
         sel = self.selected()
         st = core.load_state()
         if sel:
-            if QMessageBox.question(self, T("Merker zurücksetzen"), T("Merker für {n} gewählte Szene(n) löschen (auch von Hand gesetzte)?\nEs werden keine Dateien gelöscht.").format(n=len(sel))) != QMessageBox.Yes:
+            if QMessageBox.question(self, T("Reset marks"), T("Delete the markers for {n} selected scene(s) (also those set by hand)?\nNo files are deleted.").format(n=len(sel))) != QMessageBox.Yes:
                 return
             for s in sel:
                 st["done"].pop(s.climax_stem, None)
                 st["failed"].pop(s.climax_stem, None)
-            self.log(f"[Bibliothek] Merker von {len(sel)} Szene(n) zurückgesetzt.")
+            self.log(f"[Library] Markers of {len(sel)} scene(s) reset.")
         else:
-            if QMessageBox.question(self, T("Alle Merker zurücksetzen"), T("Keine Szene gewählt - Merker für ALLE ({d} fertige, {f} Fehlschläge) löschen, auch von Hand gesetzte?\nEs werden keine Dateien gelöscht.").format(d=len(st['done']), f=len(st['failed']))) != QMessageBox.Yes:
+            if QMessageBox.question(self, T("Reset all marks"), T("No scene selected - delete the markers for ALL ({d} done, {f} failed), also those set by hand?\nNo files are deleted.").format(d=len(st['done']), f=len(st['failed']))) != QMessageBox.Yes:
                 return
             st["done"].clear()
             st["failed"].clear()
-            self.log("[Bibliothek] Alle Merker zurückgesetzt.")
+            self.log("[Library] All markers reset.")
         core.save_state(st)
         self.restart_check()
 
@@ -1391,12 +1392,12 @@ class Main(QMainWindow):
             try:
                 core.save_config(self.cfg)
             except Exception as e:  # noqa: BLE001
-                self.log(f"Konfiguration nicht gespeichert: {e}")
+                self.log(f"Settings not saved: {e}")
 
         def work():
             nn, sh = core.ensure_cues(self.cfg)
             if nn:
-                self.bridge.log.emit(f"Cue-Zuordnung aktualisiert: {nn} Sprachdateien" + (f", verschobene Nummern: {', '.join(x.replace('cs_', '') for x in sh[:6])}" if sh else ""))
+                self.bridge.log.emit(f"Cue assignment updated: {nn} language files" + (f", moved numbers: {', '.join(x.replace('cs_', '') for x in sh[:6])}" if sh else ""))
         import threading
         threading.Thread(target=work, daemon=True).start()
         QTimer.singleShot(1800, self.maybe_setup)
@@ -1418,28 +1419,28 @@ class Main(QMainWindow):
             else:
                 for x in sel[:8]:
                     if x.climax_stem in self.queue or x.climax_stem in self.prod_jobs:
-                        why.append(f"{x.key}: " + T("läuft schon / steht in der Warteschlange"))
+                        why.append(f"{x.key}: " + T("already running / in the queue"))
                     elif x.produced:
-                        why.append(f"{x.key}: schon fertig (zum Wiederholen \"Neu produzieren\")")
+                        why.append(f"{x.key}: already done (to repeat use \"Produce again\")")
                     elif not x.has_climax:
-                        why.append(f"{x.key}: kein Climax-Clip")
+                        why.append(f"{x.key}: no climax clip")
                     elif not x.can_produce:
-                        why.append(f"{x.key}: " + T("unvollständig - ") + ", ".join(T(m) for m in x.missing[:4]))
-            QMessageBox.information(self, T("Hinweis"), (T("Von Anfang an nicht möglich:\n") + "\n".join(nos[:12]) + "\n\n" if nos else "") + (T("Nichts zu produzieren:\n") + "\n".join(why[:10]) if why else T("Nichts zu produzieren.")))
+                        why.append(f"{x.key}: " + T("incomplete - ") + ", ".join(T(m) for m in x.missing[:4]))
+            QMessageBox.information(self, T("Note"), (T("Not possible from the start:\n") + "\n".join(nos[:12]) + "\n\n" if nos else "") + (T("Nothing to produce:\n") + "\n".join(why[:10]) if why else T("Nothing to produce.")))
 
     def produce_all(self):
         if not self.enqueue(self.scenes):
-            QMessageBox.information(self, T("Hinweis"), T("Keine bereiten Szenen (alle Clips, Bilder, Skript und Stimme da) ohne fertiges Video."))
+            QMessageBox.information(self, T("Note"), T("No ready scenes (all clips, images, script and voice present) without a finished video."))
 
     def run_queue(self):
         n = max(1, int(self.cfg.get("workers", 2)))
         if self.queue:
             nn, sh = core.ensure_cues(self.cfg)
             if nn:
-                self.log(f"Cue-Zuordnung aktualisiert: {nn} Sprachdateien" + (f", verschobene Nummern: {', '.join(x.replace('cs_', '') for x in sh[:6])}" if sh else ""))
+                self.log(f"Cue assignment updated: {nn} language files" + (f", moved numbers: {', '.join(x.replace('cs_', '') for x in sh[:6])}" if sh else ""))
         while self.queue and sum(1 for j in self.prod_jobs.values() if j.running) < n:
             stem = self.queue.pop(0)
-            self.log(f"Produziere {stem} …" + (" (Skript fehlt - nur aus Clips und Bildern)" if any(x.climax_stem == stem and x.fallback for x in self.scenes) else ""))
+            self.log(f"Producing {stem} …" + (" (script missing - only from clips and pictures)" if any(x.climax_stem == stem and x.fallback for x in self.scenes) else ""))
             j = core.Job(stem.replace("hs_", "").replace("_mo_", " "), core.cmd_produce(self.cfg, [stem], fallback=any(x.climax_stem == stem and x.fallback for x in self.scenes)), self.jobcb)
             self.prod_jobs[stem] = j
             j.start()
@@ -1448,9 +1449,9 @@ class Main(QMainWindow):
         adb = core.find_adb()
         src = core.out_dir(self.cfg)
         if not adb or not src.exists():
-            QMessageBox.information(self, T("Hinweis"), T("adb nicht gefunden oder noch keine fertigen Videos."))
+            QMessageBox.information(self, T("Note"), T("adb not found or no finished videos yet."))
             return
-        self.log("Kopiere aufs Handy: /sdcard/Movies/LegeClo/ …")
+        self.log("Copying to the phone: /sdcard/Movies/LegeClo/ …")
         _ser = (self.cfg.get("adb_serial") or "").strip()
         core.Job("handy", [adb] + (["-s", _ser] if _ser else []) + ["push", str(src), "/sdcard/Movies/LegeClo/"], self.jobcb).start()
 
@@ -1459,14 +1460,14 @@ class Main(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Handy & Bot", "h1"))
+        v.addWidget(lbl("Phone & Bot", "h1"))
         c1 = card()
         l1 = QGridLayout(c1)
         l1.setContentsMargins(16, 14, 16, 14)
         l1.addWidget(lbl("StoryBot", "h2"), 0, 0, 1, 6)
-        l1.addWidget(lbl("lädt die H-Szenen im Spiel herunter (Spiel in Story › Char Story, Charakterliste, Handy per USB)", "muted"), 1, 0, 1, 6)
+        l1.addWidget(lbl("downloads the scenes in the game (game on Story › Char Story, character list, phone via USB)", "muted"), 1, 0, 1, 6)
         self.v_mode = QComboBox()
-        for key_, txt_ in (("both", "Main + Support"), ("main", "Main"), ("support", "Support"), ("current", "Aktuelle Ansicht")):
+        for key_, txt_ in (("both", "Main + Support"), ("main", "Main"), ("support", "Support"), ("current", "Current view")):
             self.v_mode.addItem(i18n.tr(txt_), key_)
         self.v_mode.setCurrentIndex(max(0, self.v_mode.findData(self.cfg["bot_mode"])))
         self.v_skm = QSpinBox()
@@ -1475,41 +1476,41 @@ class Main(QMainWindow):
         self.v_sks = QSpinBox()
         self.v_sks.setRange(0, 999)
         self.v_sks.setValue(int(self.cfg["skip_support"]))
-        l1.addWidget(lbl("Modus"), 2, 0)
+        l1.addWidget(lbl("Mode"), 2, 0)
         l1.addWidget(self.v_mode, 2, 1)
-        l1.addWidget(lbl("Main überspringen"), 2, 2)
+        l1.addWidget(lbl("Skip main"), 2, 2)
         l1.addWidget(self.v_skm, 2, 3)
-        l1.addWidget(lbl("Support überspringen"), 2, 4)
+        l1.addWidget(lbl("Skip support"), 2, 4)
         l1.addWidget(self.v_sks, 2, 5)
         self.v_watch = QSpinBox()
         self.v_watch.setRange(0, 120)
         self.v_watch.setValue(int(self.cfg.get("bot_watch", 0)))
         self.v_watch.setSuffix(" s")
         self.v_watch.valueChanged.connect(lambda *a: self.save_cfg())
-        l1.addWidget(lbl("Langsam-Modus: jede Szene so lange laufen lassen (0 = sofort skippen)"), 4, 0, 1, 4)
+        l1.addWidget(lbl("Slow mode: let each scene run this long (0 = skip immediately)"), 4, 0, 1, 4)
         l1.addWidget(self.v_watch, 4, 4)
-        self.v_tap = QCheckBox("Während die Szene läuft einmal pro Sekunde auf den Bildschirm tippen (nur im Langsam-Modus)")
+        self.v_tap = QCheckBox("Tap the screen once per second while the scene plays (slow mode only)")
         self.v_tap.setChecked(bool(self.cfg.get("bot_tap", False)))
         self.v_tap.stateChanged.connect(lambda *a: self.save_cfg())
         l1.addWidget(self.v_tap, 6, 0, 1, 6)
-        self.v_tgt = QCheckBox("Nur Charaktere besuchen, bei denen noch Dateien fehlen (Name wird vom Bildschirm gelesen)")
+        self.v_tgt = QCheckBox("Only visit characters with missing files (name is read from the screen)")
         self.v_tgt.setChecked(bool(self.cfg.get("bot_targets", False)))
         self.v_tgt.stateChanged.connect(lambda *a: self.save_cfg())
         l1.addWidget(self.v_tgt, 5, 0, 1, 6)
         self.v_parts = {}
         pp = [p for p in str(self.cfg.get("bot_parts", "secret1,secret2")).split(",") if p]
-        for i_, (key_, txt_) in enumerate((("episode", "Episode (EPISODE)"), ("secret1", "Szene 1 (SECRET1)"), ("secret2", "Szene 2 (SECRET2)"))):
+        for i_, (key_, txt_) in enumerate((("episode", "Episode (EPISODE)"), ("secret1", "Scene 1 (SECRET1)"), ("secret2", "Scene 2 (SECRET2)"))):
             cb_ = QCheckBox(txt_); cb_.setChecked(key_ in pp or (key_ == "episode" and bool(self.cfg.get("h_episode"))))
             cb_.stateChanged.connect(lambda *a: self.save_cfg())
             self.v_parts[key_] = cb_
             l1.addWidget(cb_, 7, i_ * 2, 1, 2)
-        l1.addWidget(lbl("Von Anfang an / Reward: unter Einstellungen → H-Szenen. Episode hier und dort gleich.", "sub"), 8, 0, 1, 6)
-        self.bot_btn = QPushButton("Bot starten")
+        l1.addWidget(lbl("From the start / reward: in Settings → H scenes. Episode is the same here and there.", "sub"), 8, 0, 1, 6)
+        self.bot_btn = QPushButton("Start bot")
         self.bot_btn.setObjectName("primary")
-        self.bot_btn.clicked.connect(lambda: self.toggle("bot"))
+        self.bot_btn.clicked.connect(lambda: self.toggle("Bot"))
         l1.addWidget(self.bot_btn, 3, 0, 1, 2)
         self.bot_pause_btn = QPushButton("Pause")
-        self.bot_pause_btn.setToolTip("Hält den Bot an (nach der laufenden Aktion). 'Weiter' macht genau dort weiter, wo er stand - Wartezeiten laufen in der Pause nicht ab.")
+        self.bot_pause_btn.setToolTip("Pauses the bot (after the current action). 'Resume' continues exactly where it stopped - waiting times do not run down during the pause.")
         self.bot_pause_btn.clicked.connect(self.toggle_bot_pause)
         l1.addWidget(self.bot_pause_btn, 3, 2, 1, 1)
         self.bot_state = lbl("", "muted")
@@ -1522,23 +1523,23 @@ class Main(QMainWindow):
         l2 = QHBoxLayout()
         t = QVBoxLayout()
         t.addWidget(lbl("Live-Sync", "h2"))
-        t.addWidget(lbl("holt neue Dateien vom Handy und konvertiert sie sofort", "muted"))
+        t.addWidget(lbl("fetches new files from the phone and converts them immediately", "muted"))
         l2.addLayout(t, 1)
         self.sync_state = lbl("", "muted")
         l2.addWidget(self.sync_state)
-        self.sync_btn = QPushButton("Live-Sync starten")
+        self.sync_btn = QPushButton("Start live sync")
         self.sync_btn.clicked.connect(self.toggle_sync)
         l2.addWidget(self.sync_btn)
-        self.sync_now_btn = QPushButton("Sync jetzt erzwingen")
+        self.sync_now_btn = QPushButton("Force sync now")
         self.sync_now_btn.clicked.connect(self.sync_now)
         l2.addWidget(self.sync_now_btn)
         l2v.addLayout(l2)
         l2b = QHBoxLayout()
-        self.cycle_chk = QCheckBox("Rundlauf: alle Quellen nacheinander abarbeiten (Import-Ordner → Kabel → IP; jede Quelle komplett fertig, dann trennen; erst danach neue Bibliotheksdateien prüfen)")
+        self.cycle_chk = QCheckBox("Sync cycle: work through all sources one after another (import folder → cable → IP; each source completely finished, then disconnected; only then check for new library files)")
         self.cycle_chk.setChecked(self.cycle_mode())
         self.cycle_chk.stateChanged.connect(lambda *_: (self.cfg.__setitem__("cycle_mode", self.cycle_chk.isChecked()), core.save_config(self.cfg)))
         l2b.addWidget(self.cycle_chk, 1)
-        l2b.addWidget(QLabel(i18n.tr("Pause (Min.):")))
+        l2b.addWidget(QLabel(i18n.tr("Pause (min):")))
         self.cycle_min = QSpinBox()
         self.cycle_min.setRange(1, 240)
         self.cycle_min.setValue(int(self.cfg.get("cycle_minutes", 5) or 5))
@@ -1550,23 +1551,23 @@ class Main(QMainWindow):
         c3 = card()
         l3 = QVBoxLayout(c3)
         l3.setContentsMargins(16, 14, 16, 14)
-        l3.addWidget(lbl("Automatik", "h2"))
-        self.v_auto = QCheckBox("Bereite Szenen automatisch produzieren (Standard: aus - stattdessen \"Alle bereiten produzieren\" in der Bibliothek)")
+        l3.addWidget(lbl("Automatic", "h2"))
+        self.v_auto = QCheckBox("Produce ready scenes automatically (default: off - use \"Produce all ready\" in the library instead)")
         self.v_auto.setChecked(bool(self.cfg["auto_produce"]))
         self.v_auto.stateChanged.connect(lambda *a: self.save_cfg())
         # (Haken lebt jetzt unter Einstellungen -> Produktion; v_auto bleibt als interner Wert)
-        self.v_full = QCheckBox("Szenen-Videos im Originalablauf (Sprache, Pausen, Untertitel als .ass)")
+        self.v_full = QCheckBox("Scene videos in original flow (voice, pauses, subtitles)")
         self.v_full.setChecked(bool(self.cfg.get("full_scene", True)))
         self.v_full.stateChanged.connect(lambda *a: (self.save_cfg(), self.restart_check()))
         l3.addWidget(self.v_full)
-        self.v_gpu = QCheckBox("Grafikkarte (NVIDIA NVENC) zum Kodieren nutzen - schneller, Dateien etwas groesser")
+        self.v_gpu = QCheckBox("Use graphics card (NVIDIA NVENC) for encoding - faster, slightly larger files")
         self.v_gpu.setChecked(bool(self.cfg.get("gpu", True)))
         self.v_gpu.stateChanged.connect(lambda *a: self.save_cfg())
         l3.addWidget(self.v_gpu)
         rq = QHBoxLayout()
-        rq.addWidget(QLabel(i18n.tr("Videoqualitaet:")))
+        rq.addWidget(QLabel(i18n.tr("Video quality:")))
         self.v_q = QComboBox()
-        self.Q_OPTS = [("lossless", "Unkomprimiert (verlustfrei)", 1500), ("large", "Gross (sehr gut)", 90), ("medium", "Mittel", 30), ("small", "Klein", 11)]
+        self.Q_OPTS = [("lossless", "Uncompressed (lossless)", 1500), ("large", "Large (very good)", 90), ("medium", "Medium", 30), ("small", "Small", 11)]
         for k, name, mb in self.Q_OPTS:
             self.v_q.addItem(i18n.tr(name), k)
         i_ = self.v_q.findData(self.cfg.get("quality", "large"))
@@ -1575,18 +1576,18 @@ class Main(QMainWindow):
         self.v_q.currentIndexChanged.connect(lambda *a: (self.save_cfg(), self.update_q_est()))
         rq.addWidget(self.v_q)
         rq.addWidget(self.v_q_est, 1)
-        l3.addWidget(lbl("Videoformat (Auflösung, Bildrate, Qualität): unter Einstellungen → Produktion.", "sub"))
+        l3.addWidget(lbl("Video format (resolution, frame rate, quality): under Settings → Production.", "sub"))
         self.update_q_est()
         r = QHBoxLayout()
-        b1 = QPushButton("Alles starten (Sync + Bot + Automatik)")
+        b1 = QPushButton("Start all (sync + bot + automatic)")
         b1.setObjectName("primary")
         b1.clicked.connect(self.start_all)
-        b2 = QPushButton("Alles stoppen")
+        b2 = QPushButton("Stop all")
         b2.setObjectName("danger")
         b2.clicked.connect(self.stop_all)
-        b3 = QPushButton("Ganzen resource-Ordner neu konvertieren")
+        b3 = QPushButton("Re-convert whole resource folder")
         b3.clicked.connect(self.convert_all)
-        b4 = QPushButton("Zusätzliche Quelle importieren")
+        b4 = QPushButton("Import additional source")
         b4.clicked.connect(self.import_extra)
         for b in (b1, b2, b3, b4):
             r.addWidget(b)
@@ -1606,7 +1607,7 @@ class Main(QMainWindow):
             try:
                 ok, txt = core.adb_status(self.cfg, connect=not _cyc)
             except Exception as e:  # noqa: BLE001
-                ok, txt = False, f"adb-Pruefung fehlgeschlagen: {e}"
+                ok, txt = False, f"adb check failed: {e}"
             self._adb_busy = False
             self.bridge.adb.emit(ok, txt)
         threading.Thread(target=work, daemon=True).start()
@@ -1617,10 +1618,10 @@ class Main(QMainWindow):
         self._adb_ok = ok
         self.update_pipe()
         if ok and not getattr(self, "_adb_was_ok", False) and self.cfg.get("auto_sync") and not self.auto_paused and not self.cycle_running():
-            j = self.jobs.get("sync")
+            j = self.jobs.get("Sync")
             if not (j and j.running):
-                self.log("Automatik: Handy verbunden - " + ("Rundlauf" if self.cycle_mode() else "Live-Sync") + " startet.")
-                self.toggle_cycle() if self.cycle_mode() else self.toggle("sync")
+                self.log("Automatic mode: phone connected - " + ("Sync cycle" if self.cycle_mode() else "Live-Sync") + " starts.")
+                self.toggle_cycle() if self.cycle_mode() else self.toggle("Sync")
         self._adb_was_ok = ok
 
     def cycle_running(self):
@@ -1636,8 +1637,8 @@ class Main(QMainWindow):
         """Ein Knopf fuer beides: laeuft der Rundlauf oder der Live-Sync, wird gestoppt; sonst startet je nach Option der Rundlauf oder der einfache Live-Sync."""
         if self.cycle_running():
             self.toggle_cycle()
-        elif (self.jobs.get("sync") and self.jobs["sync"].running) or not self.cycle_mode():
-            self.toggle("sync")
+        elif (self.jobs.get("Sync") and self.jobs["Sync"].running) or not self.cycle_mode():
+            self.toggle("Sync")
         else:
             self.toggle_cycle()
 
@@ -1649,7 +1650,7 @@ class Main(QMainWindow):
             self._cycle_wait += 1
             QTimer.singleShot(3000, self.cycle_autostart)
             return
-        self.log("Rundlauf: Bibliothek geprüft - starte Import-Ordner → Kabel → IP.")
+        self.log("Sync cycle: library checked - starting import folder → cable → IP.")
         self.toggle("rundlauf")
 
     def toggle_cycle(self):
@@ -1659,7 +1660,7 @@ class Main(QMainWindow):
         try:
             core.save_config(self.cfg)
         except Exception as e:  # noqa: BLE001
-            self.log(f"Konfiguration nicht gespeichert: {e}")
+            self.log(f"Settings not saved: {e}")
         self.toggle("rundlauf")
 
     def toggle(self, name):
@@ -1667,24 +1668,24 @@ class Main(QMainWindow):
         if j and j.running:
             j.stop()
             return
-        if name == "rundlauf" and (self.jobs.get("sync") and self.jobs["sync"].running):
-            self.log("Live-Sync läuft - wird beendet, danach startet der Rundlauf (nie beides gleichzeitig).")
-            self.jobs["sync"].stop()
+        if name == "rundlauf" and (self.jobs.get("Sync") and self.jobs["Sync"].running):
+            self.log("Live sync is running - it is being ended, then the sync cycle starts (never both at once).")
+            self.jobs["Sync"].stop()
             QTimer.singleShot(2500, lambda: None if self.cycle_running() else self.toggle("rundlauf"))
             return
-        if name == "sync" and self.cycle_running():
-            self.log("Rundlauf läuft - der Rundlauf steuert die Quellen. Für einen manuellen Live-Sync den Rundlauf erst stoppen.")
+        if name == "Sync" and self.cycle_running():
+            self.log("The sync cycle is running - it controls the sources. For a manual live sync stop the sync cycle first.")
             return
-        if name == "bot" and core.bot_pid():
+        if name == "Bot" and core.bot_pid():
             pid = core.kill_bot()
-            self.log(f"Ein Bot-Prozess lief noch (PID {pid}, nicht von diesem Studio gestartet) - beendet.")
+            self.log(f"A bot process was still running (PID {pid}, not started by this Studio) - ended.")
             return
         self.save_cfg()
-        if name == "bot" and self.cfg.get("bot_targets"):
+        if name == "Bot" and self.cfg.get("bot_targets"):
             self.write_targets()
-        cmd = core.cmd_bot(self.cfg) if name == "bot" else (core.cmd_cycle(self.cfg) if name == "rundlauf" else core.cmd_sync(self.cfg))
-        if name == "bot":
-            self.log(f"Bot startet im Modus '{self.cfg['bot_mode']}'" + (" - nur Support, Main wird nicht besucht" if self.cfg['bot_mode'] == "support" else ""))
+        cmd = core.cmd_bot(self.cfg) if name == "Bot" else (core.cmd_cycle(self.cfg) if name == "rundlauf" else core.cmd_sync(self.cfg))
+        if name == "Bot":
+            self.log(f"Bot starts in mode '{self.cfg['bot_mode']}'" + (" - only Support, Main is not visited" if self.cfg['bot_mode'] == "support" else ""))
         j = core.Job(name, cmd, self.jobcb)
         self.jobs[name] = j
         j.start()
@@ -1695,34 +1696,34 @@ class Main(QMainWindow):
         try:
             if f.exists():
                 f.unlink()
-                self.log("Bot: weiter.")
+                self.log("Bot: continue.")
             else:
                 f.write_text("1", encoding="utf-8")
-                self.log("Bot: Pause (stoppt nach der laufenden Aktion).")
+                self.log("Bot: pause (stops after the current action).")
         except OSError as e:
-            self.log(f"Pause-Signal nicht geschrieben: {e}")
-        self.bot_pause_btn.setText(i18n.tr("Weiter" if f.exists() else "Pause"))
+            self.log(f"Pause signal not written: {e}")
+        self.bot_pause_btn.setText(i18n.tr("Resume" if f.exists() else "Pause"))
 
     def sync_now(self):
         """Live-Sync sofort ausloesen (ohne die 20-s-Pause und ohne Zwei-Abfragen-Wartezeit); startet ihn, falls er nicht laeuft."""
         if self.cycle_running():                                   # Rundlauf laeuft: sofort den naechsten Rundlauf anfordern (wartet er gerade)
             try:
                 (core.HERE / "cycle_now.flag").write_text("1", encoding="utf-8")
-                self.log("Rundlauf wird jetzt angefordert ...")
+                self.log("Sync cycle is being requested ...")
             except OSError as e:
-                self.log(f"Rundlauf-Signal nicht geschrieben: {e}")
+                self.log(f"Sync cycle signal not written: {e}")
             return
-        if self.cycle_mode() and not (self.jobs.get("sync") and self.jobs["sync"].running):
+        if self.cycle_mode() and not (self.jobs.get("Sync") and self.jobs["Sync"].running):
             self.toggle_cycle()                                    # Rundlauf starten: laeuft sofort los
             return
-        j = self.jobs.get("sync")
+        j = self.jobs.get("Sync")
         if not (j and j.running):
-            self.toggle("sync")
+            self.toggle("Sync")
         try:
             (core.HERE / "sync_now.flag").write_text("1", encoding="utf-8")
-            self.log("Sync wird jetzt erzwungen ...")
+            self.log("Forcing sync now ...")
         except OSError as e:
-            self.log(f"Sync-Signal nicht geschrieben: {e}")
+            self.log(f"Sync signal not written: {e}")
 
     def bot_aliases(self, cid):
         """Namen, unter denen der Charakter im Spiel (englisch) erscheint: Sprecher aus den Skripten plus bot_aliases.json (von Hand)."""
@@ -1773,16 +1774,16 @@ class Main(QMainWindow):
                 other.add(c_)
         lines = [c + "".join("|" + x for x in self.bot_aliases(c)) for c in sorted(need)]
         try:
-            (core.DAT / "bot_targets_voll.txt").write_text("\n".join(sorted(other)), encoding="utf-8")
+            (core.DAT / "bot_targets_full.txt").write_text("\n".join(sorted(other)), encoding="utf-8")
             (core.DAT / "bot_targets.txt").write_text("\n".join(lines), encoding="utf-8")
-            self.log(f"Bot-Zielliste: {len(need)} Charaktere (gelbe Szenen)")
+            self.log(f"Bot target list: {len(need)} characters (yellow scenes)")
         except OSError as e:
-            self.log(f"Zielliste nicht geschrieben: {e}")
+            self.log(f"Target list not written: {e}")
 
     def start_all(self):
-        for n in ("sync", "bot"):
+        for n in ("Sync", "Bot"):
             j = self.jobs.get(n)
-            if n == "sync" and (self.cycle_running() or (self.cycle_mode() and not (j and j.running))):
+            if n == "Sync" and (self.cycle_running() or (self.cycle_mode() and not (j and j.running))):
                 if not self.cycle_running():
                     self.toggle_cycle()                      # Option 'Rundlauf': statt des einfachen Live-Syncs
                 continue
@@ -1799,38 +1800,38 @@ class Main(QMainWindow):
         src = (self.cfg.get("extra_source") or "").strip()
         if not src or not os.path.isdir(src):
             if src:
-                self.log(f"Import: Ordner nicht gefunden: {src}")
+                self.log(f"Import: folder not found: {src}")
             if not auto:
-                QMessageBox.information(self, T("Import"), T("Bitte zuerst in den Einstellungen den Ordner der zusätzlichen Quelle wählen und speichern."))
+                QMessageBox.information(self, T("Import"), T("Please choose and save the folder of the additional source in the settings first."))
             return
-        j0 = self.jobs.get("import")
+        j0 = self.jobs.get("Import")
         if j0 and j0.running:
             return
         if self.cycle_running():                                   # der Rundlauf macht den Import selbst (als erster Schritt)
             if not auto:
-                QMessageBox.information(self, "Import", T("Der Rundlauf läuft und arbeitet den Import-Ordner als ersten Schritt selbst ab. Zum manuellen Import den Rundlauf erst stoppen."))
+                QMessageBox.information(self, "Import", T("The sync cycle is running and handles the import folder itself as its first step. Stop the cycle first to import manually."))
             return
         if core.sync_busy():
             if auto:
-                self.log("Import: Live-Sync holt gerade Dateien - Import startet beim nächsten Versuch.")
+                self.log("Import: live sync is fetching files - the import starts at the next attempt.")
                 QTimer.singleShot(30000, lambda: self.import_extra(True))
             else:
-                QMessageBox.information(self, T("Import"), T("Live-Sync holt gerade Dateien - bitte gleich nochmal versuchen."))
+                QMessageBox.information(self, T("Import"), T("Live sync is fetching files right now - please try again in a moment."))
             return
-        if not auto and QMessageBox.question(self, T("Import"), T("Fehlende Dateien aus der zusätzlichen Quelle ergänzen? Eine größere Datei ersetzt eine kleinere lokale (vollständiger), sonst bleibt alles wie es ist.")) != QMessageBox.Yes:
+        if not auto and QMessageBox.question(self, T("Import"), T("Add missing files from the additional source? A larger file replaces a smaller local one (more complete); everything else stays as it is.")) != QMessageBox.Yes:
             return
-        self.log(f"Import: prüfe zusätzliche Quelle {src} ...")
-        j = core.Job("import", core.cmd_import(self.cfg), self.jobcb)
-        self.jobs["import"] = j
+        self.log(f"Import: checking additional source {src} ...")
+        j = core.Job("Import", core.cmd_import(self.cfg), self.jobcb)
+        self.jobs["Import"] = j
         j.start()
 
     def convert_all(self):
         if self.cycle_running():
-            QMessageBox.information(self, T("Konvertieren"), T("Der Rundlauf läuft und wandelt fehlende Dateien selbst um (beim ersten Durchlauf nach dem Start). Zum manuellen Umwandeln den Rundlauf erst stoppen."))
+            QMessageBox.information(self, T("Convert"), T("The sync cycle is running and converts missing files itself (on the first pass after the start). To convert manually stop the sync cycle first."))
             return
-        if QMessageBox.question(self, T("Konvertieren"), T("Ganzen resource-Ordner neu durchgehen? Fertige Dateien werden übersprungen, es kann lange dauern.")) != QMessageBox.Yes:
+        if QMessageBox.question(self, T("Convert"), T("Go through the whole resource folder again? Finished files are skipped; this can take a long time.")) != QMessageBox.Yes:
             return
-        j = core.Job("konvertieren", core.cmd_convert_all(self.cfg), self.jobcb)
+        j = core.Job("Converting", core.cmd_convert_all(self.cfg), self.jobcb)
         self.jobs["convert"] = j
         j.start()
 
@@ -1839,16 +1840,16 @@ class Main(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Einstellungen", "h1"))
-        f = self._settings_section(v, "Ordner und Pfade", True)
-        f2 = self._settings_section(v, "Szenen und Produktion", False)
-        f3 = self._settings_section(v, "Sprache und Untertitel", False)
+        v.addWidget(lbl("Settings", "h1"))
+        f = self._settings_section(v, "Folders and paths", True)
+        f2 = self._settings_section(v, "Scenes and production", False)
+        f3 = self._settings_section(v, "Language and subtitles", False)
         self.sw = {}
-        for k, label in (("resource", "Quellordner resource (vom Handy)"), ("export", "Export-Ordner"), ("extra_source", "Zusätzliche Quelle (Ordner von anderen, wird nur ergänzt)"), ("export_dir", "Zielordner für \"Exportieren\" (leer = jedes Mal fragen)")):
+        for k, label in (("resource", "Source folder resource (from phone)"), ("export", "Export folder"), ("extra_source", "Additional source (folder from others, only adds)"), ("export_dir", "Target folder for \"Export\" (empty = ask every time)")):
             e = QLineEdit(str(self.cfg[k]))
             e.setMinimumHeight(34)
             e.setMinimumWidth(420)
-            b = QPushButton("Wählen")
+            b = QPushButton("Choose")
             b.setMinimumHeight(34)
             b.setMinimumWidth(90)
             b.clicked.connect(lambda _=False, e=e: self.pick(e))
@@ -1856,7 +1857,7 @@ class Main(QMainWindow):
             row.addWidget(e, 1)
             row.addWidget(b)
             if k in ("extra_source", "export_dir"):          # Eintrag leeren (und sofort speichern): wirkt auch wenn Tippen/Entf im Feld nicht greift
-                bc = QPushButton("Leeren")
+                bc = QPushButton("Clear")
                 bc.setMinimumHeight(34)
                 bc.setMinimumWidth(80)
                 bc.clicked.connect(lambda _=False, e=e: (e.clear(), self.save_settings(True)))
@@ -1874,38 +1875,38 @@ class Main(QMainWindow):
             e.textChanged.connect(lambda _t="", k=k: self.check_paths())
         e_ser = QLineEdit(str(self.cfg.get("adb_serial", "")))
         e_ser.setMinimumHeight(34)
-        e_ser.setPlaceholderText("leer = Handy per USB;  BlueStacks: 127.0.0.1:5555")
-        f.addRow(i18n.tr("ADB-Gerät (BlueStacks)"), e_ser)
+        e_ser.setPlaceholderText("empty = phone via USB;  BlueStacks: 127.0.0.1:5555")
+        f.addRow(i18n.tr("ADB device (BlueStacks)"), e_ser)
         self.sw["adb_serial"] = e_ser
         self.s_from = QComboBox()
-        self.s_from.addItem(i18n.tr("Nur Reward-Szene (Engine, ab der Belohnungsszene)"), "reward")
-        self.s_from.addItem(i18n.tr("Von Anfang an (Szene komplett aus den Spieldaten)"), "beginning")
+        self.s_from.addItem(i18n.tr("Only the reward scene (engine, from the reward scene on)"), "reward")
+        self.s_from.addItem(i18n.tr("From the start (scene fully from the game data)"), "beginning")
         self.s_from.setCurrentIndex(max(self.s_from.findData(self.cfg.get("h_from", "reward")), 0))
-        f2.addRow(i18n.tr("H-Szenen: Umfang"), self.s_from)
+        f2.addRow(i18n.tr("H scenes: scope"), self.s_from)
         for w_ in (self.s_from,):
             w_.currentIndexChanged.connect(lambda *a: (self.save_cfg(), self.restart_check()))
         self.s_jobs = QSpinBox()
         self.s_jobs.setRange(0, 8)
-        self.s_jobs.setSpecialValueText(i18n.tr("Automatisch"))
+        self.s_jobs.setSpecialValueText(i18n.tr("Automatic"))
         self.s_jobs.setValue(int(self.cfg.get("render_jobs", 1) or 0))
-        self.s_jobs.setToolTip(i18n.tr("Parallele Render-Prozesse für die Bild-für-Bild-Abschnitte (Multi-Render). 1 = wie bisher, Automatisch = bis zu 4. Ergebnis ist bildgleich; jeder Prozess braucht zusätzlichen Arbeitsspeicher."))
+        self.s_jobs.setToolTip(i18n.tr("Parallel render processes for the frame-by-frame sections (multi-render). 1 = as before, Automatic = up to 4. The result is identical; each process needs additional memory."))
         self.s_jobs.valueChanged.connect(lambda *a: self.save_cfg())
-        f2.addRow(i18n.tr("Multi-Render (Prozesse)"), self.s_jobs)
+        f2.addRow(i18n.tr("Multi-render (processes)"), self.s_jobs)
 
         # ---- Videoformat (einzige Stelle fuer Aufloesung, Bildrate, Qualitaet, Kodierung; gilt fuer Produktion und die Story-Dialoge) ----
         PRESETS = {"archiv": ("1920x1080", 60, "lossless", "schnell"), "gross": ("1920x1080", 60, "large", "schnell"), "mittel": ("1280x720", 60, "medium", "schnell"), "klein": ("1280x720", 30, "small", "schnell")}
         self.s_preset = QComboBox()
-        for k_, t_ in (("archiv", "Archiv - 1080p, 60 Bilder/s, verlustfrei"), ("gross", "Groß (Standard) - 1080p, 60 Bilder/s, sehr gut"), ("mittel", "Mittel - 720p, 60 Bilder/s"), ("klein", "Klein - 720p, 30 Bilder/s"), ("eigene", "Eigene Werte (unten einzeln wählen)")):
+        for k_, t_ in (("archiv", "Archive - 1080p, 60 frames/s, lossless"), ("gross", "Large (default) - 1080p, 60 frames/s, very good"), ("mittel", "Medium - 720p, 60 frames/s"), ("klein", "Small - 720p, 30 frames/s"), ("eigene", "Own values (choose below)")):
             self.s_preset.addItem(i18n.tr(t_), k_)
         self.s_res = QComboBox()
-        for k_, t_ in (("1280x720", "720p - 1280 × 720"), ("1920x1080", "1080p - 1920 × 1080 (Standard)"), ("3840x2160", "4K - 3840 × 2160 (hochskaliert, langsam, sehr große Dateien)"), ("2424x1080", "Handy-Zuschnitt - 2424 × 1080")):
+        for k_, t_ in (("1280x720", "720p - 1280 × 720"), ("1920x1080", "1080p - 1920 × 1080 (Standard)"), ("3840x2160", "4K - 3840 × 2160 (upscaled, slow, very large files)"), ("2424x1080", "Phone crop - 2424 × 1080")):
             self.s_res.addItem(i18n.tr(t_), k_)
         self.s_fps = QComboBox()
-        self.s_fps.addItem(i18n.tr("60 Bilder/s (Spielbildrate, Original)"), 60); self.s_fps.addItem(i18n.tr("30 Bilder/s (halbe Renderzeit und Dateigröße)"), 30)
+        self.s_fps.addItem(i18n.tr("60 frames/s (game frame rate, original)"), 60); self.s_fps.addItem(i18n.tr("30 frames/s (half the render time and file size)"), 30)
         self.s_qual = QComboBox()
         for k_, t_, mb_ in self.Q_OPTS: self.s_qual.addItem(i18n.tr(t_), k_)
         self.s_enc = QComboBox()
-        self.s_enc.addItem(i18n.tr("Schnell (Standard)"), "schnell"); self.s_enc.addItem(i18n.tr("Kleiner (gleiche Qualität, kleinere Datei, längere Kodierzeit)"), "kleiner")
+        self.s_enc.addItem(i18n.tr("Fast (default)"), "schnell"); self.s_enc.addItem(i18n.tr("Smaller (same quality, smaller file, longer encoding time)"), "kleiner")
         self.s_vf_est = QLabel(""); self.s_vf_est.setWordWrap(True)
         def _fps_cfg():
             try: v_ = int(float(self.cfg.get("story_fps", 60)))
@@ -1922,7 +1923,7 @@ class Main(QMainWindow):
             except ValueError: return
             # Richtwert je Minute bei 1080p/60: "Groß" gemessen (Szene 608,75 s = 575 MB, Engine-Lauf), die anderen Stufen im Verhältnis der bisherigen Tabelle (Groß 90 : Verlustfrei 1500 : Mittel 30 : Klein 11)
             mb = 57.0 * {"lossless": 1500 / 90.0, "large": 1.0, "medium": 30 / 90.0, "small": 11 / 90.0}.get(self.s_qual.currentData(), 1.0) * (w_ * h_) / (1920.0 * 1080.0) * (int(self.s_fps.currentData()) / 60.0) * (0.85 if self.s_enc.currentData() == "kleiner" else 1.0)
-            self.s_vf_est.setText(i18n.tr("ca. %s pro Minute, 10 Minuten Szene ca. %s (Richtwert; verlustfrei wird sehr groß)") % (self._fmt_mb(mb), self._fmt_mb(mb * 10)))
+            self.s_vf_est.setText(i18n.tr("about %s per minute, 10 minute scene about %s (guide value; lossless becomes very large)") % (self._fmt_mb(mb), self._fmt_mb(mb * 10)))
         def _vf_preset_set(*_a):
             k_ = self.s_preset.currentData()
             if k_ in PRESETS:
@@ -1939,11 +1940,11 @@ class Main(QMainWindow):
         cur_ = _vf_cur(); self.s_preset.setCurrentIndex(max(self.s_preset.findData(next((k_ for k_, v_ in PRESETS.items() if v_ == cur_), "eigene")), 0))
         self.s_preset.currentIndexChanged.connect(_vf_preset_set)
         for w_ in (self.s_res, self.s_fps, self.s_qual, self.s_enc): w_.currentIndexChanged.connect(_vf_single)
-        f2.addRow(i18n.tr("Videoformat: Voreinstellung"), self.s_preset)
-        f2.addRow(i18n.tr("Auflösung"), self.s_res)
-        f2.addRow(i18n.tr("Bildrate"), self.s_fps)
-        f2.addRow(i18n.tr("Qualität"), self.s_qual)
-        f2.addRow(i18n.tr("Kodierung"), self.s_enc)
+        f2.addRow(i18n.tr("Video format: preset"), self.s_preset)
+        f2.addRow(i18n.tr("Resolution"), self.s_res)
+        f2.addRow(i18n.tr("Frame rate"), self.s_fps)
+        f2.addRow(i18n.tr("Quality"), self.s_qual)
+        f2.addRow(i18n.tr("Encoding"), self.s_enc)
         f2.addRow("", self.s_vf_est)
         _vf_est()
 
@@ -1958,55 +1959,55 @@ class Main(QMainWindow):
             row = QWidget(); hl = QHBoxLayout(row); hl.setContentsMargins(0, 0, 0, 0); hl.addWidget(sl, 1); hl.addWidget(lb)
             f2.addRow(i18n.tr(titel), row)
             return sl
-        self.s_ton_musik = _regler("ton_musik", "Lautstärke Musik (Spiel: 50 %)", "Lautstärke der Hintergrundmusik im Story-Video, 0–100 % wie die Sound-Einstellung des Spiels (Mitte 50 % = Spielstandard). Voreinstellung 50 % = Spielstandard. Gilt für alle folgenden Produktionen.", 50)
-        self.s_ton_stimme = _regler("ton_stimme", "Lautstärke Stimmen (Spiel: 50 %)", "Lautstärke der Stimmen (Voice) im Story-Video, 0–100 % wie die Sound-Einstellung des Spiels (Mitte 50 % = Spielstandard). Voreinstellung 50 % = Spielstandard. Gilt für alle folgenden Produktionen.", 50)
-        self.s_ton_effekt = _regler("ton_effekte", "Lautstärke Effekttöne (Spiel: 50 %)", "Lautstärke der Effekttöne (SE) im Story-Video, 0–100 % wie die Sound-Einstellung des Spiels (Mitte 50 % = Spielstandard). Voreinstellung 50 % = Spielstandard. Gilt für alle folgenden Produktionen.", 50)
-        self.s_auto = QCheckBox(i18n.tr("Bereite Szenen automatisch produzieren (Produktion startet von selbst)"))
+        self.s_ton_musik = _regler("ton_musik", "Music volume (game: 50 %)", "Volume of the background music in the story video, 0–100 % like the sound setting of the game (middle 50 % = game default). Default 50 %. Applies to all following productions.", 50)
+        self.s_ton_stimme = _regler("ton_stimme", "Voice volume (game: 50 %)", "Volume of the voices in the story video, 0–100 % like the sound setting of the game (middle 50 % = game default). Default 50 %. Applies to all following productions.", 50)
+        self.s_ton_effekt = _regler("ton_effekte", "Sound effects volume (game: 50 %)", "Volume of the sound effects (SE) in the story video, 0–100 % like the sound setting of the game (middle 50 % = game default). Default 50 %. Applies to all following productions.", 50)
+        self.s_auto = QCheckBox(i18n.tr("Produce ready scenes automatically (production starts by itself)"))
         self.s_auto.setChecked(self.v_auto.isChecked())
         self.s_auto.stateChanged.connect(lambda *a: self.v_auto.setChecked(self.s_auto.isChecked()))
         self.v_auto.stateChanged.connect(lambda *a: self.s_auto.setChecked(self.v_auto.isChecked()))
-        f2.addRow(i18n.tr("Produktion"), self.s_auto)
+        f2.addRow(i18n.tr("Production"), self.s_auto)
         self.v_parts["episode"].stateChanged.connect(lambda *a: self.save_cfg())
         self.names = {}
         for code, nm in i18n.LANGS:
             pn = QLineEdit(str((self.cfg.get("player_names") or {}).get(code, "")))
-            f3.addRow(f"Spielername · {nm}", pn)
+            f3.addRow(f"Player name · {nm}", pn)
             self.names[code] = pn
         uc = QComboBox()
         for code, nm in i18n.LANGS:
             uc.addItem(nm, code)
-        uc.setCurrentIndex(max(0, [c for c, _ in i18n.LANGS].index(self.cfg.get("ui_lang", "de"))))
-        f3.addRow("Sprache der Oberfläche", uc)
+        uc.setCurrentIndex(max(0, [c for c, _ in i18n.LANGS].index(self.cfg.get("ui_lang", "en"))))
+        f3.addRow("Interface language", uc)
         self.ui_cb = uc
         sl_ = QComboBox()
         for code, nm in i18n.LANGS:
             sl_.addItem(nm, code)
         sl_.setCurrentIndex(max(0, [c for c, _ in i18n.LANGS].index(self.cfg.get("sub_lang", "en"))))
-        f3.addRow("Sprache der Untertitel", sl_)
+        f3.addRow("Subtitle language", sl_)
         self.sublang_cb = sl_
         mc = QComboBox()
-        for code, t_ in (("skip", "Video nicht erstellen"), ("english", "Englisch verwenden"), ("request", "Übersetzung anfordern (Datei mit offenen Zeilen)")):
+        for code, t_ in (("skip", "Do not create the video"), ("english", "Use English"), ("request", "Request translation (file with open lines)")):
             mc.addItem(t_, code)
         mc.setCurrentIndex(max(0, ["skip", "english", "request"].index(self.cfg.get("sub_missing", "english"))))
-        f3.addRow("Fehlt die Übersetzung", mc)
+        f3.addRow("If translation is missing", mc)
         self.missing_cb = mc
-        self.sub_modes = [("sidecar", "Datei .ass daneben (Standard)"), ("none", "Keine Untertitel"), ("embed", "Eingebettet, im Player umschaltbar"), ("srt", "Datei .srt daneben (ohne Stil, fast überall)"),
-                          ("burn", "Fest ins Bild eingebrannt")]
+        self.sub_modes = [("sidecar", "Separate .ass file (default)"), ("none", "No subtitles"), ("embed", "Embedded, switchable in the player"), ("srt", "Separate .srt file (unstyled, works almost everywhere)"),
+                          ("burn", "Burned into the picture")]
         cb = QComboBox()
         for k_, t_ in self.sub_modes:
             cb.addItem(t_, k_)
         cb.setCurrentIndex(max(0, [k_ for k_, _ in self.sub_modes].index(self.cfg.get("sub_mode", "sidecar")) if self.cfg.get("sub_mode", "sidecar") in [k_ for k_, _ in self.sub_modes] else 0))
-        f3.addRow("Untertitel in neuen Videos", cb)
+        f3.addRow("Subtitles in new videos", cb)
         self.sub_cb = cb
         j = QSpinBox()
         j.setRange(1, 32)
         j.setValue(int(self.cfg["jobs"]))
-        f2.addRow("Parallele Konvertierungen", j)
+        f2.addRow("Parallel conversions", j)
         self.sw["jobs"] = j
         w2 = QSpinBox()
         w2.setRange(1, 6)
         w2.setValue(int(self.cfg.get("workers", 2)))
-        f2.addRow("Parallele Produktionen (Videos gleichzeitig)", w2)
+        f2.addRow("Parallel productions (videos at once)", w2)
         self.sw["workers"] = w2
         for f_ in (f, f2, f3):
             for r_ in range(f_.rowCount()):
@@ -2027,14 +2028,14 @@ class Main(QMainWindow):
                 wd.valueChanged.connect(lambda *_: self.autosave_t.start(600))
         self.check_paths()
         row2 = QHBoxLayout()
-        self.v_autosync = QCheckBox("Live-Sync automatisch starten, sobald das Handy verbunden ist")
+        self.v_autosync = QCheckBox("Start live sync automatically once the phone is connected")
         self.v_autosync.setChecked(bool(self.cfg.get("auto_sync", False)))
         self.v_autosync.stateChanged.connect(lambda *_: (self.cfg.__setitem__("auto_sync", self.v_autosync.isChecked()), self.autosave_t.start(600)))
         v.addWidget(self.v_autosync)
-        b = QPushButton("Einrichtungsassistent …")
+        b = QPushButton("Setup assistant …")
         b.clicked.connect(self.open_setup)
         row2.addWidget(b)
-        row2.addWidget(lbl("Änderungen werden automatisch gespeichert.", "muted"))
+        row2.addWidget(lbl("Changes are saved automatically.", "muted"))
         row2.addStretch()
         v.addLayout(row2)
         vs_ = lbl(version.summary(), "muted")
@@ -2088,7 +2089,7 @@ class Main(QMainWindow):
         self.save_cfg()
 
     def pick(self, edit):
-        d = QFileDialog.getExistingDirectory(self, T("Ordner wählen"), edit.text())
+        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), edit.text())
         if d:
             edit.setText(d)
 
@@ -2119,19 +2120,19 @@ class Main(QMainWindow):
         if _new_extra and _new_extra != _old_extra:
             QTimer.singleShot(500, lambda: self.import_extra(True))
         if quiet:
-            self.flash("Gespeichert")
+            self.flash("Saved")
         else:
-            QMessageBox.information(self, T("Gespeichert"), T("Einstellungen gespeichert."))
+            QMessageBox.information(self, T("Saved"), T("Settings saved."))
 
     def _vf_text(self):
         q = {o[0]: o[1] for o in getattr(self, "Q_OPTS", [])}.get(self.cfg.get("quality", "large"), str(self.cfg.get("quality", "large")))
-        return i18n.tr("Videoformat") + ": %s, %s %s, %s  (" % (str(self.cfg.get("video_res", "1920x1080")).replace("x", " × "), int(float(self.cfg.get("story_fps", 60) or 60)), i18n.tr("Bilder/s"), i18n.tr(q)) + i18n.tr("ändern unter Einstellungen → Produktion") + ")"
+        return i18n.tr("Video format") + ": %s, %s %s, %s  (" % (str(self.cfg.get("video_res", "1920x1080")).replace("x", " × "), int(float(self.cfg.get("story_fps", 60) or 60)), i18n.tr("frames/s"), i18n.tr(q)) + i18n.tr("change under Settings → Production") + ")"
 
     def update_q_est(self):
         """Groessenschaetzung der Szenen-Videos je Qualitaet (Richtwerte, 720p/60 fps, Anime-Inhalt)"""
         k = self.v_q.currentData()
         mb = {o[0]: o[2] for o in self.Q_OPTS}.get(k, 90)
-        txt = i18n.tr("ca. %s pro Minute, 10 Minuten Szene ca. %s") % (self._fmt_mb(mb), self._fmt_mb(mb * 10))
+        txt = i18n.tr("approx. %s per minute, 10-minute scene approx. %s") % (self._fmt_mb(mb), self._fmt_mb(mb * 10))
         self.v_q_est.setText(txt)
 
     @staticmethod
@@ -2174,7 +2175,7 @@ class Main(QMainWindow):
         try:
             core.save_config(self.cfg)
         except OSError as e:
-            self.log(f"Konfiguration konnte nicht gespeichert werden: {e}")
+            self.log(f"Settings could not be saved: {e}")
 
     # -------------------------------------------------------- Protokoll
     # ---------- Story-Tab (Hauptstory sc_*) und H-Szenen-Tab (cs_*: Episode _01, Szene 1 _02, Szene 2 _03) ----------
@@ -2190,28 +2191,28 @@ class Main(QMainWindow):
         W = {"mode": mode, "items": {}}
         setattr(self, "st_" + mode, W)
         top = QHBoxLayout()
-        top.addWidget(lbl("H-Szenen" if h else "Story", "h1"))
+        top.addWidget(lbl("H scenes" if h else "Story", "h1"))
         top.addStretch()
         W["chips"] = QHBoxLayout()
         top.addLayout(W["chips"])
         v.addLayout(top)
         bar = QHBoxLayout()
         W["search"] = QLineEdit()
-        W["search"].setPlaceholderText(i18n.tr("Suchen (Charakter, Szene) …" if h else "Suchen (z. B. main1) …"))
+        W["search"].setPlaceholderText(i18n.tr("Search (character, scene) …" if h else "Search (e.g. main1) …"))
         W["search"].textChanged.connect(lambda *_: self.story_fill(mode))
         bar.addWidget(W["search"], 1)
         if h:
             W["kind"] = QComboBox()
-            for k, n in (("all", "Alle Teile"), ("01", "Episode (_01)"), ("02", "Szene 1 (_02)"), ("03", "Szene 2 (_03)")):
+            for k, n in (("all", "All parts"), ("01", "Episode (_01)"), ("02", "Scene 1 (_02)"), ("03", "Scene 2 (_03)")):
                 W["kind"].addItem(i18n.tr(n), k)
             W["kind"].currentIndexChanged.connect(lambda *_: self.story_fill(mode))
             bar.addWidget(W["kind"])
         W["flt"] = QComboBox()
-        for k, n in (("all", "Alle"), ("todo", "Noch nicht gerendert"), ("ready", "Bereit zum Rendern"), ("miss", "Unvollständig"), ("done", "Fertig gerendert"), ("nonen", "Nur nicht englisch")):
+        for k, n in (("all", "All"), ("todo", "Not rendered yet"), ("ready", "Ready to render"), ("miss", "Incomplete"), ("done", "Rendered"), ("nonen", "Only not English")):
             W["flt"].addItem(i18n.tr(n), k)
         W["flt"].currentIndexChanged.connect(lambda *_: self.story_fill(mode))
         bar.addWidget(W["flt"])
-        bu = QPushButton("Aktualisieren")
+        bu = QPushButton("Refresh")
         bu.clicked.connect(lambda: self.story_fill(mode, rescan=True))
         bar.addWidget(bu)
         v.addLayout(bar)
@@ -2219,7 +2220,7 @@ class Main(QMainWindow):
         W["tree"] = QTreeWidget()
         tr = W["tree"]
         tr.setColumnCount(4)
-        tr.setHeaderLabels([i18n.tr("Charakter") if h else i18n.tr("Szene"), i18n.tr("Teil") if h else i18n.tr("Datei"), i18n.tr("Dauer"), i18n.tr("Status")])
+        tr.setHeaderLabels([i18n.tr("Character") if h else i18n.tr("Scene"), i18n.tr("Part") if h else i18n.tr("File"), i18n.tr("Duration"), i18n.tr("Status")])
         tr.setAlternatingRowColors(True)
         tr.setRootIsDecorated(False)
         tr.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -2234,11 +2235,11 @@ class Main(QMainWindow):
         d = card()
         dl = QVBoxLayout(d)
         dl.setContentsMargins(16, 16, 16, 16)
-        W["title"] = lbl("Szene wählen", "h2")
+        W["title"] = lbl("Choose a scene", "h2")
         dl.addWidget(W["title"])
         W["chip_row"] = QHBoxLayout()
         dl.addLayout(W["chip_row"])
-        W["img"] = lbl("Vorschau", "img")
+        W["img"] = lbl("Preview", "img")
         W["img"].setMinimumSize(160, 90)
         W["img"].setMaximumSize(1600, 900)
         W["img"].setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
@@ -2265,14 +2266,14 @@ class Main(QMainWindow):
         bg = QGridLayout()
         bg.setHorizontalSpacing(8)
         bg.setVerticalSpacing(8)
-        W["b_go"] = QPushButton("Rendern")
+        W["b_go"] = QPushButton("Render")
         W["b_go"].setObjectName("primary")
         W["b_go"].clicked.connect(lambda: self.story_start(mode))
-        W["b_play"] = QPushButton("▶  Ansehen")
+        W["b_play"] = QPushButton("▶  Watch")
         W["b_play"].clicked.connect(lambda: self.story_play(mode))
-        b_all = QPushButton("Alle bereiten rendern")
+        b_all = QPushButton("Render all ready")
         b_all.clicked.connect(lambda: self.story_start(mode, all_ready=True))
-        b_dir = QPushButton("Ordner öffnen")
+        b_dir = QPushButton("Open folder")
         b_dir.clicked.connect(lambda: (self.story_out(mode).mkdir(parents=True, exist_ok=True), open_path(self.story_out(mode))))
         for i, b_ in enumerate((W["b_go"], W["b_play"], b_all, b_dir)):
             b_.setMinimumHeight(34)
@@ -2283,11 +2284,11 @@ class Main(QMainWindow):
         W["fmt"] = lbl(self._vf_text(), "muted")      # Videoformat steht unter Einstellungen -> Produktion; hier nur Anzeige
         o.addWidget(W["fmt"], 1)
         dl.addLayout(o)
-        W["skip"] = QCheckBox(i18n.tr("Vorhandene überspringen"))
+        W["skip"] = QCheckBox(i18n.tr("Skip existing"))
         W["skip"].setChecked(True)
         dl.addWidget(W["skip"])
         if h:
-            W["join"] = QCheckBox(i18n.tr("Episode vor die Szene setzen (ein Video)"))
+            W["join"] = QCheckBox(i18n.tr("Put the episode before the scene (one video)"))
             W["join"].setChecked(True)
             dl.addWidget(W["join"])
         W["status"] = lbl("", "muted")
@@ -2309,7 +2310,7 @@ class Main(QMainWindow):
         if mode != "h":
             return n, "—"
         c, _, nr = n[3:].rpartition("_")
-        return c, {"01": "Episode", "02": "Szene 1", "03": "Szene 2"}.get(nr, nr)
+        return c, {"01": "Episode", "02": "Scene 1", "03": "Scene 2"}.get(nr, nr)
 
     def story_fill(self, mode, rescan=False):
         """Skripte im Hintergrund pruefen (sonst friert das Fenster ein), danach Tabelle fuellen."""
@@ -2328,21 +2329,21 @@ class Main(QMainWindow):
         names = sorted(q.stem for q in d.glob("*.evsc") if q.stem.startswith(pre)) if d.exists() else []
         W["busy"] = True
         W["res"] = {}
-        W["status"].setText(i18n.tr("Prüfe Skripte ...") + f" (0/{len(names)})")
+        W["status"].setText(i18n.tr("Checking scripts ...") + f" (0/{len(names)})")
 
         def work():
             for n in names:
                 try:
                     W["res"][n] = story_need.info(ex, n, self.cfg.get("resource"))
                 except Exception:  # noqa: BLE001
-                    W["res"][n] = dict(total=0, lines=0, preview=None, missing=["nicht lesbar"])
+                    W["res"][n] = dict(total=0, lines=0, preview=None, missing=["unreadable"])
             W["fin"] = True
         W["fin"] = False
         threading.Thread(target=work, daemon=True).start()
 
         def poll():
             if not W["fin"]:
-                W["status"].setText(i18n.tr("Prüfe Skripte ...") + f" ({len(W['res'])}/{len(names)})")
+                W["status"].setText(i18n.tr("Checking scripts ...") + f" ({len(W['res'])}/{len(names)})")
                 QTimer.singleShot(250, poll)
                 return
             W["busy"] = False
@@ -2366,10 +2367,10 @@ class Main(QMainWindow):
                 continue
             if kind != "all" and not n.endswith("_" + kind):
                 continue
-            inf = W["res"].get(n) or dict(total=0, lines=0, preview=None, missing=["nicht lesbar"])
+            inf = W["res"].get(n) or dict(total=0, lines=0, preview=None, missing=["unreadable"])
             done = (out / (n + ".mp4")).exists()
             ready = not inf["missing"]
-            st = "fertig" if done else ("bereit" if ready else "unvollständig: " + ", ".join(inf["missing"][:3]) + (" …" if len(inf["missing"]) > 3 else ""))
+            st = "done" if done else ("ready" if ready else "incomplete: " + ", ".join(inf["missing"][:3]) + (" …" if len(inf["missing"]) > 3 else ""))
             cnt["done" if done else ("ready" if ready else "miss")] += 1
             if fl == "nonen" and inf.get("sprache") not in ("ja", "zh", "gemischt"):
                 continue
@@ -2387,10 +2388,10 @@ class Main(QMainWindow):
             x = W["chips"].takeAt(0).widget()
             if x:
                 x.hide(); x.setParent(None); x.deleteLater()
-        for k_, txt, col in (("done", "fertig", GREEN), ("ready", "bereit", ACCENT), ("miss", "unvollständig", AMBER)):
+        for k_, txt, col in (("done", "done", GREEN), ("ready", "ready", ACCENT), ("miss", "incomplete", AMBER)):
             W["chips"].addWidget(chip(f"{cnt[k_]} {i18n.tr(txt)}", col))
         if not names:
-            W["status"].setText(i18n.tr("Keine Skripte gefunden - zuerst unter Einstellungen die Spieldaten umwandeln (Text/adv/scenario)."))
+            W["status"].setText(i18n.tr("No scripts found - convert the game data in Settings first (Text/adv/scenario)."))
 
     def story_sel(self, mode):
         W = getattr(self, "st_" + mode)
@@ -2409,7 +2410,7 @@ class Main(QMainWindow):
             x = W["chip_row"].takeAt(0).widget()
             if x:
                 x.hide(); x.setParent(None); x.deleteLater()
-        W["chip_row"].addWidget(chip(i18n.tr("fertig") if done else (i18n.tr("bereit") if ready else i18n.tr("Unvollständig")), GREEN if done else (ACCENT if ready else AMBER)))
+        W["chip_row"].addWidget(chip(i18n.tr("done") if done else (i18n.tr("ready") if ready else i18n.tr("Incomplete")), GREEN if done else (ACCENT if ready else AMBER)))
         W["chip_row"].addStretch()
         pm = QPixmap(inf["preview"]) if inf.get("preview") else QPixmap()
         W["pm"] = pm
@@ -2418,21 +2419,21 @@ class Main(QMainWindow):
             col_ = GREEN if sp_ == "en" else AMBER
             W["warn"].setStyleSheet(f"background: rgba(0,0,0,150); color:{col_}; border-radius:8px; padding:2px 8px; font-weight:700;")
             W["warn"].setText({"en": "EN", "ja": "\u26a0 JP", "zh": "\u26a0 ZH", "gemischt": "\u26a0 JP+EN"}[sp_])
-            W["warn"].setToolTip(i18n.tr("Untertitel englisch") if sp_ == "en" else i18n.tr("Untertitel nicht englisch - verschwindet von selbst, sobald ein englisches Skript importiert ist."))
+            W["warn"].setToolTip(i18n.tr("Subtitles English") if sp_ == "en" else i18n.tr("Subtitles not English - disappears by itself as soon as an English script is imported."))
             W["warn"].adjustSize(); W["warn"].move(max(0, W["img"].width() - W["warn"].width() - 8), 8); W["warn"].show(); W["warn"].raise_()
         else:
             W["warn"].hide()
         if pm.isNull():
             W["img"].setPixmap(QPixmap())
-            W["img"].setText(i18n.tr("Vorschau fehlt"))
+            W["img"].setText(i18n.tr("No preview"))
         else:
             W["img"].setPixmap(pm.scaled(W["img"].size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
         tot = int(inf["total"])
-        lines = [f"{n} · {tot // 60}:{tot % 60:02d} min · {inf['lines']} " + i18n.tr("Textzeilen")]
+        lines = [f"{n} · {tot // 60}:{tot % 60:02d} min · {inf['lines']} " + i18n.tr("text lines")]
         if inf["missing"]:
-            lines.append(i18n.tr("Fehlt:") + " " + ", ".join(inf["missing"][:12]) + (" …" if len(inf["missing"]) > 12 else ""))
+            lines.append(i18n.tr("Missing:") + " " + ", ".join(inf["missing"][:12]) + (" …" if len(inf["missing"]) > 12 else ""))
         if len(sel) > 1:
-            lines.insert(0, f"{len(sel)} " + i18n.tr("Szenen gewählt"))
+            lines.insert(0, f"{len(sel)} " + i18n.tr("scenes selected"))
         W["info"].setText("\n".join(lines))
 
     def story_play(self, mode):
@@ -2452,7 +2453,7 @@ class Main(QMainWindow):
         else:
             sel = [n for n in self.story_sel(mode) if W["items"][n][3]]
         if not sel:
-            W["status"].setText(i18n.tr("Nichts gewählt."))
+            W["status"].setText(i18n.tr("Nothing selected."))
             return
         self.save_cfg()
         out = self.story_out(mode)
@@ -2463,10 +2464,10 @@ class Main(QMainWindow):
         built_eps, temp_files = set(), []
 
         def build(n, dst):
-            return [sys.executable, "-u", str(core.APP / "story" / "story_temp_lauf.py"), str(self.story_dir() / (n + ".evsc")), str(dst),      # 16.12.: wie Watch je Szene frisch aus resource (temporaerer Export)
+            return [sys.executable, "-u", str(core.APP / "story" / "story_temp_run.py"), str(self.story_dir() / (n + ".evsc")), str(dst),      # 16.12.: wie Watch je Szene frisch aus resource (temporaerer Export)
                     "--root", str(root), "--resource", self.cfg["resource"], "--fps", str(self.cfg.get("story_fps", 60)), "--quality", str(self.cfg.get("quality", "large")), "--size", str(self.cfg.get("video_res", "1920x1080")), "--enc", str(self.cfg.get("video_enc", "schnell")),
                     "--player", self.cfg.get("player_name", "the captain"), "--jobs", str(self.cfg.get("render_jobs", 1)),
-                    "--musik-prozent", str(self.cfg.get("ton_musik", 50)), "--stimme-prozent", str(self.cfg.get("ton_stimme", 50)), "--effekt-prozent", str(self.cfg.get("ton_effekte", 50))]
+                    "--music-percent", str(self.cfg.get("ton_musik", 50)), "--voice-percent", str(self.cfg.get("ton_stimme", 50)), "--effects-percent", str(self.cfg.get("ton_effekte", 50))]
         for n in sel:
             if n.endswith("_01") and join and mode == "h":
                 continue                                   # Episode kommt als Vorspann vor die Szenen (eigenes Video nur ohne Haken)
@@ -2477,7 +2478,7 @@ class Main(QMainWindow):
                 ep = n.rsplit("_", 1)[0] + "_01"
                 if (self.story_dir() / (ep + ".evsc")).exists():
                     import tempfile
-                    tdir = Path(tempfile.gettempdir()) / "LegeClo_Teile"      # Teilvideos nur voruebergehend, am Ende geloescht
+                    tdir = Path(tempfile.gettempdir()) / "LegeClo_Parts"      # Teilvideos nur voruebergehend, am Ende geloescht
                     epv = tdir / (ep + ".mp4")
                     epv.parent.mkdir(parents=True, exist_ok=True)
                     if ep not in built_eps:
@@ -2489,13 +2490,13 @@ class Main(QMainWindow):
                     continue
             steps.append(build(n, dst))
         if not steps:
-            W["status"].setText(i18n.tr("Alles schon vorhanden."))
+            W["status"].setText(i18n.tr("Everything already exists."))
             return
         if temp_files:
             steps.append(["@rm"] + temp_files)
         import json as _j
         cmd = [sys.executable, "-u", str(core.APP / "story" / "story_batch.py"), _j.dumps(steps)]
-        W["status"].setText(i18n.tr("Läuft ... (Fortschritt im Protokoll)"))
+        W["status"].setText(i18n.tr("Running ... (progress in the log)"))
         j = core.Job("story_" + mode, cmd, self.jobcb)
         self.jobs["story_" + mode] = j
         j.start()
@@ -2504,7 +2505,7 @@ class Main(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Protokoll", "h1"))
+        v.addWidget(lbl("Log", "h1"))
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(5000)
@@ -2539,12 +2540,12 @@ class Main(QMainWindow):
             except ValueError:
                 return
             if d and us > 0:
-                self.prog[name] = (int(10 + 70 * min(1.0, us / 1e6 / d)), "Video bauen")
+                self.prog[name] = (int(10 + 70 * min(1.0, us / 1e6 / d)), "Building video")
             return
         if line.startswith(core._PROG_PREFIX):
             return
         self.last[name] = line
-        if line.startswith("INFO ") and "nicht exportiert" in line:      # Umwandlung meldet tausende Hinweise - das Protokoll nicht damit fluten (Oberflaeche wird sonst traege)
+        if line.startswith("INFO ") and "not exported" in line:      # Umwandlung meldet tausende Hinweise - das Protokoll nicht damit fluten (Oberflaeche wird sonst traege)
             return
         now = time.time()
         lt = getattr(self, "_lt", None)
@@ -2553,7 +2554,7 @@ class Main(QMainWindow):
         sec, cnt = lt.get(name, (0, 0))
         if int(now) != sec:
             if cnt > 25:
-                self.bridge.log.emit(f"[{name}] ... {cnt - 25} weitere Zeilen ausgeblendet")
+                self.bridge.log.emit(f"[{name}] ... {cnt - 25} more lines hidden")
             sec, cnt = int(now), 0
         cnt += 1
         lt[name] = (sec, cnt)
@@ -2587,13 +2588,13 @@ class Main(QMainWindow):
                     st["done"][k] = {"time": time.strftime("%Y-%m-%d %H:%M"), "exported": False, "mode": self.cfg.get("h_from", "reward")}
                 else:
                     why = core.fail_reason(j.tail, j.returncode)
-                    self.log(f"[Produktion] {k} nicht erzeugt: {why}")
+                    self.log(f"[Production] {k} not created: {why}")
                     try:
-                        with open(core.BER / "produktion_fehler.txt", "a", encoding="utf-8") as ff_:
+                        with open(core.BER / "production_errors.txt", "a", encoding="utf-8") as ff_:
                             ff_.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {k}  {why}\n    " + "\n    ".join(j.tail[-6:]) + "\n")
                     except OSError:
                         pass
-                    if why != "Festplatte voll" and s is not None:     # Platzmangel: beim naechsten Takt erneut versuchen
+                    if why != "Disk full" and s is not None:     # Platzmangel: beim naechsten Takt erneut versuchen
                         st["failed"][k] = {"time": time.strftime("%Y-%m-%d %H:%M"), "reason": why, "sig": s.sig}
             core.save_state(st)
             self.refresh_library(fast=True)
@@ -2602,25 +2603,25 @@ class Main(QMainWindow):
         self.update_live()
         if self.pages.currentIndex() == 1:
             self.prod_page.refresh_queue()
-        for n, btn, a, b, st in (("bot", self.bot_btn, "Bot stoppen", "Bot starten", self.bot_state),
-                                 ("sync", self.sync_btn, "Live-Sync stoppen", "Live-Sync starten", self.sync_state)):
-            if n == "sync" and self.cycle_running():               # Rundlauf ist die Betriebsart des Live-Syncs
+        for n, btn, a, b, st in (("Bot", self.bot_btn, "Stop bot", "Start bot", self.bot_state),
+                                 ("Sync", self.sync_btn, "Stop live sync", "Start live sync", self.sync_state)):
+            if n == "Sync" and self.cycle_running():               # Rundlauf ist die Betriebsart des Live-Syncs
                 n = "rundlauf"
             j = self.jobs.get(n)
             run = bool(j and j.running)
-            if n == "bot" and not run and self._orphan_bot():
+            if n == "Bot" and not run and self._orphan_bot():
                 run = True
-                self.last["bot"] = "läuft noch (alter Prozess, Stoppen beendet ihn)"
+                self.last["Bot"] = "still running (old process, Stop ends it)"
             btn.setText(i18n.tr(a if run else b))
-            paused_ = n == "bot" and run and (core.HERE / "bot_pause.flag").exists()
-            st.setText(i18n.tr("pausiert - 'Weiter' drücken") if paused_ else (i18n.tr((self.last.get(n, "") or "läuft …")[:90]) if run else ""))
-            if n == "bot":
+            paused_ = n == "Bot" and run and (core.HERE / "bot_pause.flag").exists()
+            st.setText(i18n.tr("paused - press 'Resume'") if paused_ else (i18n.tr((self.last.get(n, "") or "running …")[:90]) if run else ""))
+            if n == "Bot":
                 self.bot_pause_btn.setEnabled(run)
-                self.bot_pause_btn.setText(i18n.tr("Weiter" if paused_ else "Pause"))
-        run = [n for n, j in self.jobs.items() if j.running] + [(i18n.tr("Produktion") + " x%d" % len(self.prod_jobs))] * bool(self.prod_jobs)
-        self.job_lbl.setText(i18n.tr("Läuft: ") + ", ".join(i18n.tr(x) for x in run) if run else "")
-        self.q_lbl.setText((i18n.tr("Produziere: ") + ", ".join(k.replace("hs_", "").replace("_mo_", " ") for k in self.prod_jobs) + f" · {i18n.tr('Warteschlange')} {len(self.queue)}")
-                           if self.prod_jobs else (f"{i18n.tr('Warteschlange')}: {len(self.queue)}" if self.queue else ""))
+                self.bot_pause_btn.setText(i18n.tr("Resume" if paused_ else "Pause"))
+        run = [n for n, j in self.jobs.items() if j.running] + [(i18n.tr("Production") + " x%d" % len(self.prod_jobs))] * bool(self.prod_jobs)
+        self.job_lbl.setText(i18n.tr("Running: ") + ", ".join(i18n.tr(x) for x in run) if run else "")
+        self.q_lbl.setText((i18n.tr("Producing: ") + ", ".join(k.replace("hs_", "").replace("_mo_", " ") for k in self.prod_jobs) + f" · {i18n.tr('Queue')} {len(self.queue)}")
+                           if self.prod_jobs else (f"{i18n.tr('Queue')}: {len(self.queue)}" if self.queue else ""))
 
     def _orphan_bot(self):
         if time.time() - getattr(self, "_ob_t", 0) > 4:
@@ -2639,7 +2640,7 @@ class Main(QMainWindow):
                 now = None
             if now is not None and now != self._stamp:
                 self._stamp = now
-                self.log("[Bibliothek] Neue Dateien erkannt - unvollständige Einträge werden neu geprüft.")
+                self.log("[Library] New files found - incomplete entries are being checked again.")
                 self.restart_check(only_incomplete=True)          # Zwischenspeicher der Dateilisten leeren, aber komplette Eintraege und Pruefzaehler behalten
         if getattr(self, "_cycle_recheck", False) and not core.cycle_busy() and not self.prod_jobs and not getattr(self, "_scanning", False):
             self._cycle_recheck = False
@@ -2647,14 +2648,14 @@ class Main(QMainWindow):
                 self._stamp = core.files_stamp(self.cfg)
             except Exception:  # noqa: BLE001
                 pass
-            self.log("[Bibliothek] Rundlauf hat Dateien umgewandelt - unvollständige Einträge werden neu geprüft.")
+            self.log("[Library] The sync cycle converted files - incomplete entries are being checked again.")
             self.restart_check(only_incomplete=True)
         if self.v_auto.isChecked() and not self.auto_paused:
             QTimer.singleShot(3000, lambda: self.enqueue(self.scenes))
 
     def closeEvent(self, e):
         if any(j.running for j in list(self.jobs.values()) + list(self.prod_jobs.values())):
-            if QMessageBox.question(self, T("Beenden"), T("Es laufen noch Prozesse. Alle beenden und schließen?")) != QMessageBox.Yes:
+            if QMessageBox.question(self, T("Quit"), T("Processes are still running. Stop them all and close?")) != QMessageBox.Yes:
                 e.ignore()
                 return
         self.stop_all()
@@ -2681,15 +2682,15 @@ def main():
         sys.exit("LegeClo Studio: required programs missing (setup cancelled)")
     os.environ["PATH"] = os.pathsep.join(paths.tool_dirs() + [os.environ.get("PATH", "")])
     try:      # Voruebergehendes (Teilvideos, Ablaufplaene) auf das Projektlaufwerk statt C:\\...\\Temp
-        import temp_ort; temp_ort.setze()
+        import temp_folder; temp_folder.activate()
     except Exception as _ex:
         print("Temp-Ort:", _ex)
     w = Main()
     w.show()
-    try:      # Video-Kodierer (NVENC/AMF/QSV/libx264) einmal erkennen und merken (programme\kodierer_erkennung.json)
-        sys.path.insert(0, str(Path(__file__).resolve().parent / "story")); import kodierer; kodierer.starte_erkennung()
+    try:      # detect the video encoder (NVENC/AMF/QSV/libx264) once and remember it (programme\encoder_detection.json)
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "story")); import video_encoder; video_encoder.start_detection()
     except Exception as _ex:
-        print("Kodierer-Erkennung:", _ex)
+        print("Encoder detection:", _ex)
     if "--shot" in sys.argv:                       # Selbsttest: Screenshots speichern und beenden
         out = Path(sys.argv[sys.argv.index("--shot") + 1])
         def snap():

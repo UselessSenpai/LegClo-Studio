@@ -11,8 +11,8 @@ Bericht: Berichte\\Resource_Abgleich_Bericht.txt, Liste: Berichte\\Resource_Abgl
 Mit --anwenden werden die Aktionen AUSGEFUEHRT (keine Backups; der JP-Ordner bleibt die Quelle): JP-Fassung nach resource kopieren (Groesse + MD5 gegen die JP-fileInfo geprueft, erst dann ersetzt),
 Skripte mit JP-Ablauf + englischem Text in das Buendel schreiben (Gegenprobe Byte fuer Byte), englische Skripte aus der Handy-Kopie einsetzen. Jede geschriebene Datei steht danach
 mit MD5 und Herkunft in Daten\\Misch_fileInfo.json (Aufbau wie fileInfo + Herkunft/Quelle/Zeit). Global-Dateien (ui) kommen weiter nur vom Handy/BlueStacks.
-Aufruf : resource_abgleich.py [--anwenden] [--jp <JP-Stammordner>] [--resource <resource>] [--handy <fileInfo_Handy>] [--nur-groesse] [--ausgabe <Ordner>]"""
-__version__ = "0.4.1"
+Aufruf : resource_compare.py [--anwenden] [--jp <JP-Stammordner>] [--resource <resource>] [--handy <fileInfo_Handy>] [--nur-groesse] [--ausgabe <Ordner>]"""
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -73,7 +73,7 @@ def umwandeln(rels, res, erg, fehler):
     except Exception: pass
     out = Path(cfg.get("export", "")) if cfg.get("export") else None
     if not out or not out.is_dir():
-        fehler.append("Export-Ordner nicht gefunden (config 'export') - Umwandlung nach Export NICHT gemacht"); return
+        fehler.append("Export folder not found (config export) - conversion to Export NOT done"); return
     import live_sync as LS
     env = os.environ.copy()
     env["PATH"] = os.pathsep.join(sorted(LS.exe_dirs())) + os.pathsep + env.get("PATH", "")
@@ -83,12 +83,12 @@ def umwandeln(rels, res, erg, fehler):
         d = batch / r; d.parent.mkdir(parents=True, exist_ok=True)
         try: os.link(res / r, d)
         except OSError: shutil.copy2(res / r, d)
-    log(f"Export nachziehen: {len(rels)} Dateien nach {out} umwandeln (--overwrite) ...")
+    log(f"Updating export: {len(rels)} files to {out} converting (--overwrite) ...")
     try:
         p = subprocess.run([sys.executable, "-u", str(APP / "game_extract.py"), str(batch), str(out), "--jobs", str(cfg.get("jobs", 4)), "--vgmstream", vgm, "--loop", "30", "--overwrite"]
                            + (["--manifest", str(res / "fileInfo")] if (res / "fileInfo").is_file() else []), env=env)
-        erg["nach Export umgewandelt"] += len(rels) if p.returncode == 0 else 0
-        if p.returncode != 0: fehler.append(f"game_extract Rueckgabecode {p.returncode} - Export nicht vollstaendig nachgezogen")
+        erg["converted to Export"] += len(rels) if p.returncode == 0 else 0
+        if p.returncode != 0: fehler.append(f"game_extract return code {p.returncode} - Export not completely updated")
     finally:
         shutil.rmtree(batch, ignore_errors=True)
 
@@ -96,15 +96,15 @@ def umwandeln(rels, res, erg, fehler):
 def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
     """Fuehrt die Aktionen aus. Jede Datei: erst tmp schreiben + pruefen, dann ersetzen. Fehler stoppen nichts, sie stehen im Bericht."""
     busy = HERE / "sync_busy.flag"
-    if busy.exists(): sys.exit("sync_busy.flag vorhanden (Sync/Rundlauf laeuft) - abgebrochen, nichts veraendert.")
-    mf = HERE / "Daten" / "Misch_fileInfo.json"; (HERE / "Daten").mkdir(exist_ok=True)
+    if busy.exists(): sys.exit("sync_busy.flag present (sync/sync cycle running) - stopped, nothing changed.")
+    mf = HERE / "Data" / "Mixed_fileInfo.json"; (HERE / "Data").mkdir(exist_ok=True)
     rec = {}
     if mf.is_file():
         try: rec = {x["Name"]: x for x in json.loads(mf.read_text(encoding="utf-8"))["List"]}
         except Exception: rec = {}
 
     def merke(n, p, herkunft, quelle):
-        rec[n] = {"Name": n, "Size": p.stat().st_size, "Hash": md5_von(p), "Herkunft": herkunft, "Quelle": quelle, "Zeit": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+        rec[n] = {"Name": n, "Size": p.stat().st_size, "Hash": md5_von(p), "Herkunft": herkunft, "Source": quelle, "Time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 
     def speichere():
         tmp = mf.with_name(mf.name + ".tmp")
@@ -114,7 +114,7 @@ def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
     def buendel_schreiben(buendel, ziel, daten):
         """Buendel laden, TextAsset auf daten setzen, als ziel speichern; Gegenprobe."""
         e, o, t, cur = T.text_von_buendel(buendel)
-        if o is None: raise RuntimeError("kein TextAsset im Buendel")
+        if o is None: raise RuntimeError("no TextAsset in the bundle")
         t.m_Script = daten.decode("utf-8", "surrogateescape"); t.save()
         out = e.file.save(packer="lz4")
         tmp = ziel.with_name(ziel.name + ".tmp"); ziel.parent.mkdir(parents=True, exist_ok=True); tmp.write_bytes(out)
@@ -122,7 +122,7 @@ def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
         if chk != daten:
             try: tmp.unlink()
             except OSError: pass
-            raise RuntimeError("Gegenprobe fehlgeschlagen")
+            raise RuntimeError("Cross-check failed")
         _ersetzen(tmp, ziel)
 
     erg = Counter(); fehler = []; geschrieben = []
@@ -130,8 +130,8 @@ def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
     except OSError: pass
     try:
         if not todo:
-            log("Nichts zu ergaenzen."); return
-        log(f"Anwenden: {len(todo)} Aktionen")
+            log("Nothing to add."); return
+        log(f"Apply: {len(todo)} Aktionen")
         for i, t_ in enumerate(todo, 1):
             typ, n = t_[0], t_[1]
             ziel = res / n
@@ -143,25 +143,25 @@ def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
                     if tmp.stat().st_size != e["Size"] or (e.get("Hash") and md5_von(tmp) != e["Hash"].lower()):      # ohne Hash in der fileInfo: nur Groesse pruefbar
                         try: tmp.unlink()
                         except OSError: pass
-                        raise RuntimeError("Groesse/MD5 der Kopie passt nicht zur JP-fileInfo")
-                    _ersetzen(tmp, ziel); merke(n, ziel, "JP", "JP-Ordner"); erg["JP-Fassung kopiert"] += 1; geschrieben.append(n)
+                        raise RuntimeError("Size/MD5 of the copy does not match the JP fileInfo")
+                    _ersetzen(tmp, ziel); merke(n, ziel, "JP", "JP folder"); erg["JP version copied"] += 1; geschrieben.append(n)
                 elif typ == "misch":
                     _, _, bpfad, daten = t_
-                    buendel_schreiben(bpfad, ziel, daten); merke(n, ziel, "MISCH", "JP-Ablauf + englischer Text"); erg["Skript gemischt"] += 1; geschrieben.append(n)
+                    buendel_schreiben(bpfad, ziel, daten); merke(n, ziel, "MISCH", "JP flow + English text"); erg["Script mixed"] += 1; geschrieben.append(n)
                 elif typ == "skript_quelle":
                     _, _, qpfad, daten, qn = t_
-                    if qpfad is None: raise RuntimeError("Quelldatei nicht gefunden")
+                    if qpfad is None: raise RuntimeError("Source file not found")
                     d0, s0 = lade(Path(qpfad))
                     if d0 == daten:       # Ablauf schon wie JP: Buendel der Quelle unveraendert uebernehmen
                         ziel.parent.mkdir(parents=True, exist_ok=True)
                         tmp = ziel.with_name(ziel.name + ".tmp"); shutil.copyfile(qpfad, tmp); _ersetzen(tmp, ziel)
-                        merke(n, ziel, "QUELLE", qn); erg["englisches Skript uebernommen"] += 1; geschrieben.append(n)
+                        merke(n, ziel, "SOURCE", qn); erg["English script taken over"] += 1; geschrieben.append(n)
                     else:
-                        buendel_schreiben(qpfad, ziel, daten); merke(n, ziel, "MISCH", f"JP-Ablauf + englischer Text ({qn})"); erg["englisches Skript uebernommen + gemischt"] += 1; geschrieben.append(n)
+                        buendel_schreiben(qpfad, ziel, daten); merke(n, ziel, "MISCH", f"JP flow + English text ({qn})"); erg["English script taken over + mixed"] += 1; geschrieben.append(n)
             except Exception as ex:  # noqa: BLE001
                 fehler.append(f"{n}: {type(ex).__name__}: {ex}")
             if i % 500 == 0:
-                speichere(); log(f"  {i}/{len(todo)}  Fehler: {len(fehler)}")
+                speichere(); log(f"  {i}/{len(todo)}  Errors: {len(fehler)}")
         speichere()
         if geschrieben:        # Export nachziehen: geschriebene Dateien (Hardlinks, sonst Kopie) per game_extract --overwrite nach Export umwandeln (sonst bliebe dort die alte Fassung)
             umwandeln(geschrieben, res, erg, fehler)
@@ -171,18 +171,18 @@ def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
     with open(ausgabe / "Resource_Abgleich_Anwenden.txt", "w", encoding="utf-8") as f:
         f.write(f"Resource_Abgleich --anwenden {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}\n")
         for k, v in erg.items(): f.write(f"  {k}: {v}\n")
-        f.write(f"  Fehler: {len(fehler)}\n")
+        f.write(f"  Errors: {len(fehler)}\n")
         for x in fehler: f.write("    " + x + "\n")
-        f.write(f"\nMisch-fileInfo: {mf}  ({len(rec)} Eintraege)\nGlobal-Dateien (ui) kommen nur vom Handy/BlueStacks: Rundlauf starten.\n")
-    log(f"Fertig: {dict(erg)};  Fehler: {len(fehler)}  -> {ausgabe / 'Resource_Abgleich_Anwenden.txt'}")
+        f.write(f"\nMisch-fileInfo: {mf}  ({len(rec)} entries)\nGlobal files (ui) come only from the phone/BlueStacks: start the sync cycle.\n")
+    log(f"Done: {dict(erg)};  errors: {len(fehler)}  -> {ausgabe / 'Resource_Abgleich_Anwenden.txt'}")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--jp"); ap.add_argument("--resource"); ap.add_argument("--handy"); ap.add_argument("--ausgabe")
-    ap.add_argument("--anwenden", action="store_true", help="Aktionen wirklich ausfuehren (ohne: Trockenlauf)")
-    ap.add_argument("--nur-fehlende", action="store_true", help="schneller Durchlauf fuer den Rundlauf: nur Dateien, die lokal FEHLEN (aus dem JP-Ordner auffuellen) und fehlende Skripte; keine MD5, keine Skriptpruefung")
-    ap.add_argument("--nur-groesse", action="store_true", help="keine MD5, nur Dateigroesse vergleichen (schneller, ungenauer)")
+    ap.add_argument("--jp"); ap.add_argument("--resource"); ap.add_argument("--phone", "--handy", dest="handy", metavar="PHONE"); ap.add_argument("--output", "--ausgabe", dest="ausgabe", metavar="OUTPUT")
+    ap.add_argument("--apply", "--anwenden", dest="anwenden", action="store_true", help="Really carry out the actions (without: dry run)")
+    ap.add_argument("--missing-only", "--nur-fehlende", dest="nur_fehlende", action="store_true", help="quick pass for the sync cycle: only files MISSING locally (filled from the JP folder) and missing scripts; no MD5, no script check")
+    ap.add_argument("--size-only", "--nur-groesse", dest="nur_groesse", action="store_true", help="no MD5, compare only file sizes (faster, less exact)")
     a = ap.parse_args()
     cfg = {}
     try: cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
@@ -190,15 +190,15 @@ def main():
     res = Path(a.resource or cfg.get("resource", ""))
     jp_root = Path(a.jp or cfg.get("jp_root") or JP_STANDARD)
     jp_res = jp_root / "resource"
-    if not res.is_dir(): sys.exit(f"resource nicht gefunden: {res}")
-    if not (jp_res / "fileInfo").is_file(): sys.exit(f"JP-fileInfo nicht gefunden: {jp_res / 'fileInfo'}")
-    handy_fi = Path(a.handy) if a.handy else next((p for p in (HERE / "Daten" / "Handy_Text" / "fileInfo_Handy", HERE / "Handy_Text" / "fileInfo_Handy") if p.is_file()), None)
-    if handy_fi is None or not Path(handy_fi).is_file(): sys.exit("Global-fileInfo (Handy_Text\\fileInfo_Handy) nicht gefunden - erst global_quellen.py mit Handy laufen lassen.")
-    ausgabe = Path(a.ausgabe) if a.ausgabe else HERE / "Berichte"; ausgabe.mkdir(parents=True, exist_ok=True)
-    log(f"resource : {res}"); log(f"JP-Ordner: {jp_root}  (nur lesen)"); log(f"Global   : {handy_fi}")
+    if not res.is_dir(): sys.exit(f"resource not found: {res}")
+    if not (jp_res / "fileInfo").is_file(): sys.exit(f"JP fileInfo not found: {jp_res / 'fileInfo'}")
+    handy_fi = Path(a.handy) if a.handy else next((p for p in (HERE / "Data" / "Phone_Text" / "fileInfo_Phone", HERE / "Phone_Text" / "fileInfo_Phone") if p.is_file()), None)
+    if handy_fi is None or not Path(handy_fi).is_file(): sys.exit("Global fileInfo (Phone_Text\\fileInfo_Phone) not found - run global_sources.py with the phone first.")
+    ausgabe = Path(a.ausgabe) if a.ausgabe else HERE / "Reports"; ausgabe.mkdir(parents=True, exist_ok=True)
+    log(f"resource : {res}"); log(f"JP folder: {jp_root}  (read only)"); log(f"Global   : {handy_fi}")
     JPL = lade_liste(jp_res / "fileInfo"); GLL = lade_liste(handy_fi)
     namen = sorted(set(JPL) | set(GLL))
-    log(f"JP-Liste {len(JPL)}, Global-Liste {len(GLL)}, zusammen {len(namen)} Namen")
+    log(f"JP list {len(JPL)}, global list {len(GLL)}, together {len(namen)} Namen")
 
     # 1) Stat lokal + JP-Ordner (Vorhandensein, Groesse)
     lok = {}; jp_ok = {}; jp_fehlt = []; jp_groesse_falsch = []
@@ -214,13 +214,13 @@ def main():
         if s is None: jp_fehlt.append(n); jp_ok[n] = False
         elif s != e["Size"]: jp_groesse_falsch.append(n); jp_ok[n] = False
         else: jp_ok[n] = True
-    log(f"JP-Ordner: {len(jp_fehlt)} Dateien der JP-Liste fehlen dort, {len(jp_groesse_falsch)} mit anderer Groesse")
+    log(f"JP folder: {len(jp_fehlt)} files of the JP list are missing there, {len(jp_groesse_falsch)} with a different size")
 
     # 2) MD5 nur wo die Groesse zu einer Liste passt
     zu_pruefen = [] if a.nur_fehlende else [n for n in namen if lok[n] is not None and ((n in JPL and lok[n] == JPL[n]["Size"]) or (n in GLL and lok[n] == GLL[n]["Size"]))]
     md5 = {}
     if not a.nur_groesse:
-        log(f"MD5 fuer {len(zu_pruefen)} lokale Dateien (Groesse passt zu JP oder Global) ...")
+        log(f"MD5 for {len(zu_pruefen)} local files (size matches JP or global) ...")
         t0 = time.time(); done = 0
         def job(n):
             try: return n, md5_von(res / n)
@@ -234,8 +234,8 @@ def main():
     def ist(n):
         """Welche Fassung ist die lokale Datei? -> fehlt | JP | GLOBAL | GLEICH (JP und Global identisch) | ANDERS (unbekannt/veraendert)"""
         s = lok[n]
-        if s is None: return "fehlt"
-        if a.nur_fehlende: return "vorhanden"
+        if s is None: return "missing"
+        if a.nur_fehlende: return "present"
         j, g = JPL.get(n), GLL.get(n)
         if a.nur_groesse:
             mj = j is not None and s == j["Size"]; mg = g is not None and s == g["Size"]
@@ -243,48 +243,48 @@ def main():
             h = md5.get(n)
             mj = j is not None and ((h is not None and h == j["Hash"].lower()) or (not j.get("Hash") and s == j["Size"]))      # fileInfo-Eintrag ohne Hash (kommt vor): nur die Groesse zaehlt
             mg = g is not None and ((h is not None and h == g["Hash"].lower()) or (not g.get("Hash") and s == g["Size"]))
-        if mj and mg: return "GLEICH"
+        if mj and mg: return "SAME"
         if mj: return "JP"
         if mg: return "GLOBAL"
-        return "ANDERS"
+        return "DIFFERENT"
 
     # 3) Dateien (ohne Skripte)
     zeilen = []; todo = []; z = defaultdict(Counter); ist_z = defaultdict(Counter)
     for n in namen:
         if n.lower().startswith(SKRIPT_PRAEFIX): continue
-        gr = gruppe(n); regel = REGEL.get(gr, "offen"); cls = ist(n)
+        gr = gruppe(n); regel = REGEL.get(gr, "open"); cls = ist(n)
         ist_z[gr][cls] += 1
         j, g = n in JPL, n in GLL
         akt = None
-        if cls == "vorhanden": akt = None
+        if cls == "present": akt = None
         elif regel == "JP":
-            if cls in ("JP", "GLEICH"): akt = None
-            elif j and jp_ok.get(n): akt = "kopieren aus JP-Ordner" if cls == "fehlt" else "ersetzen durch JP-Fassung"
-            elif j: akt = "JP-Datei im JP-Ordner fehlt/abweichend"
-            else: akt = "nur Global: vom Handy/BlueStacks holen" if cls == "fehlt" else None
+            if cls in ("JP", "SAME"): akt = None
+            elif j and jp_ok.get(n): akt = "copy from the JP folder" if cls == "missing" else "replace with the JP version"
+            elif j: akt = "JP file missing/different in the JP folder"
+            else: akt = "global only: fetch from phone/BlueStacks" if cls == "missing" else None
         elif regel == "GLOBAL":
-            if cls in ("GLOBAL", "GLEICH"): akt = None
-            elif g: akt = "vom Handy/BlueStacks holen (Global-Fassung)"
-            elif j and jp_ok.get(n) and cls == "fehlt": akt = "nur JP vorhanden: aus JP-Ordner kopieren"
+            if cls in ("GLOBAL", "SAME"): akt = None
+            elif g: akt = "fetch from phone/BlueStacks (global version)"
+            elif j and jp_ok.get(n) and cls == "missing": akt = "only JP present: copy from the JP folder"
         else:
-            if cls == "fehlt": akt = "offen (Ordner ohne Regel): fehlt lokal"
+            if cls == "missing": akt = "open (folder without rule): missing locally"
         if akt:
             z[gr][akt] += 1; zeilen.append([n, gr, cls, akt])
-            if akt.startswith(("kopieren aus JP", "ersetzen durch JP", "nur JP vorhanden")): todo.append(("jp_kopie", n))
+            if akt.startswith(("copy from JP", "replace with JP", "only JP present")): todo.append(("jp_kopie", n))
 
     # 4) Skripte
-    import adv_text_englisch as T
+    import adv_text_english as T
     import evsc
     hs = None
-    for p in (HERE / "Daten" / "Handy_Text" / "scenario", HERE / "Handy_Text" / "scenario"):
+    for p in (HERE / "Data" / "Phone_Text" / "scenario", HERE / "Phone_Text" / "scenario"):
         if p.is_dir(): hs = p; break
     ex_dirs = []
     if cfg.get("extra_source"):
         for c in (Path(cfg["extra_source"]) / "adv" / "scenario", Path(cfg["extra_source"]) / "resource" / "adv" / "scenario"):
             if c.is_dir(): ex_dirs.append(c)
-    quellen = ([("Handy-Kopie", hs)] if hs else []) + [("extra_source", d) for d in ex_dirs]
+    quellen = ([("Phone copy", hs)] if hs else []) + [("extra_source", d) for d in ex_dirs]
     skr = [n for n in namen if n.lower().startswith(SKRIPT_PRAEFIX) and n.lower().endswith(".evsc.bytes")]
-    log(f"{len(skr)} Skripte pruefen (Quellen fuer Englisch: {[q[0] for q in quellen] or 'keine'}) ...")
+    log(f"{len(skr)} scripts to check (sources for English: {[q[0] for q in quellen] or 'none'}) ...")
     sz = Counter(); sk_z = Counter()
 
     def lade(p):
@@ -296,20 +296,20 @@ def main():
         stem = n.split("/")[-1]
         lp = res / n; jpp = jp_res / n
         if a.nur_fehlende and lok.get(n) is not None: continue            # schneller Lauf: vorhandene Skripte nicht pruefen
-        ld, ls = lade(lp) if lok.get(n) is not None else (None, "fehlt")
-        jd, js = lade(jpp) if (n in JPL and jp_ok.get(n)) else (None, "kein JP")
+        ld, ls = lade(lp) if lok.get(n) is not None else (None, "missing")
+        jd, js = lade(jpp) if (n in JPL and jp_ok.get(n)) else (None, "no JP")
         sz[f"lokal {ls}"] += 1
         akt = None
         if ls == "en":
             if jd is not None and js == "ja":
                 try:
                     out, k, unt = evsc.zusammenfuehren(jd, ld)
-                    if out == ld: sk_z["englisch, Ablauf schon wie JP (nichts zu tun)"] += 1
-                    else: akt = "mischen: JP-Ablauf + englischer Text in resource schreiben"; sk_z[akt] += 1; todo.append(("misch", n, str(lp), out))
-                except evsc.NichtZuordenbar as ex_: akt = f"nicht mischbar (bleibt englisch; Export fuer Viewer): {ex_}"; sk_z["nicht mischbar (bleibt englisch)"] += 1
-                except Exception as ex_: akt = f"Mischen: Fehler {type(ex_).__name__}: {ex_}"; sk_z["Mischen: Fehler"] += 1
-            elif jd is None: akt = "kein JP-Skript im JP-Ordner (Ablauf nicht pruefbar)"; sk_z[akt] += 1
-            else: sk_z["englisch, JP-Skript ist nicht japanisch"] += 1
+                    if out == ld: sk_z["English, flow already as JP (nothing to do)"] += 1
+                    else: akt = "mix: write JP flow + English text to resource"; sk_z[akt] += 1; todo.append(("misch", n, str(lp), out))
+                except evsc.NichtZuordenbar as ex_: akt = f"not mixable (stays English; export for viewer): {ex_}"; sk_z["not mixable (stays English)"] += 1
+                except Exception as ex_: akt = f"Mixing: error {type(ex_).__name__}: {ex_}"; sk_z["Mixing: error"] += 1
+            elif jd is None: akt = "no JP script in the JP folder (flow cannot be checked)"; sk_z[akt] += 1
+            else: sk_z["English, JP script is not Japanese"] += 1
         else:  # lokal nicht englisch oder fehlt
             gef = None
             for qn, qd in quellen:
@@ -318,7 +318,7 @@ def main():
                     d_, s_ = lade(qp)
                     if s_ == "en": gef = (qn, d_); break
             if gef:
-                akt = f"ersetzen durch englisches Skript aus {gef[0]}"
+                akt = f"replace with the English script from {gef[0]}"
                 qpfad = None
                 for qn, qd in quellen:
                     if qn == gef[0] and (qd / stem).is_file(): qpfad = str(qd / stem); break
@@ -326,19 +326,19 @@ def main():
                 if jd is not None and js == "ja":
                     try:
                         out, k, unt = evsc.zusammenfuehren(jd, gef[1])
-                        if out != gef[1]: akt += " + mit JP-Ablauf mischen"; neu = out
-                        else: akt += " (Ablauf schon wie JP)"
-                    except evsc.NichtZuordenbar: akt += " (nicht mischbar: bleibt englisch)"
+                        if out != gef[1]: akt += " + mix with JP flow"; neu = out
+                        else: akt += " (flow already as JP)"
+                    except evsc.NichtZuordenbar: akt += " (not mixable: stays English)"
                     except Exception: pass
                 todo.append(("skript_quelle", n, qpfad, neu, gef[0]))
-                sk_z["englisches Skript gefunden: ersetzen"] += 1
+                sk_z["English script found: replace"] += 1
             else:
-                akt = "kein Englisch in den Quellen"
-                if ls == "fehlt":
-                    akt += "; fehlt lokal" + (" -> JP-Skript aus JP-Ordner kopieren" if (jd is not None) else "")
-                    sk_z["fehlt lokal, kein Englisch"] += 1
+                akt = "no English in the sources"
+                if ls == "missing":
+                    akt += "; missing locally" + (" -> copy JP script from the JP folder" if (jd is not None) else "")
+                    sk_z["missing locally, no English"] += 1
                     if jd is not None: todo.append(("jp_kopie", n))
-                else: sk_z["kein Englisch gefunden (lokal " + ls + ")"] += 1
+                else: sk_z["no English found (local " + ls + ")"] += 1
         if akt: zeilen.append([n, "adv/scenario", f"lokal {ls}, JP {js}", akt])
         if i % 500 == 0: log(f"  {i}/{len(skr)}")
 
@@ -349,27 +349,27 @@ def main():
 
     # 5) Bericht
     with open(ausgabe / "Resource_Abgleich.csv", "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f, delimiter=";"); w.writerow(["Datei", "Ordner", "Ist", "Aktion (Trockenlauf)"]); w.writerows(zeilen)
-    with open(ausgabe / "Resource_Abgleich_Bericht.txt", "w", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter=";"); w.writerow(["File", "Folder", "Is", "Action (dry run)"]); w.writerows(zeilen)
+    with open(ausgabe / "Resource_Compare_Report.txt", "w", encoding="utf-8") as f:
         W = lambda s="": f.write(s + "\n")
-        W(f"Resource_Abgleich {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  (TROCKENLAUF, nichts veraendert; {'nur Groesse' if a.nur_groesse else 'MD5'})")
-        W(f"resource: {res}\nJP-Ordner: {jp_root}\nGlobal-fileInfo: {handy_fi}")
-        W(f"JP-Liste {len(JPL)}  Global-Liste {len(GLL)}  nur JP {len(set(JPL) - set(GLL))}  nur Global {len(set(GLL) - set(JPL))}")
-        W(f"\nJP-Ordner selbst: {len(jp_fehlt)} Dateien der JP-Liste fehlen dort, {len(jp_groesse_falsch)} haben eine andere Groesse als in der Liste")
+        W(f"Resource_Abgleich {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  (DRY RUN, nothing changed; {'size only' if a.nur_groesse else 'MD5'})")
+        W(f"resource: {res}\nJP folder: {jp_root}\nGlobal-fileInfo: {handy_fi}")
+        W(f"JP list {len(JPL)}  Global list {len(GLL)}  only JP {len(set(JPL) - set(GLL))}  only global {len(set(GLL) - set(JPL))}")
+        W(f"\nJP folder itself: {len(jp_fehlt)} files of the JP list are missing there, {len(jp_groesse_falsch)} have a different size than in the list")
         for n in (jp_fehlt + jp_groesse_falsch)[:50]: W("   " + n)
-        W("\n=== Skripte (adv/scenario) ===")
+        W("\n=== Scripts (adv/scenario) ===")
         for k, v in sorted(sz.items()): W(f"  {k}: {v}")
         W("  --")
         for k, v in sorted(sk_z.items(), key=lambda x: -x[1]): W(f"  {k}: {v}")
-        W("\n=== Dateien nach Ordner: welche Fassung liegt lokal? (fehlt / JP / GLOBAL / GLEICH / ANDERS) ===")
+        W("\n=== Files by folder: which version is local? (missing / JP / GLOBAL / SAME / DIFFERENT) ===")
         for gr in sorted(ist_z):
-            c = ist_z[gr]; W(f"  {gr:16s} Regel {REGEL.get(gr, 'offen'):7s} " + "  ".join(f"{k} {c[k]}" for k in ("fehlt", "JP", "GLOBAL", "GLEICH", "ANDERS")))
-        W("\n=== Was das Studio tun WUERDE (ohne Skripte) ===")
+            c = ist_z[gr]; W(f"  {gr:16s} Regel {REGEL.get(gr, 'open'):7s} " + "  ".join(f"{k} {c[k]}" for k in ("missing", "JP", "GLOBAL", "SAME", "DIFFERENT")))
+        W("\n=== What the Studio WOULD do (without scripts) ===")
         for gr in sorted(z):
             W(f"  {gr}:")
             for k, v in z[gr].most_common(): W(f"      {k}: {v}")
-        W("\nEinzelliste: Resource_Abgleich.csv")
-    log(f"Fertig: {ausgabe / 'Resource_Abgleich_Bericht.txt'}")
+        W("\nFull list: Resource_Compare.csv")
+    log(f"Done: {ausgabe / 'Resource_Compare_Report.txt'}")
 
 
 if __name__ == "__main__":

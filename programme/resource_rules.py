@@ -2,14 +2,14 @@
 """Gemeinsame Regeln fuer Live-Sync, Import und Resource-Abgleich (Stand 11.12., Entscheidung von Eric):
   JP-Fassung  : adv, movie, sound, characters, effectspine, background, battle, particleeffect, worldmap, guildquestex
                 (Bilder, Videos, Stimmen, Abloeufe). Eine vorhandene lokale Datei wird von Handy/BlueStacks/Import NIE ersetzt; fehlt sie lokal und gibt es sie im
-                JP-Ordner, wird sie von dort aufgefuellt (resource_abgleich.py --anwenden --nur-fehlende), nicht vom Handy geholt.
+                JP-Ordner, wird sie von dort aufgefuellt (resource_compare.py --anwenden --nur-fehlende), nicht vom Handy geholt.
   Global      : ui (Oberflaeche/Bedienelemente mit englischen Beschriftungen) und font (Schriften der englischen Texte) = alles Textbasierte - gilt die Handy-Fassung; geholt wird, wenn die lokale Datei fehlt oder eine andere Groesse hat.
   Skripte     : adv/scenario/*.evsc.bytes - englischer TEXT gewinnt, japanischer ABLAUF (Befehle) aus dem JP-Ordner; die englische Fassung wird mit dem JP-Ablauf gemischt
                 (evsc.zusammenfuehren), geht das nicht, bleibt die englische Datei. Lokales Englisch wird nie durch Nicht-Englisch ersetzt. Keine Backups.
   sonst       : alte Regel (fehlt lokal oder Handy-Datei groesser).
 Ist der JP-Ordner nicht erreichbar (config 'jp_root'), gelten die alten Regeln unveraendert (aktiv = False).
 Merker: Daten\\Misch_fileInfo.json (geschriebene/gemischte Dateien mit MD5 + Herkunft), Daten\\Skript_Pruefung.json (Handy-Skript-Version schon beurteilt)."""
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import hashlib, json, os, time
@@ -74,11 +74,11 @@ class Regeln:
             if (self.jp_res / "fileInfo").is_file():
                 self.jpl = lade_liste(self.jp_res / "fileInfo"); self.aktiv = True
         except Exception as ex:  # noqa: BLE001
-            log(f"Regeln: JP-fileInfo nicht lesbar ({ex})")
+            log(f"Rules: JP fileInfo not readable ({ex})")
         if not self.aktiv:
-            log(f"Regeln: JP-Ordner nicht erreichbar ({self.jp_root}) - es gelten die alten Regeln (Groesse).")
-        self.misch_pfad = self.here / "Daten" / "Misch_fileInfo.json"
-        self.pruef_pfad = self.here / "Daten" / "Skript_Pruefung.json"
+            log(f"Rules: JP folder not reachable ({self.jp_root}) - the old rules apply (size).")
+        self.misch_pfad = self.here / "Data" / "Mixed_fileInfo.json"
+        self.pruef_pfad = self.here / "Data" / "Script_Check.json"
         self.misch = {}; self.pruef = {}
         try: self.misch = {x["Name"]: x for x in json.loads(self.misch_pfad.read_text(encoding="utf-8"))["List"]}
         except Exception: pass
@@ -90,7 +90,7 @@ class Regeln:
     def art(self, rel):
         r = str(rel).replace("\\", "/")
         if ist_skript(r): return "SKRIPT"
-        return REGEL.get(r.split("/")[0].lower(), "offen") if "/" in r else "offen"
+        return REGEL.get(r.split("/")[0].lower(), "open") if "/" in r else "open"
 
     def im_jp(self, rel):
         return rel in self.jpl
@@ -113,7 +113,7 @@ class Regeln:
         k = str(pfad)
         if k not in self._lang:
             try:
-                import adv_text_englisch as T
+                import adv_text_english as T
                 e, o, t, b = T.text_von_buendel(pfad)
                 self._lang[k] = T.sprache(b)[0] if o is not None else "fehler"
             except Exception: self._lang[k] = "fehler"
@@ -127,35 +127,35 @@ class Regeln:
         if m and m.get("Size") == lokal_groesse: return False             # lokal bereits von uns gesetzt (englisch/gemischt)
         if lokal_groesse == handy_groesse: return False
         if self._sprache_lokal(self.local / rel) == "en":
-            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": "lokal englisch - bleibt", "zeit": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": "local is English - stays", "zeit": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
             return False
         return True
 
     def skript_vorbereiten(self, batch_datei, rel, handy_groesse):
         """Handy-/Import-Skript liegt im Zwischenordner (batch_datei). True = die Datei dort ist fertig (englisch, wenn moeglich mit JP-Ablauf gemischt) und darf nach resource;
         False = nicht uebernehmen (Skript nicht englisch / lokal schon englisch). Gibt (ok, Text) zurueck. Aendert die Datei im Zwischenordner, nie die in resource."""
-        import adv_text_englisch as T
+        import adv_text_english as T
         import evsc
         zeit = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         try:
             e, o, t, data = T.text_von_buendel(batch_datei)
-            if o is None: raise RuntimeError("kein TextAsset im Buendel")
+            if o is None: raise RuntimeError("no TextAsset in the bundle")
         except Exception as ex:  # noqa: BLE001
-            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": f"nicht lesbar: {ex}", "zeit": zeit}
-            return False, f"nicht lesbar ({ex})"
+            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": f"not readable: {ex}", "zeit": zeit}
+            return False, f"not readable ({ex})"
         lokal = self.local / rel
         lokal_vorhanden = lokal.is_file()
         if lokal_vorhanden and self._sprache_lokal(lokal) == "en":
-            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": "lokal englisch - bleibt", "zeit": zeit}
-            return False, "lokal schon englisch"
+            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": "local is English - stays", "zeit": zeit}
+            return False, "already English locally"
         sp = T.sprache(data)[0]
         if sp != "en":
             if lokal_vorhanden:
-                self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": f"Quelle nicht englisch ({sp})", "zeit": zeit}
-                return False, f"Quelle nicht englisch ({sp})"
-            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": f"neu, nicht englisch ({sp})", "zeit": zeit}
-            return True, f"neu ({sp})"                                    # fehlt lokal: uebernehmen, wie es ist
-        text = "englisch uebernommen"
+                self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": f"source not English ({sp})", "zeit": zeit}
+                return False, f"source not English ({sp})"
+            self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": f"new, not English ({sp})", "zeit": zeit}
+            return True, f"new ({sp})"                                    # fehlt lokal: uebernehmen, wie es ist
+        text = "English taken over"
         jpp = self.jp_res / rel
         if self.aktiv and rel in self.jpl and jpp.is_file():
             try:
@@ -171,25 +171,25 @@ class Regeln:
                         if chk != out:
                             try: tmp.unlink()
                             except OSError: pass
-                            raise RuntimeError("Gegenprobe fehlgeschlagen")
-                        ersetzen(tmp, Path(batch_datei)); text = "englisch + JP-Ablauf gemischt"
-                    else: text = "englisch (Ablauf schon wie JP)"
+                            raise RuntimeError("Cross-check failed")
+                        ersetzen(tmp, Path(batch_datei)); text = "English + JP flow mixed"
+                    else: text = "English (flow already as JP)"
             except evsc.NichtZuordenbar as ex:
-                text = f"englisch, nicht mischbar ({ex})"
+                text = f"English, not mixable ({ex})"
             except Exception as ex:  # noqa: BLE001
-                self.log(f"  Mischen {rel}: {type(ex).__name__}: {ex} - englische Datei bleibt unveraendert")
-                text = f"englisch, Mischen fehlgeschlagen ({type(ex).__name__})"
+                self.log(f"  Mischen {rel}: {type(ex).__name__}: {ex} - English file stays unchanged")
+                text = f"English, mixing failed ({type(ex).__name__})"
         self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": text, "zeit": zeit}
         return True, text
 
     # ---------- Merker ----------
     def merke(self, rel, pfad, herkunft, quelle):
         p = Path(pfad)
-        self.misch[rel] = {"Name": rel, "Size": p.stat().st_size, "Hash": md5_von(p), "Herkunft": herkunft, "Quelle": quelle, "Zeit": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+        self.misch[rel] = {"Name": rel, "Size": p.stat().st_size, "Hash": md5_von(p), "Herkunft": herkunft, "Source": quelle, "Time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 
     def speichern(self):
         try:
             _json_schreiben(self.misch_pfad, {"List": sorted(self.misch.values(), key=lambda x: x["Name"])})
             _json_schreiben(self.pruef_pfad, self.pruef)
         except OSError as ex:
-            self.log(f"Regeln: Merker nicht gespeichert ({ex})")
+            self.log(f"Rules: marker not saved ({ex})")

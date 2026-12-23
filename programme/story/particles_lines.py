@@ -37,7 +37,7 @@ def _grad(g):
 
 
 def _const(c, what):
-    if c['minMaxState'] != 0: raise NichtUmgesetzt('%s: kein konstanter Wert (Modus %s)' % (what, c['minMaxState']))
+    if c['minMaxState'] != 0: raise NichtUmgesetzt('%s: no constant value (mode %s)' % (what, c['minMaxState']))
     return float(c['scalar'])
 
 
@@ -45,7 +45,7 @@ def _range(c, what):
     """MinMaxCurve Modus 0 = konstant, 3 = Zufall zwischen zwei Konstanten (minScalar..scalar)."""
     if c['minMaxState'] == 0: return float(c['scalar']), float(c['scalar'])
     if c['minMaxState'] == 3: return float(c['minScalar']), float(c['scalar'])
-    raise NichtUmgesetzt('%s: Kurvenmodus %s nicht umgesetzt' % (what, c['minMaxState']))
+    raise NichtUmgesetzt('%s: curve mode %s not implemented' % (what, c['minMaxState']))
 
 
 class Linien:
@@ -55,73 +55,73 @@ class Linien:
         prefab = Path(prefab); env = UnityPy.load(str(prefab)); objs = {o.path_id: o for o in env.objects}
         kinds = sorted({o.type.name for o in objs.values()})
         extra = set(kinds) - {'Transform', 'GameObject', 'ParticleSystem', 'ParticleSystemRenderer', 'AssetBundle', 'Material', 'Texture2D', 'Shader'}
-        if extra: raise NichtUmgesetzt('Prefab %s: Komponenten %s nicht umgesetzt' % (prefab.name, sorted(extra)))
+        if extra: raise NichtUmgesetzt('Prefab %s: components %s not implemented' % (prefab.name, sorted(extra)))
         ps = [o for o in objs.values() if o.type.name == 'ParticleSystem']; rd = [o for o in objs.values() if o.type.name == 'ParticleSystemRenderer']
-        if len(ps) != 1 or len(rd) != 1: raise NichtUmgesetzt('Prefab %s: nicht genau ein Partikelsystem' % prefab.name)
+        if len(ps) != 1 or len(rd) != 1: raise NichtUmgesetzt('Prefab %s: not exactly one particle system' % prefab.name)
         d = ps[0].read_typetree(); r = rd[0].read_typetree()
         for k, v in d.items():
             if k.endswith('Module') and isinstance(v, dict) and v.get('enabled') and k not in ('InitialModule', 'ShapeModule', 'EmissionModule', 'ColorModule', 'VelocityModule'):
-                raise NichtUmgesetzt('Prefab %s: Modul %s nicht umgesetzt' % (prefab.name, k))
+                raise NichtUmgesetzt('Prefab %s: module %s not implemented' % (prefab.name, k))
         V = d['VelocityModule']
         if V['enabled']:
             for k in ('x', 'y', 'z', 'orbitalX', 'orbitalY', 'orbitalZ', 'radial'):
-                if _const(V[k], 'Velocity.' + k) != 0.0: raise NichtUmgesetzt('Velocity-Modul mit Werten nicht umgesetzt')
-            if _const(V['speedModifier'], 'speedModifier') != 1.0: raise NichtUmgesetzt('Velocity.speedModifier != 1 nicht umgesetzt')
+                if _const(V[k], 'Velocity.' + k) != 0.0: raise NichtUmgesetzt('Velocity module with values not implemented')
+            if _const(V['speedModifier'], 'speedModifier') != 1.0: raise NichtUmgesetzt('Velocity.speedModifier != 1 not implemented')
         if d['looping'] or d['prewarm'] or d['startDelay']['minMaxState'] != 0 or d['startDelay']['scalar'] != 0.0 or d['simulationSpeed'] != 1.0:
-            raise NichtUmgesetzt('Prefab %s: Schleife/Vorlauf/Verzoegerung nicht umgesetzt' % prefab.name)
+            raise NichtUmgesetzt('Prefab %s: loop/prewarm/delay not implemented' % prefab.name)
         I = d['InitialModule']; S = d['ShapeModule']; E = d['EmissionModule']
-        if S['type'] != 10: raise NichtUmgesetzt('Form %s nicht umgesetzt (nur Kreis)' % S['type'])
-        if S['radiusThickness'] != 0.0: raise NichtUmgesetzt('Kreis mit Dicke > 0 nicht umgesetzt')
-        if S['arc']['value'] != 360.0 or S['arc']['mode'] != 0: raise NichtUmgesetzt('Kreisbogen nicht umgesetzt')
-        if r['m_RenderMode'] != 1: raise NichtUmgesetzt('Render-Modus %s nicht umgesetzt (nur gestrecktes Billboard)' % r['m_RenderMode'])
+        if S['type'] != 10: raise NichtUmgesetzt('Shape %s not implemented (only circle)' % S['type'])
+        if S['radiusThickness'] != 0.0: raise NichtUmgesetzt('Circle with thickness > 0 not implemented')
+        if S['arc']['value'] != 360.0 or S['arc']['mode'] != 0: raise NichtUmgesetzt('Arc not implemented')
+        if r['m_RenderMode'] != 1: raise NichtUmgesetzt('Render mode %s not implemented (only stretched billboard)' % r['m_RenderMode'])
         if I['gravityModifier']['scalar'] != 0.0 or I['size3D'] or I['rotation3D'] or _const(I['startRotation'], 'startRotation') != 0.0:
-            raise NichtUmgesetzt('Schwerkraft/3D-Groesse/Rotation nicht umgesetzt')
-        if E['rateOverDistance']['scalar'] != 0.0: raise NichtUmgesetzt('Ausstoss ueber Strecke nicht umgesetzt')
+            raise NichtUmgesetzt('Gravity/3D size/rotation not implemented')
+        if E['rateOverDistance']['scalar'] != 0.0: raise NichtUmgesetzt('Emission over distance not implemented')
         self.life = _const(I['startLifetime'], 'startLifetime'); self.dur = float(d['lengthInSec'])
         self.speed = _range(I['startSpeed'], 'startSpeed'); self.size = _range(I['startSize'], 'startSize')
         sc = I['startColor']
-        if sc['minMaxState'] != 0: raise NichtUmgesetzt('Startfarbe nicht konstant')
+        if sc['minMaxState'] != 0: raise NichtUmgesetzt('Start colour not constant')
         c = sc['maxColor']; self.start_col = np.array([c['r'], c['g'], c['b']], np.float32); self.start_a = float(c['a'])
         self.rate = _const(E['rateOverTime'], 'rateOverTime')
         self.bursts = [(float(b['time']), _const(b['countCurve'], 'Burst')) for b in E['m_Bursts'][:int(E['m_BurstCount'])]]
         for b in E['m_Bursts'][:int(E['m_BurstCount'])]:
-            if b['cycleCount'] != 1 or b['probability'] != 1.0: raise NichtUmgesetzt('Burst mit Wiederholung/Wahrscheinlichkeit nicht umgesetzt')
+            if b['cycleCount'] != 1 or b['probability'] != 1.0: raise NichtUmgesetzt('Burst with repeat/probability not implemented')
         self.radius = float(S['radius']['value']); self.shape_scale = (float(S['m_Scale']['x']), float(S['m_Scale']['y']))
         self.max_particles = int(I['maxNumParticles'])
-        if not d['ColorModule']['enabled']: raise NichtUmgesetzt('ohne Farbverlauf nicht umgesetzt')
+        if not d['ColorModule']['enabled']: raise NichtUmgesetzt('without colour gradient not implemented')
         g = d['ColorModule']['gradient']
-        if g['minMaxState'] != 1 or g['maxGradient']['m_Mode'] != 0: raise NichtUmgesetzt('Farbverlauf-Modus nicht umgesetzt')
+        if g['minMaxState'] != 1 or g['maxGradient']['m_Mode'] != 0: raise NichtUmgesetzt('Gradient mode not implemented')
         self.grad = _grad(g['maxGradient'])
         self.len_scale = float(r['m_LengthScale']); self.vel_scale = float(r['m_VelocityScale']); self.pivot_y = float(r['m_Pivot']['y'])
-        if r['m_Pivot']['x'] != 0.0 or r['m_Pivot']['z'] != 0.0 or r['m_Flip']['x'] != 0.0 or r['m_Flip']['y'] != 0.0: raise NichtUmgesetzt('Pivot/Flip nicht umgesetzt')
+        if r['m_Pivot']['x'] != 0.0 or r['m_Pivot']['z'] != 0.0 or r['m_Flip']['x'] != 0.0 or r['m_Flip']['y'] != 0.0: raise NichtUmgesetzt('Pivot/flip not implemented')
         self.cam_vel = float(r['m_CameraVelocityScale'])
         self.min_part = float(r['m_MinParticleSize']); self.max_part = float(r['m_MaxParticleSize'])
-        if self.min_part != 0.0: raise NichtUmgesetzt('Renderer m_MinParticleSize != 0 nicht umgesetzt')
-        if r['m_FreeformStretching']: raise NichtUmgesetzt('Freeform-Stretching nicht umgesetzt')
-        if self.cam_vel != 0.0: raise NichtUmgesetzt('Kamera-Geschwindigkeits-Faktor nicht umgesetzt')
+        if self.min_part != 0.0: raise NichtUmgesetzt('Renderer m_MinParticleSize != 0 not implemented')
+        if r['m_FreeformStretching']: raise NichtUmgesetzt('Freeform stretching not implemented')
+        if self.cam_vel != 0.0: raise NichtUmgesetzt('Camera velocity factor not implemented')
         # Material (Prefab-Buendel oder Abhaengigkeit), Shader (nur nach Namen), Textur
         ab = next(o for o in objs.values() if o.type.name == 'AssetBundle').read_typetree(); deps = list(ab.get('m_Dependencies') or [])
         mp = r['m_Materials'][0]
         menv, mobjs = (env, objs)
         if mp['m_FileID'] != 0:
             dep = res / deps[mp['m_FileID'] - 1]
-            if not dep.exists(): raise NichtUmgesetzt('Material-Datei fehlt: %s' % dep)
+            if not dep.exists(): raise NichtUmgesetzt('Material file missing: %s' % dep)
             menv = UnityPy.load(str(dep)); mobjs = {o.path_id: o for o in menv.objects}
-        if mp['m_PathID'] not in mobjs: raise NichtUmgesetzt('Material nicht gefunden')
+        if mp['m_PathID'] not in mobjs: raise NichtUmgesetzt('Material not found')
         m = mobjs[mp['m_PathID']].read_typetree(); sp = m['m_SavedProperties']
         fl = {k: v for k, v in sp['m_Floats']}; col = {k: v for k, v in sp['m_Colors']}; tx = {k: v for k, v in sp['m_TexEnvs']}
         shp = m['m_Shader']
-        if shp['m_FileID'] != 0 or shp['m_PathID'] not in mobjs: raise NichtUmgesetzt('Shader liegt nicht im Material-Buendel')
+        if shp['m_FileID'] != 0 or shp['m_PathID'] not in mobjs: raise NichtUmgesetzt('Shader is not in the material bundle')
         shname = mobjs[shp['m_PathID']].read().m_ParsedForm.m_Name
         tp = tx['_MainTex']['m_Texture']
-        if tp['m_FileID'] != 0 or tp['m_PathID'] not in mobjs: raise NichtUmgesetzt('Textur liegt nicht im Material-Buendel')
+        if tp['m_FileID'] != 0 or tp['m_PathID'] not in mobjs: raise NichtUmgesetzt('Texture is not in the material bundle')
         im = np.array(mobjs[tp['m_PathID']].read().image.convert('RGBA'), np.float32) / 255.0
         self.tex = im; self.shader = shname
         sb, db = int(fl.get('_BlendSrc', 0)), int(fl.get('_BlendDst', 0))
         mc = col.get('_Color', dict(r=1.0, g=1.0, b=1.0, a=1.0)); self.mat_col = np.array([mc['r'], mc['g'], mc['b']], np.float32)
         if shname == 'Techcross/Default' and (sb, db) == (1, 1): self.mode = 'add'
         elif shname == 'Mobile/Particles/Alpha Blended' and (sb, db) == (5, 10): self.mode = 'alpha'; self.mat_col = np.ones(3, np.float32)
-        else: raise NichtUmgesetzt('Shader %s mit Blend %s/%s nicht umgesetzt' % (shname, sb, db))
+        else: raise NichtUmgesetzt('Shader %s with blend %s/%s not implemented' % (shname, sb, db))
         self.name = prefab.stem; self._cache = {}
 
     def teilchen(self, seed):
@@ -170,10 +170,10 @@ class Linien:
         """Zeichnet in fr (H,W,3 float32): tt = Zeit seit Start, px_per_unit = Pixel je Welt-Einheit (Kamera ortho. Groesse 5 -> Bildhoehe / 10), (cx, cy) = Pixel der Effekt-Mitte.
         loop=True: looping emission as the game plays it (see particles_looped); runs until the effect is stopped."""
         if tt < 0 or (not loop and tt >= self.ende()): return fr
-        if ui is not None and ui != (self.mode == 'add'): raise NichtUmgesetzt('Effekt-Material (AdvEffectType._isUseUiDefaultMaterial = %s) passt nicht zum Shader-Modus %s' % (ui, self.mode))      # ui: RawImage-Material Add (One/One); sonst RT-Shader (One/SrcAlpha, Alpha = Durchlaessigkeit)
+        if ui is not None and ui != (self.mode == 'add'): raise NichtUmgesetzt('Effect material (AdvEffectType._isUseUiDefaultMaterial = %s) does not match shader mode %s' % (ui, self.mode))      # ui: RawImage-Material Add (One/One); sonst RT-Shader (One/SrcAlpha, Alpha = Durchlaessigkeit)
         H, W = fr.shape[:2]
         # Unity (Staff-Code): m_MaxParticleSize begrenzt NUR die halbe Breite (hsize, Anteil der Viewport-Hoehe), nie die Laenge. Unter jeder Auslegung (voll oder halb, Hoehe oder halbe Hoehe) greift es nur, wenn Groesse > Grenze/2 waere -> sonst Abbruch.
-        if self.size[1] > self.max_part * (H / px_per_unit) * 0.5: raise NichtUmgesetzt('Groesse %.3f koennte durch m_MaxParticleSize %.3f begrenzt werden (Regel nicht belegt)' % (self.size[1], self.max_part))
+        if self.size[1] > self.max_part * (H / px_per_unit) * 0.5: raise NichtUmgesetzt('Size %.3f could be limited by m_MaxParticleSize %.3f (rule without evidence)' % (self.size[1], self.max_part))
         P = self.particles_looped(seed, tt) if loop else self.teilchen(seed); age = tt - P['b']; ok = (age >= 0) & (age < self.life)
         if not ok.any(): return fr
         idx = np.nonzero(ok)[0]; ids, ws = [], []

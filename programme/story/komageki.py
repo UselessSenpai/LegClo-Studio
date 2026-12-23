@@ -124,7 +124,7 @@ def ortho_size(sr):
     Quelle: user_data/<Datei> (base64, AES-256-CBC, PKCS7; Schluessel/IV aus dem Spielcode). Fehlt sie oder ist <= 1: kein Beleg -> Abbruch (Standard = Prefab, hier nicht eingelesen)."""
     import base64
     f = sr._res().parent / 'user_data' / USER_QUEST_DAT
-    if not f.exists(): _nb(sr, 'Kamera-Einstellung (user_data/%s) nicht gefunden' % USER_QUEST_DAT)
+    if not f.exists(): _nb(sr, 'Camera setting (user_data/%s) not found' % USER_QUEST_DAT)
     raw = base64.b64decode(f.read_bytes().decode().strip())
     try:
         from Crypto.Cipher import AES
@@ -134,7 +134,7 @@ def ortho_size(sr):
         d = Cipher(algorithms.AES(AES_KEY), modes.CBC(AES_IV)).decryptor(); p = d.update(raw) + d.finalize()
     j = json.loads(p[:-p[-1]].decode('utf-8'))
     v = float(j['items'][0]['battleCameraOrthographicSize'])
-    if v <= 1.0: _nb(sr, 'Kamera-Orthogroesse der Kampfkarte = Standard (Prefab) - nicht eingelesen')
+    if v <= 1.0: _nb(sr, 'Orthographic camera size of the battle card = default (prefab) - not read')
     return v
 
 
@@ -142,14 +142,14 @@ def skeleton_asset(sr, asset_path):
     """(scale, defaultMix) des SkeletonDataAsset (Spine-Unity) aus <name>_skeletondata.asset (UnityFS).
     defaultMix = Ueberblendzeit von SkeletonAnimation.AnimationState.SetAnimation (AnimationStateData.DefaultMix des Assets)."""
     import UnityPy
-    if not Path(asset_path).exists(): _nb(sr, 'Skeletdaten fehlen: %s' % asset_path)
+    if not Path(asset_path).exists(): _nb(sr, 'Skeleton data missing: %s' % asset_path)
     for o in UnityPy.load(str(asset_path)).objects:
         if o.type.name == 'MonoBehaviour':
             t = o.read_typetree()
             if 'skeletonJSON' in t and 'scale' in t:
-                if 'defaultMix' not in t: _nb(sr, 'SkeletonDataAsset ohne defaultMix: %s' % asset_path)
+                if 'defaultMix' not in t: _nb(sr, 'SkeletonDataAsset without defaultMix: %s' % asset_path)
                 return float(t['scale']), float(t['defaultMix'])
-    _nb(sr, 'SkeletonDataAsset ohne scale: %s' % asset_path)
+    _nb(sr, 'SkeletonDataAsset without scale: %s' % asset_path)
 
 
 def skeleton_scale(sr, asset_path):
@@ -192,7 +192,7 @@ class Komageki:
                 cur = self._cam_at(t) if self.cam else self._clamp(float(a[0]), float(a[1]))
                 self.cam.append(dict(t=t, ms=a[2], src=cur, dst=self._clamp(float(a[0]), float(a[1]))))
             elif c == 'CHARA_IN':
-                if a[4] != 0: _nb(self.sr, 'CHARA_IN mit Support-Figur ist nicht belegt: %s' % (a,))
+                if a[4] != 0: _nb(self.sr, 'CHARA_IN with a support character has no evidence: %s' % (a,))
                 self.units[a[0]] = dict(chara=a[3], cell=(float(a[1]), float(a[2])), t_in=t, dir=0, anim=[(t + UNIT_DELAY, 0, 1)], mv=[], t_out=None, team=a[4], n_in=fade_frames(a[6]), n_out=1)
             elif c == 'CHARA_DIR' and a[0] in self.units: self.units[a[0]]['dir'] = a[1]
             elif c == 'CHARA_ANIME' and a[0] in self.units: self.units[a[0]]['anim'].append((t, a[1], a[2]))
@@ -200,19 +200,19 @@ class Komageki:
                 u = self.units[a[0]]; src = self._unit_cell(u, t)
                 u['mv'].append(dict(t=t, ms=a[3], src=src, dst=(float(a[1]), float(a[2]))))
             elif c == 'CHARA_OUT' and a[0] in self.units:
-                if any(a[2:]): _nb(self.sr, 'CHARA_OUT mit weiteren Argumenten ist nicht belegt: %s' % (a,))
+                if any(a[2:]): _nb(self.sr, 'CHARA_OUT with further arguments has no evidence: %s' % (a,))
                 u_ = self.units[a[0]]
-                if u_['t_out'] is not None: _nb(self.sr, 'CHARA_OUT zweimal fuer dieselbe Figur ist nicht belegt: %s' % (a,))
+                if u_['t_out'] is not None: _nb(self.sr, 'CHARA_OUT twice for the same character has no evidence: %s' % (a,))
                 u_['n_out'] = fade_frames(a[1])
                 if u_['n_out'] > 1 and u_['n_in'] > 1 and t < u_['t_in'] + u_['n_in'] / FPS_UPDATE - 1e-6:
-                    _nb(self.sr, 'CHARA_OUT waehrend des Einblendens (Reihenfolge der Farbschritte nicht belegt): %s' % (a,))
+                    _nb(self.sr, 'CHARA_OUT during fade-in (order of the colour steps without evidence): %s' % (a,))
                 u_['t_out'] = t
             elif c == 'PLAY_EFFECT':
                 ax = list(a) + [0] * 7
-                if ax[4] == 1: _nb(self.sr, 'PLAY_EFFECT mit Schleife (arg5 = 1, Ende nur durch STOP_EFFECT) ist nicht umgesetzt: %s' % (a,))
+                if ax[4] == 1: _nb(self.sr, 'PLAY_EFFECT with loop (arg5 = 1, ended only by STOP_EFFECT) is not implemented: %s' % (a,))
                 self.fx.append(dict(t=t, cell=(float(a[0]), float(a[1])), eid=a[2], sub=ax[3]))
             elif c == 'STOP_EFFECT':
-                if any(f_['t'] <= t < f_['t'] + self._fxdur(f_['eid']) for f_ in self.fx): _nb(self.sr, 'STOP_EFFECT waehrend ein Effekt laeuft ist nicht umgesetzt: %s' % (a,))
+                if any(f_['t'] <= t < f_['t'] + self._fxdur(f_['eid']) for f_ in self.fx): _nb(self.sr, 'STOP_EFFECT while an effect is running is not implemented: %s' % (a,))
 
     @staticmethod
     def _clamp(x, y):
@@ -263,7 +263,7 @@ class Komageki:
                 for o in UnityPy.load(str(f)).objects:
                     if o.type.name == 'Texture2D':
                         im = cv2.cvtColor(np.array(o.read().image.convert('RGB')), cv2.COLOR_RGB2BGR); break
-                if im is None: raise RuntimeError('Kartentextur fehlt: ' + str(f))
+                if im is None: raise RuntimeError('Card texture missing: ' + str(f))
             self._map = im
         return self._map
 
@@ -278,14 +278,14 @@ class Komageki:
                 dd = sr.ROOT / 'Spine/characters' / sub / 'avatar/sd'
                 al = sorted(dd.rglob('sd_*.atlas')) or sorted(dd.rglob('*.atlas'))      # Skelett heisst meist sd_<name>, manche SD-Figuren anders (902900300 = tresurebox)
                 if len({a.stem for a in al}) > 1 and not any(a.stem.startswith('sd_') for a in al):
-                    _nb(sr, 'SD-Figur %s: mehrere Skelette (%s), welches gilt, ist nicht belegt' % (chara, ', '.join(sorted({a.stem for a in al}))))
+                    _nb(sr, 'SD character %s: several skeletons (%s), which one applies has no evidence' % (chara, ', '.join(sorted({a.stem for a in al}))))
                     al = []
                 g = al[0] if al else None
                 if g:
                     d = str(g.parent); stem = g.stem
                     png = next(iter(sorted((sr.ROOT / 'Bild/characters' / sub / 'avatar/sd').rglob(stem + '.png'))), None)
             if not stem or png is None or not Path(png).exists():
-                _nb(sr, 'SD-Figur %s fehlt (Skelett/Atlas/Textur)' % chara)
+                _nb(sr, 'SD character %s missing (skeleton/atlas/texture)' % chara)
             else:
                 tex = cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA)
                 names = [a.split(':')[0] for a in subprocess.run([sr.NODE, sr.SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()]
@@ -302,7 +302,7 @@ class Komageki:
             else:
                 d = sr.ROOT / 'Spine/effectspine' / name / (name + '_skeletondata'); png = sr.ROOT / 'Bild/effectspine' / name / (name + '_skeletondata') / (name + '.png')
             if not (d / (name + '.skel')).exists() or not png.exists():
-                _nb(sr, 'Effekt %s fehlt (Skelett/Textur)' % name)
+                _nb(sr, 'Effect %s missing (skeleton/texture)' % name)
             else:
                 out = subprocess.run([sr.NODE, sr.SPINE, 'anims', str(d), name], capture_output=True, text=True).stdout.split()
                 an = [(a.split(':')[0], float(a.split(':')[1])) for a in out]
@@ -310,13 +310,13 @@ class Komageki:
         return self.res[k]
 
     def _fxr(self, eid):
-        if eid not in EFFECTS: _nb(self.sr, 'Kampfkarten-Effekt %s: Partikel-Effekt (ParticleEffectNameDictionary) bzw. nicht in AnimationEffectNameDictionary - nicht umgesetzt' % eid)
+        if eid not in EFFECTS: _nb(self.sr, 'Battle card effect %s: particle effect (ParticleEffectNameDictionary) or not in AnimationEffectNameDictionary - not implemented' % eid)
         return self._fxres(EFFECTS[eid])
 
     def _fxan(self, eid):
         """(Animationsname, Dauer) der Effekt-Animation Nr. EFFECT_NO[eid] (sonst 0)."""
         r = self._fxr(eid); n = EFFECT_NO.get(eid, 0)
-        if n >= len(r['ans']): _nb(self.sr, 'Effekt %s hat keine Animation Nr. %d (%d vorhanden)' % (r['stem'], n, len(r['ans'])))
+        if n >= len(r['ans']): _nb(self.sr, 'Effect %s has no animation no. %d (%d present)' % (r['stem'], n, len(r['ans'])))
         return r['ans'][n]
 
     def _fxdur(self, eid):

@@ -11,7 +11,7 @@ Usage: python setup_tools.py --check            exit code 0 = everything there, 
        python setup_tools.py --download [names]  download without asking (all missing required ones when no names)
        python setup_tools.py --gui [--studio]     dialog: shows what is missing and asks before downloading
 """
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 import io
 import os
 import shutil

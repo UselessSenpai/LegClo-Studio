@@ -43,12 +43,12 @@ def _zeit_pruefen(pfad, fps, was):
         x = l_.split(',')[0].strip()      # manche ffprobe-Fassungen haengen bei MPEG-TS ein Komma/leere Felder an ('1.000000,')
         if x in ('', 'N/A'): continue
         try: ts.append(float(x))
-        except ValueError: raise RuntimeError('Zeitstempel-Pruefung (%s): ffprobe-Zeile nicht lesbar: %r - Abbruch statt Raten' % (was, l_[:60]))
+        except ValueError: raise RuntimeError('Timestamp check (%s): ffprobe line not readable: %r - stopping instead of guessing' % (was, l_[:60]))
     ts.sort()
     if len(ts) < 2: return
     st = 1.0 / fps; bad = [(i, round(ts[i], 3), round(ts[i + 1] - ts[i], 4)) for i in range(len(ts) - 1) if abs(ts[i + 1] - ts[i] - st) > 0.0006]
     if bad:
-        raise RuntimeError('Zeitstempel ungleichmaessig (%s): %d Stellen, erste bei Bild %d (%.3f s, Abstand %.4f s statt %.4f s); es wird kein Clip erzeugt' % (was, len(bad), bad[0][0], bad[0][1], bad[0][2], st))
+        raise RuntimeError('Timestamps uneven (%s): %d places, first at frame %d (%.3f s, distance %.4f s instead of %.4f s); no clip is created' % (was, len(bad), bad[0][0], bad[0][1], bad[0][2], st))
 
 
 def _ts_stueck(src, dst, off_frames, fps):
@@ -92,7 +92,7 @@ class _LiveSchreiber(threading.Thread):
                 self._liste(False)
                 if k == 0: print('@@LIVE', self.o / 'live.m3u8', flush=True)
             except Exception as ex:      # Live ist nur eine Vorschau: ein Fehler hier stoppt die Vorschau, nie das fertige Video
-                print('[Live] Teil %d nicht veroeffentlicht (%s: %s) - Live-Wiedergabe endet hier, das Video wird trotzdem fertig' % (k, type(ex).__name__, ex), flush=True); break
+                print('[Live] Part %d not published (%s: %s) - live playback ends here, the video is finished anyway' % (k, type(ex).__name__, ex), flush=True); break
             cum += n
         self._liste(True)
 
@@ -103,36 +103,36 @@ def main(argv=None):
     ap.add_argument("scene"); ap.add_argument("out")
     ap.add_argument("--root"); ap.add_argument("--export", default=""); ap.add_argument("--vo", default="")
     ap.add_argument("--t0", type=float, default=0.0); ap.add_argument("--t1", type=float, default=0.0)
-    ap.add_argument("--fps", type=float, default=60.0); ap.add_argument("--quality", default="large", choices=list(CRF)); ap.add_argument("--enc", default="schnell", choices=["schnell", "kleiner"], help="x264-Preset: schnell = veryfast (Standard), kleiner = medium (bei gleicher Qualitaet kleinere Datei, laengere Kodierzeit)")
+    ap.add_argument("--fps", type=float, default=60.0); ap.add_argument("--quality", default="large", choices=list(CRF)); ap.add_argument("--enc", default="fast", type=lambda v: {"schnell": "fast", "kleiner": "small"}.get(v, v), choices=["fast", "small"], help="x264 preset: fast = veryfast (default), small = medium (smaller file at the same quality, longer encoding time)")
     ap.add_argument("--player", default="the captain"); ap.add_argument("--subs", default="burn", choices=["burn", "none", "sidecar", "embed", "srt"]); ap.add_argument("--resource", default=""); ap.add_argument("--no-extract", action="store_true")
-    ap.add_argument("--size", default="1920x1080", help="Ausgabegroesse BxH (Standard 16:9): 1920x1080 = 16:9; 2424x1080 = Handy-Zuschnitt (wie das Spiel auf dem Handy); 1920x1080 = 16:9 (ganzes 16:9-Bild von Standbild/Film/Hintergrund, Layout wie das Spiel bei 16:9)"); ap.add_argument("--parallel", type=int, default=0, help="gleichzeitige ffmpeg-Teile fuer Standbild/Film (0 = automatisch nach Kernen)")
-    ap.add_argument("--jobs", type=int, default=1, help="parallele Render-Prozesse fuer OpenGL-Abschnitte (1 = wie bisher, 0 = automatisch); Ergebnis ist bildgleich")
-    ap.add_argument("--musik-prozent", type=float, default=50.0, help="Musik-Lautstaerke der Sound-Einstellung in Prozent (0-100; 50 = Spielstandard 0,5)"); ap.add_argument("--effekt-prozent", type=float, default=50.0, help="Effekt-Lautstaerke der Sound-Einstellung in Prozent (0-100; 50 = Spielstandard 0,5)")
-    ap.add_argument("--stimme-prozent", type=float, default=50.0, help="Stimmen-Lautstaerke in Prozent (0-100; 50 = Spielstandard der Sound-Einstellung voiceVolume, Faktor = Prozent/100)")
-    ap.add_argument("--audio-only", action="store_true", help="nur die Tonspur (WAV) erzeugen")
-    ap.add_argument("--wahl", default="", help="Spielerwahl je Auswahlmenue (BRANCH_DISP), z. B. 0 oder 1,0 (Index ab 0); nur mit --audio-only (Watch in Echtzeit)")
-    ap.add_argument("--live", default="", help="Ordner fuer die Live-Wiedergabe: fertige Teile werden in Reihenfolge als HLS-Stuecke (live.m3u8 + live.ass) veroeffentlicht, waehrend weiter gerechnet wird; das fertige Video bleibt unveraendert")
-    ap.add_argument("--from-reward", action="store_true", help="nur die Belohnungsszene: ab dem Einblenden (BLACK_IN) nach dem Uebergang bis zum Skriptende; Beginn laut Skript, kein fester Wert")
-    ap.add_argument("--until-reward", action="store_true", help="nur den Schnipsel: vom Anfang bis zum Uebergang in die Belohnungsszene (Bild schwarz, vor BLACK_IN)")
-    ap.add_argument("--render", default="hybrid", choices=["hybrid"], help="nur noch hybrid (schnelle Engine): Standbild/Film per ffmpeg, GPU-Zusammensetzen, Rest OpenGL (mit CPU-Notloesung); die frueheren Modi opengl/cpu gibt es nicht mehr")
+    ap.add_argument("--size", default="1920x1080", help="Output size WxH (default 16:9): 1920x1080 = 16:9 (whole 16:9 picture of still/movie/background, layout like the game at 16:9); 2424x1080 = phone crop (like the game on the phone)"); ap.add_argument("--parallel", type=int, default=0, help="ffmpeg parts at the same time for stills/movies (0 = automatic by cores)")
+    ap.add_argument("--jobs", type=int, default=1, help="parallel render processes for OpenGL sections (1 = single, 0 = automatic); the result is pixel-identical")
+    ap.add_argument("--music-percent", "--musik-prozent", dest="musik_prozent", metavar="MUSIC_PERCENT", type=float, default=50.0, help="Music volume of the sound setting in percent (0-100; 50 = game default 0.5)"); ap.add_argument("--effects-percent", "--effekt-prozent", dest="effekt_prozent", metavar="EFFECTS_PERCENT", type=float, default=50.0, help="Effects volume of the sound setting in percent (0-100; 50 = game default 0.5)")
+    ap.add_argument("--voice-percent", "--stimme-prozent", dest="stimme_prozent", metavar="VOICE_PERCENT", type=float, default=50.0, help="Voice volume in percent (0-100; 50 = game default of the sound setting voiceVolume, factor = percent/100)")
+    ap.add_argument("--audio-only", action="store_true", help="create only the sound track (WAV)")
+    ap.add_argument("--choice", "--wahl", dest="wahl", metavar="CHOICE", default="", help="Player choice per choice menu (BRANCH_DISP), e.g. 0 or 1,0 (index from 0); only with --audio-only (Watch in real time)")
+    ap.add_argument("--live", default="", help="Folder for live playback: finished parts are published in order as HLS pieces (live.m3u8 + live.ass) while rendering goes on; the finished video stays unchanged")
+    ap.add_argument("--from-reward", action="store_true", help="only the reward scene: from the fade-in (BLACK_IN) after the transition to the end of the script; beginning according to the script, no fixed value")
+    ap.add_argument("--until-reward", action="store_true", help="only the first part: from the beginning to the transition into the reward scene (picture black, before BLACK_IN)")
+    ap.add_argument("--render", default="hybrid", choices=["hybrid"], help="only hybrid (fast engine): stills/movies via ffmpeg, compositing on the GPU, the rest OpenGL (with CPU fallback); the former modes opengl/cpu no longer exist")
     a = ap.parse_args(argv)
     if a.wahl:      # Auswahlmenue: Wahl des Spielers (Watch); im Video waeren Wahl und Wartezeit am Menue nicht aus Spieldaten -> nur fuer die Echtzeit-Wiedergabe
-        if not a.audio_only: print('--wahl nur mit --audio-only (Echtzeit-Wiedergabe): im Video sind Wahl und Wartezeit am Auswahlmenue nicht aus Spieldaten - es wird kein Clip erzeugt', flush=True); raise SystemExit(3)
+        if not a.audio_only: print('--choice only with --audio-only (real-time playback): in a video, choice and waiting time at the choice menu are not from game data - no clip is created', flush=True); raise SystemExit(3)
         try: s.WAHL[Path(a.scene).stem] = [int(x_) for x_ in a.wahl.split(',') if x_.strip() != '']
-        except ValueError: sys.exit('--wahl muss Zahlen enthalten, z. B. 0 oder 1,0')
+        except ValueError: sys.exit('--choice must contain numbers, e.g. 0 or 1,0')
     if a.root: s.set_root(a.root)
     if a.export: s.set_export(a.export)      # Watch: umgewandelte Dateien in einem temporaeren Export-Ordner, Projektordner bleibt --root
     s.set_res(a.resource)
     try: _bw, _bh = [int(x_) for x_ in a.size.lower().split('x')]
-    except ValueError: sys.exit('--size muss BxH sein, z. B. 1920x1080')
-    if (_bw, _bh) != (s.P['W'], s.P['H']): s.set_size(_bw, _bh); print('Ausgabegroesse: %dx%d' % (_bw, _bh), flush=True)
+    except ValueError: sys.exit('--size must be WxH, e.g. 1920x1080')
+    if (_bw, _bh) != (s.P['W'], s.P['H']): s.set_size(_bw, _bh); print('Output size: %dx%d' % (_bw, _bh), flush=True)
     s.ensure_node()
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import paths as _paths      # 17.12.: external programs only from Tools
     os.environ['PATH'] = os.pathsep.join(_paths.tool_dirs() + [os.environ.get('PATH', '')])
     if not _paths.tool('ffmpeg'): sys.exit('ffmpeg missing in Tools\\ffmpeg - start Start_Watch_Render.bat or Start_Studio.bat once (setup downloads it)')
     if not a.no_extract:
         import story_assets
-        for m in story_assets.ensure(a.scene, s.ROOT, a.resource or '', lambda x: print(x, flush=True)): print('Fehlt:', m, flush=True)
+        for m in story_assets.ensure(a.scene, s.ROOT, a.resource or '', lambda x: print(x, flush=True)): print('Missing:', m, flush=True)
     bg0 = 'ab_997_black'
     import re, json
     stem = Path(a.scene).stem; adv = s.ROOT / 'Sound/sound/native/adv'
@@ -144,60 +144,60 @@ def main(argv=None):
         if not v: return None
         if a.vo and (Path(a.vo) / (v + '.wav')).exists(): return Path(a.vo) / (v + '.wav')
         return _VL.wav(v)
-    if os.environ.get('LEGECLO_ZEITEN') == '1': print('[zeit] Dateien bereit nach %.2f s' % (_tm.perf_counter() - _T_START), flush=True)
+    if os.environ.get('LEGECLO_TIMES') == '1': print('[time] files ready after %.2f s' % (_tm.perf_counter() - _T_START), flush=True)
     sc = s.Scene(a.scene, bg0, pruefen=True)
-    if os.environ.get('LEGECLO_ZEITEN') == '1': print('[zeit] Szene uebersetzt nach %.2f s' % (_tm.perf_counter() - _T_START), flush=True)
+    if os.environ.get('LEGECLO_TIMES') == '1': print('[time] scene translated after %.2f s' % (_tm.perf_counter() - _T_START), flush=True)
     t1 = a.t1 or sc.total
     if a.until_reward:                    # Uebergang laut Skript: Fenster zu, WAIT, BLACK_OUT + BGM_STOP, Standbild/Film registriert, WAIT (schwarz), BLACK_IN
         rs = [e['t'] for e in sc.ev if e['k'] in ('still', 'movie')]
         if not rs:
-            print('Kein Beginn der Belohnungsszene im Skript gefunden', flush=True); raise SystemExit(3)
+            print('No beginning of the reward scene found in the script', flush=True); raise SystemExit(3)
         t_r = min(rs)
         bi = [e['t'] for e in sc.ev if e['k'] == 'cover' and e['dir'] == 'in' and e['t'] >= t_r - 0.01]
         t1 = min(bi) if bi else t_r
-        print(f'Schnipsel bis {t1:.2f} s (Belohnungsszene ab {t_r:.2f} s, Einblenden ab {t1:.2f} s)', flush=True)
+        print(f'First part up to {t1:.2f} s (reward scene from {t_r:.2f} s, fade-in from {t1:.2f} s)', flush=True)
     if a.from_reward:                     # Beginn wie --until-reward aus dem Skript: erstes Standbild/Film, danach erstes Einblenden (BLACK_IN)
         rs = [e['t'] for e in sc.ev if e['k'] in ('still', 'movie')]
         if not rs:
-            print('Kein Beginn der Belohnungsszene im Skript gefunden', flush=True); raise SystemExit(3)
+            print('No beginning of the reward scene found in the script', flush=True); raise SystemExit(3)
         t_r = min(rs)
         bi = [e['t'] for e in sc.ev if e['k'] == 'cover' and e['dir'] == 'in' and e['t'] >= t_r - 0.01]
         if not bi:
-            print('Kein Einblenden (BLACK_IN) nach dem Beginn der Belohnungsszene im Skript - es wird kein Clip erzeugt', flush=True); raise SystemExit(3)
+            print('No fade-in (BLACK_IN) after the beginning of the reward scene in the script - no clip is created', flush=True); raise SystemExit(3)
         a.t0 = min(bi)
-        print(f'Belohnungsszene ab {a.t0:.2f} s (Beginn {t_r:.2f} s, Einblenden ab {a.t0:.2f} s) bis {t1:.2f} s', flush=True)
+        print(f'Reward scene from {a.t0:.2f} s (start {t_r:.2f} s, fade-in from {a.t0:.2f} s) to {t1:.2f} s', flush=True)
     # Ablaufplan VOR der Produktion: alles mit Datei-Belegen; fehlt eine Pflicht-Datei, wird nicht produziert
     import story_plan
-    import belege
-    if belege.NAEHERUNG and sc.offen:
+    import evidence
+    if evidence.NAEHERUNG and sc.offen:
         a.out = str(Path(a.out).with_name(Path(a.out).stem + '_NAEHERUNG' + Path(a.out).suffix))
-        print('NAEHERUNGSMODUS: offene Werte (%s) - Ausgabe %s ist KEIN Produktionsergebnis' % (', '.join(sc.offen), a.out), flush=True)
+        print('APPROXIMATION MODE: open values (%s) - output %s is NOT a production result' % (', '.join(sc.offen), a.out), flush=True)
     out0 = Path(a.out).resolve()
     plan, miss = story_plan.make(sc, s, stem, vwav, s.cue_len(stem), a.player)
     # Ablaufplan nur voruebergehend: im Temp-Ordner, nach erfolgreichem Bau geloescht (bei Abbruch bleibt er zur Diagnose)
     import tempfile
-    pd = Path(tempfile.gettempdir()) / 'LegeClo_Ablaufplaene'; pd.mkdir(exist_ok=True)
-    plan_file = pd / (stem + '_ablaufplan.md')
+    pd = Path(tempfile.gettempdir()) / 'LegeClo_ScenePlans'; pd.mkdir(exist_ok=True)
+    plan_file = pd / (stem + '_sceneplan.md')
     plan_file.write_text(plan, encoding='utf8')
-    if os.environ.get('LEGECLO_ZEITEN') == '1': print('[zeit] Ablaufplan fertig nach %.2f s' % (_tm.perf_counter() - _T_START), flush=True)
-    print('Ablaufplan (voruebergehend):', plan_file, flush=True)
+    if os.environ.get('LEGECLO_TIMES') == '1': print('[time] scene plan done after %.2f s' % (_tm.perf_counter() - _T_START), flush=True)
+    print('Scene plan (temporary):', plan_file, flush=True)
     if miss:
-        print('Ablaufplan unvollstaendig, es fehlt:', '; '.join(miss), flush=True)
+        print('Scene plan incomplete, missing:', '; '.join(miss), flush=True)
         raise SystemExit(3)
     # Vorpruefung VOR dem Rendern: dieselben Zusammenspiel-Regeln wie in Scene.frame (engine_blocker_scan) im gewaehlten Zeitfenster - Abbruch sofort statt nach Minuten Rendern
     def _vorpruefung():
         import engine_blocker_scan as ebs
         _tv = _tm.perf_counter(); runs_ = ebs.scan_scene(sc, False, a.t0, t1)
-        for r_ in [r for r in runs_ if r.startswith('FEHLER beim Pruefen')]: print('Hinweis Vorpruefung:', r_, flush=True); runs_.pop(r_)      # Werkzeugfehler ist kein Beleg gegen die Szene
-        if os.environ.get('LEGECLO_ZEITEN') == '1': print('[zeit] Vorpruefung %.2f s' % (_tm.perf_counter() - _tv), flush=True)
+        for r_ in [r for r in runs_ if r.startswith('ERROR while checking')]: print('Note pre-check:', r_, flush=True); runs_.pop(r_)      # Werkzeugfehler ist kein Beleg gegen die Szene
+        if os.environ.get('LEGECLO_TIMES') == '1': print('[time] pre-check %.2f s' % (_tm.perf_counter() - _tv), flush=True)
         return runs_
     def _vorpruefung_abbruch(runs_):
         if runs_:
-            print('Abbruch VOR dem Rendern (kein Clip) - Zusammenspiel ohne Beleg:', flush=True)
+            print('Stopped BEFORE rendering (no clip) - interaction without evidence:', flush=True)
             for r_, v_ in runs_.items(): print('   %s  (ab %.2f s%s)' % (r_, v_[0][0], (', ' + v_[0][2]) if v_[0][2] else ''), flush=True)
             raise SystemExit(3)
     _VP = None      # 16.12.: nur Ton (Watch/Echtzeit): Vorpruefung parallel zum Tonmischen; Ergebnis wird VOR dem Abschluss abgewartet - bei fehlendem Beleg Abbruch wie bisher, nur ohne Warten
-    if os.environ.get('LEGECLO_VORPRUEFUNG', '1') != '0':
+    if os.environ.get('LEGECLO_PRECHECK', '1') != '0':
         if a.audio_only:
             import concurrent.futures as _cf
             _VP = _cf.ThreadPoolExecutor(1).submit(_vorpruefung)
@@ -227,7 +227,7 @@ def main(argv=None):
         if e['op'] == 'BGM_START':
             if cur: bgm.append((cur[0], cur[1], e['t'], cur[2], 0.0, cur[3]))
             av = e['args']
-            if len(av) < 4: print('BGM_START mit %d Argumenten (erwartet 4) - kein Clip' % len(av), flush=True); raise SystemExit(3)
+            if len(av) < 4: print('BGM_START with %d arguments (expected 4) - no clip' % len(av), flush=True); raise SystemExit(3)
             f = BG / (av[0] + '_1.wav')
             cur = (str(f), e['t'], int(av[2]) / 1000.0, vol_(av[3]) * kb) if f.exists() else None
         elif e['op'] == 'BGM_STOP' and cur:
@@ -242,7 +242,7 @@ def main(argv=None):
         if n not in _lp:
             _lp[n] = acbcues.wave_loops(s._res() / 'sound/native/adv' / (n + '.acb.bytes'))
             if _lp[n] is None:
-                print('Effektton %s: Schleifen-Kennung nicht lesbar (ACB fehlt) - es wird kein Clip erzeugt' % n, flush=True); raise SystemExit(3)
+                print('Sound effect %s: loop flag not readable (ACB missing) - no clip is created' % n, flush=True); raise SystemExit(3)
         return _lp[n]
     for e in sc.ev:
         if e['k'] != 'audio': continue
@@ -282,7 +282,7 @@ def main(argv=None):
             if n > 0: mix[i:i + n] += m[:n]
         w = wave.open(base + '.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((np.clip(mix, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
-    if os.environ.get('LEGECLO_ZEITEN') == '1': print('[zeit] Ton gemischt %.2f s' % (_tm.perf_counter() - _tmx), flush=True)
+    if os.environ.get('LEGECLO_TIMES') == '1': print('[time] sound mixed %.2f s' % (_tm.perf_counter() - _tmx), flush=True)
     if _VP is not None:
         try: _vorpruefung_abbruch(_VP.result())
         except SystemExit:
@@ -290,15 +290,15 @@ def main(argv=None):
             except OSError: pass
             raise
     if a.audio_only:
-        os.replace(base + '.wav', str(out)); print('Ton:', out, flush=True)
-        if a.subs == 'sidecar': sa.write_ass(str(out.with_suffix('.ass')), evs, a.t0, W=W, H=H, k=H / 720.0); print('Untertitel:', out.with_suffix('.ass'), flush=True)      # Echtzeit-Wiedergabe (Watch): Untertitel zur Tonspur
+        os.replace(base + '.wav', str(out)); print('Sound:', out, flush=True)
+        if a.subs == 'sidecar': sa.write_ass(str(out.with_suffix('.ass')), evs, a.t0, W=W, H=H, k=H / 720.0); print('Subtitles:', out.with_suffix('.ass'), flush=True)      # Echtzeit-Wiedergabe (Watch): Untertitel zur Tonspur
         return
-    import kodierer      # Hardware-Kodierer (NVENC/AMF/QSV) einmal erkannt und gemerkt; entlastet die CPU, das Bild vor dem Kodieren ist gleich
-    KOD = kodierer.erkennen('ffmpeg', log=lambda x: print(x, flush=True)) if os.environ.get('LEGECLO_KODIERER', '').strip().lower() not in ('', 'x264') else dict(wahl='x264')      # bis der Vergleich (Werkzeuge\\Kodierer_Vergleich.bat) belegt ist: nur auf Wunsch (set LEGECLO_KODIERER=auto)
-    print('Kodierer: %s' % KOD['wahl'], flush=True)
-    enc = kodierer.argumente(KOD['wahl'], CRF[a.quality], a.enc == 'kleiner') + ['-r', str(a.fps), '-video_track_timescale', '15360']
-    ASYNC = os.environ.get('LEGECLO_AUSLESEN_ASYNC', '1') != '0'      # Auslesen ueberlappt (raster_gl.finish asynchron); am PC belegt (Engine_Gleich_Async 16.12.: 3 Szenen x 1800 Bilder + Ton gleich)
-    FPS = a.fps; PRUEFEN = os.environ.get('LEGECLO_PRUEFEN') == '1'; SCHNELL = os.environ.get('LEGECLO_SCHNELL', '1') != '0'; GPU = os.environ.get('LEGECLO_GPU', '1') != '0'      # GPU-Zusammensetzen (Scene.frame8) fuer den einfachen Fall, sonst wie bisher      # erweiterter schneller Weg (Film/Standbild ueber ffmpeg auch nach Blenden), nur auf Wunsch bis er geprueft ist      # Zeitstempel-Pruefung nur auf Wunsch (set LEGECLO_PRUEFEN=1), nur zur Fehlersuche
+    import video_encoder      # hardware encoder (NVENC/AMF/QSV), detected once and remembered; takes load off the CPU, the picture before encoding is the same
+    KOD = video_encoder.detect('ffmpeg', log=lambda x: print(x, flush=True)) if os.environ.get('LEGECLO_ENCODER', '').strip().lower() not in ('', 'x264') else dict(choice='x264')      # bis der Vergleich (Werkzeuge\\Kodierer_Vergleich.bat) belegt ist: nur auf Wunsch (set LEGECLO_ENCODER=auto)
+    print('Encoder: %s' % KOD['choice'], flush=True)
+    enc = video_encoder.arguments(KOD['choice'], CRF[a.quality], a.enc == 'small') + ['-r', str(a.fps), '-video_track_timescale', '15360']
+    ASYNC = os.environ.get('LEGECLO_READ_ASYNC', '1') != '0'      # Auslesen ueberlappt (raster_gl.finish asynchron); am PC belegt (Engine_Gleich_Async 16.12.: 3 Szenen x 1800 Bilder + Ton gleich)
+    FPS = a.fps; PRUEFEN = os.environ.get('LEGECLO_CHECK') == '1'; SCHNELL = os.environ.get('LEGECLO_FAST', '1') != '0'; GPU = os.environ.get('LEGECLO_GPU', '1') != '0'      # GPU-Zusammensetzen (Scene.frame8) fuer den einfachen Fall, sonst wie bisher      # erweiterter schneller Weg (Film/Standbild ueber ffmpeg auch nach Blenden), nur auf Wunsch bis er geprueft ist      # Zeitstempel-Pruefung nur auf Wunsch (set LEGECLO_CHECK=1), nur zur Fehlersuche
     s.P['SPR_FPS'] = FPS        # Figuren-Animation im Takt der Bildrate (vorher fest 12/s = ruckelig)
     # --- Abschnitte: schnelle (Standbild/Film im Vollbild, kein Sprite/Ueberblendung/Shake) -> ffmpeg; Rest -> OpenGL ---
     cuts = {a.t0, t1}
@@ -312,30 +312,30 @@ def main(argv=None):
     cuts = sorted(c for c in cuts if a.t0 <= c <= t1)
     # Schnittzeiten auf das Bildraster legen: jedes Bild gehoert genau einem Abschnitt, Abschnitte mit gleichem Rasterpunkt entfallen -> die Bilderzahl ergibt sich lueckenlos (Summe = Gesamtbilder), nichts wird weggelassen oder erzwungen
     cuts = [a.t0 + g_ / a.fps for g_ in sorted({int(round((c - a.t0) * a.fps)) for c in cuts})]
-    def _no(x0, x1, grund):      # nur zur Diagnose (LEGECLO_WARUM=1): warum ein Teil nicht schnell ist
-        if os.environ.get('LEGECLO_WARUM') == '1': print('[warum] %.3f-%.3f s: %s' % (x0, x1, grund), flush=True)
+    def _no(x0, x1, grund):      # nur zur Diagnose (LEGECLO_WHY=1): warum ein Teil nicht schnell ist
+        if os.environ.get('LEGECLO_WHY') == '1': print('[why] %.3f-%.3f s: %s' % (x0, x1, grund), flush=True)
         return None
     def fast_info(x0, x1):
         if a.render != "hybrid": return _no(x0, x1, 'render')
         st = sc.state((x0 + x1) / 2)
-        if not st['ov']: return _no(x0, x1, 'kein Film/Standbild als Hintergrund')
+        if not st['ov']: return _no(x0, x1, 'no movie/still as background')
         cv_ = st['cover']
         if cv_ is not None:
             # Eine fertig eingeblendete Blende (IN, Deckkraft 0) aendert kein Pixel mehr, bleibt aber als letztes Cover-Ereignis stehen: vorher lief deshalb ALLES nach der ersten Blende ueber den langsamen Weg (jeder Teil "OpenGL").
-            if not (SCHNELL and cv_.get('fv') and cv_['dir'] == 'in' and x0 >= cv_['t'] + cv_['dur'] - 1e-6): return _no(x0, x1, 'Blende aktiv/unfertig: %s' % {k_: cv_.get(k_) for k_ in ('t', 'dir', 'dur', 'fv', 'wipe')})
+            if not (SCHNELL and cv_.get('fv') and cv_['dir'] == 'in' and x0 >= cv_['t'] + cv_['dur'] - 1e-6): return _no(x0, x1, 'Fade active/unfinished: %s' % {k_: cv_.get(k_) for k_ in ('t', 'dir', 'dur', 'fv', 'wipe')})
         for e in sc.ev:      # Auswahlmenue wird ueber die Buehne gezeichnet -> nie der schnelle ffmpeg-Weg
-            if e['k'] == 'branch' and e.get('dur') and e['t'] <= (x0 + x1) / 2 < e['t'] + e['dur']: return _no(x0, x1, 'Auswahlmenue')
+            if e['k'] == 'branch' and e.get('dur') and e['t'] <= (x0 + x1) / 2 < e['t'] + e['dur']: return _no(x0, x1, 'Choice menu')
         if SCHNELL:      # alles, was Scene.frame ueber/unter dem Film zeichnet oder pruefen wuerde, bleibt auf dem langsamen Weg (dort Abbruch bei Nichtbelegtem)
             tm_ = (x0 + x1) / 2
-            if st['dark'] or st['bf'] or any(v_[1] > 0 for v_ in st['gray'].values()) or sc.camera(tm_) != (1.0, 0.0, 0.0) or (sc.kg is not None and sc.kg.active(tm_)): return _no(x0, x1, 'Abdunklung %s / Rahmen %s / Grau %s / Kamera %s / KG %s' % (st['dark'], st['bf'], st['gray'], sc.camera(tm_), sc.kg is not None and sc.kg.active(tm_)))
+            if st['dark'] or st['bf'] or any(v_[1] > 0 for v_ in st['gray'].values()) or sc.camera(tm_) != (1.0, 0.0, 0.0) or (sc.kg is not None and sc.kg.active(tm_)): return _no(x0, x1, 'Darkening %s / frame %s / grey %s / camera %s / card %s' % (st['dark'], st['bf'], st['gray'], sc.camera(tm_), sc.kg is not None and sc.kg.active(tm_)))
             for e in sc.ev:
-                if e['k'] == 'effect' and len(e['args']) > 3 and e['t'] <= tm_ < e.get('stop', 1e9): return _no(x0, x1, 'Effekt %s' % str(e)[:120])
-                if e['k'] == 'card' and e['t'] <= tm_ < e['t'] + s.card_len(): return _no(x0, x1, 'Karte')
-                if e['k'] == 'shake' and e['place'] == 0 and e['t'] <= tm_ < e['t'] + len(e['offs']) / float(s.UPDATE_FPS) + 1e-6: return _no(x0, x1, 'Wackeln')
+                if e['k'] == 'effect' and len(e['args']) > 3 and e['t'] <= tm_ < e.get('stop', 1e9): return _no(x0, x1, 'Effect %s' % str(e)[:120])
+                if e['k'] == 'card' and e['t'] <= tm_ < e['t'] + s.card_len(): return _no(x0, x1, 'Card')
+                if e['k'] == 'shake' and e['place'] == 0 and e['t'] <= tm_ < e['t'] + len(e['offs']) / float(s.UPDATE_FPS) + 1e-6: return _no(x0, x1, 'Shake')
         for c in st['ch'].values():
-            if not (c['hide'] and (x0 + x1) / 2 >= c['hide']['t'] + c['hide']['dur']): return _no(x0, x1, 'Figur sichtbar: %s' % str(c)[:150])
+            if not (c['hide'] and (x0 + x1) / 2 >= c['hide']['t'] + c['hide']['dur']): return _no(x0, x1, 'Character visible: %s' % str(c)[:150])
         for e in sc.ev:
-            if e['k'] == 'shake' and e['t'] < x1 and e['t'] + len(e['offs']) / float(s.UPDATE_FPS) > x0: return _no(x0, x1, 'Wackeln im Teil')
+            if e['k'] == 'shake' and e['t'] < x1 and e['t'] + len(e['offs']) / float(s.UPDATE_FPS) > x0: return _no(x0, x1, 'Shake in this part')
         # Deckkraft/Ein-/Ausblenden eines Films laeuft ueber Cover-Ereignisse -> bereits ausgeschlossen
         return st['ov']
     segs = []
@@ -350,15 +350,15 @@ def main(argv=None):
             if k_[0] != 'g' or g1_ - g0_ <= _ch: _neu.append([x0_, x1_, k_, ov_]); continue
             for g_ in range(g0_, g1_, _ch): _neu.append([a.t0 + g_ / a.fps, a.t0 + min(g_ + _ch, g1_) / a.fps, k_, ov_])
         segs = _neu
-    tmp = out.parent / (out.stem + '_teile'); tmp.mkdir(exist_ok=True)
+    tmp = out.parent / (out.stem + '_parts'); tmp.mkdir(exist_ok=True)
     parts = []
     # Bildzeiten global auf Raster legen, damit Teile nahtlos aneinander schliessen
     def nfr(x0, x1): return int(round((x1 - a.t0) * FPS)) - int(round((x0 - a.t0) * FPS))      # >= 1 (Schnittzeiten liegen auf dem Raster)
     JOBS = a.jobs if a.jobs > 0 else max(1, min(4, (os.cpu_count() or 2) // 3)); CHUNK = int(round(10 * FPS)); POOL = [None]      # Stuecke von ca. 10 s
-    if JOBS > 1: print('Parallel-Rendern: %d Prozesse (Bild identisch zum Einzelprozess)' % JOBS, flush=True)
+    if JOBS > 1: print('Parallel rendering: %d processes (picture identical to a single process)' % JOBS, flush=True)
     from concurrent.futures import ThreadPoolExecutor
-    NPAR = a.parallel if a.parallel > 0 else max(2, min(4, (os.cpu_count() or 4) // 3)); print('[Zeit] ffmpeg-Teile gleichzeitig: %d (Kerne: %s)' % (NPAR, os.cpu_count()), flush=True); EX = ThreadPoolExecutor(max_workers=NPAR); FUT = []; TIMES = []      # schnelle Teile (ffmpeg) rechnen gleichzeitig zu den OpenGL-Teilen; Ergebnis bildgleich, nur die Wartezeit sinkt
-    print('[Zeit] Vorbereitung (Skript, Ton, Plan) bis zum ersten Abschnitt: %.1f s' % (_tm.perf_counter() - _T_START), flush=True)
+    NPAR = a.parallel if a.parallel > 0 else max(2, min(4, (os.cpu_count() or 4) // 3)); print('[Time] ffmpeg parts at the same time: %d (cores: %s)' % (NPAR, os.cpu_count()), flush=True); EX = ThreadPoolExecutor(max_workers=NPAR); FUT = []; TIMES = []      # schnelle Teile (ffmpeg) rechnen gleichzeitig zu den OpenGL-Teilen; Ergebnis bildgleich, nur die Wartezeit sinkt
+    print('[Time] preparation (script, sound, plan) up to the first section: %.1f s' % (_tm.perf_counter() - _T_START), flush=True)
     _T_LOOP = _tm.perf_counter()
     LIVE = None
     if a.live:
@@ -369,10 +369,10 @@ def main(argv=None):
     def _fast_fertig(i, cmd, tmp_, part, part_final, okf, sig, n_, label):
         w0 = _tm.perf_counter()
         subprocess.run(cmd, cwd=str(tmp_), check=True)
-        if not part.exists() or part.stat().st_size == 0: raise RuntimeError(f'Teil {i + 1} wurde nicht erzeugt')
-        if PRUEFEN: _zeit_pruefen(part, FPS, f'Teil {i + 1}/{len(segs)} {label}')
+        if not part.exists() or part.stat().st_size == 0: raise RuntimeError(f'Part {i + 1} was not created')
+        if PRUEFEN: _zeit_pruefen(part, FPS, f'Part {i + 1}/{len(segs)} {label}')
         os.replace(part, part_final); okf.write_text(sig, encoding='utf8')
-        TIMES.append((i, 'schnell', n_, _tm.perf_counter() - w0))
+        TIMES.append((i, 'fast', n_, _tm.perf_counter() - w0))
     try:
       for i, (x0, x1, key, ov) in enumerate(segs):
         n = nfr(x0, x1); dur = n / FPS; part_final = tmp / f'p{i:03d}.mp4'; part = tmp / f'p{i:03d}.tmp.mp4'
@@ -383,9 +383,9 @@ def main(argv=None):
         sig = '|'.join(str(v_) for v_ in (i, '%.4f' % x0, '%.4f' % x1, n, FPS, W, H, ' '.join(enc), str(key)[:200], _stamp(a.scene), _stamp(s.__file__), _stamp(__file__), SCHNELL, GPU, a.subs, __import__('zlib').crc32(ass.read_bytes()) if a.subs == 'burn' else 0))      # Untertitelart/-inhalt gehoeren zur Signatur (eingebrannt: geaenderter Text -> neu rendern)      # Signatur: auch dieses Skript (Aenderungen am schnellen Weg) und der Schalter, sonst werden alte Teile uebernommen
         okf = tmp / f'p{i:03d}.ok'
         if part_final.exists() and okf.exists() and okf.read_text(encoding='utf8') == sig and part_final.stat().st_size > 0:
-            parts.append(part_final); print(f"@@P {int(95 * (i + 1) / len(segs))} Teil {i + 1}/{len(segs)} (uebernommen)", flush=True); continue
+            parts.append(part_final); print(f"@@P {int(95 * (i + 1) / len(segs))} part {i + 1}/{len(segs)} (taken over)", flush=True); continue
         if okf.exists():
-            print('NEU-RENDERN Teil', i, 'Signatur weicht ab:', repr(okf.read_text(encoding='utf8'))[:300], 'neu:', repr(sig)[:300], flush=True)
+            print('RENDER AGAIN part', i, 'Signature differs:', repr(okf.read_text(encoding='utf8'))[:300], 'new:', repr(sig)[:300], flush=True)
             okf.unlink()
         scale = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}"
         if key[0] == 'f' and ov[0] == 'still' and sc.still(ov[1]) is not None:
@@ -396,7 +396,7 @@ def main(argv=None):
             import cv2, math
             cp = cv2.VideoCapture(str(mp)); mcnt = int(cp.get(cv2.CAP_PROP_FRAME_COUNT)); cp.release()
             mfps, mn = s.movie_timing(ov[1]['name'])      # Bildrate und Bilderzahl aus der Spieldatei (nicht aus den Zeitstempeln der mp4: dort fehlen Bilder)
-            if mcnt < mn: raise s.FilmLaengeFehlt('Film %s: mp4 hat nur %d Bilder, die Spieldatei %d - Zuordnung nicht belegt, es wird kein Clip erzeugt' % (ov[1]['name'], mcnt, mn))
+            if mcnt < mn: raise s.FilmLaengeFehlt('Movie %s: mp4 has only %d frames, the game file %d - assignment without evidence, no clip is created' % (ov[1]['name'], mcnt, mn))
             t_first = a.t0 + int(round((x0 - a.t0) * FPS)) / FPS      # erstes Bild des Teils auf dem Bildraster (wie Scene.frame)
             x_ = max(0.0, t_first - ov[1]['t']) * mfps; i0r = int(math.floor(x_ + 1e-6)); f_ = max(0.0, x_ - i0r)      # i0r: Filmbild wie Scene.movie_frame; f_: wie weit das Bild schon vor dem ersten Teilbild begonnen hat
             if f_ < 1e-6 or f_ > 1 - 1e-6: f_ = 0.0
@@ -416,11 +416,11 @@ def main(argv=None):
                 cmd = ['ffmpeg', '-y', '-v', 'error', '-i', str(mp), '-an', '-vf', vf_t + f'tpad=stop_mode=clone:stop_duration={dur:.3f},' + scale + ',' + vf_sub, '-frames:v', str(n), *enc, str(part.name)]
         else:
             cmd = None
-            if key[0] == 'f' and os.environ.get('LEGECLO_WARUM') == '1': print('[warum] Teil %d %.3f-%.3f s: schneller Weg gewaehlt, aber kein ffmpeg-Befehl (Art %s)' % (i, x0, x1, ov[0]), flush=True)
+            if key[0] == 'f' and os.environ.get('LEGECLO_WHY') == '1': print('[why] Part %d %.3f-%.3f s: fast way chosen, but no ffmpeg command (kind %s)' % (i, x0, x1, ov[0]), flush=True)
         if cmd:
             FUT.append(EX.submit(_fast_fertig, i, cmd, tmp, part, part_final, okf, sig, n, str(key)[:60]))
             parts.append(part_final)
-            print(f"@@P {int(95 * (i + 1) / len(segs))} Teil {i + 1}/{len(segs)} (schnell, laeuft im Hintergrund)", flush=True)
+            print(f"@@P {int(95 * (i + 1) / len(segs))} part {i + 1}/{len(segs)} (fast, running in the background)", flush=True)
             continue
         else:
             _w0 = _tm.perf_counter()
@@ -440,7 +440,7 @@ def main(argv=None):
                     POOL[0] = mp.get_context('spawn').Pool(JOBS, initializer=_wk_init, initargs=(dict(root=a.root, export=a.export, asynchron=ASYNC, resource=a.resource, render=a.render, scene=a.scene, bg0=bg0, fps=FPS, W=W, H=H, enc=enc, t0=a.t0, gpu=GPU),))
                 done = 0
                 for _nm in POOL[0].imap(_wk_chunk, tasks):
-                    done += 1; print(f"@@P {int(95 * (i + done / len(tasks)) / len(segs))} Teil {i + 1}/{len(segs)} Stueck {done}/{len(tasks)}", flush=True)
+                    done += 1; print(f"@@P {int(95 * (i + done / len(tasks)) / len(segs))} part {i + 1}/{len(segs)} Stueck {done}/{len(tasks)}", flush=True)
                 tsall = cd / 'alle.ts'
                 with open(tsall, 'wb') as fo:
                     cum_ = 0
@@ -460,7 +460,7 @@ def main(argv=None):
                     a0 = _t.perf_counter(); tk_ = a.t0 + (g0 + k) / FPS
                     b_ = s.Scene.frame8(sc, tk_) if GPU else None
                     if b_ is None:
-                        r_ = (getattr(sc, '_gl_nein', None) or 'unbekannt') if GPU else 'GPU aus'; nein_[r_] = nein_.get(r_, 0) + 1
+                        r_ = (getattr(sc, '_gl_nein', None) or 'unknown') if GPU else 'GPU off'; nein_[r_] = nein_.get(r_, 0) + 1
                         f = s.Scene.frame(sc, tk_)[0]
                         a1 = _t.perf_counter(); b_ = np.clip(f * 255, 0, 255).astype(np.uint8).tobytes()
                     else: n_gpu += 1; a1 = _t.perf_counter()
@@ -471,33 +471,33 @@ def main(argv=None):
                         else: wr_.put(b_)
                         if k == n - 1 and vor_ is not None: wr_.put(vor_.holen()); vor_ = None
                     except (BrokenPipeError, OSError, ValueError) as ex_:
-                        p.wait(); raise RuntimeError('Teil %d: Bild %d konnte nicht an ffmpeg gesendet werden (%s), ffmpeg-Code %s - Abbruch' % (i + 1, k, type(ex_).__name__, p.returncode))
+                        p.wait(); raise RuntimeError('Part %d: frame %d could not be sent to ffmpeg (%s), ffmpeg code %s - stopped' % (i + 1, k, type(ex_).__name__, p.returncode))
                     a3 = _t.perf_counter()
                     tm[0] += a1 - a0; tm[1] += a2 - a1; tm[2] += a3 - a2
-                print('[Zeit] Abschnitt %d (einzeln): %d Bilder%s, je Bild: Szene %.0f ms, Umrechnen %.0f ms, an Kodierer %.0f ms' % (i, n, (' (davon %d ueber GPU)' % n_gpu) if GPU else '', 1000 * tm[0] / n, 1000 * tm[1] / n, 1000 * tm[2] / n), flush=True)
+                print('[Time] section %d (single): %d frames%s, per frame: scene %.0f ms, conversion %.0f ms, to encoder %.0f ms' % (i, n, (' (%d of them via GPU)' % n_gpu) if GPU else '', 1000 * tm[0] / n, 1000 * tm[1] / n, 1000 * tm[2] / n), flush=True)
                 _hb = getattr(sc, '_hyb', None)
                 if _hb:      # Diagnose: wohin die Zeit im GPU-Weg geht (Summe je Art, ms je Bild des Abschnitts)
-                    print('[Zeit]   davon: ' + '; '.join('%s %d x, %.0f ms/Bild' % (k_, v_[0], 1000 * v_[1] / n) for k_, v_ in sorted(_hb.items(), key=lambda z_: -z_[1][1])), flush=True); sc._hyb = {}
-                if nein_: print('[Zeit]   nicht GPU, Grund: ' + '; '.join('%s x%d' % (k_, v_) for k_, v_ in sorted(nein_.items(), key=lambda z_: -z_[1])), flush=True)
+                    print('[Time]   of which: ' + '; '.join('%s %d x, %.0f ms/frame' % (k_, v_[0], 1000 * v_[1] / n) for k_, v_ in sorted(_hb.items(), key=lambda z_: -z_[1][1])), flush=True); sc._hyb = {}
+                if nein_: print('[Time]   not GPU, reason: ' + '; '.join('%s x%d' % (k_, v_) for k_, v_ in sorted(nein_.items(), key=lambda z_: -z_[1])), flush=True)
                 try: wr_.close()
                 except (BrokenPipeError, OSError, ValueError) as ex_:
-                    p.wait(); raise RuntimeError('Teil %d: Bilder konnten nicht an ffmpeg gesendet werden (%s), ffmpeg-Code %s - Abbruch' % (i + 1, type(ex_).__name__, p.returncode))
+                    p.wait(); raise RuntimeError('Part %d: frames could not be sent to ffmpeg (%s), ffmpeg code %s - stopped' % (i + 1, type(ex_).__name__, p.returncode))
                 try: p.stdin.close()
                 except OSError: pass
                 p.wait()
-                if p.returncode != 0: raise RuntimeError('Teil %d: ffmpeg endete mit Fehlercode %s (Abbruch statt unvollstaendigem Teil)' % (i + 1, p.returncode))
-        if not part.exists() or part.stat().st_size == 0: raise RuntimeError(f'Teil {i + 1} wurde nicht erzeugt')
-        if PRUEFEN: _zeit_pruefen(part, FPS, f'Teil {i + 1}/{len(segs)} {str(key)[:60]}')      # Pflichtpruefung Zeitstempel (Teile bleiben bei Abbruch zur Ursachensuche erhalten)
+                if p.returncode != 0: raise RuntimeError('Part %d: ffmpeg ended with error code %s (stopped instead of an incomplete part)' % (i + 1, p.returncode))
+        if not part.exists() or part.stat().st_size == 0: raise RuntimeError(f'Part {i + 1} was not created')
+        if PRUEFEN: _zeit_pruefen(part, FPS, f'Part {i + 1}/{len(segs)} {str(key)[:60]}')      # Pflichtpruefung Zeitstempel (Teile bleiben bei Abbruch zur Ursachensuche erhalten)
         os.replace(part, part_final); okf.write_text(sig, encoding='utf8'); part = part_final
         parts.append(part)
         TIMES.append((i, 'OpenGL', n, _tm.perf_counter() - _w0))
-        print(f"@@P {int(95 * (i + 1) / len(segs))} Teil {i + 1}/{len(segs)} (OpenGL)", flush=True)
+        print(f"@@P {int(95 * (i + 1) / len(segs))} part {i + 1}/{len(segs)} (OpenGL)", flush=True)
     finally:
         if POOL[0] is not None: POOL[0].terminate(); POOL[0] = None
         EX.shutdown(wait=True)
     for f_ in FUT: f_.result()      # Fehler aus den schnellen Teilen hier ausloesen (Abbruch statt stillem Weglassen)
     _T_JOIN = _tm.perf_counter()
-    print('[Zeit] Abschnitte gesamt (Wartezeit bis alle Teile fertig): %.1f s' % (_T_JOIN - _T_LOOP), flush=True)
+    print('[Time] sections in total (waiting until all parts are done): %.1f s' % (_T_JOIN - _T_LOOP), flush=True)
     # Teile bildgenau zusammenfuegen ueber MPEG-TS (der concat-Demuxer mit MP4-Teilen verlor an Teilgrenzen einzelne Bilder -> Bild lief dem Ton davon)
     allts = tmp / 'alle.ts'
     with open(allts, 'wb') as fo:
@@ -510,31 +510,31 @@ def main(argv=None):
     srt_in = []
     if a.subs in ('sidecar', 'srt', 'embed'):
         if a.subs == 'sidecar':
-            sa.write_ass(str(out.with_suffix('.ass')), evs, a.t0, W=W, H=H, k=H / 720.0); print('Untertitel:', out.with_suffix('.ass'), flush=True)
+            sa.write_ass(str(out.with_suffix('.ass')), evs, a.t0, W=W, H=H, k=H / 720.0); print('Subtitles:', out.with_suffix('.ass'), flush=True)
         else:
             sp_ = out.with_suffix('.srt') if a.subs == 'srt' else tmp / 'sub.srt'
             sa.write_srt(str(sp_), evs, a.t0)
-            if a.subs == 'srt': print('Untertitel:', sp_, flush=True)
+            if a.subs == 'srt': print('Subtitles:', sp_, flush=True)
             else: srt_in = ['-i', str(sp_), '-map', '2:s', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=eng']
-    if PRUEFEN: _zeit_pruefen(allts, FPS, 'zusammengefuegt (MPEG-TS)')
+    if PRUEFEN: _zeit_pruefen(allts, FPS, 'joined (MPEG-TS)')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(allts), '-i', base + '.wav', *(srt_in[:2] if srt_in else []), '-map', '0:v', '-map', '1:a', *(srt_in[2:] if srt_in else []), '-c:v', 'copy', '-c:a', 'aac', '-af', 'apad', '-t', '%.6f' % (sum(nfr(sg_[0], sg_[1]) for sg_ in segs) / float(FPS)), str(out)], check=True)      # Laenge = Bilderzahl/Bildrate (Bild bestimmt, Ton wird aufgefuellt/gekappt); '-shortest' schnitt das letzte Bild ab, sobald der Ton nur 1 Sample kuerzer war
     if PRUEFEN:
-        try: _zeit_pruefen(out, FPS, 'fertiges Video')
+        try: _zeit_pruefen(out, FPS, 'finished video')
         except RuntimeError:
             try: out.unlink()
             except OSError: pass
             raise
-    if not a.until_reward:      # Zeiten der Textzeilen neben dem Video speichern: 'Untertitel neu schreiben' (subs_neu.py) braucht dann kein Skript mehr, die Zeilen bleiben genau dort, wo das Video sie hat
+    if not a.until_reward:      # Zeiten der Textzeilen neben dem Video speichern: 'Untertitel neu schreiben' (subs_rewrite.py) braucht dann kein Skript mehr, die Zeilen bleiben genau dort, wo das Video sie hat
         try:
             import json as _json
             zl = [dict(t0=e['t'], t1=e['t'] + e['dur'], spk=e['spk'], text=e['text'], voiced=bool(vwav(e['voice']))) for e in sc.ev if e['k'] == 'text']
             out.with_suffix('.zeiten.json').write_text(_json.dumps(dict(version=1, t0=a.t0, W=W, H=H, zeilen=zl), ensure_ascii=False, indent=0), encoding='utf-8')
-        except Exception as ex_: print('Zeiten-Datei nicht geschrieben:', ex_, flush=True)
+        except Exception as ex_: print('Times file not written:', ex_, flush=True)
     try:
         r_ = subprocess.run(['ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', str(out)], capture_output=True, text=True)
         want = int(round((t1 - a.t0) * FPS)); got = int(r_.stdout.strip() or 0)
-        print(f'Bildzahl: {got} (erwartet {want})' + ('' if abs(got - want) <= 1 else '  <-- ABWEICHUNG'), flush=True)
-    except Exception as ex_: print('Bildzahl-Pruefung nicht moeglich:', ex_, flush=True)
+        print(f'Frame count: {got} (expected {want})' + ('' if abs(got - want) <= 1 else '  <-- DEVIATION'), flush=True)
+    except Exception as ex_: print('Frame count check not possible:', ex_, flush=True)
     if LIVE is not None:
         LIVE.join(); print('@@LIVE_ENDE', flush=True)
     import shutil
@@ -547,12 +547,12 @@ def main(argv=None):
         except OSError: pass
     except OSError: pass
     try:
-        _tab = sorted(TIMES, key=lambda r_: -r_[3]); _g = sum(r_[3] for r_ in TIMES if r_[1] == 'OpenGL'); _f = sum(r_[3] for r_ in TIMES if r_[1] == 'schnell')
-        print('[Zeit] Zusammenfuegen + Mux + Pruefung: %.1f s | OpenGL-Teile zusammen %.1f s (%d Bilder), schnelle Teile zusammen %.1f s (%d Bilder, laufen parallel) | gesamt %.1f s' % (
-            _tm.perf_counter() - _T_JOIN, _g, sum(r_[2] for r_ in TIMES if r_[1] == 'OpenGL'), _f, sum(r_[2] for r_ in TIMES if r_[1] == 'schnell'), _tm.perf_counter() - _T_START), flush=True)
-        for i_, k_, n_, s_ in _tab[:6]: print('[Zeit]   Teil %d (%s): %d Bilder in %.1f s = %.0f ms/Bild' % (i_ + 1, k_, n_, s_, 1000 * s_ / max(n_, 1)), flush=True)
-    except Exception as ex_: print('Zeitauswertung nicht moeglich:', ex_, flush=True)
-    print("@@P 100 Fertig", flush=True)
+        _tab = sorted(TIMES, key=lambda r_: -r_[3]); _g = sum(r_[3] for r_ in TIMES if r_[1] == 'OpenGL'); _f = sum(r_[3] for r_ in TIMES if r_[1] == 'fast')
+        print('[Time] joining + mux + check: %.1f s | OpenGL parts together %.1f s (%d frames), fast parts together %.1f s (%d frames, run in parallel) | total %.1f s' % (
+            _tm.perf_counter() - _T_JOIN, _g, sum(r_[2] for r_ in TIMES if r_[1] == 'OpenGL'), _f, sum(r_[2] for r_ in TIMES if r_[1] == 'fast'), _tm.perf_counter() - _T_START), flush=True)
+        for i_, k_, n_, s_ in _tab[:6]: print('[Time]   part %d (%s): %d frames in %.1f s = %.0f ms/frame' % (i_ + 1, k_, n_, s_, 1000 * s_ / max(n_, 1)), flush=True)
+    except Exception as ex_: print('Time evaluation not possible:', ex_, flush=True)
+    print("@@P 100 Done", flush=True)
 
 # ---- parallele Bildabschnitte (--jobs > 1): jeder Prozess baut seine eigene Scene (eigener OpenGL-Kontext) und kodiert seinen Abschnitt selbst ----
 _WSC = [None]; _WCFG = [None]; _WGL_AUS = [False]
@@ -580,7 +580,7 @@ def _wk_chunk(t):
         import time as _t; tm = [0.0, 0.0, 0.0]; wr_ = _Schreiber(p.stdin)
         _WSC[0]._asynchron = c.get('asynchron', False); vor_ = None
         def _hin(b_x, k_x):
-            if len(b_x) != W * H * 3: raise RuntimeError('Stueck %s: Bild %d hat %d Bytes, erwartet %d (%dx%d) - Abbruch statt falscher Bildgroesse' % (t['name'], k_x, len(b_x), W * H * 3, W, H))
+            if len(b_x) != W * H * 3: raise RuntimeError('Piece %s: frame %d has %d bytes, expected %d (%dx%d) - stopped instead of a wrong picture size' % (t['name'], k_x, len(b_x), W * H * 3, W, H))
             wr_.put(b_x)
         for k in range(t['n']):
             a0 = _t.perf_counter(); tk_ = c['t0'] + (t['g_start'] + k) / FPS
@@ -588,7 +588,7 @@ def _wk_chunk(t):
             if c.get('gpu') and not _WGL_AUS[0]:      # gleicher Weg wie im Einzelprozess (GPU, sonst CPU)
                 try: b_ = s_.Scene.frame8(_WSC[0], tk_)
                 except Exception as ex_:
-                    _WGL_AUS[0] = True; print('[Zeit] Hinweis: GPU im Arbeitsprozess nicht nutzbar (%s: %s) - dieser Prozess rechnet auf der CPU (Ergebnis gleich bis auf 1 Helligkeitsstufe)' % (type(ex_).__name__, ex_), flush=True)
+                    _WGL_AUS[0] = True; print('[Time] note: GPU not usable in the worker process (%s: %s) - this process uses the CPU (result the same within 1 brightness level)' % (type(ex_).__name__, ex_), flush=True)
             if b_ is None:
                 f = s_.Scene.frame(_WSC[0], tk_)[0]
                 a1 = _t.perf_counter(); b_ = np.clip(f * 255, 0, 255).astype(np.uint8).tobytes()
@@ -601,12 +601,12 @@ def _wk_chunk(t):
             tm[0] += a1 - a0; tm[1] += a2 - a1; tm[2] += a3 - a2
         if vor_ is not None: _hin(vor_.holen(), t['n'] - 1); vor_ = None
         wr_.close()
-        print('[Zeit] Stueck %s: %d Bilder, je Bild: Szene %.0f ms, Umrechnen %.0f ms, an Kodierer %.0f ms' % (t['name'], t['n'], 1000 * tm[0] / t['n'], 1000 * tm[1] / t['n'], 1000 * tm[2] / t['n']), flush=True)
+        print('[Time] piece %s: %d frames, per frame: scene %.0f ms, conversion %.0f ms, to encoder %.0f ms' % (t['name'], t['n'], 1000 * tm[0] / t['n'], 1000 * tm[1] / t['n'], 1000 * tm[2] / t['n']), flush=True)
     finally:
         try: p.stdin.close()
         except OSError: pass
         p.wait()
-    if p.returncode != 0 or not (d / tmpn).exists() or (d / tmpn).stat().st_size == 0: raise RuntimeError('Abschnitt %s wurde nicht erzeugt' % t['name'])
+    if p.returncode != 0 or not (d / tmpn).exists() or (d / tmpn).stat().st_size == 0: raise RuntimeError('Section %s was not created' % t['name'])
     os.replace(d / tmpn, fin); okf.write_text(t['sig'], encoding='utf8')
     return t['name']
 

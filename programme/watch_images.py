@@ -6,7 +6,7 @@
 Resource textures are cached as PNG in programme/watch_cache/ (not published; rebuilt from the game files when missing).
 QImage only (thread-safe); the window turns them into QPixmap.
 """
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 import json
 import threading
 from pathlib import Path

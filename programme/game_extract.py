@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
 """
-Universeller Extraktor für Spieldateien (Unity/CRIWARE/Spine).
-Erkennt Formate am Dateiinhalt (nicht am Namen), wandelt um und sortiert:
+Universal extractor for game files (Unity/CRIWARE/Spine).
+Recognises formats by the file content (not by the name), converts and sorts them:
 
   Video/   USM  -> MP4 (ffmpeg)
-  Sound/   ACB/AWB/HCA/ADX -> WAV (vgmstream-cli), Unity-AudioClips, WAV/OGG/MP3
-  Bild/    Unity-Texture2D -> PNG, vorhandene PNG/JPG/WEBP
-  Spine/   .atlas / .skel (+ PNG-Texturen aus demselben Ordner)
-  Text/    sonstige TextAssets aus Unity-Bundles
+  Sound/   ACB/AWB/HCA/ADX -> WAV (vgmstream-cli), Unity AudioClips, WAV/OGG/MP3
+  Bild/    Unity Texture2D -> PNG, existing PNG/JPG/WEBP
+  Spine/   .atlas / .skel (+ PNG textures from the same folder)
+  Text/    other TextAssets from Unity bundles
 
-Alles andere wird NICHT angefasst, nur in bericht.txt aufgelistet.
-Originaldateien werden nie verändert (nur gelesen).
+Everything else is NOT touched, only listed in report.txt. Original files are never changed (only read).
 
-Voraussetzungen:
+Requirements:
   pip install UnityPy pillow
-  ffmpeg im PATH
-  vgmstream-cli im PATH (nur für ACB/AWB/HCA/ADX; sonst --vgmstream PFAD)
+  ffmpeg in PATH
+  vgmstream-cli in PATH (only for ACB/AWB/HCA/ADX; otherwise --vgmstream PATH)
 
-Beispiel:
-  python game_extract.py "D:/dump" "D:/ausgabe" --jobs 8
-  python game_extract.py "D:/dump" "D:/ausgabe" --loop 30     # Videos als 30-s-Schleife
+Example:
+  python game_extract.py "D:/dump" "D:/output" --jobs 8
+  python game_extract.py "D:/dump" "D:/output" --loop 30     # videos as 30 s loops
 """
-__version__ = "6.2.3"      # Programmversion, bei JEDER Änderung erhöhen (siehe Aenderungen.txt)
+__version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -69,7 +68,7 @@ def sniff(b: bytes, name: str = "") -> str:
         return "atlas"
     if n.endswith((".skel", ".skel.bytes")):
         return "skel"
-    return "unbekannt"
+    return "unknown"
 
 
 def which(name):
@@ -105,7 +104,7 @@ class Ctx:
 
 def to_mp4(usm_bytes, dst, loop, ctx):
     if have(dst):
-        ctx.count["übersprungen"] += 1
+        ctx.count["skipped"] += 1
         return
     ensure(dst)
     with tempfile.TemporaryDirectory() as td:
@@ -134,14 +133,14 @@ def to_wav(src_path: Path, outdir: Path, ctx):
     stem = clean_stem(src_path.name)
     if not ctx.vgm:
         shutil.copy2(src_path, ensure(outdir / "_unkonvertiert" / src_path.name))
-        ctx.count["Sound (roh kopiert, vgmstream fehlt)"] += 1
+        ctx.count["Sound (copied raw, vgmstream missing)"] += 1
         return
     ensure(outdir / "x")
     r = subprocess.run([ctx.vgm, "-S", "0", "-o", str(outdir / f"{stem}_?s.wav"),
                         str(src_path)], capture_output=True, text=True)
     if r.returncode != 0:
-        ctx.log.append(f"FEHLER vgmstream {src_path.name}: {r.stderr.strip()[:200]}")
-        ctx.count["Fehler"] += 1
+        ctx.log.append(f"ERROR vgmstream {src_path.name}: {r.stderr.strip()[:200]}")
+        ctx.count["errors"] += 1
     else:
         ctx.count["Sound"] += 1
         try:                                      # Cue-Nummer -> WAV-Nummer fuer Sprach-ACBs ablegen
@@ -226,12 +225,12 @@ def handle_unity(path: Path, rel: Path, ctx):
             elif t != "Sprite":          # Sprite = nur Ausschnitt-Verweis auf die schon exportierte Textur
                 rest[t] += 1
         except Exception as e:  # noqa: BLE001
-            ctx.log.append(f"FEHLER {path.name} [{t}]: {e}")
-            ctx.count["Fehler"] += 1
+            ctx.log.append(f"ERROR {path.name} [{t}]: {e}")
+            ctx.count["errors"] += 1
     if rest:
-        ctx.log.append(f"INFO {path.name}: nicht exportiert (z. B. Prefab/Mesh – dafür AssetRipper): "
+        ctx.log.append(f"INFO {path.name}: not exported (e.g. prefab/mesh – use AssetRipper for that): "
                        + ", ".join(f"{k} x{v}" for k, v in rest.items()))
-        ctx.count["Unity-Objekte nicht exportiert"] += sum(rest.values())
+        ctx.count["Unity objects not exported"] += sum(rest.values())
 
 
 # ---------------------------------------------------------------- Pro Datei
@@ -256,18 +255,18 @@ def process(path: str, in_root: str, out_root: str, loop: float, vgm, manifest=N
             tgt, stt = effective_rel(mf, rp)
             if stt == "umgelegt":
                 rel = Path(tgt).parent
-                ctx.log.append(f"INFO {rp}: laut fileInfo gehoert die Datei nach {tgt} - Export dort abgelegt")
-                ctx.count["laut fileInfo umgelegt"] += 1
-            elif stt == "unbekannt":
-                ctx.log.append(f"WARNUNG nicht in fileInfo: {rp} (Ablage unveraendert wie in der Quelle)")
-                ctx.count["nicht in fileInfo"] += 1
+                ctx.log.append(f"INFO {rp}: according to fileInfo the file belongs to {tgt} - export placed there")
+                ctx.count["moved according to fileInfo"] += 1
+            elif stt == "unknown":
+                ctx.log.append(f"WARNING not in fileInfo: {rp} (placed as in the source)")
+                ctx.count["not in fileInfo"] += 1
     try:
         with open(path, "rb") as f:
             head = f.read(2048)
         kind = sniff(head, path.name)
         if kind == "unity":
             handle_unity(path, rel, ctx)
-        elif kind == "unbekannt":
+        elif kind == "unknown":
             ctx.unknown.append(str(path))
         elif kind in ("acb", "awb", "hca", "adx"):
             handle_blob(head, path.name, rel, ctx, src_path=path)
@@ -279,38 +278,38 @@ def process(path: str, in_root: str, out_root: str, loop: float, vgm, manifest=N
                     if not have(dst):
                         shutil.copy2(png, ensure(dst))
     except Exception as e:  # noqa: BLE001
-        ctx.log.append(f"FEHLER {path}: {e}")
-        ctx.count["Fehler"] += 1
+        ctx.log.append(f"ERROR {path}: {e}")
+        ctx.count["errors"] += 1
     return ctx.count, ctx.log, ctx.unknown
 
 
 def main():
     if sys.version_info < (3, 9):
-        sys.exit("Python 3.9 oder neuer nötig (aktuell %d.%d). Bitte Start.bat verwenden." % sys.version_info[:2])
+        sys.exit("Python 3.9 or newer required (current %d.%d). Please use Start_Studio.bat." % sys.version_info[:2])
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("input", type=Path)
     ap.add_argument("output", type=Path)
-    ap.add_argument("--overwrite", action="store_true", help="vorhandene Ausgabedateien neu schreiben")
-    ap.add_argument("--loop", type=float, default=0, help="Videos auf N Sekunden loopen (0 = aus)")
+    ap.add_argument("--overwrite", action="store_true", help="rewrite existing output files")
+    ap.add_argument("--loop", type=float, default=0, help="Loop videos to N seconds (0 = off)")
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--vgmstream", default=None, help="Pfad zu vgmstream-cli")
-    ap.add_argument("--manifest", default=None, help="Pfad zur fileInfo (Standard: <input>/fileInfo, falls vorhanden)")
+    ap.add_argument("--vgmstream", default=None, help="Path to vgmstream-cli")
+    ap.add_argument("--manifest", default=None, help="Path to fileInfo (default: <input>/fileInfo, if present)")
     a = ap.parse_args()
     global OVERWRITE
     OVERWRITE = a.overwrite
 
     if not which("ffmpeg"):
-        print("WARNUNG: ffmpeg nicht gefunden – Videos werden fehlschlagen.")
+        print("WARNING: ffmpeg not found – videos will fail.")
     vgm = a.vgmstream or which("vgmstream-cli")
     if not vgm:
-        print("HINWEIS: vgmstream-cli nicht gefunden – ACB/AWB/HCA/ADX werden nur roh kopiert.")
+        print("NOTE: vgmstream-cli not found – ACB/AWB/HCA/ADX are only copied raw.")
 
     mpath = a.manifest or (str(a.input / "fileInfo") if (a.input / "fileInfo").is_file() else None)
     if mpath and not Path(mpath).is_file():
-        sys.exit(f"fileInfo nicht gefunden: {mpath}")
-    print(f"fileInfo: {mpath or 'nicht vorhanden - Ablage wie in der Quelle'}")
+        sys.exit(f"fileInfo not found: {mpath}")
+    print(f"fileInfo: {mpath or 'not present - placed as in the source'}")
     files = [p for p in a.input.rglob("*") if p.is_file() and a.output not in p.parents]
-    print(f"{len(files)} Dateien gefunden")
+    print(f"{len(files)} files found")
     total, logs, unknown = Counter(), [], []
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         futs = [ex.submit(process, str(f), str(a.input), str(a.output), a.loop, vgm, mpath) for f in files]
@@ -321,18 +320,18 @@ def main():
             unknown += u
             if i % 100 == 0:
                 print(f"  {i}/{len(files)}")
-                print("@@P %d Umwandlung %d/%d" % (int(100 * i / max(1, len(files))), i, len(files)), flush=True)
+                print("@@P %d Conversion %d/%d" % (int(100 * i / max(1, len(files))), i, len(files)), flush=True)
 
     a.output.mkdir(parents=True, exist_ok=True)
-    with open(a.output / "bericht.txt", "w", encoding="utf-8") as f:
-        f.write("ZUSAMMENFASSUNG\n")
+    with open(a.output / "report.txt", "w", encoding="utf-8") as f:
+        f.write("SUMMARY\n")
         for k, v in sorted(total.items()):
             f.write(f"  {k}: {v}\n")
-        f.write(f"  Nicht erkannt (unangetastet): {len(unknown)}\n\nMELDUNGEN\n")
-        f.write("\n".join(sorted(logs)) + "\n\nNICHT ERKANNT\n")
+        f.write(f"  Not recognised (untouched): {len(unknown)}\n\nMELDUNGEN\n")
+        f.write("\n".join(sorted(logs)) + "\n\nNOT RECOGNISED\n")
         f.write("\n".join(sorted(unknown)) + "\n")
-    print("Fertig:", dict(total), f"| nicht erkannt: {len(unknown)}")
-    print(f"Details: {a.output / 'bericht.txt'}")
+    print("Done:", dict(total), f"| not recognised: {len(unknown)}")
+    print(f"Details: {a.output / 'report.txt'}")
 
 
 if __name__ == "__main__":

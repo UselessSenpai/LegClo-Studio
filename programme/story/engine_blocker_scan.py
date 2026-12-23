@@ -18,23 +18,23 @@ def konflikte(sc, t, W, H, shake_ev):
     kg = sc.kg is not None and sc.kg.active(t); battle = bool(getattr(sc, 'battle', False)); ov = st['ov']; film = bool(ov) and ov[0] != 'still'
     gy = st['gray']; gbg = gy.get(1, (0, 0.0))[1]; gch = gy.get(0, (0, 0.0))[1]; gst = gy.get(2, (0, 0.0))[1]
     dk = s.dark_factor(st['dark'], t); zk, zx, zy = sc.camera(t); cam = abs(zk - 1.0) > 1e-6 or zx or zy
-    if gbg > 0 and kg: out.append(('GRAY_SCALE auf Hintergrund + Kampfkarte', ''))
-    if dk > 0 and kg: out.append(('DARK_EFFECT + Kampfkarte', ''))
+    if gbg > 0 and kg: out.append(('GRAY_SCALE on background + battle card', ''))
+    if dk > 0 and kg: out.append(('DARK_EFFECT + battle card', ''))
     if dk > 0 and film: out.append(('DARK_EFFECT + Film', str(ov[1])))
-    if ov and gst > 0 and film: out.append(('GRAY_SCALE Standbild-Ebene + Film', str(ov[1])))
+    if ov and gst > 0 and film: out.append(('GRAY_SCALE still layer + movie', str(ov[1])))
     cm_on = any(v[1] > 0 for v in st['cmask'].values()) if st['cmask'] else False
-    if cm_on and gch > 0: out.append(('CHARA_MASK + GRAY_SCALE auf Figur', ''))
-    if cm_on and battle: out.append(('CHARA_MASK + Kampfkarte', ''))
+    if cm_on and gch > 0: out.append(('CHARA_MASK + GRAY_SCALE on a character', ''))
+    if cm_on and battle: out.append(('CHARA_MASK + battle card', ''))
     fd = film and sc._film_deckt(st, t, W, H, fast=True)      # 16.12.: film covers everything zoomed/shaken (same rule as Scene.frame); 17.12.: fast = no picture decoding
     sdx, sdy = (0.0, 0.0) if fd else sc.buehne_d(t)      # gleiche Funktion wie Scene.frame (SHAKE + Zoom-Uebergaenge, libil2cpp-Reihenfolge)
-    if (sdx or sdy) and (ov or kg): out.append(('SHAKE + ' + '/'.join(n for n, c in (('Standbild/Film', ov), ('Kampfkarte', kg)) if c), ''))
+    if (sdx or sdy) and (ov or kg): out.append(('SHAKE + ' + '/'.join(n for n, c in (('Still/movie', ov), ('Battle card', kg)) if c), ''))
     if (sdx or sdy) and cam and not (ov or kg):
         gr = sc.shake_zoom_grund(t)      # gleiche Regel wie Scene.frame (eine Funktion)
-        if gr: out.append(('SHAKE + Zoom-Uebergang (Reihenfolge nicht belegt)', gr[:90]))
-    if cam and film and not fd: out.append(('Kamera-Zoom + Film', str(ov[1])))
-    if cam and not fd and sc.zoom_rand(t, W, H): out.append(('Kamera-Zoom zeigt Bereich ausserhalb des Bildes', '%.3f/%.1f/%.1f' % (zk, zx, zy)))
+        if gr: out.append(('SHAKE + zoom transition (order without evidence)', gr[:90]))
+    if cam and film and not fd: out.append(('Camera zoom + movie', str(ov[1])))
+    if cam and not fd and sc.zoom_rand(t, W, H): out.append(('Camera zoom shows an area outside the picture', '%.3f/%.1f/%.1f' % (zk, zx, zy)))
     bfk = s.dark_factor(dict(t=st['bf']['t'], on=st['bf']['on'], frames=st['bf']['frames']), t) if st['bf'] else 0.0
-    if bfk > 0 and kg: out.append(('BLACK_FRAME + Kampfkarte', ''))
+    if bfk > 0 and kg: out.append(('BLACK_FRAME + battle card', ''))
     if bfk > 0 and film: out.append(('BLACK_FRAME + Film', str(ov[1])))
     return out
 
@@ -52,7 +52,7 @@ def scan_scene(sc, genau, t0=0.0, t1=None):
     for f in sorted(x for x in frames if x >= 0 and f0_ <= x <= f1_):
         t = f / 60.0
         try: ks = konflikte(sc, t, W, H, shake_ev)
-        except Exception as ex: ks = [('FEHLER beim Pruefen: ' + type(ex).__name__ + ' ' + str(ex)[:70], '')]
+        except Exception as ex: ks = [('ERROR while checking: ' + type(ex).__name__ + ' ' + str(ex)[:70], '')]
         for name, det in ks:
             r = runs.setdefault(name, [])
             if r and t - r[-1][1] <= 3.5 / 60 and r[-1][2] == det: r[-1][1] = t
@@ -62,8 +62,8 @@ def scan_scene(sc, genau, t0=0.0, t1=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", required=True); ap.add_argument("--resource", default=""); ap.add_argument("--ordner", action="append"); ap.add_argument("--filter", default="")
-    ap.add_argument("--max", type=int, default=0); ap.add_argument("--genau", action="store_true")
+    ap.add_argument("--root", required=True); ap.add_argument("--resource", default=""); ap.add_argument("--folder", "--ordner", dest="ordner", metavar="FOLDER", action="append"); ap.add_argument("--filter", default="")
+    ap.add_argument("--max", type=int, default=0); ap.add_argument("--exact", "--genau", dest="genau", action="store_true")
     a = ap.parse_args(); root = Path(a.root)
     s.set_root(a.root); s.set_res(a.resource); s.ensure_node(); s.P['SPR_FPS'] = 60.0
     files = []
@@ -74,20 +74,20 @@ def main():
         k = f.name.split('.evsc')[0]
         if k not in seen: seen.add(k); fl.append(f)
     if a.max: fl = fl[:a.max]
-    print('%d Szenen' % len(fl), flush=True)
+    print('%d scenes' % len(fl), flush=True)
     ok = 0; bau = []; konf = {}; fehl = []; t0 = time.perf_counter(); outp = root / 'Szene_Voll_Test' / 'engine_blocker_scan.txt'; status = {}
     def schreibe(fertig):
-        L = ['Blocker-Inventur %s: %d von %d Szenen, %.0f s' % ('FERTIG' if fertig else 'laeuft', ok + len(bau) + len(fehl), len(fl), time.perf_counter() - t0), '']
-        L.append('A) Szenen ohne jeden Blocker: %d' % ok); L.append('')
-        L.append('B) Szenen, die schon beim Aufbau abbrechen (Befehl/Effekt/Figur ohne Beleg): %d' % len(bau))
+        L = ['Blocker inventory %s: %d of %d scenes, %.0f s' % ('DONE' if fertig else 'running', ok + len(bau) + len(fehl), len(fl), time.perf_counter() - t0), '']
+        L.append('A) Scenes without any blocker: %d' % ok); L.append('')
+        L.append('B) Scenes that stop already while being set up (command/effect/character without evidence): %d' % len(bau))
         for nm, msg in bau: L.append('   %-44s %s' % (nm, msg[:230]))
-        L += ['', 'C) Zusammenspiel-Blocker beim Rendern (Regel: Szenen, erste Zeit):']
-        if not konf: L.append('   keine')
+        L += ['', 'C) Interaction blockers while rendering (rule: scenes, first time):']
+        if not konf: L.append('   none')
         for rule, d in sorted(konf.items(), key=lambda x: -len(x[1])):
-            L.append('   %-60s %d Szene(n)' % (rule, len(d)))
+            L.append('   %-60s %d scene(s)' % (rule, len(d)))
             for nm, runs in sorted(d.items())[:60]: L.append('        %-40s %s' % (nm, '; '.join('%.2f-%.2f s%s' % (x0, x1 + 1 / 60, (' [' + det + ']') if det else '') for x0, x1, det in runs[:4]) + (' ...' if len(runs) > 4 else '')))
-            if len(d) > 60: L.append('        ... und %d weitere' % (len(d) - 60))
-        L += ['', 'D) Szenen, die sich nicht pruefen liessen (Fehler im Werkzeug): %d' % len(fehl)]
+            if len(d) > 60: L.append('        ... and %d more' % (len(d) - 60))
+        L += ['', 'D) Scenes that could not be checked (error in the tool): %d' % len(fehl)]
         for nm, msg in fehl[:40]: L.append('   %-44s %s' % (nm, msg[:200]))
         try:
             outp.parent.mkdir(exist_ok=True); outp.write_text('\n'.join(L) + '\n', encoding='utf8')
@@ -98,15 +98,15 @@ def main():
     for i, f in enumerate(fl):
         nm = f.name.split('.evsc')[0]
         try: sc = s.Scene(str(f), 'ab_997_black', pruefen=True)
-        except s.LayoutNichtBelegt as ex: bau.append((nm, str(ex))); status[nm] = dict(baubar=False, art='Aufbau', gruende=[str(ex)[:300]]); continue
-        except Exception as ex: fehl.append((nm, type(ex).__name__ + ': ' + str(ex))); status[nm] = dict(baubar=None, art='Werkzeugfehler', gruende=[(type(ex).__name__ + ': ' + str(ex))[:300]]); continue
+        except s.LayoutNichtBelegt as ex: bau.append((nm, str(ex))); status[nm] = dict(baubar=False, art='Setup', gruende=[str(ex)[:300]]); continue
+        except Exception as ex: fehl.append((nm, type(ex).__name__ + ': ' + str(ex))); status[nm] = dict(baubar=None, art='Tool error', gruende=[(type(ex).__name__ + ': ' + str(ex))[:300]]); continue
         try: runs = scan_scene(sc, a.genau)
-        except Exception as ex: fehl.append((nm, 'Pruefung: ' + type(ex).__name__ + ': ' + str(ex))); status[nm] = dict(baubar=None, art='Werkzeugfehler', gruende=[('Pruefung: ' + type(ex).__name__ + ': ' + str(ex))[:300]]); continue
-        status[nm] = dict(baubar=not runs, art='' if not runs else 'Zusammenspiel', gruende=['%s @ %.2f s' % (r_, v_[0][0]) for r_, v_ in runs.items()])
+        except Exception as ex: fehl.append((nm, 'Check: ' + type(ex).__name__ + ': ' + str(ex))); status[nm] = dict(baubar=None, art='Tool error', gruende=[('Check: ' + type(ex).__name__ + ': ' + str(ex))[:300]]); continue
+        status[nm] = dict(baubar=not runs, art='' if not runs else 'Interaction', gruende=['%s @ %.2f s' % (r_, v_[0][0]) for r_, v_ in runs.items()])
         if not runs: ok += 1
         for rule, rr in runs.items(): konf.setdefault(rule, {})[nm] = rr
         if (i + 1) % 25 == 0: print('%d/%d  (%.0f s)' % (i + 1, len(fl), time.perf_counter() - t0), flush=True); schreibe(False)
-    print(schreibe(True)); print('Gespeichert:', outp)
+    print(schreibe(True)); print('Saved:', outp)
 
 
 if __name__ == '__main__':

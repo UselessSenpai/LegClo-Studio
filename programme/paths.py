@@ -3,7 +3,7 @@
 Install folder (this repository):
   GameData/   the user drops the game's data folder here (com.dmm.johren.*legeclo*, containing files/resource) - found automatically
   Tools/      external programs, downloaded by the first-start setup (uv, Python, ffmpeg, vgmstream, node); the only place they are taken from
-  Daten/      program data (Watch texts, master tables, Studio state)
+  Data/       program data (Watch texts, master tables, Studio state)
   _Temp/      temporary work folders (deleted after use)
   programme/  the program
 Nothing outside the install folder is used.
@@ -15,9 +15,9 @@ APP = Path(__file__).resolve().parent          # programme/
 INSTALL = APP.parent                           # install folder (repository root)
 GAME_DATA = INSTALL / "GameData"
 TOOLS = INSTALL / "Tools"
-DATA = INSTALL / "Daten"
+DATA = INSTALL / "Data"
 TEMP = INSTALL / "_Temp"
-MASTER_ZIP = DATA / "Master" / "Master_Tabellen.zip"
+MASTER_ZIP = DATA / "Master" / "Master_Tables.zip"
 
 # programs the setup downloads: name -> sub folder of Tools (the exe is searched below it)
 TOOL_EXES = {"ffmpeg": "ffmpeg", "ffprobe": "ffmpeg", "vgmstream-cli": "vgmstream", "node": "node", "uv": "uv", "adb": "adb"}
@@ -79,3 +79,36 @@ def tool_env(env=None):
 
 def missing_tools(names=("ffmpeg", "ffprobe", "vgmstream-cli", "node")):
     return [n for n in names if not tool(n)]
+
+
+# Names up to version 6.4.0-test -> names since 0.1.0-beta (relative to the install folder)
+_OLD_FOLDERS = (("Daten", "Data"), ("Berichte", "Reports"))
+_OLD_FILES = {"Handy_Text": "Phone_Text", "fileInfo_Handy": "fileInfo_Phone", "Master_Tabellen.zip": "Master_Tables.zip", "szenen_namen.txt": "scene_titles.txt",
+              "Misch_fileInfo.json": "Mixed_fileInfo.json", "Skript_Pruefung.json": "Script_Check.json", "bot_targets_voll.txt": "bot_targets_full.txt",
+              "produktion_fehler.txt": "production_errors.txt"}
+_OLD_CACHES = (("figur", "figures"), ("stimmen", "voices"))
+
+
+def _merge(src, dst):
+    """Move src into dst without overwriting anything; what already exists in dst stays there, the old copy stays in src."""
+    dst.mkdir(parents=True, exist_ok=True)
+    for p in list(src.iterdir()):
+        t = dst / _OLD_FILES.get(p.name, p.name)
+        if p.is_dir() and t.is_dir():
+            _merge(p, t)
+        elif not t.exists():
+            p.rename(t)
+    if not any(src.iterdir()):
+        src.rmdir()
+
+
+def migrate(root=None):
+    """Once after updating from 6.4.0-test: move the user's own data from the German folder names to the English ones. Never overwrites or deletes a file."""
+    root = Path(root or INSTALL)
+    pairs = [(root / a, root / b) for a, b in _OLD_FOLDERS] + [(root / "programme" / "watch_cache" / a, root / "programme" / "watch_cache" / b) for a, b in _OLD_CACHES]
+    for old, new in pairs:
+        if old.is_dir() and not old.is_symlink():
+            try:
+                _merge(old, new)
+            except OSError as ex:
+                print("Could not move %s to %s completely: %s" % (old, new, ex), flush=True)

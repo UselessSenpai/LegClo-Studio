@@ -47,7 +47,7 @@ def _operand(w, i):
         return o, i
     idx = []
     for d in range(dim):
-        if reps[d] != 0: raise NichtUmgesetzt('DXBC: relativ adressierter Operand nicht umgesetzt')
+        if reps[d] != 0: raise NichtUmgesetzt('DXBC: relatively addressed operand not implemented')
         idx.append(w[i]); i += 1
     o['idx'] = idx
     c = 'xyzw'
@@ -60,14 +60,14 @@ def _operand(w, i):
 
 def decode_dxbc(d):
     """-> dict(ptype, cb {slot: Vektoren}, temps, ins [(op, sat, [operand])])"""
-    if d[:4] != b'DXBC': raise NichtUmgesetzt('kein DXBC')
+    if d[:4] != b'DXBC': raise NichtUmgesetzt('not DXBC')
     n = struct.unpack('<I', d[28:32])[0]
     body = None
     for k in range(n):
         o = struct.unpack('<I', d[32 + 4 * k:36 + 4 * k])[0]
         if d[o:o + 4] in (b'SHDR', b'SHEX'):
             sz = struct.unpack('<I', d[o + 4:o + 8])[0]; body = d[o + 8:o + 8 + sz]
-    if body is None: raise NichtUmgesetzt('DXBC ohne Programm')
+    if body is None: raise NichtUmgesetzt('DXBC without program')
     w = struct.unpack('<%dI' % (len(body) // 4), body)
     ptype = w[0] >> 16
     res = dict(ptype=ptype, cb={}, temps=0, ins=[], tex=set(), smp=set(), uses_cb=set())
@@ -78,14 +78,14 @@ def decode_dxbc(d):
         name = _OP.get(op)
         j = i + 1; ext = t >> 31
         while ext: ext = w[j] >> 31; j += 1
-        if name is None: raise NichtUmgesetzt('DXBC: Opcode %d nicht umgesetzt' % op)
+        if name is None: raise NichtUmgesetzt('DXBC: opcode %d not implemented' % op)
         if name.startswith('dcl_'):
             if name == 'dcl_temps': res['temps'] = w[j]
             elif name == 'dcl_constant_buffer':
                 o, _ = _operand(w, j); res['cb'][o['idx'][0]] = o['idx'][1]
             elif name == 'dcl_resource': o, _ = _operand(w, j); res['tex'].add(o['idx'][0])
             elif name == 'dcl_sampler': o, _ = _operand(w, j); res['smp'].add(o['idx'][0])
-            elif name in ('dcl_indexable_temp',): raise NichtUmgesetzt('DXBC: indexable temp nicht umgesetzt')
+            elif name in ('dcl_indexable_temp',): raise NichtUmgesetzt('DXBC: indexable temp not implemented')
             i += ln; continue
         ops = []
         while j < i + ln:
@@ -109,8 +109,8 @@ class _Tex:
     def sample(self, u, v):
         import cv2
         h, w = self.a.shape[:2]
-        if self.wrapu != self.wrapv: raise NichtUmgesetzt('Textur mit verschiedenem Wrap in u und v nicht umgesetzt')
-        if self.filt not in (0, 1): raise NichtUmgesetzt('Texturfilter %d (Mipmaps) nicht umgesetzt' % self.filt)
+        if self.wrapu != self.wrapv: raise NichtUmgesetzt('Texture with different wrap in u and v not implemented')
+        if self.filt not in (0, 1): raise NichtUmgesetzt('Texture filter %d (mipmaps) not implemented' % self.filt)
         mx = (u * w - 0.5).astype(np.float32); my = ((1.0 - v) * h - 0.5).astype(np.float32)
         if self.wrapu == 0:      # Repeat
             mx = np.mod(mx + 0.5, w).astype(np.float32) - 0.5; my = np.mod(my + 0.5, h).astype(np.float32) - 0.5
@@ -129,7 +129,7 @@ def run_ps(prog, params, tex_by_res, uv, color, grid):
     H, W = grid
     N = H * W
     for (n, sat, ops) in prog['ins']:
-        if n not in _SUPPORTED: raise NichtUmgesetzt('DXBC: Anweisung %s nicht umgesetzt' % n)
+        if n not in _SUPPORTED: raise NichtUmgesetzt('DXBC: instruction %s not implemented' % n)
     R = [np.zeros((N, 4), np.float32) for _ in range(prog['temps'])]
     V = {1: np.broadcast_to(np.asarray(color, np.float32)[None, :], (N, 4)),
          2: np.concatenate([uv.reshape(N, 2), np.zeros((N, 2), np.float32)], axis=1).astype(np.float32)}
@@ -140,13 +140,13 @@ def run_ps(prog, params, tex_by_res, uv, color, grid):
         if ty == 'imm': a = np.array([o['imm']], np.uint32).view(np.float32)
         elif ty == 'r': a = R[o['idx'][0]]
         elif ty == 'v':
-            if o['idx'][0] not in V: raise NichtUmgesetzt('DXBC: Eingabe v%d nicht belegt' % o['idx'][0])
+            if o['idx'][0] not in V: raise NichtUmgesetzt('DXBC: input v%d not set' % o['idx'][0])
             a = V[o['idx'][0]]
         elif ty == 'cb':
             k = (o['idx'][0], o['idx'][1])
-            if k not in params: raise NichtUmgesetzt('DXBC: Konstante cb%d[%d] nicht belegt' % k)
+            if k not in params: raise NichtUmgesetzt('DXBC: constant cb%d[%d] not set' % k)
             a = params[k][None, :]
-        else: raise NichtUmgesetzt('DXBC: Operand %s nicht umgesetzt' % ty)
+        else: raise NichtUmgesetzt('DXBC: operand %s not implemented' % ty)
         a = a[:, o.get('swz', [0, 1, 2, 3])]
         if o['abs']: a = np.abs(a)
         if o['neg']: a = -a
@@ -158,7 +158,7 @@ def run_ps(prog, params, tex_by_res, uv, color, grid):
         if sat: val = np.clip(val, 0.0, 1.0)
         if ty == 'r': tgt = R[o['idx'][0]]
         elif ty == 'o': tgt = O[o['idx'][0]]
-        else: raise NichtUmgesetzt('DXBC: Ziel %s nicht umgesetzt' % ty)
+        else: raise NichtUmgesetzt('DXBC: target %s not implemented' % ty)
         for c in o['mask']:
             tgt[:, c] = val[:, c] if val.shape[0] == N else val[0, c]
 
@@ -170,7 +170,7 @@ def run_ps(prog, params, tex_by_res, uv, color, grid):
             if n in ('sample', 'sample_l', 'sample_b'):
                 dst, crd, rsrc, smp = ops[0], ops[1], ops[2], ops[3]
                 tx = tex_by_res.get(rsrc['idx'][0])
-                if tx is None: raise NichtUmgesetzt('DXBC: Textur t%d nicht belegt' % rsrc['idx'][0])
+                if tx is None: raise NichtUmgesetzt('DXBC: texture t%d not set' % rsrc['idx'][0])
                 c = fetch(crd)
                 if c.shape[0] != N: c = np.broadcast_to(c, (N, 4))
                 s = tx.sample(c[:, 0].reshape(H, W), c[:, 1].reshape(H, W)).reshape(N, 4)
@@ -209,7 +209,7 @@ def run_ps(prog, params, tex_by_res, uv, color, grid):
             elif n == 'utof': r = bits(a[0]).astype(np.float32)
             elif n == 'ftoi': r = np.trunc(a[0]).astype(np.int32).view(np.float32)
             elif n == 'ftou': r = np.maximum(np.trunc(a[0]), 0).astype(np.uint32).view(np.float32)
-            else: raise NichtUmgesetzt('DXBC: %s nicht umgesetzt' % n)
+            else: raise NichtUmgesetzt('DXBC: %s not implemented' % n)
             store(ops[0], r, sat)
     return O[0].reshape(H, W, 4)
 
@@ -226,7 +226,7 @@ def shader_programs(shader_obj):
     t = shader_obj.read_typetree()
     plats = list(t['platforms'])
     if 4 not in plats and 9 in plats: return _gles_programm(t, plats)
-    if 4 not in plats: raise NichtUmgesetzt('Shader %s hat kein D3D11-Programm (Plattformen %s)' % (t['m_ParsedForm']['m_Name'], plats))
+    if 4 not in plats: raise NichtUmgesetzt('Shader %s has no D3D11 program (platforms %s)' % (t['m_ParsedForm']['m_Name'], plats))
     pi = plats.index(4)
     blob = bytes(t['compressedBlob'])
     off = t['offsets'][pi][0]; cl = t['compressedLengths'][pi][0]; dl = t['decompressedLengths'][pi][0]
@@ -234,19 +234,19 @@ def shader_programs(shader_obj):
     cnt = struct.unpack('<I', d[:4])[0]
     ents = [struct.unpack('<III', d[4 + 12 * k:16 + 12 * k]) for k in range(cnt)]
     pf = t['m_ParsedForm']
-    if len(pf['m_SubShaders']) != 1 or len(pf['m_SubShaders'][0]['m_Passes']) != 1: raise NichtUmgesetzt('Shader mit mehreren SubShadern/Passes nicht umgesetzt')
+    if len(pf['m_SubShaders']) != 1 or len(pf['m_SubShaders'][0]['m_Passes']) != 1: raise NichtUmgesetzt('Shader with several SubShaders/passes not implemented')
     ps = pf['m_SubShaders'][0]['m_Passes'][0]
     kwn = pf['m_KeywordNames']
     pr = ps['progFragment']
     tiers = [k for k, lst in enumerate(pr['m_PlayerSubPrograms']) if lst]
-    if len(tiers) != 1: raise NichtUmgesetzt('Shader: mehrere/keine Hardware-Stufen')
+    if len(tiers) != 1: raise NichtUmgesetzt('Shader: several/no hardware tiers')
     tr = tiers[0]
     frag = []
     for sp, pbi in zip(pr['m_PlayerSubPrograms'][tr], pr['m_ParameterBlobIndices'][tr]):
         bi = sp['m_BlobIndex']
         o, ln, _z = ents[bi]; e = d[o:o + ln]
         p = e.find(b'DXBC')
-        if p < 0: raise NichtUmgesetzt('Shader-Blob: Programm ohne DXBC')
+        if p < 0: raise NichtUmgesetzt('Shader blob: program without DXBC')
         sz = struct.unpack('<I', e[p + 24:p + 28])[0]
         o2, ln2, _z2 = ents[pbi]
         frag.append(dict(keywords=frozenset(kwn[i] for i in sp['m_KeywordIndices']), dxbc=bytes(e[p:p + sz]), params=_parse_params(d[o2:o2 + ln2])))
@@ -290,11 +290,11 @@ def _gles_programm(t, plats):
     for k in range(cnt):
         o, ln, _z = struct.unpack('<III', d[4 + 12 * k:16 + 12 * k]); e = d[o:o + ln]; p = e.find(b'#ifdef VERTEX')
         if p >= 0: txt.append(e[p:].decode('latin-1').split('\x00')[0])
-    if len(txt) != 1 or '#ifdef FRAGMENT' not in txt[0]: raise NichtUmgesetzt('Shader %s: GLES-Programm nicht eindeutig (%d Varianten)' % (nm, len(txt)))
+    if len(txt) != 1 or '#ifdef FRAGMENT' not in txt[0]: raise NichtUmgesetzt('Shader %s: GLES program not clear (%d variants)' % (nm, len(txt)))
     vs, fs = txt[0].split('#ifdef FRAGMENT', 1)
     if 'vs_TEXCOORD0.xy = in_TEXCOORD0.xy * _MainTex_ST.xy + _MainTex_ST.zw;' not in vs or 'vs_COLOR0 = in_COLOR0;' not in vs:
-        raise NichtUmgesetzt('Shader %s: GLES-Vertex-Programm nicht nur uv*ST' % nm)
-    if len(pf['m_SubShaders']) != 1 or len(pf['m_SubShaders'][0]['m_Passes']) != 1: raise NichtUmgesetzt('Shader mit mehreren SubShadern/Passes nicht umgesetzt')
+        raise NichtUmgesetzt('Shader %s: GLES vertex program not only uv*ST' % nm)
+    if len(pf['m_SubShaders']) != 1 or len(pf['m_SubShaders'][0]['m_Passes']) != 1: raise NichtUmgesetzt('Shader with several SubShaders/passes not implemented')
     ps = pf['m_SubShaders'][0]['m_Passes'][0]; st = ps['m_State']['rtBlend0']
     bl = (st['srcBlend']['name'], st['srcBlend']['val'], st['destBlend']['name'], st['destBlend']['val'], st['blendOp']['name'], st['blendOp']['val'])
     props = {p_['m_Name']: p_ for p_ in pf['m_PropInfo']['m_Props']}
@@ -340,7 +340,7 @@ def _glsl_expr(s):
     q = _split_top(s, '?')
     if q >= 0:
         rest = s[q + 1:]; c = _split_top(rest, ':')
-        if c < 0: raise NichtUmgesetzt('GLSL: ?: ohne :')
+        if c < 0: raise NichtUmgesetzt('GLSL: ?: without :')
         return '_sel(%s, %s, %s)' % (_glsl_expr(s[:q]), _glsl_expr(rest[:c]), _glsl_expr(rest[c + 1:]))
     if s.startswith('(') and _split_top(s[1:] + ')', ')') == len(s) - 1 and False: pass
     out = re.sub(r'\b(\d+\.\d*|\.\d+|\d+)(e[+-]?\d+)?\b', lambda m: m.group(0) if ('.' in m.group(0) or 'e' in m.group(0)) else m.group(0) + '.0', s)
@@ -351,7 +351,7 @@ def _glsl_expr(s):
         m = re.search(r'\(([^()]*\?[^()]*)\)', out)
         if not m: break
         out = out[:m.start()] + 'PLACEHOLDER%d' % len(out) + out[m.end():]
-        raise NichtUmgesetzt('GLSL: verschachteltes ?: nicht umgesetzt')
+        raise NichtUmgesetzt('GLSL: nested ?: not implemented')
     return out
 
 
@@ -359,10 +359,10 @@ def _gles_lauf(fs, mat, uv, tt):
     """Fragment-Programm (GLSL ES) fuer das ganze Bild auswerten -> (H, W, 4) float32 (SV_Target0). Unterstuetzt: Zuweisungen, + - * /, Vergleiche, ?:, floor/fract/sin/abs/min/max/clamp/pow/sqrt/mix/float/vecN, Swizzles."""
     H, W = uv.shape[:2]
     body = fs.split('void main()', 1)
-    if len(body) != 2: raise NichtUmgesetzt('GLSL: kein main')
+    if len(body) != 2: raise NichtUmgesetzt('GLSL: no main')
     decl, main = body
     for bad in ('texture(', 'texelFetch', 'for (', 'while', 'if (', 'discard', '&&', '||', 'dFdx', 'dFdy'):
-        if bad in main: raise NichtUmgesetzt('GLSL: %s nicht umgesetzt' % bad)
+        if bad in main: raise NichtUmgesetzt('GLSL: %s not implemented' % bad)
     env = {}
     ones = np.ones((H, W, 1), np.float32)
     def vec(n): return np.zeros((H, W, n), np.float32)
@@ -374,7 +374,7 @@ def _gles_lauf(fs, mat, uv, tt):
             elif nm in mat['colors']:
                 c = mat['colors'][nm]; env[nm] = _V(np.array([c['r'], c['g'], c['b'], c['a']], np.float32))
             elif nm in mat['floats']: env[nm] = _V(np.array([mat['floats'][nm]], np.float32))
-            else: raise NichtUmgesetzt('Parameter %s steht im Material nicht (Shader-Standardwert nicht umgesetzt)' % nm)
+            else: raise NichtUmgesetzt('Parameter %s is not in the material (shader default value not implemented)' % nm)
         elif nm.startswith('u_xlat') or nm == 'SV_Target0': env[nm] = _V(vec(ty[tp]).astype(bool) if tp == 'bool' else vec(ty[tp]))
     mt = mat['tex'].get('_MainTex'); stv = (1.0, 1.0, 0.0, 0.0) if mt is None else tuple(mt[1])
     uv2 = (uv * np.array(stv[:2], np.float32) + np.array(stv[2:], np.float32)).astype(np.float32)
@@ -396,15 +396,15 @@ def _gles_lauf(fs, mat, uv, tt):
     for s_ in stmts:
         if not s_ or s_ == 'return;' or not s_.endswith(';'): continue
         s_ = s_[:-1]; mm = re.fullmatch(r'(\w+)(?:\.(\w+))?\s*=\s*(.*)', s_)
-        if not mm: raise NichtUmgesetzt('GLSL: Anweisung nicht umgesetzt: %s' % s_)
+        if not mm: raise NichtUmgesetzt('GLSL: statement not implemented: %s' % s_)
         lhs, swz, rhs = mm.groups()
-        if lhs not in env: raise NichtUmgesetzt('GLSL: unbekannte Variable %s' % lhs)
+        if lhs not in env: raise NichtUmgesetzt('GLSL: unknown variable %s' % lhs)
         val = eval(_glsl_expr(rhs), {'__builtins__': {}}, {**env, **fn, '_sel': _sel})
         v = val.a if isinstance(val, _V) else np.full((1, 1, 1), val, np.float32)
         tgt = env[lhs].a
         if swz is None:
             n = tgt.shape[-1]
-            if v.shape[-1] != n: raise NichtUmgesetzt('GLSL: Groessen passen nicht: %s' % s_)
+            if v.shape[-1] != n: raise NichtUmgesetzt('GLSL: sizes do not match: %s' % s_)
             env[lhs] = _V(np.broadcast_to(v, tgt.shape).astype(tgt.dtype).copy())
         else:
             ix = ['xyzw'.index(c) if c in 'xyzw' else 'rgba'.index(c) for c in swz]
@@ -419,7 +419,7 @@ def _parse_params(e):
     i = 24; n = len(e)
     def u32():
         nonlocal i
-        if i + 4 > n: raise NichtUmgesetzt('Parametertabelle: unerwartetes Ende')
+        if i + 4 > n: raise NichtUmgesetzt('Parameter table: unexpected end')
         v = struct.unpack('<I', e[i:i + 4])[0]; i += 4; return v
     def is_str():
         if i + 4 > n: return False
@@ -432,20 +432,20 @@ def _parse_params(e):
         nm = name(); size = u32(); cnt = u32(); pr = {}
         for _ in range(cnt):
             pn = name(); a, rows, cols, b, arr, off = [u32() for _ in range(6)]
-            if arr: raise NichtUmgesetzt('Parametertabelle: Feld-Parameter %s nicht umgesetzt' % pn)
+            if arr: raise NichtUmgesetzt('Parameter table: array parameter %s not implemented' % pn)
             pr[pn] = (off, rows, cols)
-        if u32() != 0: raise NichtUmgesetzt('Parametertabelle: Matrix-/Strukturparameter nicht umgesetzt')
+        if u32() != 0: raise NichtUmgesetzt('Parameter table: matrix/struct parameters not implemented')
         cbs[nm] = (size, pr)
     cnt = u32()
     for _ in range(cnt):
         nm = name()
         if nm in cbs or nm in ('$Globals', 'UnityPerCamera', 'UnityPerDraw', 'UnityPerFrame'):
-            if u32() != 1: raise NichtUmgesetzt('Parametertabelle: Bindung')
+            if u32() != 1: raise NichtUmgesetzt('Parameter table: binding')
             binds[nm] = u32(); u32()
         else:
-            if u32() != 0: raise NichtUmgesetzt('Parametertabelle: Textur')
+            if u32() != 0: raise NichtUmgesetzt('Parameter table: texture')
             reg = u32(); smp = u32()
-            if u32() != 4: raise NichtUmgesetzt('Parametertabelle: Textur-Dimension nicht 2D')
+            if u32() != 4: raise NichtUmgesetzt('Parameter table: texture dimension not 2D')
             texs[nm] = (reg, smp)
     return dict(cbs=cbs, texs=texs, binds=binds)
 
@@ -471,19 +471,19 @@ class PrefabEffekt:
         self.name = str(path)
         objs = {o.path_id: o for o in env.objects}
         bad = sorted({o.type.name for o in objs.values()} - _ERLAUBT)
-        if bad: raise NichtUmgesetzt('Prefab %s: Komponenten %s nicht umgesetzt (Animator/Maske/...)' % (Path_name(path), bad))
+        if bad: raise NichtUmgesetzt('Prefab %s: components %s not implemented (Animator/mask/...)' % (Path_name(path), bad))
         tt = {}
         def T(pid):
             if pid not in tt: tt[pid] = objs[pid].read_typetree()
             return tt[pid]
         def ptr(p):
-            if p['m_FileID'] != 0 and p['m_PathID'] != 0: raise NichtUmgesetzt('Prefab %s: Verweis auf anderes Buendel (Sprite/Material) nicht umgesetzt' % Path_name(path))
+            if p['m_FileID'] != 0 and p['m_PathID'] != 0: raise NichtUmgesetzt('Prefab %s: reference to another bundle (sprite/material) not implemented' % Path_name(path))
             return p['m_PathID']
         # Transforms
         rects = {pid: T(pid) for pid, o in objs.items() if o.type.name in ('RectTransform', 'Transform')}
         go_of = {pid: ptr(t['m_GameObject']) for pid, t in rects.items()}
         roots = [pid for pid, t in rects.items() if ptr(t['m_Father']) == 0]
-        if len(roots) != 1: raise NichtUmgesetzt('Prefab %s: nicht genau eine Wurzel' % Path_name(path))
+        if len(roots) != 1: raise NichtUmgesetzt('Prefab %s: not exactly one root' % Path_name(path))
         self.rects = rects; self.imgs = []
         mats = {}
         def material(pid):
@@ -494,9 +494,9 @@ class PrefabEffekt:
             t = rects[pid]; go = T(go_of[pid])
             if not go['m_IsActive']: return
             q = t['m_LocalRotation']
-            if abs(q['x']) > 1e-6 or abs(q['y']) > 1e-6: raise NichtUmgesetzt('Prefab %s: Drehung um die x/y-Achse nicht umgesetzt' % Path_name(path))
+            if abs(q['x']) > 1e-6 or abs(q['y']) > 1e-6: raise NichtUmgesetzt('Prefab %s: rotation around the x/y axis not implemented' % Path_name(path))
             th0 = pf[6]; th = th0 + 2.0 * math.atan2(q['z'], q['w'])       # Drehung um z (Unity: gegen den Uhrzeigersinn), Wurzel-Drehung + alle Elterndrehungen
-            if abs(th) > 1e-9 and abs(abs(pf[4][0]) - abs(pf[4][1])) > 1e-6: raise NichtUmgesetzt('Prefab %s: Drehung unter ungleichmaessig skaliertem Elternobjekt nicht umgesetzt' % Path_name(path))
+            if abs(th) > 1e-9 and abs(abs(pf[4][0]) - abs(pf[4][1])) > 1e-6: raise NichtUmgesetzt('Prefab %s: rotation under an unevenly scaled parent not implemented' % Path_name(path))
             c0, s0 = math.cos(th0), math.sin(th0)
             sc = (t['m_LocalScale']['x'], t['m_LocalScale']['y'])
             if 'm_AnchorMin' in t:
@@ -520,10 +520,10 @@ class PrefabEffekt:
                 cid = comp['m_PathID']
                 if cid not in objs or objs[cid].type.name != 'MonoBehaviour': continue
                 mb = T(cid)
-                if 'm_Sprite' not in mb or 'm_Color' not in mb: raise NichtUmgesetzt('Prefab %s: unbekannte Komponente (kein Image)' % Path_name(path))
+                if 'm_Sprite' not in mb or 'm_Color' not in mb: raise NichtUmgesetzt('Prefab %s: unknown component (no Image)' % Path_name(path))
                 if not mb['m_Enabled']: continue
-                if mb['m_Type'] != 0: raise NichtUmgesetzt('Prefab %s: Image-Typ %d nicht umgesetzt' % (Path_name(path), mb['m_Type']))
-                if ptr(mb['m_Sprite']) != 0: raise NichtUmgesetzt('Prefab %s: Image mit Sprite nicht umgesetzt' % Path_name(path))
+                if mb['m_Type'] != 0: raise NichtUmgesetzt('Prefab %s: image type %d not implemented' % (Path_name(path), mb['m_Type']))
+                if ptr(mb['m_Sprite']) != 0: raise NichtUmgesetzt('Prefab %s: Image with sprite not implemented' % Path_name(path))
                 w, h, px, py, S2_, P2_, th_ = me
                 ox_, oy_ = S2_[0] * (0.5 - px) * w, S2_[1] * (0.5 - py) * h; ct_, st_ = math.cos(th_), math.sin(th_)
                 cx = P2_[0] + ct_ * ox_ - st_ * oy_; cy = P2_[1] + st_ * ox_ + ct_ * oy_
@@ -539,14 +539,14 @@ class PrefabEffekt:
         sp = m['m_SavedProperties']
         kw = set(m.get('m_ValidKeywords') or []) | set((m.get('m_ShaderKeywords') or '').split())
         shp = m['m_Shader']
-        if shp['m_FileID'] != 0 or shp['m_PathID'] not in objs: raise NichtUmgesetzt('Prefab %s: Shader liegt nicht im Buendel' % Path_name(path))
+        if shp['m_FileID'] != 0 or shp['m_PathID'] not in objs: raise NichtUmgesetzt('Prefab %s: shader is not in the bundle' % Path_name(path))
         sh = shader_programs(objs[shp['m_PathID']])
         tex = {}
         for k, v in _pairs(sp['m_TexEnvs']).items():
             tp = v['m_Texture']
             if tp['m_PathID'] == 0: tex[k] = None
             else:
-                if tp['m_FileID'] != 0 or tp['m_PathID'] not in objs: raise NichtUmgesetzt('Prefab %s: Textur liegt nicht im Buendel' % Path_name(path))
+                if tp['m_FileID'] != 0 or tp['m_PathID'] not in objs: raise NichtUmgesetzt('Prefab %s: texture is not in the bundle' % Path_name(path))
                 tex[k] = (tp['m_PathID'], (v['m_Scale']['x'], v['m_Scale']['y'], v['m_Offset']['x'], v['m_Offset']['y']))
         return dict(shader=sh, kw=kw, floats=_pairs(sp['m_Floats']), colors=_pairs(sp['m_Colors']), tex=tex, cache={})
 
@@ -556,8 +556,8 @@ class PrefabEffekt:
         if pid not in self._tcache:
             x = self._objs[pid].read()
             ts = x.m_TextureSettings
-            if ts.m_WrapU not in (0, 1) or ts.m_WrapV not in (0, 1): raise NichtUmgesetzt('Textur %s: Wrap-Modus %s nicht umgesetzt' % (x.m_Name, ts.m_WrapU))
-            if x.m_MipCount != 1: raise NichtUmgesetzt('Textur %s hat %d Mip-Stufen (nur ohne Mipmaps umgesetzt: dann gilt immer Stufe 0)' % (x.m_Name, x.m_MipCount))
+            if ts.m_WrapU not in (0, 1) or ts.m_WrapV not in (0, 1): raise NichtUmgesetzt('Texture %s: wrap mode %s not implemented' % (x.m_Name, ts.m_WrapU))
+            if x.m_MipCount != 1: raise NichtUmgesetzt('Texture %s has %d mip levels (implemented only without mipmaps: then level 0 always applies)' % (x.m_Name, x.m_MipCount))
             im = np.array(x.image.convert('RGBA'))
             self._tcache[pid] = _Tex(im, ts.m_WrapU, ts.m_WrapV, ts.m_FilterMode)
         return self._tcache[pid]
@@ -566,7 +566,7 @@ class PrefabEffekt:
     def _default_tex(name):
         v = {'white': 255, 'black': 0, 'grey': 128, 'gray': 128}.get(name)
         if name == 'black': c = (0, 0, 0, 255)
-        elif v is None: raise NichtUmgesetzt('Standardtextur %r nicht umgesetzt' % name)
+        elif v is None: raise NichtUmgesetzt('Default texture %r not implemented' % name)
         else: c = (v, v, v, v) if name == 'white' else (v, v, v, 255)
         return _Tex(np.tile(np.array(c, np.uint8), (4, 4, 1)), 1, 1, 1)
 
@@ -585,8 +585,8 @@ class PrefabEffekt:
                     if pn in mat['colors']:
                         c = mat['colors'][pn]; val = np.array([c['r'], c['g'], c['b'], c['a']], np.float32)
                     elif pn in mat['floats']: val = np.array([mat['floats'][pn]] * 4, np.float32)
-                    else: raise NichtUmgesetzt('Parameter %s steht im Material nicht (Shader-Standardwert nicht umgesetzt)' % pn)
-                else: raise NichtUmgesetzt('Eingebauter Parameter %s.%s nicht umgesetzt' % (cbname, pn))
+                    else: raise NichtUmgesetzt('Parameter %s is not in the material (shader default value not implemented)' % pn)
+                else: raise NichtUmgesetzt('Built-in parameter %s.%s not implemented' % (cbname, pn))
                 key = (slot, vi); cur = P.get(key, np.zeros(4, np.float32))
                 cur[ci:ci + cols] = val[:cols] if cols > 1 else val[0]; P[key] = cur
         return P
@@ -626,15 +626,15 @@ class PrefabEffekt:
     @staticmethod
     def _check_vs(sh, kw):
         """Das Vertex-Programm muss die UV nur als uv * _MainTex_ST.xy + .zw ausgeben (Kachelung/Versatz der _MainTex), sonst nicht umgesetzt."""
-        if sh['vst'] is None or sh['vst'][0] != 32: raise NichtUmgesetzt('Vertex-Shader: _MainTex_ST nicht bei Offset 32')
+        if sh['vst'] is None or sh['vst'][0] != 32: raise NichtUmgesetzt('Vertex shader: _MainTex_ST not at offset 32')
         vd = sh['vert'].get(kw) or sh['vert'].get(frozenset())
-        if vd is None: raise NichtUmgesetzt('Vertex-Shader: keine passende Variante')
+        if vd is None: raise NichtUmgesetzt('Vertex shader: no matching variant')
         d = decode_dxbc(vd)
         w = [(n, ops) for n, s_, ops in d['ins'] if any(o['ty'] == 'o' and o['idx'][0] == 2 for o in ops[:1])]
-        if len(w) != 1 or w[0][0] != 'mad': raise NichtUmgesetzt('Vertex-Shader: UV-Ausgabe nicht uv*ST+ST')
+        if len(w) != 1 or w[0][0] != 'mad': raise NichtUmgesetzt('Vertex shader: UV output not uv*ST+ST')
         o, a, b, c = w[0][1]
         if not (a['ty'] == 'v' and a['idx'] == [2] and b['ty'] == 'cb' and b['idx'] == [0, 2] and b['swz'][:2] == [0, 1] and c['ty'] == 'cb' and c['idx'] == [0, 2] and c['swz'][:2] == [2, 3] and o['mask'] == [0, 1]):
-            raise NichtUmgesetzt('Vertex-Shader: UV-Ausgabe nicht uv*ST+ST')
+            raise NichtUmgesetzt('Vertex shader: UV output not uv*ST+ST')
 
     def _shade(self, mat, uv, col, tt):
         sh = mat['shader']
@@ -643,18 +643,18 @@ class PrefabEffekt:
         prog = None
         for f in sh['frag']:
             if f['keywords'] == kw: prog = f; break
-        if prog is None: raise NichtUmgesetzt('Shader %s: keine Variante fuer die Schluesselwoerter %s' % (sh['name'], sorted(kw)))
+        if prog is None: raise NichtUmgesetzt('Shader %s: no variant for the keywords %s' % (sh['name'], sorted(kw)))
         if 'glsl' in prog:
             out = np.clip(_gles_lauf(prog['glsl'], mat, uv, tt), 0.0, 1.0)  # UNORM-Ziel: Quellfarbe vor dem Mischen auf 0..1 begrenzt
             sname, sval, dname, dval, oname, oval = sh['blend']
             sf = int(mat['floats'][sname]) if sname != '<noninit>' else int(sval)
             df = int(mat['floats'][dname]) if dname != '<noninit>' else int(dval)
-            if oname != '<noninit>' or oval != 0: raise NichtUmgesetzt('Blend-Operation nicht Add')
+            if oname != '<noninit>' or oval != 0: raise NichtUmgesetzt('Blend operation not Add')
             return out, sf, df
         d = mat['cache'].get(kw)
         if d is None:
             d = decode_dxbc(prog['dxbc'])
-            if d['ptype'] != 0: raise NichtUmgesetzt('Shader: kein Pixelprogramm')
+            if d['ptype'] != 0: raise NichtUmgesetzt('Shader: no pixel program')
             mat['cache'][kw] = d
         ptab = prog['params']
         # _MainTex: Kachelung/Versatz gehen im Vertex-Programm ein; hier nur identisch erlaubt
@@ -672,14 +672,14 @@ class PrefabEffekt:
             if ent is not None: texs[reg] = self._texture(ent[0])
             else:
                 pi = sh['props'].get(nm)
-                if pi is None: raise NichtUmgesetzt('Textur %s: kein Shader-Standard' % nm)
+                if pi is None: raise NichtUmgesetzt('Texture %s: no shader default' % nm)
                 texs[reg] = self._default_tex(pi['m_DefValues'][0] if False else pi['m_DefTexture']['m_DefaultName'])
         H, W = uv.shape[:2]
         out = run_ps(d, P, texs, uv, col, (H, W))
         sname, sval, dname, dval, oname, oval = sh['blend']
         sf = int(mat['floats'][sname]) if sname != '<noninit>' else int(sval)
         df = int(mat['floats'][dname]) if dname != '<noninit>' else int(dval)
-        if oname != '<noninit>' or oval != 0: raise NichtUmgesetzt('Blend-Operation nicht Add')
+        if oname != '<noninit>' or oval != 0: raise NichtUmgesetzt('Blend operation not Add')
         return out, sf, df
 
 
@@ -692,7 +692,7 @@ def _factor(m, src, dst):
     if m == 5: return src[..., 3:4]
     if m == 6: return 1.0 - src[..., :3]
     if m == 10: return 1.0 - src[..., 3:4]
-    raise NichtUmgesetzt('Blend-Faktor %d nicht umgesetzt' % m)
+    raise NichtUmgesetzt('Blend factor %d not implemented' % m)
 
 
 def _blend(src, dst, sf, df):
@@ -709,7 +709,7 @@ def Path_name(p):
 def pruefen(path):
     """Gesamtpruefung eines Prefab-Effekts ohne Bild: laedt es und rechnet ein winziges Bild (alle Shader-Varianten, Parameter, Texturen werden benutzt)."""
     pf = PrefabEffekt(path)
-    if not pf.imgs: raise NichtUmgesetzt('Prefab %s: keine sichtbare Image-Komponente' % Path_name(path))
+    if not pf.imgs: raise NichtUmgesetzt('Prefab %s: no visible Image component' % Path_name(path))
     fr = np.zeros((18, 32, 3), np.float32)
     pf.draw(0.0, fr, 32.0 / 1500.0)
     return pf

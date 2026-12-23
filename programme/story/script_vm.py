@@ -26,7 +26,7 @@ class VMFehler(RuntimeError):
 class WahlFehlt(VMFehler):
     """Das Skript braucht an dieser Stelle die Spielerwahl (Auswahlmenue)."""
     def __init__(self, menue):
-        super().__init__('Auswahlmenue (BRANCH_DISP %s): das Spiel wartet auf die Wahl des Spielers' % ' / '.join(menue['texte'])); self.menue = menue
+        super().__init__('Choice menu (BRANCH_DISP %s): the game waits for the choice of the player' % ' / '.join(menue['texte'])); self.menue = menue
 
 
 def datensaetze(d):
@@ -52,13 +52,13 @@ def ablauf(d, wahl, texte_von=None, max_schritte=200000):
     texte_von(arg) -> Text eines Text-Arguments (Typ 3). Fehlt eine Wahl: WahlFehlt (mit dem Menue)."""
     R = datensaetze(d); pos = {r[0]: i for i, r in enumerate(R)}; lok = []; i = 0; aus = []; menues = []; offenes_menue = None; schritte = 0
     def sprung(z):
-        if z not in pos: raise VMFehler('Sprungziel %d liegt nicht auf einem Datensatz' % z)
+        if z not in pos: raise VMFehler('Jump target %d is not on a record' % z)
         return pos[z]
     while i < len(R):
         schritte += 1
-        if schritte > max_schritte: raise VMFehler('Skript-VM: mehr als %d Schritte (Schleife?)' % max_schritte)
+        if schritte > max_schritte: raise VMFehler('Script VM: more than %d steps (loop?)' % max_schritte)
         lage, art, op, a = R[i]
-        if art != 0: raise VMFehler('Werte-Datensatz (Art %d) an Befehlsstelle %d' % (art, lage))
+        if art != 0: raise VMFehler('Value record (kind %d) at command position %d' % (art, lage))
         # Operanden-Strom: eigene Argumente, danach folgende Werte-Datensaetze
         strom = list(a); j = i + 1
         def naechstes():
@@ -67,48 +67,48 @@ def ablauf(d, wahl, texte_von=None, max_schritte=200000):
             if j < len(R) and R[j][1] != 0:
                 art_, w_ = R[j][1], R[j][2]; j += 1
                 if art_ == 1: return (1, w_)
-                raise VMFehler('Operand Art %d nicht belegt' % art_)
-            raise VMFehler('Operand fehlt (Befehl %d an %d)' % (op, lage))
+                raise VMFehler('Operand kind %d without evidence' % art_)
+            raise VMFehler('Operand missing (command %d at %d)' % (op, lage))
         def wert(tok):
             nonlocal offenes_menue
             t_, v_ = tok
             if t_ == 1: return v_
             if t_ == 4:
-                if v_ != -1 or not lok: raise VMFehler('Stapel-Variable %d nicht belegt' % v_)
+                if v_ != -1 or not lok: raise VMFehler('Stack variable %d not set' % v_)
                 return lok[-1]
             if t_ == 0:
                 oc, n = v_ & 0xFFFF, v_ >> 16
                 if oc in VERGLEICH and n == 2:
                     x_ = wert(naechstes()); y_ = wert(naechstes()); return 1 if VERGLEICH[oc](float(x_), float(y_)) else 0
                 if oc == BRANCH_RESULT and n == 0:
-                    if offenes_menue is None: raise VMFehler('BRANCH_RESULT ohne vorheriges BRANCH_DISP')
+                    if offenes_menue is None: raise VMFehler('BRANCH_RESULT without BRANCH_DISP before')
                     k = len(menues)
                     if wahl is None or k >= len(wahl): raise WahlFehlt(offenes_menue)
                     w = int(wahl[k])
-                    if not 0 <= w < len(offenes_menue['texte']): raise VMFehler('Wahl %d ausserhalb des Menues (%d Texte)' % (w, len(offenes_menue['texte'])))
+                    if not 0 <= w < len(offenes_menue['texte']): raise VMFehler('Choice %d outside the menu (%d texts)' % (w, len(offenes_menue['texte'])))
                     offenes_menue['wahl'] = w; menues.append(offenes_menue); offenes_menue = None; return w
-                raise VMFehler('Ausdruck mit Befehl %d (%d Argumente) nicht belegt' % (oc, n))
-            raise VMFehler('Argument-Typ %d nicht belegt' % t_)
+                raise VMFehler('Expression with command %d (%d arguments) without evidence' % (oc, n))
+            raise VMFehler('Argument type %d without evidence' % t_)
         nxt = None
         if op < 29:
             if op == END: break
             if op == 23: naechstes(); lok.append(0)
             elif op == 24:
                 n_ = wert(naechstes())
-                if n_ < 0 or n_ > len(lok): raise VMFehler('PopStack %d bei %d Variablen' % (n_, len(lok)))
+                if n_ < 0 or n_ > len(lok): raise VMFehler('PopStack %d with %d variables' % (n_, len(lok)))
                 del lok[len(lok) - n_:]
             elif op == 13:
                 ziel = naechstes()
-                if ziel[0] != 4 or ziel[1] != -1 or not lok: raise VMFehler('Mov-Ziel %s nicht belegt' % (ziel,))
+                if ziel[0] != 4 or ziel[1] != -1 or not lok: raise VMFehler('Mov target %s without evidence' % (ziel,))
                 lok[-1] = wert(naechstes())
             elif op == 22:
                 c_ = wert(naechstes()); z_ = wert(naechstes())
                 if c_ == 0: nxt = sprung(z_)
             elif op == 20: nxt = sprung(wert(naechstes()))
-            else: raise VMFehler('Systembefehl %d nicht belegt' % op)
-            if strom: raise VMFehler('Befehl %d an %d: %d Argumente uebrig' % (op, lage, len(strom)))
+            else: raise VMFehler('System command %d without evidence' % op)
+            if strom: raise VMFehler('Command %d at %d: %d arguments left over' % (op, lage, len(strom)))
         else:
-            if any(t_ in (0, 4) for t_, _ in a): raise VMFehler('Benutzerbefehl %d mit Ausdrucks-Argument nicht belegt' % op)
+            if any(t_ in (0, 4) for t_, _ in a): raise VMFehler('User command %d with expression argument without evidence' % op)
             aus.append(i)
             if op == BRANCH_DISP:
                 tx = [texte_von(v_) if texte_von else str(v_) for t_, v_ in a if t_ == 3]
@@ -127,5 +127,5 @@ def varianten(d, texte_von=None, hoechstens=8):
             _, m, _ = ablauf(d, w, texte_von); out.append((w, m))
         except WahlFehlt as ex:
             for k in range(len(ex.menue['texte'])): offen.append(w + [k])
-        if len(out) + len(offen) > hoechstens: raise VMFehler('mehr als %d Wahl-Varianten' % hoechstens)
+        if len(out) + len(offen) > hoechstens: raise VMFehler('more than %d choice variants' % hoechstens)
     return out

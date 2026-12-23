@@ -2,7 +2,7 @@
 Pages: Title -> Char Story (hub) -> Story Theater / Reprint Events; Back on Theater/Reprint returns to Char Story, Back on Char Story to the title.
 Every picture comes from the game files (watch_bilder), every text from the master tables (watch_texte); nothing is drawn or written by hand.
 """
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
@@ -210,14 +210,14 @@ class OptionsForm(QWidget):
         self.autoplay_box = QCheckBox(); self.autoplay_box.setChecked(window.opt_bool("autoplay")); self.autoplay_box.toggled.connect(lambda v: window.opt_set("autoplay", v))
         row(T("Auto play (next video)"), self.autoplay_box)
         line(); header(T("Save"))
-        self.save_box = QCheckBox(); self.save_box.setChecked(window.opt_bool("speichern")); self.save_box.toggled.connect(lambda v: window.opt_set("speichern", v))
+        self.save_box = QCheckBox(); self.save_box.setChecked(window.opt_bool("save_clips")); self.save_box.toggled.connect(lambda v: window.opt_set("save_clips", v))
         row(T("Save video"), self.save_box)
         self.quality = QComboBox(); self.quality.setFont(fnt); self.quality.addItems(["small", "medium", "large", "lossless"]); self.quality.setCurrentText(window.opt_value("qual", "large"))
         self.quality.currentTextChanged.connect(lambda v: window.opt_set("qual", v)); row(T("Quality"), self.quality)
-        self.export_edit = QLineEdit(); self.export_edit.setFont(font(px * 0.8, False)); self.export_edit.setText(window.opt_value("aus", ""))
-        self.export_edit.editingFinished.connect(lambda: window.opt_set("aus", self.export_edit.text()))
+        self.export_edit = QLineEdit(); self.export_edit.setFont(font(px * 0.8, False)); self.export_edit.setText(window.opt_value("export_folder", ""))
+        self.export_edit.editingFinished.connect(lambda: window.opt_set("export_folder", self.export_edit.text()))
         b2 = Button(None, (0, 0, int(px * 6.4), int(px * 2.3)), _select_painter(T("Browse"), px * 0.95)); b2.setFixedSize(int(px * 6.4), int(px * 2.3))
-        b2.clicked.connect(lambda: window.choose_folder("aus")); row(T("Export folder"), self.export_edit, b2)
+        b2.clicked.connect(lambda: window.choose_folder("export_folder")); row(T("Export folder"), self.export_edit, b2)
         h = QHBoxLayout(); h.addStretch(1)
         b3 = Button(None, (0, 0, int(px * 11.3), int(px * 2.4)), _select_painter(T("Open export folder"), px * 0.95)); b3.setFixedSize(int(px * 11.3), int(px * 2.4))
         b3.clicked.connect(window.open_export); h.addWidget(b3); g.addLayout(h)
@@ -226,10 +226,10 @@ class OptionsForm(QWidget):
 
     def reload(self):
         """Another page changed a value: show it here too."""
-        for w, v in ((self.import_edit, self.f.opt_res()), (self.export_edit, self.f.opt_value("aus", ""))):
+        for w, v in ((self.import_edit, self.f.opt_res()), (self.export_edit, self.f.opt_value("export_folder", ""))):
             if w.text() != v:
                 w.setText(v)
-        for w, k in ((self.autoplay_box, "autoplay"), (self.save_box, "speichern")):
+        for w, k in ((self.autoplay_box, "autoplay"), (self.save_box, "save_clips")):
             w.blockSignals(True); w.setChecked(self.f.opt_bool(k)); w.blockSignals(False)
         self.quality.blockSignals(True); self.quality.setCurrentText(self.f.opt_value("qual", "large")); self.quality.blockSignals(False)
 
@@ -251,9 +251,9 @@ class Page(QWidget):
     def show_status(self, s):
         self.status.setText(s); self.status.setVisible(bool(s)); self.status.raise_()
 
-    def header(self, p, titel, width_=290):
+    def header(self, p, title, width_=290):
         nine_slice(p, "CommonHeaderTitleLine", QRectF(112, 22, width_, 34))
-        outlined_text(p, QRectF(112, 16, width_, 34), titel, 26)
+        outlined_text(p, QRectF(112, 16, width_, 34), title, 26)
 
     def on_enter(self):
         pass
@@ -300,7 +300,7 @@ class TitlePage(Page):
 
 
 # ------------------------------------------------------------------ Char Story
-F = 0.8      # right column of the design is drawn at 80 % (Eric: "kleiner, mehr Platz fuer Sprite")
+F = 0.8      # right column of the design is drawn at 80 % (smaller, more room for the figure)
 
 
 class _NameList(QListWidget):
@@ -325,16 +325,24 @@ class _Front(QWidget):
 class FigureView(QWidget):
     """Area with the animated standing model (frames from watch_figur) and the voice text while a voice plays."""
     def __init__(self, parent, rect):
-        super().__init__(parent); self.setGeometry(*[int(v) for v in rect]); self.img = None; self.voice_text = ""
+        super().__init__(parent); self.setGeometry(*[int(v) for v in rect]); self.img = None; self.stand = None; self.voice_text = ""
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+    def set_frame(self, stand, q):
+        """Picture from the preview worker; late pictures of the figure shown before are ignored."""
+        if stand == self.stand:
+            self.set_image(q)
 
     def set_image(self, q):
         self.img = q; self.update()
 
     def paintEvent(self, _e):
         p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform)
-        if self.img is not None and not self.img.isNull():
-            p.drawImage(QRectF(self.rect()), self.img)
+        if self.img is not None:
+            base, glow = self.img
+            p.drawImage(QRectF(self.rect()), base)
+            if glow is not None:      # light of additive effects, see watch_figure.split_premultiplied
+                p.setCompositionMode(QPainter.CompositionMode_Plus); p.drawImage(QRectF(self.rect()), glow); p.setCompositionMode(QPainter.CompositionMode_SourceOver)
         if self.voice_text:
             r = QRectF(10, self.height() - 120, self.width() - 20, 108)
             nine_slice(p, "reprint_event_baloon", r) or p.fillRect(r, QColor(255, 255, 255, 220))
@@ -345,7 +353,7 @@ class CharStoryPage(Page):
     def __init__(self, window):
         super().__init__(window)
         self.data = window.main; self.sel = 0; self.tab = "episode"
-        self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("titel"))
+        self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("title"))
         self.names = _NameList(self, window.image_cache); self.names.setGeometry(18 + 30, 74 + 44, 300 - 54, 470 - 70)
         for c in self.data:
             it = QListWidgetItem("%s (%s)" % (c["name"], c["version"]) if c["version"] != "base" else c["name"]); self.names.addItem(it)
@@ -457,7 +465,7 @@ class CharStoryPage(Page):
             c = self.data[self.sel]
             outlined_text(p, QRectF(340, 640, 520, 40), "%s (%s)" % (c["name"], c["version"]) if c["version"] != "base" else c["name"], 30)
         else:
-            outlined_text(p, QRectF(340, 330, 520, 60), T("Master texts missing (Daten\\Master_Dump\\Master_Tabellen.zip)"), 18)
+            outlined_text(p, QRectF(340, 330, 520, 60), T("Master texts missing (Data\\Master\\Master_Tables.zip)"), 18)
         nine_slice(p, "CharaListPlate01_rep", QRectF(self.px0, self.py0, 496 * F, 560 * F), scale=0.6 * F)
         if self.tab != "options":
             lr = QRectF(self.px0 + 28 * F, self.py0 + (560 - 22 - 150) * F, 496 * F - 56 * F, 150 * F)

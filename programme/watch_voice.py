@@ -1,16 +1,16 @@
 """Watch app: play a character voice like the game's voice list (CharacterVoice.csv: CueSheetName + CueName 1..3).
 
 The cue sheet is resource/sound/native/chs/<sheet>.acb.bytes (Unity bundle with the ACB as TextAsset); the cue's wave number comes from the ACB itself (acbcues.name_map,
-real chain Cue -> Sequence -> Track -> Synth -> Waveform) and is decoded with vgmstream-cli into programme/watch_cache/stimmen.
+real chain Cue -> Sequence -> Track -> Synth -> Waveform) and is decoded with vgmstream-cli into programme/watch_cache/voices.
 A cue that the ACB does not contain is not played (message instead, no substitute).
 """
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 import shutil
 import subprocess
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
-VOICE_CACHE = APP / "watch_cache" / "stimmen"
+VOICE_CACHE = APP / "watch_cache" / "voices"
 
 
 def _vgm():

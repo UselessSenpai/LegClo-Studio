@@ -38,11 +38,11 @@ def _src(o, cbidx):
         sw = None
     elif ty == 'r': e = 'r%d' % o['idx'][0]; sw = o.get('swz', [0, 1, 2, 3])
     elif ty == 'v':
-        if o['idx'][0] not in (1, 2): raise NichtUmgesetzt('DXBC: Eingabe v%d nicht belegt' % o['idx'][0])
+        if o['idx'][0] not in (1, 2): raise NichtUmgesetzt('DXBC: input v%d not set' % o['idx'][0])
         e = 'v%d' % o['idx'][0]; sw = o.get('swz', [0, 1, 2, 3])
     elif ty == 'cb':
         k = (o['idx'][0], o['idx'][1]); e = 'C[%d]' % cbidx[k]; sw = o.get('swz', [0, 1, 2, 3])
-    else: raise NichtUmgesetzt('DXBC: Operand %s nicht umgesetzt' % ty)
+    else: raise NichtUmgesetzt('DXBC: operand %s not implemented' % ty)
     if sw is not None: e = '%s.%s' % (e, ''.join(_SW[k] for k in sw))
     if o['abs']: e = 'abs(%s)' % e
     if o['neg']: e = '(-%s)' % e
@@ -52,13 +52,13 @@ def _src(o, cbidx):
 def translate(prog, params):
     """prog = decode_dxbc(...); params = {(cb, vektor): vec4} -> (GLSL-Fragmentquelle, cb-Schluessel in Uniform-Reihenfolge, Texturregister)"""
     for (n, sat, ops) in prog['ins']:
-        if n not in _SUPPORTED: raise NichtUmgesetzt('DXBC: Anweisung %s nicht umgesetzt' % n)
+        if n not in _SUPPORTED: raise NichtUmgesetzt('DXBC: instruction %s not implemented' % n)
     cbkeys = []
     for (n, sat, ops) in prog['ins']:
         for o in ops:
             if o['ty'] == 'cb':
                 k = (o['idx'][0], o['idx'][1])
-                if k not in params: raise NichtUmgesetzt('DXBC: Konstante cb%d[%d] nicht belegt' % k)
+                if k not in params: raise NichtUmgesetzt('DXBC: constant cb%d[%d] not set' % k)
                 if k not in cbkeys: cbkeys.append(k)
     cbidx = {k: i for i, k in enumerate(cbkeys)}
     texres = []
@@ -105,7 +105,7 @@ def translate(prog, params):
         elif n == 'utof': e = 'vec4(floatBitsToUint(%s))' % a[0]
         elif n == 'ftoi': e = 'intBitsToFloat(ivec4(trunc(%s)))' % a[0]
         elif n == 'ftou': e = 'uintBitsToFloat(uvec4(max(trunc(%s), 0.0)))' % a[0]
-        else: raise NichtUmgesetzt('DXBC: %s nicht umgesetzt' % n)
+        else: raise NichtUmgesetzt('DXBC: %s not implemented' % n)
         L.append(_store(ops[0], e, sat))
     head = ['#version 330', 'uniform vec4 C[%d];' % max(1, len(cbkeys)), 'uniform vec4 uCol; uniform vec4 uST; uniform vec4 uRect; uniform vec2 uWH; uniform int uH;']
     for r in texres: head.append('uniform sampler2D T%d; uniform ivec2 TS%d; uniform ivec2 TM%d;' % (r, r, r))
@@ -129,9 +129,9 @@ def _store(o, e, sat):
     if sat: e = 'clamp(%s, 0.0, 1.0)' % e
     if ty == 'r': tgt = 'r%d' % o['idx'][0]
     elif ty == 'o':
-        if o['idx'][0] != 0: raise NichtUmgesetzt('DXBC: Ausgabe o%d nicht umgesetzt' % o['idx'][0])
+        if o['idx'][0] != 0: raise NichtUmgesetzt('DXBC: output o%d not implemented' % o['idx'][0])
         tgt = 'o0'
-    else: raise NichtUmgesetzt('DXBC: Ziel %s nicht umgesetzt' % ty)
+    else: raise NichtUmgesetzt('DXBC: target %s not implemented' % ty)
     m = ''.join(_SW[c] for c in o['mask'])
     return '%s.%s = (%s).%s;' % (tgt, m, e, m)
 
@@ -143,7 +143,7 @@ def _gl_tex(tx):
     """_Tex -> GL-Textur (RGBA8, Zeile 0 = oben, Werte exakt u8)"""
     if getattr(tx, '_gl', None) is None:
         u8 = np.clip(np.rint(tx.a * 255.0), 0, 255).astype(np.uint8)
-        if not np.array_equal(u8.astype(np.float32) / 255.0, tx.a): raise NichtUmgesetzt('Textur nicht aus 8-Bit-Werten')
+        if not np.array_equal(u8.astype(np.float32) / 255.0, tx.a): raise NichtUmgesetzt('Texture not made of 8-bit values')
         h, w = u8.shape[:2]
         t = RG._ctx.texture((w, h), 4, np.ascontiguousarray(u8).tobytes()); t.filter = (moderngl.NEAREST, moderngl.NEAREST); t.repeat_x = t.repeat_y = False
         tx._gl = (t, (w, h))
@@ -183,11 +183,11 @@ void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(
             prog = None
             for f in sh['frag']:
                 if f['keywords'] == kw: prog = f; break
-            if prog is None: raise NichtUmgesetzt('Shader %s: keine Variante fuer die Schluesselwoerter %s' % (sh['name'], sorted(kw)))
+            if prog is None: raise NichtUmgesetzt('Shader %s: no variant for the keywords %s' % (sh['name'], sorted(kw)))
             d = mat['cache'].get(kw)
             if d is None:
                 d = decode_dxbc(prog['dxbc'])
-                if d['ptype'] != 0: raise NichtUmgesetzt('Shader: kein Pixelprogramm')
+                if d['ptype'] != 0: raise NichtUmgesetzt('Shader: no pixel program')
                 mat['cache'][kw] = d
             ptab = prog['params']
             mt = mat['tex'].get('_MainTex'); st = (1.0, 1.0, 0.0, 0.0)
@@ -206,21 +206,21 @@ void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(
                 if e_ is not None: texs[reg] = pf._texture(e_[0])
                 else:
                     pi = sh['props'].get(nm)
-                    if pi is None: raise NichtUmgesetzt('Textur %s: kein Shader-Standard' % nm)
+                    if pi is None: raise NichtUmgesetzt('Texture %s: no shader default' % nm)
                     texs[reg] = pf._default_tex(pi['m_DefTexture']['m_DefaultName'])
             cbytes = np.array([P[k] for k in cbkeys] or [np.zeros(4, np.float32)], np.float32).reshape(-1, 4).tobytes()
             uni['uST'] = st
             for i, r in enumerate(texres):
                 tx = texs.get(r)
-                if tx is None: raise NichtUmgesetzt('DXBC: Textur t%d nicht belegt' % r)
-                if tx.wrapu != tx.wrapv: raise NichtUmgesetzt('Textur mit verschiedenem Wrap in u und v nicht umgesetzt')
-                if tx.filt not in (0, 1): raise NichtUmgesetzt('Texturfilter %d (Mipmaps) nicht umgesetzt' % tx.filt)
+                if tx is None: raise NichtUmgesetzt('DXBC: texture t%d not set' % r)
+                if tx.wrapu != tx.wrapv: raise NichtUmgesetzt('Texture with different wrap in u and v not implemented')
+                if tx.filt not in (0, 1): raise NichtUmgesetzt('Texture filter %d (mipmaps) not implemented' % tx.filt)
                 g, sz = _gl_tex(tx); binds.append((i + 1, g)); uni['T%d' % r] = i + 1; uni['TS%d' % r] = sz; uni['TM%d' % r] = (int(tx.wrapu), int(tx.filt))
             sname, sval, dname, dval, oname, oval = sh['blend']
             sf = int(mat['floats'][sname]) if sname != '<noninit>' else int(sval)
             df = int(mat['floats'][dname]) if dname != '<noninit>' else int(dval)
-            if oname != '<noninit>' or oval != 0: raise NichtUmgesetzt('Blend-Operation nicht Add')
-        if sf not in _GLF or df not in _GLF: raise NichtUmgesetzt('Blend-Faktor %d/%d nicht umgesetzt' % (sf, df))
+            if oname != '<noninit>' or oval != 0: raise NichtUmgesetzt('Blend operation not Add')
+        if sf not in _GLF or df not in _GLF: raise NichtUmgesetzt('Blend factor %d/%d not implemented' % (sf, df))
         jobs.append((pr, uni, cbytes, binds, (sf, df), (xa, xb, ya, yb)))
     for pr, uni, cbytes, binds, (sf, df), (xa, xb, ya, yb) in jobs:
         comp.out.use(); comp.out.viewport = (0, 0, W, H); ctx.enable(moderngl.BLEND)

@@ -14,7 +14,7 @@ Pruefung (ohne --anwenden, aendert nichts):
 Grob (--grob, zusaetzlich zu --anwenden): Reste aus D werden nach bester Naehe einsortiert (ein Ordner zu viel/zu wenig, auch wenn der Zielordner nur auf der Platte existiert; sonst der gueltige fileInfo-Ordner mit den meisten gleichen letzten zwei Ordnernamen, wenn eindeutig). Nur VERSCHIEBEN, nie ueberschreiben; jede Verschiebung steht in Verschiebe_Protokoll.txt (alt -> neu).
 Anwenden (--anwenden): A, B, C wie oben; danach leere Ordner entfernen (rmdir loescht nie Inhalt). Falsch abgelegte Dateien mit ANDEREM Inhalt als die Kopie am richtigen Ort (aeltere Fassung) gehen nach Export/_Duplikate (nichts geht verloren).
 """
-__version__ = "2.5.3"
+__version__ = "0.1.0"
 import hashlib
 import os
 import shutil
@@ -51,17 +51,17 @@ def same(a, b):
 
 
 def main(argv):
-    apply = "--anwenden" in argv
-    grob = "--grob" in argv
+    apply = "--apply" in argv
+    grob = "--rough" in argv
     args = [a for a in argv if not a.startswith("--")]
     here = Path(__file__).resolve().parent.parent
     export = Path(args[0]) if args else here.parent / "Export"
     res = Path(args[1]) if len(args) > 1 else here.parent / "com.dmm.johren.ntk.legeclo" / "files" / "resource"
-    rep = Path(args[2]) if len(args) > 2 else here / "Berichte" / "Duplikate_Bericht.txt"
+    rep = Path(args[2]) if len(args) > 2 else here / "Reports" / "Duplicates_Report.txt"
     rep.parent.mkdir(parents=True, exist_ok=True)
     lines = []
     if apply and grob:       # Korrektur eines Fehlers aus 2.2-2.5.0: Dateien, die direkt unter <Art>/<Ordner> gelandet sind (nie ein fileInfo-Ordner), zurueck an den alten Platz
-        pf = rep.parent / "Verschiebe_Protokoll.txt"
+        pf = rep.parent / "Move_Log.txt"
         if pf.is_file():
             nb_ = 0
             for ln in pf.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -78,16 +78,16 @@ def main(argv):
                         except OSError:
                             pass
             if nb_:
-                print("Korrektur: %d zu flach einsortierte Dateien zurueckgelegt" % nb_)
+                print("Correction: %d files sorted too shallow moved back" % nb_)
 
     def log(s=""):
         print(s, flush=True); lines.append(s)
     log("Export:   %s" % export); log("resource: %s" % res)
     mf = Manifest(res)
     if not export.is_dir() or not mf:
-        log("FEHLER: Export-Ordner oder resource\\fileInfo nicht gefunden/lesbar"); open(rep, "w", encoding="utf-8").write("\n".join(lines) + "\n"); return 2
+        log("ERROR: export folder or resource\\fileInfo not found/readable"); open(rep, "w", encoding="utf-8").write("\n".join(lines) + "\n"); return 2
     V = mf.export_dirs()
-    log("fileInfo: %d Dateien, %d gueltige Export-Ordner" % (len(mf.paths), len(V)))
+    log("fileInfo: %d files, %d valid export folders" % (len(mf.paths), len(V)))
     W = defaultdict(set)                 # Kette mit einem Ordner weniger -> laengere gueltige Ketten
     for v in V:
         for i in range(len(v)):
@@ -147,9 +147,9 @@ def main(argv):
                     w = where_stem(chain, f)
                     if w:
                         verd.append((kind, parts, f, w))
-        log("  %s gelesen (%d Dateien bisher)" % (kind, n))
+        log("  %s read (%d files so far)" % (kind, n))
     nb = sum(len(v) for v in bad.values())
-    log("Dateien im Export: %d; an einem fileInfo-Ordner: %d; NICHT (Ordner unbekannt): %d in %d Ordnern; Name passt nicht zum Ordner: %d" % (n, ok, nb, len(bad), len(verd)))
+    log("Files in the export: %d; in a fileInfo folder: %d; NOT (folder unknown): %d in %d folders; name does not fit the folder: %d" % (n, ok, nb, len(bad), len(verd)))
 
     plan = []; strays = []       # strays: (Art, Teile, Name, [Zielketten zum Zwillings-Vergleich])
     unklar = defaultdict(list)
@@ -221,7 +221,7 @@ def main(argv):
         if gcache[key]:
             gp[(kind, "/".join(parts), "/".join(gcache[key]))] += 1
     nplan = sum(len(x[3]) for x in plan)
-    log(); log("=== A umlegbar (richtiger Ort eindeutig): %d Dateien in %d Ordnern ===" % (nplan, len(plan)))
+    log(); log("=== A movable (right place is clear): %d files in %d folders ===" % (nplan, len(plan)))
     roots = defaultdict(int)
     for kind, parts, t, names in plan:
         r = len(parts)
@@ -231,21 +231,21 @@ def main(argv):
         roots["%s/%s" % (kind, "/".join(parts[:min(r, 3)]))] += len(names)
     for k, v in sorted(roots.items(), key=lambda x: -x[1])[:60]:
         log("  %6d  %s" % (v, k))
-    log(); log("=== B/C Zwillinge gleicher Groesse (falsche Kopie wird beim Anwenden geloescht, wenn byte-gleich): %d Dateien in %d Ordnern ===" % (sum(zw.values()), len(zw)))
+    log(); log("=== B/C twins of the same size (the wrong copy is deleted when applying, if byte-identical): %d files in %d folders ===" % (sum(zw.values()), len(zw)))
     for (k, d), c in sorted(zw.items(), key=lambda x: -x[1])[:60]:
         log("  %6d  %s/%s" % (c, k, d))
-    log(); log("=== C Name passt laut fileInfo woanders hin, kein Zwilling dort - nur gemeldet: %d ===" % len(verd_rest))
+    log(); log("=== C name belongs elsewhere according to fileInfo, no twin there - only reported: %d ===" % len(verd_rest))
     for kind, parts, f in verd_rest[:60]:
-        log("  %s/%s/%s  -> fileInfo-Ordner: %s" % (kind, "/".join(parts), f, "/".join(vk[(kind, parts, f)][0])))
-    log(); log("=== D unklar - NICHT angefasst: %d Dateien in %d Ordnern ===" % (sum(len(v) for v in rest.values()), len(rest)))
+        log("  %s/%s/%s  -> fileInfo folder: %s" % (kind, "/".join(parts), f, "/".join(vk[(kind, parts, f)][0])))
+    log(); log("=== D unclear - NOT touched: %d files in %d folders ===" % (sum(len(v) for v in rest.values()), len(rest)))
     for (k, d), nms in sorted(rest.items())[:300]:
-        log("  %s/%s  (%d Dateien)" % (k, d, len(nms)))
+        log("  %s/%s  (%d files)" % (k, d, len(nms)))
     if len(rest) > 300:
-        log("  ... %d weitere Ordner" % (len(rest) - 300))
-    log(); log("=== D2 mit --grob einsortierbar (beste Naehe, nicht sicher): %d Dateien in %d Ordnern ===" % (sum(gp.values()), len(gp)))
+        log("  ... %d more folders" % (len(rest) - 300))
+    log(); log("=== D2 can be sorted with --rough (best match, not certain): %d files in %d folders ===" % (sum(gp.values()), len(gp)))
     for (k, d, t), c in sorted(gp.items(), key=lambda x: -x[1])[:80]:
         log("  %6d  %s/%s  ->  %s/%s" % (c, k, d, k, t))
-    log(); log("=== E resource: Dateien, die die fileInfo nicht kennt ===")
+    log(); log("=== E resource: files that fileInfo does not know ===")
     LB = defaultdict(list)                       # Dateiname (klein) -> fileInfo-Pfade
     LS = defaultdict(list)                       # Stamm ohne Endung (klein) -> fileInfo-Pfade
     for pth in mf.paths:
@@ -275,7 +275,7 @@ def main(argv):
             else:
                 e_move.append((r, c[0]))
         elif len(c) > 1:
-            e_sim.append((r, "mehrere gleichnamige: %s" % ", ".join(c[:3])))
+            e_sim.append((r, "several with the same name: %s" % ", ".join(c[:3])))
         else:
             ext = nm.split(".", 1)[1] if "." in nm else ""
             ed = EXT.get(ext, set()); cur = r.rsplit("/", 1)[0] if "/" in r else ""
@@ -298,33 +298,33 @@ def main(argv):
                 e_diff.append((r, tgt + "/" + nm)); continue
             sm = [x for x in LS.get(clean_stem(nm).lower(), [])]
             if sm:
-                e_sim.append((r, "aehnlich (gleicher Name, andere Endung): %s" % sm[0]))
+                e_sim.append((r, "similar (same name, other extension): %s" % sm[0]))
             else:
                 e_none.append(r)
-    log("  %d Dateien: einordnen nach Name %d | nach Dateityp %d | byte-gleiches Duplikat am fileInfo-Ort %d | dort andere Fassung %d | aehnlich vorhanden %d | ohne Gegenstueck in der fileInfo %d" % (len(unk), len(e_move), len(e_type), len(e_dup), len(e_diff), len(e_sim), len(e_none)))
+    log("  %d files: sorted by name %d | by file type %d | byte-identical duplicate at the fileInfo place %d | other version there %d | similar one present %d | without counterpart in fileInfo %d" % (len(unk), len(e_move), len(e_type), len(e_dup), len(e_diff), len(e_sim), len(e_none)))
     try:
-        with open(rep.parent / "Resource_Unbekannt.txt", "w", encoding="utf-8") as uf:
-            uf.write("resource-Dateien, die die fileInfo nicht kennt (%d)\n\n" % len(unk))
-            for tit, items in (("EINORDNEN nach Dateiname (fileInfo kennt den Namen an genau einem Ort, dort fehlt die Datei)", e_move), ("EINORDNEN nach Dateityp (Endung kommt in der fileInfo nur in diesem Ordner vor, oder Ordner nach Zusammenziehen doppelter Namen)", e_type), ("BYTE-GLEICHES DUPLIKAT (liegt schon am fileInfo-Ort)", e_dup),
-                               ("ANDERE FASSUNG liegt am fileInfo-Ort", e_diff), ("AEHNLICH / MEHRDEUTIG", e_sim)):
+        with open(rep.parent / "Resource_Unknown.txt", "w", encoding="utf-8") as uf:
+            uf.write("resource files that fileInfo does not know (%d)\n\n" % len(unk))
+            for tit, items in (("SORT by file name (fileInfo knows the name in exactly one place and the file is missing there)", e_move), ("SORT by file type (extension occurs in fileInfo only in this folder, or folder after merging double names)", e_type), ("BYTE-IDENTICAL DUPLICATE (already at the fileInfo place)", e_dup),
+                               ("OTHER VERSION is at the fileInfo place", e_diff), ("SIMILAR / AMBIGUOUS", e_sim)):
                 uf.write("=== %s: %d ===\n" % (tit, len(items)))
                 for a_, b_ in items:
                     uf.write("%s  ->  %s\n" % (a_, b_))
                 uf.write("\n")
-            uf.write("=== OHNE GEGENSTUECK in der fileInfo (bleiben): %d ===\n" % len(e_none))
+            uf.write("=== WITHOUT COUNTERPART in fileInfo (stay): %d ===\n" % len(e_none))
             for a_ in e_none:
                 uf.write("%s  (%d Bytes)\n" % (a_, Path(res, *a_.split("/")).stat().st_size))
-        log("  vollstaendige Liste: Resource_Unbekannt.txt")
+        log("  complete list: Resource_Unknown.txt")
     except OSError:
         pass
     grp = defaultdict(int)
     for a_ in e_none:
         grp["/".join(a_.split("/")[:3])] += 1
     for k, v in sorted(grp.items(), key=lambda x: -x[1])[:25]:
-        log("    ohne Gegenstueck: %5d  %s" % (v, k))
+        log("    without counterpart: %5d  %s" % (v, k))
 
     if apply and (plan or strays or e_move or e_type or e_dup or grob):
-        log(); log("=== Anwenden ===")
+        log(); log("=== Apply ===")
         moved = dup = removed = quar = 0; conflicts = []; touched = set()
         for kind, parts, t, names in plan:
             sd = Path(export, kind, *parts); dd = Path(export, kind, *t)
@@ -354,7 +354,7 @@ def main(argv):
                     elif tuple(x.lower() for x in parts) not in V:
                         quarantine(export, kind, parts, nm); quar += 1; touched.add((kind, parts))
                     else:
-                        conflicts.append("%s/%s/%s  <->  %s/%s/%s (anderer Inhalt, beide Orte gueltig)" % (kind, "/".join(parts), nm, kind, "/".join(td), nm))
+                        conflicts.append("%s/%s/%s  <->  %s/%s/%s (different content, both places valid)" % (kind, "/".join(parts), nm, kind, "/".join(td), nm))
                     break
         rm_ = rd_ = 0
         for r, t in e_move + e_type:
@@ -365,7 +365,7 @@ def main(argv):
             src = Path(res, *r.split("/")); dst = Path(res, *t.split("/"))
             if src.is_file() and dst.is_file() and same(src, dst):
                 src.unlink(); rd_ += 1
-        log("resource: %d Dateien laut fileInfo eingeordnet, %d byte-gleiche Duplikate geloescht (Rest bleibt, siehe Resource_Unbekannt.txt)" % (rm_, rd_))
+        log("resource: %d files sorted according to fileInfo, %d byte-identical duplicates deleted (the rest stays, see Resource_Unknown.txt)" % (rm_, rd_))
         if grob:
             gm = 0; prot = []
             for kind, parts, nm in rest_items:
@@ -383,9 +383,9 @@ def main(argv):
                 shutil.move(str(src), str(dst)); gm += 1; touched.add((kind, parts))
                 prot.append("%s/%s/%s  ->  %s/%s/%s" % (kind, "/".join(parts), nm, kind, "/".join(t), nm))
             if prot:
-                with open(rep.parent / "Verschiebe_Protokoll.txt", "w", encoding="utf-8") as pf:
+                with open(rep.parent / "Move_Log.txt", "w", encoding="utf-8") as pf:
                     pf.write("\n".join(prot) + "\n")
-            log("Grob einsortiert: %d Dateien (Protokoll alt -> neu: Verschiebe_Protokoll.txt)" % gm)
+            log("Roughly sorted: %d files (log old -> new: Move_Log.txt)" % gm)
         if grob:       # Rettung: Dateien in Export/_Duplikate, die einen EINDEUTIGEN fileInfo-Ordner haben und dort noch fehlen (z. B. worldmap-Masken), dorthin zurueck
             qd = Path(export, "_Duplikate"); rs = 0
             if qd.is_dir():
@@ -406,22 +406,22 @@ def main(argv):
                         Path(dp).rmdir()
                     except OSError:
                         pass
-            log("Rettung aus _Duplikate: %d Dateien an den fileInfo-Ordner zurueck" % rs)
+            log("Rescue from _Duplikate: %d files back to the fileInfo folder" % rs)
         for kind, parts in sorted(touched, key=lambda x: -len(x[1])):
             for i in range(len(parts), 0, -1):
                 try:
                     Path(export, kind, *parts[:i]).rmdir(); removed += 1
                 except OSError:
                     break
-        log("Verschoben: %d; byte-gleiche falsch abgelegte Kopien geloescht: %d; abweichende falsch abgelegte nach Export/_Duplikate verschoben: %d; leere Ordner entfernt: %d" % (moved, dup, quar, removed))
+        log("Moved: %d; byte-identical misplaced copies deleted: %d; differing misplaced ones moved to Export/_Duplikate: %d; empty folders removed: %d" % (moved, dup, quar, removed))
         if conflicts:
-            log("Gleicher Name, ANDERER Inhalt - nichts veraendert (%d):" % len(conflicts))
+            log("Same name, DIFFERENT content - nothing changed (%d):" % len(conflicts))
             for c in conflicts[:100]:
                 log("  " + c)
     elif plan or strays or e_move or e_type or e_dup:
-        log(); log("Nur Pruefung - nichts veraendert. Zum Aufraeumen: Duplikate_Aufraeumen.bat und 'j' eingeben.")
+        log(); log("Check only - nothing changed. To clean up, run again with --apply.")
     else:
-        log(); log("Nichts aufzuraeumen.")
+        log(); log("Nothing to clean up.")
     open(rep, "w", encoding="utf-8").write("\n".join(lines) + "\n")
     return 0
 
