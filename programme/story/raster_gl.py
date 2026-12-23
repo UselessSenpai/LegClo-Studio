@@ -1,11 +1,11 @@
 """GPU-Variante von raster.draw (OpenGL via moderngl). Gleiche Schnittstelle: draw(data, tex, H, W, scale, ox, oy, ss=2) -> premultiplied RGBA float32 (H,W,4)."""
 import numpy as np, cv2, moderngl
 _ctx = None; _prog = None; _tex = {}
+context_source = None      # function returning a moderngl context that is current in this thread, or None = own context without a window
 import os as _os
-_EINZELN = _os.environ.get("LEGECLO_GL_SINGLE") == "1"      # bisheriger Weg je Teil nur fuer den Gleichheitstest; schneller Weg am PC belegt (Engine_Gleich_Test 16.12.: 3 Szenen x 1800 Bilder gleich)
 VS = """#version 330
-in vec2 p; in vec2 uv; uniform vec2 sz; uniform vec2 tsz; out vec2 t;
-void main(){ gl_Position = vec4(p.x/sz.x*2.0-1.0, 1.0-p.y/sz.y*2.0, 0.0, 1.0); t = uv/tsz; }"""
+in vec2 p; in vec2 uv; uniform vec2 sz; uniform vec2 tsz; uniform vec3 tr; out vec2 t;      // tr: scale and offset of the skeleton coordinates
+void main(){ vec2 q = p*tr.x + tr.yz; gl_Position = vec4(q.x/sz.x*2.0-1.0, 1.0-q.y/sz.y*2.0, 0.0, 1.0); t = uv/tsz; }"""
 FS = """#version 330
 in vec2 t; uniform sampler2D tx; uniform vec4 col; out vec4 o;
 uniform float hon; uniform vec3 hr0; uniform vec3 hr1; uniform vec3 hr2; uniform float ha; uniform float hb; uniform float hs;
@@ -17,8 +17,10 @@ void main(){ vec4 c = texture(tx, t); vec3 r = c.rgb*col.rgb*col.a;
 def _init():
     global _ctx, _prog
     if _ctx is None:
-        try: _ctx = moderngl.create_standalone_context()
-        except Exception: _ctx = moderngl.create_standalone_context(backend='egl')
+        if context_source is not None: _ctx = context_source()      # Watch: context of the window, so that finished pictures need not be copied (window_gl.py)
+        if _ctx is None:
+            try: _ctx = moderngl.create_standalone_context()
+            except Exception: _ctx = moderngl.create_standalone_context(backend='egl')
         _prog = _ctx.program(vertex_shader=VS, fragment_shader=FS)
 def _texture(tex):
     k = id(tex)
@@ -35,6 +37,21 @@ def release_textures():
     for comp in _COMP.values():
         for t in comp.bgt.values(): t.release()
         comp.bgt.clear()
+def pack(data):
+    """One pose ready for the graphics card: corner points + texture positions and triangles of all parts as bytes, neighbouring parts with the same blending
+    and colour joined (same triangles in the same order -> same picture), and the outer limits. Depends only on the pose, so Watch prepares it in the background."""
+    d = data['draw']
+    if not d: return None
+    v = np.concatenate([np.asarray(e['verts'], np.float32).reshape(-1, 2) for e in d]); uvl = [np.asarray(e['uvs'], np.float32).reshape(-1, 2) for e in d]
+    tl = []; runs = []; base = first = 0
+    for e, u in zip(d, uvl):
+        i = np.asarray(e['tris'], np.uint32); tl.append(i + np.uint32(base)); base += len(u); n = len(i)
+        if n:
+            key = (e['blend'] == 1, tuple(float(x) for x in e['col']))
+            if runs and runs[-1][0] == key: runs[-1][2] += n
+            else: runs.append([key, first, n])
+        first += n
+    return (np.hstack([v, np.concatenate(uvl)]).tobytes(), np.concatenate(tl).tobytes(), runs, tuple(float(x) for x in v.min(0)) + tuple(float(x) for x in v.max(0)))
 def draw(data, tex, H, W, scale, ox, oy, ss=2):
     _init()
     if not data['draw']: return np.zeros((H, W, 4), np.float32)
@@ -52,7 +69,7 @@ def draw(data, tex, H, W, scale, ox, oy, ss=2):
         _prog['hr0'].value = tuple(float(x) for x in M_[0]); _prog['hr1'].value = tuple(float(x) for x in M_[1]); _prog['hr2'].value = tuple(float(x) for x in M_[2])
         _prog['ha'].value = float(fp['a']); _prog['hb'].value = float(fp['b']); _prog['hs'].value = float(fp['s'])
     else: _prog['hon'].value = 0.0
-    _prog['sz'].value = (fw, fh); _prog['tsz'].value = tsz; _prog['tx'].value = 0
+    _prog['sz'].value = (fw, fh); _prog['tsz'].value = tsz; _prog['tx'].value = 0; _prog['tr'].value = (1.0, 0.0, 0.0)
     for e in data['draw']:
         v = np.array(e['verts'], np.float32).reshape(-1, 2); uv = np.array(e['uvs'], np.float32).reshape(-1, 2)
         dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
@@ -126,6 +143,37 @@ void main(){ o = vec4(clamp(texture(tx, vec2(t.x, 1.0 - t.y)).rgb, 0.0, 1.0), 1.
 _COMP = {}
 
 
+_FS_SPLIT = """#version 330
+in vec2 t; uniform sampler2D tx; layout(location = 0) out vec4 base; layout(location = 1) out vec4 glow;
+void main(){ vec4 c = clamp(texture(tx, t), 0.0, 1.0); base = vec4(min(c.bgr, vec3(c.a)), c.a); glow = vec4(max(c.bgr - vec3(c.a), vec3(0.0)), 0.0); }      // blue first: Qt's own picture format, needs no conversion"""
+class Preview:
+    """One figure on a transparent ground as 8 bit pictures for Qt (character page of Watch): the graphics card does the 2x supersampling, the shrinking and the split into
+    base (valid premultiplied RGBA) and glow (light of additive effects above alpha); only the small finished pictures are read. Same drawing as Compositor.sprite."""
+    def __init__(self, W, H, ss=2):
+        _init(); c = _ctx; self.W, self.H, self.ss = W, H, ss
+        self.st = c.texture((W * ss, H * ss), 4, dtype='f2'); self.st.filter = (moderngl.LINEAR, moderngl.LINEAR); self.st.repeat_x = self.st.repeat_y = False; self.sf = c.framebuffer(self.st)
+        self.ot = [c.texture((W, H), 4) for _ in range(2)]; self.of = c.framebuffer(self.ot); self.pr = c.program(vertex_shader=_QVS, fragment_shader=_FS_SPLIT)
+        self.qb = c.buffer(np.array([-1, -1, 0, 1, 1, -1, 1, 1, -1, 1, 0, 0, 1, 1, 1, 0], np.float32).tobytes()); self.qv = c.vertex_array(self.pr, [(self.qb, '2f 2f', 'p', 'uv')])      # upside down: reading starts at the lowest row
+    def draw(self, data, tex, scale, ox, oy):
+        """-> (base, glow or None) as bytes, top row first, order B G R A"""
+        g = data.get('_g')
+        if g is None: g = data['_g'] = pack(data)
+        ss = self.ss; self.sf.use(); self.sf.viewport = (0, 0, self.W * ss, self.H * ss); self.sf.clear(0, 0, 0, 0)
+        if g is not None:
+            t, tsz, _ = _texture(tex)
+            if data.get('pw') and data.get('ph'): tsz = (data['pw'], data['ph'])
+            _ctx.enable(moderngl.BLEND); t.use(0); _prog['hon'].value = 0.0; _prog['sz'].value = (self.W * ss, self.H * ss); _prog['tsz'].value = tsz; _prog['tx'].value = 0
+            vao = Compositor._sprite_buffers(self, g[0], g[1]); _prog['tr'].value = (scale * ss, ox * ss, oy * ss)
+            for (add, col), f_, n_ in g[2]:
+                _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE) if add else (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+                _prog['col'].value = col; vao.render(moderngl.TRIANGLES, vertices=n_, first=f_)
+        _ctx.disable(moderngl.BLEND); self.of.use(); self.of.viewport = (0, 0, self.W, self.H); self.st.use(0); self.pr['tx'].value = 0; self.qv.render(moderngl.TRIANGLE_STRIP)
+        base = self.of.read(components=4, attachment=0); glow = self.of.read(components=4, attachment=1)
+        return base, (glow if np.frombuffer(glow, np.uint32).any() else None)
+    def release(self):
+        for q in [self.sf, self.of, self.st, self.qv, self.qb, self.pr] + self.ot + list(getattr(self, '_sb', None) or ())[::-1]: q.release()
+
+
 class Compositor:
     def __init__(self, W, H, ss=2):
         _init(); c = _ctx; self.W, self.H, self.ss = W, H, ss
@@ -140,6 +188,11 @@ class Compositor:
         self.qb = c.buffer(reserve=4 * 4 * 4)       # 4 Ecken x (x, y, u, v) x float32
         self.vao = {n: c.vertex_array(pr, [(self.qb, '2f 2f', 'p', 'uv')], skip_errors=True) for n, pr in (('copy', self.p_copy), ('spr', self.p_spr), ('sol', self.p_sol), ('cols', self.p_cols), ('ovl', self.p_ovl), ('sprx', self.p_sprx), ('shift', self.p_shift), ('gray', self.p_gray), ('spre', self.p_spre), ('clamp', self.p_clamp), ('fin', self.p_fin), ('zoom', self.p_zoom))}
         self.bgt = {}
+
+    def present(self, fbo, x, y, w, h):
+        """Draw the finished picture directly into a window surface (rectangle in window points) - no copy through the main memory."""
+        _ctx.disable(moderngl.BLEND); fbo.use(); fbo.viewport = (x, y, w, h); self.out_t.use(0); self.p_fin['tx'].value = 0
+        self._quad('fin', -1, 1, 1, -1, 0, 1, 1, 0)
 
     def _quad(self, name, x0, y0, x1, y1, u0, v0, u1, v1):
         # Ecken in Dreiecksstreifen-Reihenfolge: links oben, rechts oben, links unten, rechts unten (Clip-Koordinaten, y oben = +1)
@@ -200,12 +253,14 @@ class Compositor:
         """extra: None (normal), ('mask', kfeld) = AdvUIImageAlphaMask (kfeld H x W float32 = (1-Maske)*Rate je Bildpunkt), ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur."""
         W, H, ss = self.W, self.H, self.ss
         if not data['draw'] or a <= 0: return
-        allv = np.concatenate([np.array(e['verts'], np.float32).reshape(-1, 2) for e in data['draw']])
-        px = ox + allv[:, 0] * scale; py = oy + allv[:, 1] * scale
-        bx0 = int(max(np.floor(px.min()) - 2, 0)); by0 = int(max(np.floor(py.min()) - 2, 0)); bx1 = int(min(np.ceil(px.max()) + 2, W)); by1 = int(min(np.ceil(py.max()) + 2, H))
+        g = data.get('_g')
+        if g is None: g = data['_g'] = pack(data)
+        x0, y0, x1, y1 = g[3]      # limits of the pose (scale > 0)
+        bx0 = int(max(np.floor(np.float32(ox + np.float32(x0) * scale)) - 2, 0)); by0 = int(max(np.floor(np.float32(oy + np.float32(y0) * scale)) - 2, 0)); bx1 = int(min(np.ceil(np.float32(ox + np.float32(x1) * scale)) + 2, W)); by1 = int(min(np.ceil(np.float32(oy + np.float32(y1) * scale)) + 2, H))
         if bx1 <= bx0 or by1 <= by0: return
         bw, bh = bx1 - bx0, by1 - by0; fw, fh = bw * ss, bh * ss
         t, tsz, _ = _texture(tex)
+        if data.get('pw') and data.get('ph'): tsz = (data['pw'], data['ph'])      # texture positions refer to the atlas page, also when the texture has another size (Yato: 4047 / 4096)
         self.ssf.use(); self.ssf.viewport = (0, 0, fw, fh); self.ssf.clear(0, 0, 0, 0, viewport=(0, 0, fw, fh))
         _ctx.enable(moderngl.BLEND); t.use(0)
         fp = data.get('farbe')
@@ -215,36 +270,22 @@ class Compositor:
             _prog['ha'].value = float(fp['a']); _prog['hb'].value = float(fp['b']); _prog['hs'].value = float(fp['s'])
         else: _prog['hon'].value = 0.0
         _prog['sz'].value = (fw, fh); _prog['tsz'].value = tsz; _prog['tx'].value = 0
-        # 16.12.: alle Teile der Figur in EINEM Puffer (vorher je Teil neue GL-Puffer + Vertex-Array, ~40 je Figur und Bild). Gleiche Eckpunkte, gleiche
-        # Reihenfolge, gleiche Mischung/Farbe je Teil -> gleiches Bild; gezeichnet wird je Teil der eigene Indexbereich.
-        if _EINZELN: return self._sprite_teile_einzeln(data, ox, oy, bx0, by0, scale, ss, a, tone, extra, bx1, by1, fw, fh)
-        v = allv; uvl = [np.array(e['uvs'], np.float32).reshape(-1, 2) for e in data['draw']]; uv = np.concatenate(uvl)
-        dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
-        nv = [len(x) for x in uvl]; base = np.concatenate([[0], np.cumsum(nv)[:-1]]).astype(np.int64)
-        tl = [np.array(e['tris'], np.int64) + b_ for e, b_ in zip(data['draw'], base)]; ni = [len(x) for x in tl]; fi = np.concatenate([[0], np.cumsum(ni)[:-1]])
-        vb = _ctx.buffer(np.hstack([dst, uv]).astype(np.float32).tobytes()); ib = _ctx.buffer(np.concatenate(tl).astype(np.uint32).tobytes())
-        vao = _ctx.vertex_array(_prog, [(vb, '2f 2f', 'p', 'uv')], ib, index_element_size=4)
-        for e, n_, f_ in zip(data['draw'], ni, fi):
-            if n_ == 0: continue
-            if e['blend'] == 1: _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)
+        vao = self._sprite_buffers(g[0], g[1]); _prog['tr'].value = (scale * ss, (ox - bx0) * ss, (oy - by0) * ss)
+        for (add, col), f_, n_ in g[2]:
+            if add: _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)
             else: _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
-            _prog['col'].value = tuple(float(x) for x in e['col'])
-            vao.render(moderngl.TRIANGLES, vertices=int(n_), first=int(f_))
-        vao.release(); vb.release(); ib.release()
+            _prog['col'].value = col; vao.render(moderngl.TRIANGLES, vertices=n_, first=f_)
         self._sprite_mischen(a, tone, extra, bx0, by0, bx1, by1, fw, fh)
 
-    def _sprite_teile_einzeln(self, data, ox, oy, bx0, by0, scale, ss, a, tone, extra, bx1, by1, fw, fh):
-        """bisheriger Weg (je Teil eigene GL-Puffer), nur fuer den Gleichheitstest: set LEGECLO_GL_SINGLE=1"""
-        for e in data['draw']:
-            v = np.array(e['verts'], np.float32).reshape(-1, 2); uv = np.array(e['uvs'], np.float32).reshape(-1, 2)
-            dst = np.stack([(ox - bx0 + v[:, 0] * scale) * ss, (oy - by0 + v[:, 1] * scale) * ss], 1)
-            vb = _ctx.buffer(np.hstack([dst, uv]).astype(np.float32).tobytes()); ib = _ctx.buffer(np.array(e['tris'], np.uint32).tobytes())
-            vao = _ctx.vertex_array(_prog, [(vb, '2f 2f', 'p', 'uv')], ib)
-            if e['blend'] == 1: _ctx.blend_func = (moderngl.ONE, moderngl.ONE, moderngl.ZERO, moderngl.ONE)
-            else: _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
-            _prog['col'].value = tuple(float(x) for x in e['col'])
-            vao.render(); vao.release(); vb.release(); ib.release()
-        self._sprite_mischen(a, tone, extra, bx0, by0, bx1, by1, fw, fh)
+    def _sprite_buffers(self, vd, id_):
+        """The figure's corner points and triangles in two buffers that are kept (only made larger when needed) instead of new ones for every figure and picture."""
+        b = getattr(self, '_sb', None)
+        if b is None or b[0].size < len(vd) or b[1].size < len(id_):
+            if b is not None: b[2].release(); b[0].release(); b[1].release()
+            vb = _ctx.buffer(reserve=max(len(vd) * 3 // 2, 65536), dynamic=True); ib = _ctx.buffer(reserve=max(len(id_) * 3 // 2, 65536), dynamic=True)
+            b = self._sb = (vb, ib, _ctx.vertex_array(_prog, [(vb, '2f 2f', 'p', 'uv')], ib, index_element_size=4))
+        b[0].orphan(); b[1].orphan(); b[0].write(vd); b[1].write(id_)
+        return b[2]
 
     def _sprite_mischen(self, a, tone, extra, bx0, by0, bx1, by1, fw, fh):
         W, H, ss = self.W, self.H, self.ss

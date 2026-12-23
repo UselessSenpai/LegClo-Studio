@@ -21,7 +21,8 @@ from PySide6.QtGui import QImage
 APP = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP / "story"))
 FIGURE_CACHE = APP / "watch_cache" / "figures"
-FPS = 30.0
+FPS = 60.0
+PART = 60      # poses per request: the figure appears after the first part, the rest follows in the background
 
 
 def split_premultiplied(u8):
@@ -59,7 +60,7 @@ class Figure(QObject):
 
     def __init__(self, project, resource, w, h):
         super().__init__()
-        self.project, self.resource, self.w, self.h = str(project), str(resource or ""), int(w), int(h)
+        self.project, self.resource, self.w, self.h = str(project), str(resource or ""), int(w), int(h); self._size = (self.w, self.h)
         self._target = None; self._face = 1; self._paused = False; self._stopped = False
         self._ev = threading.Event()
         threading.Thread(target=self._run, daemon=True).start()
@@ -69,6 +70,10 @@ class Figure(QObject):
 
     def face(self, face):
         self._face = int(face) if str(face).isdigit() and 1 <= int(face) <= 13 else 1; self._ev.set()
+
+    def resize(self, w, h):
+        """Size in screen points: drawn exactly as large as shown, so that the window need not scale every picture."""
+        self._size = (max(16, int(w)), max(16, int(h)))
 
     def pause(self, on):
         self._paused = bool(on); self._ev.set()
@@ -99,7 +104,7 @@ class Figure(QObject):
     def _run(self):
         import cv2
         import story_render as s
-        gl = None; cur = None; poses = {}; tex = None; t0 = time.time(); fi = 0; scale = None
+        clock = time.perf_counter; gl = None; view = None; cur = None; poses = {}; tex = None; t0 = clock(); scale = None
         while not self._stopped:
             if self._paused or cur is None and self._target is None:
                 self._ev.wait(0.2); self._ev.clear(); continue
@@ -124,32 +129,46 @@ class Figure(QObject):
             pat = cur["pat"]
             anim = (pat[0][face - 1] if pat and pat[0][face - 1] else None) or (pat[0][0] if pat and pat[0][0] else cur["names"][0])
             if anim not in poses:
-                d = cur["durations"].get(anim, 0.0) or 1.0
-                n = max(1, int(round(d * FPS)))
+                d = cur["durations"].get(anim, 0.0) or 1.0; n = max(1, int(round(d * FPS))); ps = [None] * n; me = cur
+
+                def part(i, ps=ps, n=n, anim=anim, c=cur):
+                    env = dict(os.environ, STORY_HIDE=",".join(c["hide"]), STORY_SHOW=",".join(c["show"])); j = range(i, min(n, i + PART))
+                    for k, p in zip(j, s.pose_daten([c["c"]["dir"], c["c"]["stem"], anim, ",".join("%.5f" % (x / FPS) for x in j)], env)): ps[k] = p
+
+                def rest(ps=ps, n=n, me=me):
+                    for i in range(PART, n, PART):
+                        if self._stopped or cur is not me: return
+                        try: part(i)
+                        except Exception as ex: self.message.emit("%s: %s" % (me["id"], ex)); return      # noqa: BLE001  (the finished part keeps playing)
                 try:
-                    ps = s.pose_daten([cur["c"]["dir"], cur["c"]["stem"], anim, ",".join("%.5f" % (i / FPS) for i in range(n))],
-                                             dict(os.environ, STORY_HIDE=",".join(cur["hide"]), STORY_SHOW=",".join(cur["show"])))
-                    poses[anim] = [s._uv_auf_atlasseite((p, tex))[0] for p in ps]      # atlas page size differs from the texture (Yato, Hades, Hermie, Kaede): same correction as in scenes
+                    part(0); poses[anim] = ps
                 except Exception as ex:      # noqa: BLE001
                     self.message.emit("%s: %s" % (cur["id"], ex)); self._drop(cur["id"]); cur = None; continue
-                t0 = time.time()
+                if n > PART: threading.Thread(target=rest, daemon=True).start()
+                t0 = clock()
             ps = poses[anim]
+            if self._size != (self.w, self.h):
+                self.w, self.h = self._size; scale = None
+                if view is not None: view.release(); view = None
             if scale is None:      # fit the first pose of the default animation into the area (same scale for every frame and face)
                 v = np.concatenate([np.asarray(e["verts"], np.float32).reshape(-1, 2) for e in ps[0]["draw"]])
                 bw, bh = float(v[:, 0].max() - v[:, 0].min()), float(v[:, 1].max() - v[:, 1].min())
                 scale = min(self.w * 0.98 / max(bw, 1.0), self.h * 0.98 / max(bh, 1.0))
                 ox = self.w / 2.0 - (v[:, 0].max() + v[:, 0].min()) / 2.0 * scale; oy = self.h * 0.99 - v[:, 1].max() * scale
                 cur["ox"], cur["oy"] = ox, oy
-            fi = int((time.time() - t0) * FPS) % len(ps)
-            if gl is None:
-                gl = _gl()
+            no = int((clock() - t0) * FPS + 1e-6); fi = no % len(ps)
+            if ps[fi] is None:      # not calculated yet: the last finished pose stays a moment
+                time.sleep(0.004); continue
             try:
-                im = gl.draw(ps[fi], tex, self.h, self.w, scale, cur["ox"], cur["oy"])
+                if gl is None: gl = _gl()
+                if view is None: view = gl.Preview(self.w, self.h)
+                pics = view.draw(ps[fi], tex, scale, cur["ox"], cur["oy"])
             except Exception:      # noqa: BLE001  (no OpenGL: CPU raster, same result)
                 import raster
-                im = raster.draw(ps[fi], tex, self.h, self.w, scale, cur["ox"], cur["oy"])
-            u8 = np.ascontiguousarray((np.clip(im, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
-            q = lambda b: None if b is None else QImage(b.data, self.w, self.h, self.w * 4, QImage.Format_RGBA8888_Premultiplied).copy()
-            self.frame_ready.emit(cur["id"], tuple(q(b) for b in split_premultiplied(u8)))
-            nxt = t0 + (int((time.time() - t0) * FPS) + 1) / FPS
-            self._ev.wait(max(0.0, nxt - time.time())); self._ev.clear()
+                im = raster.draw(s._uv_auf_atlasseite((ps[fi], tex))[0], tex, self.h, self.w, scale, cur["ox"], cur["oy"])      # atlas page size differs from the texture (Yato, Hades ...): same correction as in scenes
+                pics = split_premultiplied(np.ascontiguousarray((np.clip(im[..., [2, 1, 0, 3]], 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)))
+            q = lambda b: None if b is None else QImage(b if isinstance(b, bytes) else b.tobytes(), self.w, self.h, self.w * 4, QImage.Format_ARGB32_Premultiplied).copy()
+            self.frame_ready.emit(cur["id"], tuple(q(b) for b in pics))
+            nxt = t0 + (no + 1) / FPS      # short sleeps: waiting for an event is only exact to 16 ms on Windows, too coarse for 60 pictures per second
+            while not self._ev.is_set() and clock() < nxt: time.sleep(min(0.004, max(0.0005, nxt - clock())))
+            self._ev.clear()

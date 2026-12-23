@@ -55,7 +55,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `Data\Phone_Text\` | English story scripts (used by Studio to replace non-English scripts) |
 | `programme\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\choice_menu`, `story\chapter_card_data`) |
 | `Export\` | saved videos (default; can be changed) |
-| `Logs\` | `Watch_log.txt` – every step of Watch |
+| `Logs\` | `Watch_log.txt` – every step of Watch; `Performance_log.txt` – hardware and drawing times of every scene played |
 | `_Temp\` | temporary work folders (removed automatically) |
 
 ---
@@ -97,7 +97,9 @@ On Story Theater and Reprint Events, the gear at the top right opens the options
 
 ### Real-time player
 
-Space = pause, Left/Right = 5 s back/forward, F = fullscreen, S = subtitles on/off, Esc = leave fullscreen.
+Space = pause, Left/Right = 5 s back/forward, F or double click = fullscreen, S = text box on/off, Esc = leave fullscreen.
+The text appears in the text box of the game. The slider next to **Text box** sets its opacity, like the slider in the game.
+In fullscreen, the controls disappear after 2.5 seconds; move the mouse to get them back. Saved videos have subtitles (.ass) instead of the text box.
 A choice menu is answered in the player, like in the game.
 
 The player draws the scene live (about 60 fps at 1080p). Before a scene starts, its sound and subtitles are prepared – this takes a few seconds;
@@ -135,6 +137,7 @@ Studio writes its own data into `Data\` (scene state, names) and `config.json` (
 |---|---|
 | "No game data found" at start | The folder `com.dmm.johren.*.legeclo` with `files\resource` inside is not in `GameData`. Copy it there (see Installation) |
 | A scene says "not in resource" | That scene's script is not in your game data (`resource\adv\scenario`). Open it once in the game on your device and copy the data again |
+| Playback is slow or stutters | `Logs\Watch_log.txt` shows at the top which graphics card is used; it also says when Windows uses the weaker one of two. Then play a scene for about a minute, close the player and send `Logs\Performance_log.txt` (hardware and times only) |
 | A scene stops with "cannot play – see log" | Open `Logs\Watch_log.txt`. A line *Fehlt: …* / *missing …* names the missing file (voice, figure, background). Same fix as above |
 | "Master texts missing" | `Data\Master\Master_Tables.zip` was deleted – download the repository again |
 | No standing model | The character's files are missing in `resource\characters\<id>\avatar\standing` |

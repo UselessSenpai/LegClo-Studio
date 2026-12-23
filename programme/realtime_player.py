@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Real-time playback of a story scene as in the game (Watch): no video; the engine (story_render.Scene.frame8, GPU) draws each picture for the current
-playing time straight into the window while the sound (scene track mixed by story_build --audio-only) plays. Same engine and same data as rendering;
+playing time straight into the window (window_gl.py; without a copy through the main memory) while the sound (scene track mixed by story_build --audio-only) plays. Same engine and same data as rendering;
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
-Keys: Space pause | Left/Right 5 s | F full screen | S subtitles | Esc leave full screen."""
-__version__ = "0.1.0"
+The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
+Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
+__version__ = "0.1.1"
 import sys, threading, time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QUrl, Signal
-from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QCursor, QImage, QPixmap
+from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
 from video_player import fmt_zeit, lade_untertitel, untertitel_bei
 from ui_lang import T
+import window_gl
 
 
 class Clock:
@@ -41,43 +43,81 @@ def _gl_worker(q):
             pass
 
 
+def detect_hardware(log=print):
+    """At the start of Watch: find out once which graphics card and which way of drawing are used, and log it. The OpenGL context created here stays for all scenes."""
+    ok = window_gl.prepare()
+
+    def job():
+        import hardware
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "story"))
+        try: import raster_gl as RG
+        except Exception: RG = None      # noqa: BLE001
+        way = window_gl.attach(RG); info = RG._ctx.info if RG is not None and RG._ctx is not None else {}
+        for z in hardware.report(way if ok or way != "direct" else "copy", info.get("GL_RENDERER", ""), info.get("GL_VERSION", ""), window_gl.reason()): log(z)
+    _gl_queue().put(job)
+
+
+def _gl_queue():
+    global _GL_JOBS
+    if _GL_JOBS is None:
+        import queue
+        _GL_JOBS = queue.Queue(); threading.Thread(target=_gl_worker, args=(_GL_JOBS,), daemon=True, name="legeclo-gl").start()
+    return _GL_JOBS
+
+
 class Renderer(QObject):
     """Creates the scene and keeps drawing the picture for the clock time - in the program's OpenGL thread.
     17.12.: before, every scene had its own QThread, but raster_gl keeps ONE OpenGL context, which is current only in the thread that created it:
     from the 2nd scene of a Watch session on, every texture failed ("cannot create texture"). Now all scenes are drawn,
     one after the other, in the same long-lived thread; start()/wait() behave like the QThread methods used here."""
     ready = Signal(float); picture = Signal(QImage, float); error = Signal(str); menu = Signal(list, float)      # menu: texts, time (choice as in the game)
+    direct = Signal(); not_direct = Signal(); tick = Signal(float); text_box = Signal(bool)      # text_box: the scene's text is part of the picture; direct: pictures go straight to the surface; tick: time shown (about 15 per second)
 
-    def __init__(self, cfg, clock):
-        super().__init__(); self.cfg = cfg; self.clock = clock; self.halt = False; self.n = 0; self.ms = 0.0
-        self.scenes = {}; self.active = (); self.chosen = []; self._reported = None; self._done = threading.Event()
+    def __init__(self, cfg, clock, surface=None):
+        super().__init__(); self.surface = surface; self.is_direct = False; self.stats = None; self.cfg = cfg; self.clock = clock; self.halt = False; self.n = 0; self.ms = 0.0
+        self.scenes = {}; self.active = (); self.chosen = []; self._reported = None; self._done = threading.Event(); self.boxes = []; self.box_on = True; self.opacity = None; self._box_changed = False
 
     def start(self):
-        global _GL_JOBS
-        if _GL_JOBS is None:
-            import queue
-            _GL_JOBS = queue.Queue(); threading.Thread(target=_gl_worker, args=(_GL_JOBS,), daemon=True, name="legeclo-gl").start()
-        self._done.clear(); _GL_JOBS.put(self._job)
+        self._done.clear(); _gl_queue().put(self._job)
 
     def _job(self):
         try:
             self.run()
         finally:
-            self._release_scenes()
+            self._write_log(); self._release_scenes(); window_gl.release()
             r_ = sys.modules.get("raster_gl")
             if r_ is not None and r_._ctx is not None:
                 r_.release_textures()      # otherwise memory grows with every scene played
             self._done.set()
 
+    def set_box(self, on, opacity):
+        """GUI thread: text box on/off and opacity of its background (taken over with the next picture)."""
+        self.box_on = bool(on); self.opacity = float(opacity); self._box_changed = True
+
+    def _apply_box(self):
+        for sc, b in self.boxes:
+            if self.opacity is not None: b.opacity = self.opacity
+            sc._text_window = b if self.box_on else None; sc._ruhe = (None, None)
+
+    def _write_log(self):
+        try:
+            if self.stats is not None:
+                self.stats.stop()
+                for sc in self.scenes.values(): self.stats.steps(getattr(sc, "_hyb", None))
+                self.stats.write()
+        except Exception:      # noqa: BLE001  (the log must never disturb the playback)
+            pass
+
     def _release_scenes(self):
         """Free the calculated poses and pictures of the scene. The scene is also referenced by cfg (created by the preparation), so its caches are emptied."""
         import gc
+        gc.enable()
         scenes = list(self.scenes.values()) + [self.cfg.get("scene")] + [v.get("scene") for v in self.cfg.get("variants") or []]
-        self.scenes.clear(); self.cfg["scene"] = None
+        self.scenes.clear(); self.boxes.clear(); self.cfg["scene"] = None
         for v in self.cfg.get("variants") or []:
             v["scene"] = None
         for sc in scenes:
-            for name in ("cache", "bgc", "chars", "_voraus"):
+            for name in ("cache", "bgc", "chars", "_voraus", "_off_cache", "_pose_used"):
                 c = getattr(sc, name, None)
                 if isinstance(c, dict):
                     c.clear()
@@ -109,6 +149,11 @@ class Renderer(QObject):
         try:
             sys.path.insert(0, str(Path(__file__).resolve().parent / "story"))
             import story_render as s
+            import raster_gl as RG, perf_log
+            self.way = window_gl.attach(RG)
+            if self.surface is None and self.way == "direct": self.way = "copy"
+            self.is_direct = self.way == "direct"
+            if self.way == "processor": s._gl_ok[0] = False      # story_render draws with the processor
             s.set_root(c["root"]); s.set_export(c["export"]); s.set_res(c["resource"])
             W, H = c["W"], c["H"]; s.set_size(W, H); s.ensure_node(); s.P["SPR_FPS"] = c["fps"]
             vars_ = c.get("variants") or [dict(choice=[], scene=c.get("scene"))]      # one scene per choice variant (choice menu); exactly one without a menu
@@ -119,11 +164,29 @@ class Renderer(QObject):
                     sc.vorwaermen()
                 sc.gpu_vorwaermen()      # textures, backgrounds and stills in advance, textures straight to the GPU (no stutter on first use)
                 self.scenes[tuple(v_["choice"])] = sc
-            self.active = tuple(vars_[0]["choice"]); sc = self.scenes[self.active]
+            self.active = tuple(vars_[0]["choice"]); sc = self.scenes[self.active]; fps = float(c["fps"])
+            self.stats = perf_log.Stats(Path(str(c["script"])).stem, W, H, fps, RG._ctx.info if RG._ctx is not None else {}, self.way, window_gl.reason())
+            comp = RG.get_comp(W, H) if self.way != "processor" else None
+            for x_ in self.scenes.values(): x_._hyb = {}; x_._direct = self.is_direct
+            if self.way != "processor":
+                import text_window
+                for x_ in self.scenes.values():
+                    b_ = text_window.TextWindow(x_.ev, s.CHAR_FRAMES, s.UPDATE_FPS, c.get("player") or "the captain"); miss_ = b_.prepare(); self.boxes.append((x_, b_))
+                    if miss_: self.stats.note("characters without a form in the game's fonts left out: " + " ".join("U+%04X" % ord(z) for z in miss_))
+                    b_.warm(comp)
+                self._apply_box()
+            self.text_box.emit(bool(self.boxes))
+            if self.is_direct: self.direct.emit()
             self.ready.emit(float(sc.total))
         except Exception as ex:  # noqa: BLE001
             self.error.emit("%s: %s" % (type(ex).__name__, ex)); return
-        fps = float(c["fps"]); last = -1
+        import gc
+        gc.collect(); gc.disable()      # Python's memory cleanup stops everything at once (65 to 230 ms with the poses of a scene): not during the scene, _release_scenes() makes up for it
+        watch = self.stats.watchdog()
+        last = -1; shown = -1; queries = []; timed = []; trim = 0; failed = 0
+        if self.is_direct:
+            try: queries = [RG._ctx.query(time=True) for _ in range(4)]
+            except Exception: queries = []      # noqa: BLE001  (then only the CPU time is known)
         while not self.halt:
             sc = self.scenes[self.active]
             t = min(self.clock.now(), max(0.0, sc.total - 1e-3))
@@ -132,24 +195,57 @@ class Renderer(QObject):
                 t = m_[k_]["t"]
                 if self._reported != k_: self._reported = k_; self.menu.emit(list(m_[k_]["texte"]), float(t))
             fi = int(t * fps + 1e-6)
+            if self.is_direct:
+                if self.surface.dirty: last = -1
+                if not self.surface.shown:      # minimised or covered: nothing to draw, only the time goes on
+                    self.tick.emit(fi / fps); last = -1; shown = -1; time.sleep(0.05); continue
+            if self._box_changed: self._box_changed = False; self._apply_box(); last = -1
             if fi == last:
-                time.sleep(0.002); continue
-            last = fi; tq = fi / fps; a0 = time.perf_counter()
+                time.sleep(0.001); continue
+            if shown >= 0 and fi > shown + 1 and fi - shown < fps: self.stats.skipped += fi - shown - 1
+            same = fi == shown; last = shown = fi; tq = fi / fps; a0 = time.perf_counter(); watch.begin(tq)
             try:
-                b = s.Scene.frame8(sc, tq)
-                if b is None:
-                    import numpy as np
-                    b = np.clip(s.Scene.frame(sc, tq)[0] * 255, 0, 255).astype(np.uint8).tobytes()
-                elif hasattr(b, "holen"): b = b.holen()
+                if self.is_direct:
+                    qu = queries[self.n % len(queries)] if queries else None; before = sc._ruhe[1]
+                    if qu is not None and len(timed) >= len(queries): timed.pop(0)
+                    if qu is not None:
+                        with qu: b = s.Scene.frame8(sc, tq)
+                        timed.append(qu)
+                    else: b = s.Scene.frame8(sc, tq)
+                    if b is None:
+                        import numpy as np
+                        comp.begin_f(np.ascontiguousarray(s.Scene.frame(sc, tq)[0], np.float32)); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
+                    cpu = (time.perf_counter() - a0) * 1000
+                    if before is None or self.surface.dirty:      # an unchanged picture is already in the window
+                        d_ = self.surface.show_picture(comp); self.stats.window(d_); failed = failed + 1 if d_ is None and self.surface.shown else 0      # not part of the work: here the driver waits for the screen (60 pictures per second)
+                    gpu = timed[0].elapsed / 1e6 if len(timed) >= len(queries) > 0 else 0.0      # result of 3 pictures ago: asking for it does not wait for the graphics card
+                    self.n += 1; self.ms += max(cpu, gpu)
+                    if not same:
+                        self.stats.add(tq, cpu, gpu)
+                    if failed >= 10:      # the window refuses the pictures: former way for the rest of the scene, never a black window
+                        self.is_direct = False; self.way = self.stats.way = "copy"; window_gl.release(); last = -1
+                        for x_ in self.scenes.values(): x_._direct = False; x_._ruhe = (None, None)
+                        self.not_direct.emit(); continue
+                    if self.n % 4 == 0 or tq >= sc.total - 0.05: self.tick.emit(tq)
+                else:
+                    b = s.Scene.frame8(sc, tq)
+                    if b is None:
+                        import numpy as np
+                        b = np.clip(s.Scene.frame(sc, tq)[0] * 255, 0, 255).astype(np.uint8).tobytes(); self.stats.cpu_way(getattr(sc, "_gl_nein", None))
+                    elif hasattr(b, "holen"): b = b.holen()
+                    cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu; self.stats.add(tq, cpu, 0.0)
+                    self.picture.emit(QImage(b, W, H, W * 3, QImage.Format_RGB888).copy(), tq)
             except Exception as ex:  # noqa: BLE001
                 self.error.emit(T("Frame at %.2f s: %s: %s") % (tq, type(ex).__name__, ex)); return
-            self.n += 1; self.ms += (time.perf_counter() - a0) * 1000
-            self.picture.emit(QImage(b, W, H, W * 3, QImage.Format_RGB888).copy(), tq)
-            sc.vorausschauen_hinten(tq + 0.5)      # poses for 0.5 s ahead in the background
+            watch.end(); sc.vorausschauen_hinten(tq + 0.5)      # poses for 0.5 s ahead in the background
+            trim += 1
+            if trim >= 120: trim = 0; sc.trim_poses()
 
 
 class RealtimeDialog(QDialog):
     played = Signal()      # scene played to the end (once)
+    box_setting = Signal(bool, float)      # text box shown, opacity (to be remembered)
+    HIDE_AFTER = 2500      # ms without mouse movement until the controls disappear in full screen
 
     def __init__(self, name, cfg, wav, parent=None):
         super().__init__(parent)
@@ -157,40 +253,106 @@ class RealtimeDialog(QDialog):
         self.setWindowTitle(T("%s (real time)") % name); self.resize(1100, 700); self.setFocusPolicy(Qt.StrongFocus)
         self.clock = Clock(); self.total = 0.0; self.subs = lade_untertitel(Path(wav)); self.wav = str(wav); self._menu_t = None
         self.wavs = {tuple(v["choice"]): v["wav"] for v in (cfg.get("variants") or [])}
-        lay = QVBoxLayout(self)
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(0); self.setMouseTracking(True)
         self.picture = QLabel(T("Preparing scene ...")); self.picture.setAlignment(Qt.AlignCenter); self.picture.setMinimumSize(320, 180)
         self.picture.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored); self.picture.setStyleSheet("background:#000;color:#ccc;")
         lay.addWidget(self.picture, 1)
         self.sub = QLabel(""); self.sub.setAlignment(Qt.AlignCenter); self.sub.setWordWrap(True); self.sub.setMinimumHeight(40); self.sub.setStyleSheet("font-size:15px;padding:4px;")
         self.sub.setVisible(bool(self.subs)); lay.addWidget(self.sub)
+        self.bar = QWidget(self); self.bar.setObjectName("bar"); self.bar.setMouseTracking(True); lay.addWidget(self.bar); lay = QVBoxLayout(self.bar); lay.setContentsMargins(10, 4, 10, 8); lay.setSpacing(4)
         self.info = QLabel(""); self.info.setStyleSheet("color:#9aa3b8;font-size:11px;"); lay.addWidget(self.info)
         sr = QHBoxLayout(); self.t_now = QLabel("0:00"); self.t_all = QLabel("0:00"); self.seek = QSlider(Qt.Horizontal); self.seek.setRange(0, 0)
         sr.addWidget(self.t_now); sr.addWidget(self.seek, 1); sr.addWidget(self.t_all); lay.addLayout(sr)
         row = QHBoxLayout(); self.btn = QPushButton(T("Pause")); self.b_back = QPushButton("-5 s"); self.b_fwd = QPushButton("+5 s")
-        self.cbsub = QCheckBox(T("Subtitles")); self.cbsub.setChecked(True); self.cbsub.setVisible(bool(self.subs)); self.b_full = QPushButton(T("Fullscreen"))
-        for w in (self.btn, self.b_back, self.b_fwd, self.cbsub): row.addWidget(w)
+        self.cbsub = QCheckBox(T("Text box")); self.cbsub.setChecked(bool(cfg.get("text_box", True))); self.b_full = QPushButton(T("Fullscreen"))
+        self.op = QSlider(Qt.Horizontal); self.op.setRange(0, 100); self.op.setFixedWidth(110); self.op.setValue(int(round(100 * float(cfg.get("text_opacity", 1.0))))); self.op.setToolTip(T("Opacity of the text box"))
+        for w in (self.btn, self.b_back, self.b_fwd, self.cbsub, self.op): row.addWidget(w)
         row.addStretch(); row.addWidget(self.b_full); lay.addLayout(row)
-        for w in (self.btn, self.b_back, self.b_fwd, self.cbsub, self.b_full, self.seek): w.setFocusPolicy(Qt.NoFocus)
+        for w in (self.btn, self.b_back, self.b_fwd, self.cbsub, self.op, self.b_full, self.seek): w.setFocusPolicy(Qt.NoFocus)
         self.audio = QAudioOutput(self); self.audio.setVolume(0.8); self.player = QMediaPlayer(self); self.player.setAudioOutput(self.audio)
         self.player.setSource(QUrl.fromLocalFile(str(wav))); self.player.positionChanged.connect(self._sound_position)
         self.btn.clicked.connect(self.toggle); self.b_back.clicked.connect(lambda: self.skip(-5)); self.b_fwd.clicked.connect(lambda: self.skip(5))
-        self.b_full.clicked.connect(lambda: self.showNormal() if self.isFullScreen() else self.showFullScreen())
-        self.seek.sliderReleased.connect(lambda: self.go_to(self.seek.value() / 1000.0)); self.cbsub.toggled.connect(self.sub.setVisible)
+        self.b_full.clicked.connect(self.toggle_full)
+        self.seek.sliderReleased.connect(lambda: self.go_to(self.seek.value() / 1000.0)); self.cbsub.toggled.connect(self._box_changed); self.op.valueChanged.connect(self._box_changed)
         self.choice_box = QFrame(self.picture); self.choice_box.setStyleSheet("QFrame{background:rgba(0,0,0,150);border-radius:8px;} QPushButton{font-size:17px;padding:10px 28px;}")
         self.choice_layout = QVBoxLayout(self.choice_box); self.choice_box.hide()
-        self.z = Renderer(cfg, self.clock); self.z.ready.connect(self._ready); self.z.picture.connect(self._picture); self.z.error.connect(self._error); self.z.menu.connect(self._menu); self.z.start()
-        self._pm = None
+        self.surface = None
+        if window_gl.prepare():
+            self.surface = window_gl.Surface(self.keyPressEvent, self._mouse, self.toggle_full); self.picture.setAttribute(Qt.WA_NativeWindow)      # the surface must lie inside the picture area, not behind it
+        self.z = Renderer(cfg, self.clock, self.surface); self.z.direct.connect(self._direct); self.z.not_direct.connect(lambda: self.surface.hide()); self.z.tick.connect(self._tick); self.z.text_box.connect(self._text_box); self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.z.ready.connect(self._ready); self.z.picture.connect(self._picture); self.z.error.connect(self._error); self.z.menu.connect(self._menu); self.z.start()
+        self._pm = None; self._in_picture = False; self._mouse_at = None; self._over = False; self.picture.setMouseTracking(True); self.picture.installEventFilter(self); self.bar.installEventFilter(self)
+        self.hide_timer = QTimer(self); self.hide_timer.setSingleShot(True); self.hide_timer.setInterval(self.HIDE_AFTER); self.hide_timer.timeout.connect(self._hide_bar)
+        self.mouse_timer = QTimer(self); self.mouse_timer.setInterval(100); self.mouse_timer.timeout.connect(lambda: self._mouse(QCursor.pos()))      # full screen: also notice the mouse when the window system reports no movement
+
+    # ---- text box ----
+    def _text_box(self, in_picture):
+        """The text is drawn into the picture; the former text line below it is only needed when the processor draws everything."""
+        self._in_picture = in_picture; self.op.setVisible(in_picture); self.sub.setVisible(bool(self.subs) and not in_picture and self.cbsub.isChecked())
+
+    def _box_changed(self, _=None):
+        self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.box_setting.emit(self.cbsub.isChecked(), self.op.value() / 100.0)
+        if not self._in_picture: self.sub.setVisible(bool(self.subs) and self.cbsub.isChecked())
+
+    # ---- full screen: only the picture, controls over it while the mouse moves ----
+    def toggle_full(self):
+        if self.isFullScreen(): self.showNormal()
+        else: self.showFullScreen()
+
+    def _set_over(self, on):
+        """on = the controls leave the layout and lie over the picture (its size does not change when they appear)."""
+        if on == self._over: return
+        self._over = on; self.b_full.setText(T("Window") if on else T("Fullscreen"))
+        if on:
+            self.mouse_timer.start(); self.layout().removeWidget(self.bar); self.bar.setAttribute(Qt.WA_NativeWindow); self.bar.setAutoFillBackground(True); self._place_bar(); self._mouse(None)
+        else:
+            self.hide_timer.stop(); self.mouse_timer.stop(); self.layout().addWidget(self.bar); self.bar.show(); self._cursor(True)
+
+    def _place_bar(self):
+        h = self.bar.sizeHint().height(); self.bar.setGeometry(0, self.height() - h, self.width(), h); self.bar.raise_()
+
+    def _cursor(self, shown):
+        for w in (self, self.picture) + ((self.surface,) if self.surface is not None else ()):
+            if shown: w.unsetCursor()
+            else: w.setCursor(Qt.BlankCursor)
+
+    def _mouse(self, pos):
+        """Mouse moved (screen position; None = show in any case): controls on, off again after a while."""
+        if pos is None: pos = QCursor.pos(); self._mouse_at = None
+        if not self._over or pos == self._mouse_at: return      # Windows also reports movements without a change
+        self._mouse_at = pos
+        if not self.bar.isVisible(): self._place_bar(); self.bar.show(); self.bar.raise_(); self._cursor(True)
+        self.hide_timer.start()
+
+    def _hide_bar(self):
+        if not self._over: return
+        if self.bar.underMouse() or self.seek.isSliderDown() or self._menu_t is not None: self.hide_timer.start(); return
+        self.bar.hide(); self._cursor(False)
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.MouseMove: self._mouse(e.globalPosition().toPoint())
+        elif e.type() == QEvent.MouseButtonDblClick and o is self.picture: self.toggle_full(); return True
+        return super().eventFilter(o, e)
+
+    def mouseMoveEvent(self, e):
+        self._mouse(e.globalPosition().toPoint()); super().mouseMoveEvent(e)
 
     def _ready(self, total):
         self.total = total; self.seek.setRange(0, int(total * 1000)); self.t_all.setText(fmt_zeit(total * 1000))
         self.clock.set(0.0, True); self.player.play()
 
+    def _direct(self):
+        """The drawing thread shows the pictures itself: put its surface over the picture area. Widgets on top of it (choice menu) must be native, too."""
+        self.picture.setText(""); self.surface.show_in(self.picture)
+        self.choice_box.setAttribute(Qt.WA_NativeWindow); self.choice_box.setStyleSheet("QFrame{background:#14161c;} QPushButton{font-size:17px;padding:10px 28px;}")
+
     def _picture(self, img, t):
-        self._pm = QPixmap.fromImage(img); self._show_picture()
+        self._pm = QPixmap.fromImage(img); self._show_picture(); self._tick(t)
+
+    def _tick(self, t):
         if not self.seek.isSliderDown(): self.seek.setValue(int(t * 1000))
         self.t_now.setText(fmt_zeit(t * 1000))
-        if self.subs and self.cbsub.isChecked(): self.sub.setText(untertitel_bei(self.subs, t))
-        if self.z.n % 60 == 0: self.info.setText(T("Real time - engine %.1f ms per frame") % (self.z.ms / max(self.z.n, 1)))
+        if self.subs and not self._in_picture and self.cbsub.isChecked(): self.sub.setText(untertitel_bei(self.subs, t))
+        if self.z.n // 60 != getattr(self, "_info_n", -1): self._info_n = self.z.n // 60; self.info.setText(T("Real time - engine %.1f ms per frame") % (self.z.ms / max(self.z.n, 1)))
         if t >= self.total - 0.05 and self.total > 0:
             self.clock.set(self.total, False); self.btn.setText(T("Play"))
             if not getattr(self, "_played_reported", False): self._played_reported = True; self.played.emit()
@@ -230,9 +392,18 @@ class RealtimeDialog(QDialog):
 
     def resizeEvent(self, e):
         super().resizeEvent(e); self._show_picture(); self._place_choice()
+        if self._over: self._place_bar()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() != QEvent.WindowStateChange or not hasattr(self, "hide_timer"): return
+        if self.surface is not None: self.surface.sleep(self.isMinimized())
+        if not self.isMinimized(): self._set_over(self.isFullScreen())
 
     def _error(self, msg):
-        self.player.stop(); self.picture.setText(T("No picture: ") + msg); self.info.setText(msg)
+        self.player.stop(); self._pm = None
+        if self.surface is not None: self.surface.hide()
+        self.picture.setText(T("No picture: ") + msg); self.info.setText(msg)
 
     def _sound_position(self, ms):
         from PySide6.QtMultimedia import QMediaPlayer
@@ -263,10 +434,14 @@ class RealtimeDialog(QDialog):
         if k == Qt.Key_Space: self.toggle()
         elif k == Qt.Key_Left: self.skip(-5)
         elif k == Qt.Key_Right: self.skip(5)
-        elif k == Qt.Key_F: self.showNormal() if self.isFullScreen() else self.showFullScreen()
-        elif k == Qt.Key_S and self.subs: self.cbsub.toggle()
+        elif k == Qt.Key_F: self.toggle_full()
+        elif k == Qt.Key_S: self.cbsub.toggle()
         elif k == Qt.Key_Escape and self.isFullScreen(): self.showNormal()
         else: super().keyPressEvent(e)
 
     def closeEvent(self, e):
-        self.z.halt = True; self.player.stop(); self.z.wait(3000); super().closeEvent(e)
+        self.z.halt = True; self.player.stop(); self.player.setSource(QUrl())      # let go of the sound file, otherwise Windows does not delete the scene's work folder
+        if self.surface is not None: self.surface.close_surface()
+        self.z.wait(3000)
+        if self.surface is not None: self.surface.leave()
+        super().closeEvent(e)

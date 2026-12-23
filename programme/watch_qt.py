@@ -4,11 +4,11 @@ Save clips OFF = watch only. ON = clip + subtitles are also written to the expor
 work folder per scene and deleted afterwards. No sync, no import, no bot. Same engine as the Studio (story\\story_build.py).
 Interface in the game's look (watch_pages: Title -> Char Story -> Story Theater / Reprint Events), texts from the master tables (watch_texts),
 pictures from the game files (watch_images), animated standing model (watch_figure), voices (watch_voice)."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
-import os, re, shutil, subprocess, sys, tempfile, threading
+import os, re, shutil, subprocess, sys, threading
 import paths as _paths; _paths.migrate()      # data folders of versions before 0.1.0
 import temp_folder; temp_folder.activate()      # temporary files in _Temp of the install folder, not in C:\\...\\Temp
 from pathlib import Path
@@ -96,7 +96,7 @@ class SaveRun(QObject):
         for i, n in enumerate(names):
             if self.stop:
                 break
-            work = Path(tempfile.mkdtemp(prefix="legeclo_watch_work_"))      # per scene: converted files, scene plan - all temporary
+            work = Path(temp_folder.work_dir("legeclo_watch_work_"))      # per scene: converted files, scene plan - all temporary
             try:
                 evsc = provide_script(cfg["resource"], work, n)
             except Exception as ex:      # noqa: BLE001
@@ -104,7 +104,7 @@ class SaveRun(QObject):
             if save:
                 output.mkdir(parents=True, exist_ok=True); out = output / (n + ".mp4")
             else:
-                out = Path(tempfile.mkdtemp(prefix="legeclo_watch_")) / (n + ".mp4")
+                out = Path(temp_folder.work_dir("legeclo_watch_")) / (n + ".mp4")
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
             (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")      # scene plan and other intermediate files of story_build go to the work folder
             env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
@@ -158,7 +158,7 @@ class Preparation(QObject):
             return [[]]
 
     def _run(self, cfg, n, low=False):
-        work = Path(tempfile.mkdtemp(prefix="legeclo_realtime_")); result = dict(code=3, work=str(work))
+        work = Path(temp_folder.work_dir("legeclo_realtime_")); result = dict(code=3, work=str(work))
         try:
             evsc = provide_script(cfg["resource"], work, n); cfg["subs"] = "sidecar"
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")
@@ -210,6 +210,7 @@ class WatchWindow(QGraphicsView):
         self.cfg = QSettings("LegeClo", "WatchRender"); migrate_settings(self.cfg); self.save_run = SaveRun(); self.preparation = Preparation()
         self.images = images; self.image_cache = wp_cache(); wp.G.b = images
         self.main, self.theater, self.reprint = data
+        self._fit_timer = QTimer(self); self._fit_timer.setSingleShot(True); self._fit_timer.timeout.connect(self._figures_fit)
         self.option_forms = []; self._figures = {}; self._scenes = None; self._player = None; self._voice = None
         self._waiting = []; self._ready = []; self._open = False; self._preparing = False; self._page = None
         self.setScene(QGraphicsScene(0, 0, wp.W, wp.H, self)); self.setBackgroundBrush(Qt.black)
@@ -232,6 +233,7 @@ class WatchWindow(QGraphicsView):
     # ---- layout ----
     def resizeEvent(self, e):
         super().resizeEvent(e); self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
+        if hasattr(self, "pages"): self._fit_timer.start(200)      # figures in the new size once the window no longer changes
 
     def showEvent(self, e):
         super().showEvent(e); self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
@@ -256,7 +258,7 @@ class WatchWindow(QGraphicsView):
         return v
 
     def opt_bool(self, k):
-        return str(self.cfg.value(k, "true" if k == "save_clips" else "false")) == "true"
+        return str(self.cfg.value(k, "true" if k in ("save_clips", "text_box") else "false")) == "true"
 
     def opt_res(self):
         """Game resource folder: GameData first (automatic), else the folder set in the options."""
@@ -354,13 +356,15 @@ class WatchWindow(QGraphicsView):
         except ImportError as ex:
             self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("work")); return
         c = self.settings(); W, H = [int(x) for x in c["size"].lower().split("x")]
-        cfg = dict(root=str(PROJECT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], script=r["script"], scene=r.get("scene"), variants=r.get("variants"))
+        cfg = dict(root=str(PROJECT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], script=r["script"], scene=r.get("scene"), variants=r.get("variants"),
+                   player=c["player"], text_box=self.opt_bool("text_box"), text_opacity=float(self.cfg.value("text_opacity", 1.0)))
         d = RealtimeDialog(name, cfg, r["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
         self._open = True
         for f in self._figures.values():
             f.pause(True)
         d.destroyed.connect(lambda _=None, a=r["work"]: self._closed(a))
         d.played.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.opt_bool("autoplay") and (self._waiting or self._ready or self._preparing) else None)
+        d.box_setting.connect(lambda on, op: (self.cfg.setValue("text_box", "true" if on else "false"), self.cfg.setValue("text_opacity", op)))
         d.show(); self.page().show_status(""); self._prefetch()
 
     def _closed(self, work):
@@ -372,8 +376,7 @@ class WatchWindow(QGraphicsView):
 
     @staticmethod
     def _remove(folder):
-        if folder:
-            shutil.rmtree(folder, ignore_errors=True)
+        temp_folder.remove(folder)
 
     def _log(self, z):
         if self._log_file:
@@ -384,6 +387,16 @@ class WatchWindow(QGraphicsView):
                 pass
 
     # ---- standing model + voices ----
+    def _figure_size(self, view):
+        """Size of a FigureView on the screen in points (logical page size x zoom of the window x display scaling)."""
+        k = self.transform().m11() * self.devicePixelRatioF()
+        return max(16, int(round(view.width() * k))), max(16, int(round(view.height() * k)))
+
+    def _figures_fit(self):
+        for pg in self.pages.values():
+            v = getattr(pg, "figure", None); f = self._figures.get(id(v)) if v is not None else None
+            if f is not None: f.resize(*self._figure_size(v))
+
     def show_figure(self, stand, view):
         """Animated standing model of a character in a FigureView (one preview worker per view, the others paused)."""
         import watch_figure
@@ -393,8 +406,7 @@ class WatchWindow(QGraphicsView):
             view.set_image(None); return
         f = self._figures.get(id(view))
         if f is None:
-            k = 1.5      # drawn at 1.5x the logical size: sharp when the window is larger than 1280x720
-            f = watch_figure.Figure(PROJECT, self.opt_res(), int(view.width() * k), int(view.height() * k))
+            f = watch_figure.Figure(PROJECT, self.opt_res(), *self._figure_size(view))
             f.frame_ready.connect(view.set_frame); f.message.connect(self._log); self._figures[id(view)] = f
         for v, o in self._figures.items():
             o.pause(v != id(view) or self._open)
@@ -450,6 +462,7 @@ class WatchWindow(QGraphicsView):
     def closeEvent(self, e):
         for f in self._figures.values():
             f.stop()
+        for _, r in self._ready: self._remove(r.get("work"))      # scenes prepared but not played
         self.save_run.cancel(); super().closeEvent(e)
 
 
@@ -496,6 +509,15 @@ def main():
     for n in notes:
         w._log(n)
     w.show()
+
+    def _clean():
+        n_, b_ = temp_folder.clean_old()
+        if n_: w._log("Removed %d old temporary folders (%.0f MB)" % (n_, b_ / 1e6))
+    try:
+        import realtime_player; realtime_player.detect_hardware(w._log)      # which graphics card, which way of drawing
+    except ImportError as ex:
+        w._log("Hardware detection not possible: %s" % ex)
+    threading.Thread(target=_clean, daemon=True).start()      # left behind by a Watch that ended during a scene
     if not w.opt_res():      # 17.12.: no game folder found -> tell where it belongs
         from PySide6.QtWidgets import QMessageBox
         QMessageBox.information(w, "LegeClo Watch", T("No game data found.\n\nCopy your folder com.dmm.johren.ntk.legeclo (with files\\resource inside) into\n%s\nand start Watch again (or choose the resource folder in the options).") % paths.GAME_DATA)
