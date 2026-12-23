@@ -206,7 +206,7 @@ class Renderer(QObject):
             same = fi == shown; last = shown = fi; tq = fi / fps; a0 = time.perf_counter(); watch.begin(tq)
             try:
                 if self.is_direct:
-                    qu = queries[self.n % len(queries)] if queries else None; before = sc._ruhe[1]
+                    qu = queries[self.n % len(queries)] if queries else None; before = sc._ruhe[0]      # what the still picture in the window consists of (None = moving picture)
                     if qu is not None and len(timed) >= len(queries): timed.pop(0)
                     if qu is not None:
                         with qu: b = s.Scene.frame8(sc, tq)
@@ -216,7 +216,7 @@ class Renderer(QObject):
                         import numpy as np
                         comp.begin_f(np.ascontiguousarray(s.Scene.frame(sc, tq)[0], np.float32)); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
                     cpu = (time.perf_counter() - a0) * 1000
-                    if before is None or self.surface.dirty:      # an unchanged picture is already in the window
+                    if before is None or sc._ruhe[0] != before or self.surface.dirty:      # an unchanged picture is already in the window
                         d_ = self.surface.show_picture(comp); self.stats.window(d_); failed = failed + 1 if d_ is None and self.surface.shown else 0      # not part of the work: here the driver waits for the screen (60 pictures per second)
                     gpu = timed[0].elapsed / 1e6 if len(timed) >= len(queries) > 0 else 0.0      # result of 3 pictures ago: asking for it does not wait for the graphics card
                     self.n += 1; self.ms += max(cpu, gpu)

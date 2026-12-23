@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.2-beta (23 December 2026)
+
+### Fixed
+- **Watch, real-time playback:** over a still picture without a figure, the text box stopped at its first state and new letters did not appear (error in 0.1.1-beta).
+
 ## 0.1.1-beta (23 December 2026)
 
 ### Fixed
