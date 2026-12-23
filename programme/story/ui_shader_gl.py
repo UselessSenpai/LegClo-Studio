@@ -4,7 +4,6 @@ Die Texturabtastung ahmt cv2.remap (CPU-Weg) nach: Koordinaten werden wie dort a
 Was die CPU-Version mit NichtUmgesetzt ablehnt, lehnt auch diese ab (gleiche Pruefungen vor dem Uebersetzen)."""
 import numpy as np
 import moderngl
-import raster_gl as RG
 from ui_shader import NichtUmgesetzt, decode_dxbc, _SUPPORTED, _blend  # noqa: F401
 
 _VS = """#version 330
@@ -141,15 +140,15 @@ def _store(o, e, sat):
 _QB = {}
 
 
-def _gl_tex(tx):
+def _gl_tex(tx, ctx):
     """_Tex -> GL-Textur (RGBA8, Zeile 0 = oben, Werte exakt u8)"""
-    if getattr(tx, '_gl', None) is None:
+    if getattr(tx, '_gl', None) is None or tx._gl[2] is not ctx:
         u8 = np.clip(np.rint(tx.a * 255.0), 0, 255).astype(np.uint8)
         if not np.array_equal(u8.astype(np.float32) / 255.0, tx.a): raise NichtUmgesetzt('Texture not made of 8-bit values')
         h, w = u8.shape[:2]
-        t = RG._ctx.texture((w, h), 4, np.ascontiguousarray(u8).tobytes()); t.filter = (moderngl.NEAREST, moderngl.NEAREST); t.repeat_x = t.repeat_y = False
-        tx._gl = (t, (w, h))
-    return tx._gl
+        t = ctx.texture((w, h), 4, np.ascontiguousarray(u8).tobytes()); t.filter = (moderngl.NEAREST, moderngl.NEAREST); t.repeat_x = t.repeat_y = False
+        tx._gl = (t, (w, h), ctx)
+    return tx._gl[:2]
 
 
 def _setu(pr, name, val):
@@ -159,7 +158,7 @@ def _setu(pr, name, val):
 def draw(pf, tt, comp, scale, off=(0.0, 0.0)):
     """Wie PrefabEffekt.draw, aber auf der GPU (comp = raster_gl.Compositor; Arbeitsbild comp.out). Gleiche Rechteck-/UV-Rechnung wie dort (off = pixel offset of the effect layer, as there).
     Erst werden alle Images vorbereitet (Pruefungen, Uebersetzung, Texturen), erst dann gezeichnet: wirft die Vorbereitung NichtUmgesetzt, bleibt das Bild unveraendert."""
-    RG._init(); ctx = RG._ctx
+    ctx = comp.ctx      # the preview of Watch has its own copy of raster_gl with its own context
     H, W = comp.H, comp.W
     jobs = []
     for im in pf.imgs:
@@ -171,14 +170,14 @@ def draw(pf, tt, comp, scale, off=(0.0, 0.0)):
         c = im['color']; col = (float(c['r']), float(c['g']), float(c['b']), float(c['a'])); mat = im['mat']
         uni = dict(uCol=col, uRect=(float(x0), float(y0), 0.0, 0.0), uWH=(float(w), float(h)), uH=H); binds = []; cbytes = None
         if mat is None:
-            ent = _QB.get(('plain',))
+            ent = _QB.get(('plain', id(ctx)))
             if ent is None:
                 src = """#version 330
 uniform vec4 uCol; uniform vec4 uRect; uniform vec2 uWH; uniform int uH; out vec4 fo;
 void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(gl_FragCoord.y);
   vec2 uv0 = vec2((px + 0.5 - uRect.x) / uWH.x, 1.0 - (py + 0.5 - uRect.y) / uWH.y);
   if (uv0.x < 0.0 || uv0.x > 1.0 || uv0.y < 0.0 || uv0.y > 1.0) discard; fo = uCol; }"""
-                ent = _QB[('plain',)] = (ctx.program(vertex_shader=_VS, fragment_shader=src), None, None)
+                ent = _QB[('plain', id(ctx))] = (ctx.program(vertex_shader=_VS, fragment_shader=src), None, None)
             pr = ent[0]; sf, df = 5, 10
         else:
             sh = mat['shader']; kw = frozenset(k for k in mat['kw'] if k in sh['keywords'])
@@ -196,7 +195,7 @@ void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(
             if mt is not None and tuple(mt[1]) != (1.0, 1.0, 0.0, 0.0):
                 pf._check_vs(sh, kw); st = tuple(float(v) for v in mt[1])
             P = pf._params(mat, d, ptab, tt)
-            key = (id(mat), kw); ent = _QB.get(key)
+            key = (id(mat), kw, id(ctx)); ent = _QB.get(key)
             if ent is None:
                 srcf, cbkeys, texres = translate(d, P)
                 ent = _QB[key] = (ctx.program(vertex_shader=_VS, fragment_shader=srcf), cbkeys, texres, mat)
@@ -217,7 +216,7 @@ void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(
                 if tx is None: raise NichtUmgesetzt('DXBC: texture t%d not set' % r)
                 if tx.wrapu != tx.wrapv: raise NichtUmgesetzt('Texture with different wrap in u and v not implemented')
                 if tx.filt not in (0, 1): raise NichtUmgesetzt('Texture filter %d (mipmaps) not implemented' % tx.filt)
-                g, sz = _gl_tex(tx); binds.append((i + 1, g)); uni['T%d' % r] = i + 1; uni['TS%d' % r] = sz; uni['TM%d' % r] = (int(tx.wrapu), int(tx.filt))
+                g, sz = _gl_tex(tx, ctx); binds.append((i + 1, g)); uni['T%d' % r] = i + 1; uni['TS%d' % r] = sz; uni['TM%d' % r] = (int(tx.wrapu), int(tx.filt))
             sname, sval, dname, dval, oname, oval = sh['blend']
             sf = int(mat['floats'][sname]) if sname != '<noninit>' else int(sval)
             df = int(mat['floats'][dname]) if dname != '<noninit>' else int(dval)
@@ -235,12 +234,20 @@ void main(){ float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(
         comp.clamp01()
 
 
+def forget(pf):
+    """Free programs and textures of a prefab that is not shown any more (in the thread that drew it)."""
+    for im in pf.imgs:
+        for k in [k for k in _QB if im['mat'] is not None and k[0] == id(im['mat'])]: _QB.pop(k)[0].release()
+    for t in getattr(pf, '_tcache', {}).values():
+        if getattr(t, '_gl', None) is not None: t._gl[0].release(); t._gl = None
+
+
 _FAST = "vec4 smp(sampler2D t, ivec2 sz, ivec2 mode, vec2 uv){ return textureLod(t, vec2(uv.x, 1.0 - uv.y), 0.0); }\n"      # the texture unit of the graphics card, as in the game
 
 
 def draw_map(comp, m, tt, rect, base, st):
     """Map of a battle card (battle_map.Map) as new base picture. st = what the last call returned (programs and textures of this map), or None."""
-    RG._init(); ctx = RG._ctx; W, H = comp.W, comp.H; P = m.params(tt)
+    ctx = comp.ctx; W, H = comp.W, comp.H; P = m.params(tt)
     if st is None or st['ctx'] is not ctx:
         src, keys, texres = translate(m.prog, P, m.v3 is not None); a = src.index('vec4 smp('); b = src.index('vec4 movc4('); src = src[:a] + _FAST + src[b:].replace('fo = o0;', 'fo = clamp(o0, 0.0, 1.0);'); tex = {}
         lim = ctx.info['GL_MAX_TEXTURE_SIZE']

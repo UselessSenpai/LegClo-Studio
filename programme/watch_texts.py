@@ -155,7 +155,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
         m = re.match(r"(\d{4})", g["ReleaseDateText"])
         reprint.setdefault(m.group(1) if m else "", []).append({
             "id": e["EventId"], "name": e["EventName"], "release": g["ReleaseDateText"], "summary": g["Summary"], "group": g["ReleaseGroupDateText"],
-            "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
+            "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "prefab": e["PrefabPath"], "scenes": scenes})
 
     # ---- events the game never listed under Reprint Events: put in their place by the start date of the event table ----
     done = {e["id"] for l in reprint.values() for e in l}; seen = {s for l in reprint.values() for e in l for s in e["scenes"]}
@@ -168,7 +168,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
             scenes += [s for s in _quest_scenes(q, sim) if s not in scenes]
         if any(s.startswith("sc_") and s not in seen for s in scenes):
             seen.update(scenes)
-            flat.append({"id": e["EventId"], "name": e["EventName"], "release": "", "summary": "", "group": "", "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
+            flat.append({"id": e["EventId"], "name": e["EventName"], "release": "", "summary": "", "group": "", "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "prefab": e["PrefabPath"], "scenes": scenes})
     day = lambda s: "-".join(x.zfill(2) for x in re.findall(r"\d+", s)[:3])      # 2025/08/21 and 2025-08-21 occur
     dated = []; undated = []
     for e in flat:

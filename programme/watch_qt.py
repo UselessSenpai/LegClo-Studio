@@ -400,17 +400,25 @@ class WatchWindow(QGraphicsView):
     def show_figure(self, stand, view):
         """Animated standing model of a character in a FigureView (one preview worker per view, the others paused)."""
         import watch_figure
-        if view.stand != stand:
-            view.stand = stand; view.set_image(None)
-        if not stand or not self.opt_res():
+        self._show(watch_figure.Figure, stand, stand, view)
+
+    def show_event(self, e, view):
+        """Moving event picture of the page Reprint Events (watch_event)."""
+        import watch_event
+        self._show(watch_event.EventPicture, e["id"], e if e.get("prefab") or e.get("bg") or e.get("chara") else None, view)
+
+    def _show(self, worker, key, what, view):
+        if view.stand != key:
+            view.stand = key; view.set_image(None)
+        if not what or not self.opt_res():
             view.set_image(None); return
         f = self._figures.get(id(view))
         if f is None:
-            f = watch_figure.Figure(PROJECT, self.opt_res(), *self._figure_size(view))
+            f = worker(PROJECT, self.opt_res(), *self._figure_size(view), view.spec)
             f.frame_ready.connect(view.set_frame); f.message.connect(self._log); self._figures[id(view)] = f
         for v, o in self._figures.items():
             o.pause(v != id(view) or self._open)
-        f.show(stand)
+        f.show(what)
 
     def play_voice(self, vo, view):
         """Voice like the game's voice list: parts 1..3 in order, face type of each part on the model, voice text in the balloon."""

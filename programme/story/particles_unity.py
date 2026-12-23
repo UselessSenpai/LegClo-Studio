@@ -7,6 +7,7 @@ READ:
     multiplyDragByParticleSize (else 1), v^2 if multiplyDragByParticleVelocity (else 1). New velocity = direction * s - moved velocity.
   - Rotation over lifetime "between two constants": ONE random number per particle for all three axes (the salt does not depend on the axis). Start rotation: one random number per axis (0xb66774).
   - Orbital velocity 0xd437c8 (the real code was run in an emulator, deviation 5e-5): moved velocity += (Rz(orbital * dt) * position - position) / dt, counterclockwise around +z, before noise and limit velocity.
+  - Velocity over lifetime between two constants or curves (0xd3e354, start value + 0xe0fbd834): one generator per particle gives three numbers one after the other, one for each axis (23.12.).
   - Emission: rate 0xb43aec/0xb437d0: an accumulator that starts at 0 grows by rate * dt, whole parts are emitted. Bursts 0xb439bc: inside [time before, time after), age and time of birth exact. Without loop (0xb9a948, 0xb9ac2c)
     the step in which the time reaches the duration emits nothing any more. Prewarm only when the system starts, looping, without particles (0xb8c714).
   - Shapes 0xcf894c: sphere (0xcfc0d0) radius * cbrt(1 - u + u (1 - thickness)^3), direction uniform on the sphere; box 0xcf974c; cone 0xcff1ac; circle 0xd0298c; without shape: origin, direction +z.
@@ -106,10 +107,10 @@ class System:
             self.shape = H['type']; self.radius = float(H['radius']['value']); self.thick = float(H['radiusThickness']); q = lambda k: np.array([H[k][a] for a in 'xyz'], float)
             self.M1 = _rot_euler(*q('m_Rotation')) @ np.diag(q('m_Scale')); self.T1 = q('m_Position')
         # modules
-        V = d['VelocityModule']; self.vel = None; self.orb = 0.0
+        V = d['VelocityModule']; self.vel = None; self.orb = 0.0; self.velrand = False
         if V['enabled']:
-            if any(not _zero(V[k]) for k in ('orbitalX', 'orbitalY', 'orbitalOffsetX', 'orbitalOffsetY', 'radial')) or V['orbitalZ']['minMaxState'] != 0 or self.world and not _zero(V['orbitalZ']) or V['speedModifier']['minMaxState'] != 0 or V['speedModifier']['scalar'] != 1.0 or V['inWorldSpace'] or self.world and any(not _zero(V[k]) for k in 'xyz'): raise no('velocity setting')
-            if any(V[k]['minMaxState'] in (2, 3) for k in 'xyz'): raise no('random velocity')
+            if any(not _zero(V[k]) for k in ('orbitalX', 'orbitalY', 'orbitalOffsetX', 'orbitalOffsetY', 'radial')) or V['orbitalZ']['minMaxState'] != 0 or self.world and not _zero(V['orbitalZ']) or V['speedModifier']['minMaxState'] != 0 or V['speedModifier']['scalar'] != 1.0 or V['inWorldSpace'] or self.world and any(not _zero(V[k]) for k in 'xyz') and np.abs(np.asarray(S, float) - 1.0).max() > 1e-6: raise no('velocity setting')
+            self.velrand = any(V[k]['minMaxState'] in (2, 3) for k in 'xyz')
             self.orb = float(V['orbitalZ']['scalar'])
             if any(not _zero(V[k]) for k in 'xyz'): self.vel = [_curve(V[k], 'Velocity') for k in 'xyz']
         Z = d['SizeModule']; self.szm = None
@@ -123,8 +124,8 @@ class System:
         N = d['NoiseModule']; self.noise = None
         if N['enabled']:
             const = lambda k: float(N[k]['scalar']) if N[k]['minMaxState'] == 0 else None
-            if N['separateAxes'] or N['remapEnabled'] or N['quality'] != 2 or const('rotationAmount') != 0.0 or const('sizeAmount') != 0.0 or None in (const('strength'), const('positionAmount'), const('scrollSpeed')): raise no('noise setting')
-            self.noise = (float(N['frequency']), const('strength'), bool(N['damping']), const('positionAmount'), int(N['octaves']), float(N['octaveMultiplier']), float(N['octaveScale'])); self.scroll = const('scrollSpeed')
+            if N['separateAxes'] or N['remapEnabled'] or N['quality'] != 2 or const('rotationAmount') != 0.0 or const('sizeAmount') != 0.0 or None in (const('strength'), const('scrollSpeed')) or N['positionAmount']['minMaxState'] not in (0, 1): raise no('noise setting')
+            self.noise = (float(N['frequency']), const('strength'), bool(N['damping']), const('positionAmount') if N['positionAmount']['minMaxState'] == 0 else _curve(N['positionAmount'], 'Noise'), int(N['octaves']), float(N['octaveMultiplier']), float(N['octaveScale'])); self.scroll = const('scrollSpeed')
         C = d['ClampVelocityModule']; self.clamp = None
         if C['enabled']:
             if C['separateAxis'] or C['inWorldSpace'] or C['drag']['minMaxState'] != 0 or C['magnitude']['minMaxState'] not in (0, 1): raise no('limit velocity setting')
@@ -134,8 +135,9 @@ class System:
             if U['mode'] != 0 or U['animationType'] != 1 or U['rowMode'] != 1 or U['tilesX'] != 1 or U['flipU'] or U['flipV']: raise no('texture sheet')
             self.rows = int(U['tilesY'])
         # renderer
-        if r['m_RenderMode'] not in (0, 1) or r['m_SortMode'] != 0 or r['m_CameraVelocityScale'] != 0.0 or any(r['m_Flip'][k] for k in 'xyz') or any(r['m_Pivot'][k] for k in 'xyz') or r['m_SortingFudge'] or r['m_SortingLayer'] or r['m_FreeformStretching'] or r['m_UseCustomVertexStreams'] or r['m_MaskInteraction']:
+        if r['m_RenderMode'] not in (0, 1) or r['m_SortMode'] != 0 or r['m_CameraVelocityScale'] != 0.0 or any(r['m_Flip'][k] for k in 'xyz') or any(r['m_Pivot'][k] for k in ('xyz' if r['m_RenderMode'] == 0 else 'xz')) or r['m_SortingFudge'] or r['m_SortingLayer'] or r['m_FreeformStretching'] or r['m_UseCustomVertexStreams'] or r['m_MaskInteraction']:
             raise no('renderer setting')
+        self.pivot = float(r['m_Pivot']['y'])      # stretched particles, see particles_lines.stretched
         if r['m_RenderMode'] == 0 and r['m_RenderAlignment'] not in (0, 2) or r['m_RenderMode'] == 1 and (self.rot3 or self.size3): raise no('alignment')
         self.mode = r['m_RenderMode']; self.align = r['m_RenderAlignment']; self.order = int(r['m_SortingOrder']); self.lim = (float(r['m_MinParticleSize']), float(r['m_MaxParticleSize'])); self.ls = float(r['m_LengthScale']); self.vs = float(r['m_VelocityScale'])
         self.unsure_order = self.noise is None      # the engine may use other (analytic) bounds then
@@ -148,7 +150,7 @@ class System:
         """Start at step `first` (0 = the effect begins, with its prewarm). loop: the setting at the start (None = as in the prefab)."""
         self.loop = self.loop0 if loop is None else loop; self.on = None; self.acc = 0.0
         self.seed = seed; self.rvec = np.random.RandomState((seed * 7919 + self.idx * 104729 + 17) & 0x7fffffff).random_sample(3); self.n = 0; self.pre = int(round(self.maxlife / DT)) if self.prewarm and self.loop else 0; self.steps = first - (0 if first else self.pre)
-        self.scr = (self.steps + self.pre) * DT * self.scroll if self.noise else 0.0; z = lambda *s: np.zeros((0,) + s); self.a = dict(p=z(3), v=z(3), anim=z(3), age=z(), life=z(), size=z(2), rot=z(3), col=z(4), g=z(), r=z(5), row=z())
+        self.scr = (self.steps + self.pre) * DT * self.scroll if self.noise else 0.0; z = lambda *s: np.zeros((0,) + s); self.a = dict(p=z(3), v=z(3), anim=z(3), age=z(), life=z(), size=z(2), rot=z(3), col=z(4), g=z(), r=z(8 if self.velrand else 5), row=z())
         while self.steps < 0: self.step()
 
     def _emit(self, k, ages, end):
@@ -168,6 +170,7 @@ class System:
             dr = dr @ self.M1.T; dr /= np.maximum(np.linalg.norm(dr, axis=1, keepdims=True), 1e-12); pos = pos @ self.M1.T + self.T1
         if self.world: pos = (pos * self.S) @ self.R.T + self.T; dr = (dr * self.S) @ self.R.T; dr /= np.maximum(np.linalg.norm(dr, axis=1, keepdims=True), 1e-12)
         v = dr * sp[:, None]; new = dict(p=pos + v * ages[:, None], v=v, anim=np.zeros((k, 3)), age=ages, life=life, size=size, rot=rot, col=col, g=g, r=u((k, 5)), row=np.floor(u(k) * self.rows))
+        if self.velrand: new['r'] = np.concatenate([new['r'], u((k, 3))], 1)      # last, so that all other random numbers stay as they are
         for q, x in new.items(): self.a[q] = np.concatenate([self.a[q], x])
         self.n += k
 
@@ -183,9 +186,10 @@ class System:
             if self.rom:
                 for k in range(3):
                     if self.rom[k]: a['rot'][:, k] += self.rom[k](x, r[:, 0]) * DT
-            if self.vel: an += np.stack([f(x, r[:, 1]) for f in self.vel], 1)
+            if self.vel:
+                q = np.stack([f(x, r[:, 5 + j] if self.velrand else r[:, 1]) for j, f in enumerate(self.vel)], 1); an += q @ self.R.T if self.world else q      # own axes of the object, turned into the world (0xd3f5fc)
             if self.orb: c, s = math.cos(self.orb * DT) - 1.0, math.sin(self.orb * DT); q = a['p']; an[:, 0] += (c * q[:, 0] - s * q[:, 1]) / DT; an[:, 1] += (s * q[:, 0] + c * q[:, 1]) / DT
-            if self.noise: f, s, dmp, pa, oc, om, os_ = self.noise; an += noise_velocity(a['p'], self.rvec, self.scr, f, s, dmp, pa, oc, om, os_)
+            if self.noise: f, s, dmp, pa, oc, om, os_ = self.noise; an += noise_velocity(a['p'], self.rvec, self.scr, f, s, dmp, pa(x, None)[:, None] if callable(pa) else pa, oc, om, os_)
             if self.clamp:
                 lim, dampen, drag, bysize, byvel = self.clamp; m = lim(x, None); v = a['v'] + an; s = np.linalg.norm(v, axis=1); e = v / np.maximum(s, 1e-12)[:, None]
                 if dampen > 0: s = np.where(s > m, s + (m - s) * (1 - (1 - dampen) ** (30 * DT)), s)
@@ -241,4 +245,4 @@ class System:
             if self.align == 2: c = c @ self.R.T
             return p[:, None] + c, col, a['row']
         v = a['v'] + a['anim']; v = v if self.world else (v * self.S) @ self.R.T; fl = np.array([1.0, 1.0, -1.0])
-        return stretched((p - cam) * fl, v * fl, s[:, 0] * self.S[0], s[:, 0] * f * self.S[0], self.ls, self.vs) * fl + cam, col, a['row']
+        return stretched((p - cam) * fl, v * fl, s[:, 0] * self.S[0], s[:, 0] * f * self.S[0], self.ls, self.vs, self.pivot) * fl + cam, col, a['row']

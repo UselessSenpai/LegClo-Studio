@@ -1692,14 +1692,15 @@ class Scene:
     def _prefab_skeleton(l):
         """(skeleton, key) of a figure layer of an event picture for the pose cache."""
         import event_prefab as EP
-        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'], l['rot'])
-    def _prefab_layers(self, e, t, W, H):
+        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'], l['rot'], l['flip'])
+    def _prefab_layers(self, e, t, W, H, p=None):
         """Event picture at time t, from back to front: ('base', 8-bit picture), ('picture', premultiplied RGBA, name of the texture or None) or ('figure', pose, texture, scale, x, y)."""
         if abs(W / H - 16.0 / 9.0) > 0.01: raise LayoutNichtBelegt('Event picture %s: only 16:9 is implemented (AdjustScale = 1), not %d x %d - no clip is created' % (e['name'], W, H))
-        p = event_prefab(e['name']); tt = max(0.0, t - e['t']); k = min(W / 1280.0, H / 720.0); im, n = p.base8(W, H); yield ('base', im, e['name'])
+        p = p or event_prefab(e['name']); tt = max(0.0, t - e['t']); k = min(W / 1280.0, H / 720.0); im, n = p.base8(W, H); yield ('base', im, e['name'])
         for i in range(n, len(p.layers)):
             l = p.layers[i]
             if l.get('flow'): yield ('base', l['flow'].at(tt, W, H), None); continue      # moving picture, covers everything below
+            if l['kind'] == 'shader': yield ('shader', p, i, tt); continue      # Image with the program of its material
             if l['kind'] == 'particles': yield ('picture', l['view'].picture(tt, W, H, zlib.crc32(('%s|%.4f|%s' % (self.name, e['t'], e['name'])).encode()) & 0x7fffffff), None); continue
             if l['kind'] == 'image': yield ('picture', p.picture_at(i, tt, W, H), None if l['moved'] else 'prefab:%s:%d' % (e['name'], i)); continue
             c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
@@ -2151,6 +2152,7 @@ class Scene:
         if st['prefab']:      # PREFAB_PLAY: covers stage, effects and movie completely (checked when loading), not zoomed, not shaken; black frame and fades lie above it
             for l_ in self._prefab_layers(st['prefab'], t, W, H):
                 if l_[0] == 'base': fr = l_[1].astype(np.float32) / 255.0
+                elif l_[0] == 'shader': l_[1].shader_at(l_[2], l_[3]).draw(l_[3], fr, min(W / 1280.0, H / 720.0))
                 else:
                     sp = l_[1] if l_[0] == 'picture' else DRAW(l_[1], l_[2], H, W, l_[3], l_[4], l_[5]); fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
         else: fr = self._stage_frame(st, t, dim_all, W, H, masks)
@@ -2273,6 +2275,7 @@ class Scene:
             for l_ in self._prefab_layers(pf, t, W, H):
                 if l_[0] == 'base': comp.begin_u8('prefab:' + l_[2] if l_[2] else None, l_[1]); continue
                 if l_[0] == 'picture': comp.overlay_pm(l_[1], l_[2])
+                elif l_[0] == 'shader': l_[1].shader_draw(l_[2], l_[3], comp)
                 else: comp.sprite(l_[1], l_[2], l_[3], l_[4], l_[5], 1.0, 1.0, ('effekt',))
                 comp.clamp01()
         elif im8 is not None:

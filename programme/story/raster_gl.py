@@ -191,7 +191,7 @@ class Preview:
 
 class Compositor:
     def __init__(self, W, H, ss=2):
-        _init(); c = _ctx; self.W, self.H, self.ss = W, H, ss
+        _init(); c = self.ctx = _ctx; self.W, self.H, self.ss = W, H, ss
         self.out_t = c.texture((W, H), 4, dtype='f2'); self.out_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.out = c.framebuffer(self.out_t)
         self.fin_t = c.texture((W, H), 4, dtype='f1'); self.fin = c.framebuffer(self.fin_t)
         self.ss_t = c.texture((W * ss, H * ss), 4, dtype='f2'); self.ss_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.ss_t.repeat_x = self.ss_t.repeat_y = False; self.ssf = c.framebuffer(self.ss_t)

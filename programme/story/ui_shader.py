@@ -60,6 +60,7 @@ def _operand(w, i):
 
 def decode_dxbc(d):
     """-> dict(ptype, cb {slot: Vektoren}, temps, ins [(op, sat, [operand])])"""
+    if isinstance(d, dict): return d      # already taken apart (particle_program)
     if d[:4] != b'DXBC': raise NichtUmgesetzt('not DXBC')
     n = struct.unpack('<I', d[28:32])[0]
     body = None
@@ -95,6 +96,24 @@ def decode_dxbc(d):
         res['ins'].append((name, sat, ops))
         i += ln
     return res
+
+
+def particle_program(sh):
+    """The old particle shaders (Mobile/Particles/...) as shader of an Image: they take the colour from input 0 and the texture coordinate from input 1 instead of 1 and 2. Additive and Alpha Blended are
+    texture x colour; some bundles contain them only as OpenGL text, so that this one calculation is written down here."""
+    r = lambda ty, i, swz=(0, 1, 2, 3): dict(ty=ty, idx=[i], swz=list(swz), mask=[0, 1, 2, 3], abs=False, neg=False); out = []
+    for f in sh['frag']:
+        if sh['name'].rsplit('/', 1)[-1] in ('Additive', 'Alpha Blended'):
+            d = dict(ptype=0, cb={}, temps=1, tex={0}, smp={0}, uses_cb=set(), ins=[('sample', 0, [r('r', 0), r('v', 2, (0, 1, 0, 0)), r('t', 0), r('s', 0)]), ('mul', 0, [r('o', 0), r('r', 0), r('v', 1)]), ('ret', 0, [])])
+            f = dict(keywords=f['keywords'], dxbc=d, params=dict(cbs={}, binds={}, texs={'_MainTex': (0, 0)}))
+        elif 'dxbc' in f:
+            d = decode_dxbc(f['dxbc'])
+            for _n, _s, ops in d['ins']:
+                for o in ops:
+                    if o['ty'] == 'v': o['idx'] = [o['idx'][0] + 1]
+            f = dict(f, dxbc=d)
+        out.append(f)
+    return dict(sh, frag=out)
 
 
 _SUPPORTED = {'add', 'mul', 'mad', 'div', 'mov', 'movc', 'dp2', 'dp3', 'dp4', 'min', 'max', 'frc', 'sqrt', 'rsq', 'exp', 'log', 'sincos', 'lt', 'ge', 'eq', 'ne',

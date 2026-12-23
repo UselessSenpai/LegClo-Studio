@@ -5,11 +5,14 @@ Every picture comes from the game files (watch_bilder), every text from the mast
 __version__ = "0.1.0"
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform)
+from PySide6.QtCore import QObject, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap, QRegion, QTransform)
 from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
+import numpy as np
+import watch_event
+import watch_figure
 from ui_lang import T
 
 W, H = 1280, 720
@@ -28,6 +31,17 @@ class G:
             im, _m = cls.b.sprite(name) if cls.b else (None, None)
             cls._pm[name] = QPixmap.fromImage(im) if im is not None else QPixmap()
         return cls._pm[name]
+
+    @classmethod
+    def tinted(cls, name, c):
+        """Sprite multiplied with a colour (Image.color in the game's page)."""
+        k = "%s|%s" % (name, c)
+        if k not in cls._pm:
+            pm = cls.pm(name); im = pm.toImage().convertToFormat(QImage.Format_ARGB32)
+            if not pm.isNull():
+                q = QPainter(im); q.setCompositionMode(QPainter.CompositionMode_Multiply); q.fillRect(im.rect(), QColor(c)); q.setCompositionMode(QPainter.CompositionMode_DestinationIn); q.drawPixmap(0, 0, pm); q.end()
+            cls._pm[k] = QPixmap.fromImage(im)
+        return cls._pm[k]
 
     @classmethod
     def border(cls, name):
@@ -97,8 +111,8 @@ def cover(p, pm, r):
     p.drawPixmap(r, pm, QRectF((pm.width() - w) / 2, (pm.height() - h) / 2, w, h))
 
 
-def tile(p, name, r, w, h, opacity=1.0):
-    pm = G.pm(name)
+def tile(p, name, r, w, h, opacity=1.0, tint=None):
+    pm = G.tinted(name, tint) if tint else G.pm(name)
     if pm.isNull():
         return
     p.save(); p.setOpacity(opacity); p.setClipRect(QRectF(r))
@@ -255,6 +269,42 @@ class Page(QWidget):
         nine_slice(p, "CommonHeaderTitleLine", QRectF(112, 22, width_, 34))
         outlined_text(p, QRectF(112, 16, width_, 34), title, 26)
 
+    def layers(self, p, back, figure, front, key):
+        """Paint the page: back (what does not move, or None), the moving picture, front (panels). back and front are painted once in screen size and then only copied point by point, because the page is
+        painted again for every picture of the figure; what lies behind an opaque part of the panels is not drawn at all."""
+        t = p.deviceTransform(); k = t.m11(); w, h = max(1, int(round(W * k))), max(1, int(round(H * k))); d = self.__dict__.setdefault("_layers", {})
+
+        def make(name, key_, paint, ground):
+            if d.get(name, (None,))[0] != (key_, w, h):
+                im = QImage(w, h, QImage.Format_RGB32 if ground else QImage.Format_ARGB32_Premultiplied); im.fill(QColor("#d8cdb5") if ground else Qt.transparent)
+                q = QPainter(im); q.setRenderHint(QPainter.SmoothPixmapTransform); q.setRenderHint(QPainter.Antialiasing); q.scale(w / W, h / H); paint(q); q.end()
+                parts = []; free = QRegion(0, 0, w, h)
+                if not ground:      # fields of 48 points: empty ones are left out, opaque ones hide what lies behind them
+                    al = np.frombuffer(im.constBits(), np.uint8).reshape(h, im.bytesPerLine() // 4, 4)[:, :w, 3]
+                    for y in range(0, h, 48):
+                        run = None
+                        for x in range(0, w + 48, 48):
+                            f = al[y:y + 48, x:x + 48] if x < w else None; kind = 0 if f is None or not f.any() else 2 if f.min() == 255 else 1; r = QRect(x, y, min(48, w - x), min(48, h - y))
+                            if kind == 2: free -= QRegion(r)
+                            if kind and run is not None: run.setRight(r.right())
+                            elif kind: run = r
+                            elif run is not None: parts.append(run); run = None
+                d[name] = ((key_, w, h), im, parts, free)
+            return d[name]
+        f = make("front", key, front, False); b = make("back", 0, back, True) if back else None
+        p.save(); p.setWorldTransform(self._points(p, t)); p.setRenderHint(QPainter.SmoothPixmapTransform, False)
+        p.setClipRegion(f[3])
+        if b: p.drawImage(0, 0, b[1])
+        figure(p, k); p.setClipping(False)
+        for r in f[2]: p.drawImage(r.topLeft(), f[1], r)
+        p.restore()
+
+    @staticmethod
+    def _points(p, t):
+        """World transform with which one unit of the painter is one point of the screen (t = deviceTransform at the moment)."""
+        s = p.worldTransform().inverted()[0] * t      # what the window adds
+        return QTransform.fromTranslate(round(t.dx()), round(t.dy())) * s.inverted()[0]
+
     def on_enter(self):
         pass
 
@@ -313,20 +363,15 @@ class _NameList(QListWidget):
                            "QListWidget::item:hover{background:rgba(255,226,204,0.5)}" + scroll_qss(cache))
 
 
-class _Front(QWidget):
-    """Transparent layer above the standing model: paints what the game draws in front of it."""
-    def __init__(self, parent, painter):
-        super().__init__(parent); self.setGeometry(0, 0, W, H); self.painter = painter; self.setAttribute(Qt.WA_TransparentForMouseEvents)
+class FigureView(QObject):
+    """Moving picture of a page (standing model from watch_figure, event picture from watch_event), as large as the page. The page paints it between its background and its panels,
+    so that wings, weapons and capes disappear behind the panels like in the game instead of being cut off or making the figure smaller."""
+    def __init__(self, page, spec=None, right=W):
+        super().__init__(page); self.page = page; self.right = right; self.spec = spec; self.img = None; self.stand = None; self.voice_text = ""
 
-    def paintEvent(self, _e):
-        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing); self.painter(p)
+    def width(self): return W
 
-
-class FigureView(QWidget):
-    """Area with the animated standing model (frames from watch_figur) and the voice text while a voice plays."""
-    def __init__(self, parent, rect):
-        super().__init__(parent); self.setGeometry(*[int(v) for v in rect]); self.img = None; self.stand = None; self.voice_text = ""
-        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+    def height(self): return H
 
     def set_frame(self, stand, q):
         """Picture from the preview worker; late pictures of the figure shown before are ignored."""
@@ -336,17 +381,19 @@ class FigureView(QWidget):
     def set_image(self, q):
         self.img = q; self.update()
 
-    def paintEvent(self, _e):
-        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform)
-        if self.img is not None:
-            base, glow = self.img
-            p.drawImage(QRectF(self.rect()), base)
-            if glow is not None:      # light of additive effects, see watch_figure.split_premultiplied
-                p.setCompositionMode(QPainter.CompositionMode_Plus); p.drawImage(QRectF(self.rect()), glow); p.setCompositionMode(QPainter.CompositionMode_SourceOver)
-        if self.voice_text:
-            r = QRectF(10, self.height() - 120, self.width() - 20, 108)
-            nine_slice(p, "reprint_event_baloon", r) or p.fillRect(r, QColor(255, 255, 255, 220))
-            plain_text(p, r.adjusted(22, 8, -22, -8), self.voice_text, 15, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap, False)
+    def update(self):
+        if self.right < W: self.page.update(0, 0, self.right, H)      # nothing of the picture is visible further to the right
+        else: self.page.update()
+
+    def paint(self, p, k, x=0.0):
+        """In points of the screen (k = points per unit)."""
+        if self.img is None: return
+        base, glow, *at = self.img; w, h = int(round(W * k)), int(round(H * k)); ox = int(round(x * k)); ax, ay, fw, fh = at[0] if at else (0, 0, base.width(), base.height())
+        if (fw, fh) == (w, h): r = QRect(ox + ax, ay, base.width(), base.height())
+        else: r = QRectF(ox + ax * w / fw, ay * h / fh, base.width() * w / fw, base.height() * h / fh); p.setRenderHint(QPainter.SmoothPixmapTransform)      # the window has just got another size
+        p.drawImage(r, base)
+        if glow is not None:      # light of additive effects, see watch_figure.split_premultiplied
+            p.setCompositionMode(QPainter.CompositionMode_Plus); p.drawImage(r, glow); p.setCompositionMode(QPainter.CompositionMode_SourceOver)
 
 
 class CharStoryPage(Page):
@@ -360,7 +407,7 @@ class CharStoryPage(Page):
         self.names.currentRowChanged.connect(self.select)
         self.th = sprite_button(self, (22, 560, 150, 145), "ui_Album_btn", T("Story Theater")); self.th.clicked.connect(lambda: window.show_page("theater"))
         self.rp = sprite_button(self, (172, 566, 156, 139), "reprint_event_list_button", T("Reprint Events")); self.rp.clicked.connect(lambda: window.show_page("reprint"))
-        self.figure = FigureView(self, (340, 66, 520, 566))
+        self.figure = FigureView(self, watch_figure.CHARACTER + ((318 + 871) / 2.0, 360.0))      # middle of the free space between the list and the panel, like in the game
         # right column (design: tabs 486x64 + plate 496x560 at 80 %, right edge 1268)
         self.px0 = 1268 - 496 * F; self.py0 = 136
         self.tabs = {}
@@ -456,8 +503,13 @@ class CharStoryPage(Page):
 
     def paintEvent(self, _e):
         p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), QColor("#c9b79a"))
+        self.layers(p, self._paint_back, self.figure.paint, self._paint_front, (self.sel, self.tab == "options", self.figure.voice_text))
+
+    def _paint_back(self, p):
+        p.fillRect(QRectF(0, 0, W, H), QColor("#c9b79a"))
         cover(p, G.res(self.f.images.find("bg_story", "background/materials")), QRectF(0, 0, W, H))
+
+    def _paint_front(self, p):
         self.header(p, T("Char Story"))
         nine_slice(p, "CharaListPlate01_rep", QRectF(18, 74, 300, 470), scale=0.6)
         plain_text(p, QRectF(18 + 34, 74 + 18, 240, 24), T("Characters"), 14, QColor("#6b4520"))
@@ -475,6 +527,10 @@ class CharStoryPage(Page):
             nine_slice(p, "ui_tab_legend_01", tr, scale=F)
             draw_sprite(p, "ui_icon_legend_on", QRectF(tr.x() + 10 * F, tr.y() + 4 * F, 24 * F, 28 * F))
             draw_sprite(p, "ui_font_legend01_on", QRectF(tr.x() + 38 * F, tr.y() - 3 * F, 87 * F, 41 * F))
+        if self.figure.voice_text:
+            r = QRectF(350, 512, 500, 108)
+            nine_slice(p, "reprint_event_baloon", r) or p.fillRect(r, QColor(255, 255, 255, 220))
+            plain_text(p, r.adjusted(44, 8, -30, -8), self.figure.voice_text, 15, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap, False)
 
     def on_enter(self):
         if self.data:
@@ -555,7 +611,14 @@ class _FilmStrip(QWidget):
         self.s.select(self.i)
 
     def paintEvent(self, _e):
-        p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
+        """Painted once, then copied: a part of the row lies over the moving picture and is painted again with every picture."""
+        p = QPainter(self); k = p.deviceTransform().m11(); key = (self.s.sel == self.i, round(k, 4))
+        if getattr(self, "_pic", (None,))[0] != key:
+            pm = QPixmap(max(1, int(round(self.width() * k))), max(1, int(round(self.height() * k)))); pm.fill(Qt.transparent); q = QPainter(pm); q.scale(pm.width() / self.width(), pm.height() / self.height()); self._paint(q); q.end(); self._pic = (key, pm)
+        p.drawPixmap(self.rect(), self._pic[1])
+
+    def _paint(self, p):
+        p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
         if self.s.sel == self.i:
             nine_slice(p, "ui_Album_film_on", QRectF(-12, -12, 432, 152), opacity=0.85)
         p.fillRect(QRectF(29, 9, 351, 109), QColor("#c9baa3"))
@@ -568,14 +631,16 @@ class _FilmStrip(QWidget):
 
 
 # ------------------------------------------------------------------ Reprint Events
+TILING = "#f6ecd0"      # colour of TilingPlate and Dot01 in ReEventIndexPage (0.965, 0.925, 0.816)
+
+
 class ReprintPage(Page):
     """ReEvent list: events by year (year selector like the game), event background + event character on the left."""
     def __init__(self, window):
         super().__init__(window)
         self.data = window.reprint; self.years = list(self.data.keys()); self.yi = 0; self.sel = 0
         self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("char"))
-        self.figure = FigureView(self, (230, 60, 520, 640))
-        self.front = _Front(self, self._paint_front)
+        self.figure = FigureView(self, right=868)
         self.scroll = QScrollArea(self); self.scroll.setGeometry(760, 60, 500, 486); self.scroll.setFrameShape(QFrame.NoFrame); self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.scroll.setStyleSheet("QScrollArea{background:transparent}" + scroll_qss(window.image_cache))
         self.scroll.viewport().setAutoFillBackground(False)
@@ -609,41 +674,36 @@ class ReprintPage(Page):
         self.sel = i; self.scroll.widget().update(); self._show_figure(); self.update()
 
     def _show_figure(self):
-        e = self.entry()
-        self.figure.set_image(None)
-        if e and e.get("chara") and self.isVisible():
-            self.f.show_figure("Std" + e["chara"][2:], self.figure)
+        e = self.entry(); self.figure.set_image(None)
+        if e and self.isVisible(): self.f.show_event(e, self.figure)
 
     def on_enter(self):
         self._show_figure()
 
     def paintEvent(self, _e):
         p = QPainter(self); p.setRenderHint(QPainter.SmoothPixmapTransform); p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), QColor("#d8cdb5"))
+        e = self.entry(); x = watch_event.PREFAB_X if e and e.get("prefab") else 0.0
+        self.layers(p, lambda q: None, lambda q, k: self.figure.paint(q, k, x), self._paint_front, (self.yi, self.sel))
+
+    def _paint_front(self, p):
+        """In front of the event picture: list ground, balloon, mascot, date plate, like the game's layer order."""
         e = self.entry()
-        if e and e.get("bg"):
-            cover(p, G.res(self.f.images.event_background(e["bg"])), QRectF(0, 0, 830, H))
-        tile(p, "reprint_pattern", QRectF(860, 0, 420, 720), 128, 128, 0.9)
-        tile(p, "dot_pattern_side", QRectF(790, 0, 88, 720), 88, 12)
+        tile(p, "reprint_pattern", QRectF(860, 0, 420, 720), 128, 128, tint=TILING)
+        tile(p, "dot_pattern_side", QRectF(780, 0, 88, 720), 88, 12, tint=TILING)
         self.header(p, T("Reprint Events"), 330)
         yr = QRectF(921, 554, 340, 64); nine_slice(p, "CommonPlateWhite", yr)
         cr = QRectF(921 + 98, 554 + 12, 144, 40); nine_slice(p, "CommonSubPlateC02", cr)
         outlined_text(p, cr, self.years[self.yi] if self.years else "", 24)
-
-
-    def _paint_front(self, p):
-        """Drawn above the event character (balloon, mascot, date plate), like the game's layer order."""
-        e = self.entry()
         if e:
             if not e["summary"] and not e["release"]: return
             if e["summary"]:
                 br = QRectF(160, 440, 420, 100); nine_slice(p, "reprint_event_baloon", br)
-                plain_text(p, br.adjusted(22, 6, -22, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
+                plain_text(p, br.adjusted(44, 6, -30, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
             p.save(); p.translate(20 + 150, 410); p.scale(-1, 1)
             draw_sprite(p, "reprint_littly_wing_left", QRectF(70, 0, 85, 105)); draw_sprite(p, "reprint_littly_wing_right", QRectF(10, 10, 58, 99)); draw_sprite(p, "reprint_littly", QRectF(18, 10, 114, 143))
             p.restore()
             if not e["release"]: return
-            mr = QRectF(40, 580, 560, 44); nine_slice(p, "masterrank_page_mask_01", mr, opacity=0.9); outlined_text(p, mr, e["release"], 22)
+            mr = QRectF(40, 580, 560, 44); nine_slice(p, "masterrank_page_mask_01", mr, opacity=0.851); outlined_text(p, mr, e["release"], 22)
 
 
 class _EventRow(QWidget):

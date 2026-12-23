@@ -2,6 +2,24 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.11-beta (23 December 2026)
+
+Characters and events in Watch are shown like in the game.
+
+### Fixed
+- **Size and place of the characters** (Char Story and Reprint Events): every character has the same scale and is placed by the anchor point the game uses. Before, each figure was made to fit into its area together with weapons, wings and capes, so some were tiny and some huge. What is wide now disappears behind the panels.
+- **Backgrounds of the events** (Reprint Events): complete and moving. 56 events have an illustration of their own (figures, light, particles), which was missing. The others show the background with all its layers, for example drifting clouds, floating stones and light. The event's character stands in front of it, as large as in the game.
+- **Event 23:** the light in two event pictures was a plain square, now it has its texture.
+- Colours of the event list as in the game.
+- Text in the speech balloons no longer touches the frame.
+
+### Added
+- Particle effects: random direction of movement, movement noise that changes with age, shifted stretched particles.
+
+### Known issues
+- Six older events show their picture without one small effect (falling petals, dust or light): events 4, 8, 10, 13, 15 and Legeslo. Watch writes this into its log.
+- Not yet tested on Windows.
+
 ## 0.1.10-beta (23 December 2026)
 
 Battle cards show the right map with the right weather.

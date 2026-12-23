@@ -78,9 +78,9 @@ def _plain(so, m, what):
     except (U.NichtUmgesetzt, KeyError) as ex: raise NichtUmgesetzt('%s: shader %s (%s)' % (what, sh['name'], ex))
 
 
-def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=()):
+def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=(), root=None):
     """Active particle systems of a prefab with their materials, in the space of the prefab's parent. material_of(ptr) -> material. scale = scale of the parent (counts for systems with scaling mode 'hierarchy');
-    other = further components that the caller takes care of."""
+    other = further components that the caller takes care of; root = (position, scale) the game gives the outermost object when it runs."""
     O = {o.path_id: o for o in env.objects}; T = {}; out = []
     def tree(p):
         if p not in T: T[p] = O[p].read_typetree()
@@ -89,7 +89,9 @@ def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=()):
     def visit(p, R0, T0, S0):
         t = tree(p); g = tree(t['m_GameObject']['m_PathID'])
         if not g['m_IsActive']: return
-        q = t['m_LocalRotation']; s = vec(t['m_LocalScale']); R = R0 @ _rot_quat(q['x'], q['y'], q['z'], q['w']); P = R0 @ (S0 * vec(t['m_LocalPosition'])) + T0; ps = pr = None
+        q = t['m_LocalRotation']; s = vec(t['m_LocalScale']); at = vec(t['m_LocalPosition'])
+        if root is not None and t['m_Father']['m_PathID'] == 0: at, s = (np.array(v, float) for v in root)
+        R = R0 @ _rot_quat(q['x'], q['y'], q['z'], q['w']); P = R0 @ (S0 * at) + T0; ps = pr = None
         for k in g['m_Component']:
             i = k['component']['m_PathID']; n = O[i].type.name
             if n == 'ParticleSystem': ps = tree(i)
@@ -164,12 +166,13 @@ class ParticleView:
     def __init__(self, res, m, rect, name):
         import event_prefab as EP
         self.res = Path(res); size = m['renderTextureSize']; c = m['renderTextureClearColor']; no = lambda why: NichtUmgesetzt('particles (%s): %s' % (m['particlePath'], why)); x, y, w, h = rect
-        if (size['x'], size['y']) != (1920.0, 1080.0) or m['particlePrefab']['m_PathID'] or (m['particlePos']['x'], m['particlePos']['y'], m['particleScale']['x'], m['particleScale']['y']) != (0.0, 0.0, 1.0, 1.0): raise no('setting')
+        if (size['x'], size['y']) != (1920.0, 1080.0) or m['particlePrefab']['m_PathID'] or (m['particlePos']['x'], m['particlePos']['y']) != (0.0, 0.0): raise no('setting')
+        sc = m['particleScale']['x'], m['particleScale']['y'], 1.0      # SetRenderImage (0x2868e68): localPosition = particlePos, localScale = particleScale of the outermost object
         if max(abs(x), abs(y), abs(w - 1280.0), abs(h - 720.0)) > 0.01: raise no('place of the picture')
         self.clear = np.array([c[k] for k in 'rgb'], np.float32); self.name = name
         if c['a'] != 0.0 or not c['r'] == c['g'] == c['b']: raise no('background')
         env = EP._load(self.res, 'background/prefabs/eventdata/%s.prefab' % m['particlePath'].lower()); ext = [e.path for e in next(iter(env.assets)).externals]
-        try: self.sys = systems(env, lambda p, what: material(self.res, env, ext, p, what), m['particlePath'])
+        try: self.sys = systems(env, lambda p, what: material(self.res, env, ext, p, what), m['particlePath'], root=((0.0, 0.0, 0.0), sc)) if sc[0] and sc[1] else []      # scale 0: nothing is visible
         except NichtUmgesetzt: raise
         self.last = None
 
