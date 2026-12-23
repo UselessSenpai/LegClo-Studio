@@ -1663,19 +1663,22 @@ class Scene:
         c = self.char(s.get('model')); an = self.anim_name(s.get('model'), s['expr'], s.get('fpat', 0)); tt = s['ao'] + (t - s['a0'])
         d_ = anim_dauern(c['dir'], c['stem']).get(an, 0.0)
         return tt % d_ if d_ > 0 else tt
+    def _fps(self):
+        """Poses per second. A preview has a value of its own (pose_fps): the shared SPR_FPS belongs to the scene being prepared and changes while the preview is running."""
+        return float(getattr(self, 'pose_fps', None) or P['SPR_FPS'])
     def _umlauf(self, c, an):
         """Real time: number of pictures after which a looping animation repeats itself (its length is a whole number of pictures), otherwise 0. The poses of one round are
         then used again; before, every round of a scene was calculated anew (the main load of the processor while a figure stood on the stage)."""
         if not getattr(self, '_vorausladen', False): return 0
-        n = anim_dauern(c['dir'], c['stem']).get(an, 0.0) * float(P['SPR_FPS']); return int(round(n)) if n >= 1 and abs(n - round(n)) < 1e-3 else 0
+        n = anim_dauern(c['dir'], c['stem']).get(an, 0.0) * self._fps(); return int(round(n)) if n >= 1 and abs(n - round(n)) < 1e-3 else 0
     def sprite(self, cid, expr, tt, att=0, fpat=0):
         c = self.char(cid); hide = self.hidden_slots(cid, att + 1); show = self.shown_attachments(cid, att + 1)    # Spiel: Muster = gespeicherte ID + 1 (AdvPattern01 = Standard)
         an = self.anim_name(cid, expr, fpat)
         return self._pose_at(c, cid, an, att, tt, hide, show)
     def _pose_at(self, c, cid, an, att, tt, hide, show):
-        fi = int(tt * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
+        fi = int(tt * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
         if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_OLD=1)
-            n_ = 48; fps_ = float(P['SPR_FPS'])
+            n_ = 48; fps_ = self._fps()
             for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
         if key not in self.cache:
             b_ = (fi // 48) * 48 if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen 48er-Grenzen, damit Vorausrechnen und Abruf denselben Stapel meinen
@@ -1723,7 +1726,7 @@ class Scene:
         return d
     def _pose_stapel(self, c, cid, an, att, fi, hide, show):
         """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
-        n_ = 48; fps_ = float(P['SPR_FPS']); um_ = self._umlauf(c, an)
+        n_ = 48; fps_ = self._fps(); um_ = self._umlauf(c, an)
         if um_: n_ = max(1, min(n_, um_ - fi))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(c['convert'](d_) if 'convert' in c else d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
@@ -1738,13 +1741,13 @@ class Scene:
                 mid = s.get('model', cid); c = self.char(mid)
                 if not c: continue
                 att = st['att'].get(cid, 0); hide = self.hidden_slots(mid, att + 1); show = self.shown_attachments(mid, att + 1); an = self.anim_name(mid, s['expr'], s.get('fpat', 0))
-                fi = int((s['ao'] + (t - s['a0'])) * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (mid, an, b_, att)
+                fi = int((s['ao'] + (t - s['a0'])) * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (mid, an, b_, att)
                 if (mid, an, b_, att) not in self.cache and k not in self._voraus:
                     th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
             except Exception: pass  # noqa: BLE001
         for l in (event_prefab(st['prefab']['name']).layers if st['prefab'] else ()):
             if l['kind'] != 'spine' or not l['anim']: continue
-            c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * P['SPR_FPS'] + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (key, l['anim'], b_, 0)
+            c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * self._fps() + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (key, l['anim'], b_, 0)
             if k not in self.cache and k not in self._voraus:
                 th_ = threading.Thread(target=self._pose_stapel, args=(c, key, l['anim'], 0, b_, [], []), daemon=True); self._voraus[k] = th_; th_.start()
         try:      # verschobener Hintergrund (Schuetteln/Zoom-Rand) fuer die spaetere Zeit

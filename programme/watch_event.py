@@ -22,7 +22,7 @@ class EventPicture(wf.Worker):
         import event_prefab as EP
         import story_render as s
         s.set_root(self.project); s.set_res(self.resource); s.ensure_node()
-        o = s.Scene.__new__(s.Scene); o.chars = {}; o.cache = {}; o._voraus = {}; o._vorausladen = True; o.name = "event_" + str(e["id"])
+        o = s.Scene.__new__(s.Scene); o.chars = {}; o.cache = {}; o._voraus = {}; o._vorausladen = True; o.pose_fps = wf.FPS; o.name = "event_" + str(e["id"])
         cur = dict(id=e["id"], scene=o, prefab=None, model=None, moving=True)
 
         def prefab(name):
@@ -62,6 +62,7 @@ class EventPicture(wf.Worker):
         if m:
             d = o._pose_at(m["c"], m["id"], m["anim"], 0, t, m["hide"], m["show"]); sc, ox, oy = wf.place(d, wf.EVENT, W / PAGE[0])
             comp.sprite(d, m["tex"], sc, ox, oy, 1.0, 1.0)
+        o.trim_poses()
         if gl.soft is not None: b = comp.picture(np.empty((H, W, 4), np.uint8), True)
         else: b = cv2.cvtColor(np.frombuffer(comp.finish(), np.uint8).reshape(H, W, 3), cv2.COLOR_RGB2BGRA)
         return QImage(b.data, W, H, W * 4, QImage.Format_RGB32).copy(), None
