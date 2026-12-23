@@ -1,0 +1,277 @@
+{
+ "source": "resources.assets prefab AdvUIView (GameObjects AdvWindow, NameBaseImage, NameText, MessageText, PageIamge, WindowFadeSlider), sprites ADVBackgroundWindow, AdvNamePlate, ADVIconWindow; sharedassets0.assets TMP fonts and materials used there; line break rules of TextMesh Pro.",
+ "canvas": [
+  1280,
+  720
+ ],
+ "window": {
+  "anchor_min": [
+   0.5,
+   0.0
+  ],
+  "anchor_max": [
+   0.5,
+   0.0
+  ],
+  "pos": [
+   1.0,
+   110.0
+  ],
+  "size": [
+   740.0,
+   200.0
+  ],
+  "pivot": [
+   0.5,
+   0.5
+  ],
+  "sprite": "ADVBackgroundWindow",
+  "border": [
+   64.0,
+   48.0,
+   64.0,
+   50.0
+  ],
+  "colour": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "sliced": true
+ },
+ "plate": {
+  "anchor_min": [
+   0.5,
+   0.5
+  ],
+  "anchor_max": [
+   0.5,
+   0.5
+  ],
+  "pos": [
+   -337.0,
+   95.0
+  ],
+  "size": [
+   360.0,
+   46.0
+  ],
+  "pivot": [
+   0.0,
+   0.5
+  ],
+  "sprite": "AdvNamePlate",
+  "border": [
+   36.0,
+   0.0,
+   46.0,
+   0.0
+  ],
+  "colour": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "sliced": true
+ },
+ "page": {
+  "anchor_min": [
+   1.0,
+   0.0
+  ],
+  "anchor_max": [
+   1.0,
+   0.0
+  ],
+  "pos": [
+   -47.0,
+   39.0
+  ],
+  "size": [
+   26.0,
+   22.0
+  ],
+  "pivot": [
+   0.5,
+   0.5
+  ],
+  "sprite": "ADVIconWindow",
+  "border": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "colour": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "sliced": false
+ },
+ "opacity": {
+  "min": 0.0,
+  "max": 1.0,
+  "default": 1.0,
+  "default_source": "AdvContent.messageWindowAlpha, constructor 0x2C44C3C"
+ },
+ "line_break": {
+  "leading": "﻿([｛〔〈《『【〘〖〝‘“｟«$—…‥〳〴〵\\［（{£¥\"々〇〉》＄｠￥￦ #",
+  "following": "﻿)]｝〕〉》』】〙〗〟’”｠»ヽヾーァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ々〻‐゠–〜?!‼⁇⁈⁉・、%,.:;。！？］）：；＝}¢°\"†‡℃〆％，．"
+ },
+ "name": {
+  "anchor_min": [
+   0.5,
+   0.5
+  ],
+  "anchor_max": [
+   0.5,
+   0.5
+  ],
+  "pos": [
+   -6.0,
+   0.0
+  ],
+  "size": [
+   300.0,
+   42.0
+  ],
+  "pivot": [
+   0.5,
+   0.5
+  ],
+  "size_min": 12.0,
+  "size_max": 22.0,
+  "colour": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "align": [
+   1,
+   512
+  ],
+  "line_spacing": 0.0,
+  "margin": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ruby": {
+   "line_height": 100.0,
+   "size": 50.0,
+   "voffset": 100.0
+  },
+  "material": {
+   "_GradientScale": 5.0,
+   "_ScaleRatioA": 0.800000011920929,
+   "_ScaleRatioC": 0.6499999761581421,
+   "_FaceDilate": 0.0,
+   "_WeightNormal": 0.0,
+   "_OutlineWidth": 0.0,
+   "_OutlineSoftness": 0.0,
+   "_Sharpness": 0.0,
+   "_UnderlayDilate": 1.0,
+   "_UnderlaySoftness": 0.0,
+   "_FaceColor": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "_OutlineColor": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "_UnderlayColor": [
+    1.0,
+    0.5058823823928833,
+    0.14901961386203766,
+    1.0
+   ]
+  }
+ },
+ "text": {
+  "anchor_min": [
+   0.0,
+   0.0
+  ],
+  "anchor_max": [
+   1.0,
+   1.0
+  ],
+  "pos": [
+   -30.0,
+   -4.80000114440918
+  ],
+  "size": [
+   -60.0,
+   -48.0
+  ],
+  "pivot": [
+   0.5,
+   0.6000000238418579
+  ],
+  "size_min": 20.0,
+  "size_max": 22.0,
+  "colour": [
+   0.4000000059604645,
+   0.4000000059604645,
+   0.4000000059604645,
+   1.0
+  ],
+  "align": [
+   1,
+   256
+  ],
+  "line_spacing": -60.0,
+  "margin": [
+   40.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ruby": {
+   "line_height": 100.0,
+   "size": 54.54545974731445,
+   "voffset": 100.0
+  },
+  "material": {
+   "_GradientScale": 5.0,
+   "_ScaleRatioA": 0.800000011920929,
+   "_ScaleRatioC": 0.6499999761581421,
+   "_FaceDilate": 0.0,
+   "_WeightNormal": 0.0,
+   "_OutlineWidth": 0.0,
+   "_OutlineSoftness": 0.0,
+   "_Sharpness": 0.0,
+   "_UnderlayDilate": 1.0,
+   "_UnderlaySoftness": 0.0,
+   "_FaceColor": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "_OutlineColor": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "_UnderlayColor": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ }
+}

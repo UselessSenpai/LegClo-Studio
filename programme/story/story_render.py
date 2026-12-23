@@ -1309,6 +1309,8 @@ class Scene:
             try: j[0](j[1])
             except Exception: pass  # noqa: BLE001
         with ThreadPoolExecutor(max_workers=faeden) as ex_: list(ex_.map(_eins, jobs))
+        for e in self.ev:      # open the film files now, not when the film starts
+            if e['k'] == 'movie': _eins((self._mv_meta, e))
         return len(jobs)
     def gpu_vorwaermen(self):
         """Echtzeit: geladene Figuren- und Effekt-Texturen schon auf die Grafikkarte legen (im Zeichenfaden aufrufen; dieselben Texturen wie beim ersten Zeichnen)."""
@@ -1335,6 +1337,8 @@ class Scene:
                     if (mid_, att_, an_) not in seen_: seen_.add((mid_, att_, an_)); neu_ = True
                 if neu_: probe_.append(te_)
             except Exception: pass  # noqa: BLE001
+        probe_ += [e['t'] + max(1, len(e['track']) - 1) / 60.0 for e in self.ev if e['k'] == 'czoom'][:4]      # camera zoom: trial against the CPU picture now, not during playback
+        self._probe_t = list(probe_)
         self._probe_n = len(probe_); t_p0 = time.perf_counter()
         for te_ in probe_[:200]:
             try: Scene.frame8(self, te_)
@@ -1615,17 +1619,34 @@ class Scene:
             th_ = self._voraus.pop((cid, an, b_, att), None)
             if th_ is not None: th_.join()      # genau dieser Stapel wird schon im Voraus gerechnet
             if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
+        if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // 48) * 48)] = time.perf_counter()
         if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
             st_ = self._stapel_ab.get((cid, an, att)); nk_ = (cid, an, (st_ or 0) + 48, att)
             if st_ is not None and fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
                 th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, st_ + 48, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
         return self.cache[key]
+    def trim_poses(self, keep=64, idle=10.0):
+        """Real time (Watch): forget the pose batches (48 poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory."""
+        u = self.__dict__.setdefault('_pose_used', {}); now = time.perf_counter()
+        if len(u) <= keep: return 0
+        old = sorted((v, k) for k, v in list(u.items()))[:len(u) - keep]; n = 0
+        for v, k in old:
+            if now - v < idle: break
+            u.pop(k, None); cid, an, att, b = k; n += 1
+            for j in range(48): self.cache.pop((cid, an, b + j, att), None)
+            if self._stapel_ab.get((cid, an, att)) == b: self._stapel_ab.pop((cid, an, att), None)
+        return n
+    def _packed(self, d):
+        """Real time: prepare the pose for the graphics card here (background thread), so that the drawing thread only has to send it."""
+        if getattr(self, '_vorausladen', False) and raster_gl is not None and d.get('draw'): d['_g'] = raster_gl.pack(d)
+        return d
     def _pose_stapel(self, c, cid, an, att, fi, hide, show):
         """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
         n_ = 48; fps_ = float(P['SPR_FPS'])
-        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
+        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
         self._stapel_ab[(cid, an, att)] = fi
+        if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
     def vorausschauen(self, t):
         """Echtzeit (Watch): Posen, die zur spaeteren Zeit t gebraucht werden (Figuren, Spine-Effekte), schon jetzt im Hintergrund rechnen - gleiche Rechnung, nur frueher."""
         try: st = self.state(t)
@@ -1674,7 +1695,7 @@ class Scene:
         ev_.set()
     def _effekt_stapel(self, c, name, fi):
         n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
-        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = d_
+        for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = self._packed(d_)
     def _effekt_laden(self, name):
         """Skelett + Textur eines Spine-Effekts laden (gemerkt); Abbruch, wenn etwas fehlt."""
         k = ('eff', name)
@@ -1709,7 +1730,7 @@ class Scene:
             if key not in self.cache: self._effekt_stapel(c, name, b_)
         if key not in self.cache:
             n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
-            for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = d_
+            for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = self._packed(d_)
         return c, self.cache[key]
     def motion(self, cid, t0, t, slot=4):
         """Versatz gegenueber dem Platz (x, y in Pixeln, y nach unten) aus CHARA_MOVE/CHARA_SLIDE (Positionsverlauf je Spiel-Frame, s. move_sim/slide_sim)
@@ -1881,7 +1902,7 @@ class Scene:
             if r[0] == 'cpu':
                 comp.begin_f(np.ascontiguousarray(self._effekt_eins(comp.read_f(), e, t, W, H, hinten), np.float32)); self._hy('Effect CPU (prefab/particles/magic colour)', _h0)
             else:
-                a_ = _uv_auf_atlasseite((r[0], r[1], H, W, r[2], r[3], r[4])); comp.sprite(a_[0], a_[1], a_[4], a_[5], a_[6], 1.0, 1.0, ('effekt',)); comp.clamp01(); self._hy('Effect Spine (GPU)', _h0)
+                a_ = (r[0], r[1], H, W, r[2], r[3], r[4]); comp.sprite(a_[0], a_[1], a_[4], a_[5], a_[6], 1.0, 1.0, ('effekt',)); comp.clamp01(); self._hy('Effect Spine (GPU)', _h0)
     def _effekt_gpu(self, e, t, W, H, hinten):
         """GPU-Weg (frame8): ('skip',) = Effekt hier nicht aktiv/auf anderer Ebene, ('cpu',) = nur auf der CPU (Prefab, Partikel, Zauber-Farbe), sonst (daten, textur, scale, ox, oy) fuer Compositor.sprite - gleiche Pruefungen/Abbrueche wie _effekt_eins"""
         nm_ = str(e['args'][1]); typ_ = effekt_typ(nm_); _eo = getattr(self, '_eo', (0.0, 0.0))
@@ -1897,7 +1918,7 @@ class Scene:
         c_, d_ = r_; sc_ = P['K'] * H / 1080.0
         if typ_['mahou']:      # Zauber-Farbe wie in _effekt_eins
             import magic_colour as MF
-            d_ = dict(d_, draw=[dict(q_, blend=0) for q_ in d_['draw']], farbe=MF.params(typ_['mat']))
+            d_ = dict(d_, _g=None, draw=[dict(q_, blend=0) for q_ in d_['draw']], farbe=MF.params(typ_['mat']))
         sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
         return (d_, c_['tex'], sc_, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1])
     def _effekt_eins(self, fr, e, t, W, H, hinten):
@@ -2114,7 +2135,9 @@ class Scene:
         self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
         V = self._versatz(st, t, W, H); om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
         zk, zx, zy = self.camera(t); kam = None
+        tw_ = self._text_window.at(t) if getattr(self, '_text_window', None) is not None and not dim_all else None
         rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_REPEAT_FRAME', '1') != '0') else None
+        if rk_ is not None: rk_ = rk_ + (tw_, self._text_window.opacity if tw_ else None)
         if rk_ is not None and getattr(self, '_ruhe', (None, None))[0] == rk_:
             self._hy('Frame repeated (S1)', time.perf_counter()); return self._ruhe[1]
         if abs(zk - 1.0) > 1e-6 or zx or zy:      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
@@ -2186,7 +2209,7 @@ class Scene:
             if pp is None: continue
             cm = st['cmask'].get(cid); mon = bool(cm and cm[1] > 0)
             if gch[1] > 0 and mon: return self._nein('Character mask + grey (stops in frame)')
-            args = _uv_auf_atlasseite((pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy']))
+            args = (pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             extra = None
             if gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
             elif mon:      # AdvUIImageAlphaMask: k = (1 - Maske) x Rate je Bildpunkt (Maske auf das RT-Bild gespannt, s. cmask_field)
@@ -2214,9 +2237,12 @@ class Scene:
                 a = min(1.0, (t - cv['t']) / max(0.001, cv['dur']))
                 if cv['dir'] == 'in': a = 1 - a
             comp.cover(cv['col'], float(a))
+        if tw_ is not None: self._text_window.draw(comp, tw_)      # Watch: the game's text box (canvas order: above the fades, below menu and chapter card)
         for e in self.ev:      # Kapitelkarte (Prefab-Animation, ueber allem)
             if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: comp.overlay_pm(self.menue_bild(e))
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len(): comp.overlay_pm(np.ascontiguousarray(self.card_frame(e, t - e['t']), np.float32))
+        if getattr(self, '_direct', False):      # Watch, picture goes straight to the window (window_gl.py): the finished picture stays on the graphics card; the camera trial below has already run while warming up
+            self._ruhe = (rk_, comp) if rk_ is not None else (None, None); return comp
         _h0 = time.perf_counter(); out = comp.finish(getattr(self, '_asynchron', False)); self._hy('GPU finish + read back', _h0)
         if kam:      # Probe: die ersten Kamerabilder (und jedes mit deutlich anderem Zoom, hoechstens 4) werden gegen den CPU-Weg (Scene.frame) verglichen; weicht der GPU-Zoom ab, bleibt diese Szene beim CPU-Weg
             pr_ = getattr(self, '_kam_probe', [])

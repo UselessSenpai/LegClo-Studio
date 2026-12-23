@@ -2,6 +2,33 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.1-beta (23 December 2026)
+
+### Fixed
+- **Watch:** after every scene its sound file (about 70 to 120 MB) stayed in `_Temp` for good, because it was still open when the folder was deleted. It is now released first, and deleting is tried again if Windows still holds a file.
+- **Watch:** at the start, work folders left behind by a Watch that ended during a scene (or by earlier versions) are deleted.
+- **Watch, real-time playback:** Python's memory cleanup could stop everything for a moment; it now runs after the scene. Waiting for the screen no longer holds up the rest of the program.
+- **Watch, real-time playback:** hang of about 0.1 s at the first line of text and when a film starts; both are now loaded before the scene begins.
+
+### Changed
+- **Watch, character page:** the figure moves with 60 instead of 30 pictures per second and needs less processor time. It is drawn exactly in the size shown.
+- **Watch, real-time playback:** the text appears in the game's own text box (name plate, letter by letter, page arrow) instead of a line of text below the picture. Layout, pictures, fonts and typing speed come from the game data. The opacity slider in the player works like the one in the game; the game's value when new is 100 %. Saved videos keep the subtitle settings (.ass).
+- **Watch, full screen:** only the picture, without borders. The controls and the mouse pointer disappear after 2.5 seconds without mouse movement. Double click or F switches full screen on and off.
+- **Watch, real-time playback:** the graphics card draws straight into the window. Before, every picture was copied into the main memory, scaled by the processor and only then shown. If a system does not support this, the former way is used automatically (`LEGECLO_DIRECT=0` forces it).
+- **Watch, real-time playback:** figures are prepared for the graphics card in the background. The processor work per picture is about six times smaller (one figure 1.3 -> 0.2 ms, two figures 1.8 -> 0.3 ms in the same test). Resolution and quality stay the same on every computer.
+- Figures need far fewer calls to the graphics driver. The picture differs from the former one by at most 1 of 255 brightness levels (82 pictures compared).
+- Poses that have not been needed for a while are removed from memory during playback.
+
+### Added
+- **Watch:** hardware detection at the start (processor, x64 or ARM, all graphics cards, the one really used). The way of drawing is chosen by what works on the computer: straight into the window, copied through the main memory, or processor only. The result is in `Logs/Watch_log.txt`, also a note when Windows uses the weaker one of two graphics cards.
+- `Logs/Performance_log.txt`: after every scene played, Watch writes the hardware and the measured times. If a picture takes longer than 20 ms, the log also names the place in the program where it was waiting. Please send this file when playback is slow.
+
+### Known issues
+- Computers without a usable graphics card do not reach 60 pictures per second in full quality.
+- Tested on Windows with an NVIDIA card only. AMD, Intel and Windows on ARM: please send `Logs/Performance_log.txt`.
+- Single short hangs are still possible; the performance log names the place.
+- The known issues of 0.1.0-beta remain.
+
 ## 0.1.0-beta (23 December 2026)
 
 First version of the new numbering. It follows 6.4.0-test.
@@ -25,7 +52,7 @@ First version of the new numbering. It follows 6.4.0-test.
 - Anubis, Artemis (Bunny), Arthur (Wedding), Ganesha: reported display errors without a cause found so far. A picture from the original game is needed to compare.
 - Voice subtitles are missing where the game data has no text: Merlin and Percival (all lines), Artemis (My Page 1), Caesar (Wedding, Affection Lv2), Aids (1 line).
 - Saving videos always encodes on the CPU (libx264), although the Watch log names the hardware encoder it found (NVENC, AMF or QSV). Hardware encoding has to be switched on with `LEGECLO_ENCODER=auto`.
-- Slow or stuttering playback on AMD graphics cards: not reproduced yet; a log is needed. Saving a clip during playback adds CPU load (see the point above).
+- Slow or stuttering playback on AMD graphics cards: not reproduced yet; since 0.1.1-beta `Logs/Performance_log.txt` contains the times needed to find the cause. Saving a clip during playback adds CPU load (see the point above).
 - Speech bubble and figure size: reported without details; a screenshot is needed.
 
 ## 6.4.0-test (17 December 2026)

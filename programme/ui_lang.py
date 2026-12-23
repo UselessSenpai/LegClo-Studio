@@ -39,7 +39,7 @@ DE = {
     "Character Story": "Charakter-Story", "Main Story": "Hauptstory", "Sub Story": "Nebenstory", "Event": "Event", "Other": "Sonstige",
     "Auto play  (after the selected scene, continue with the next scenes of this tab)": "Automatisch weiter  (nach der gewaehlten Szene die naechsten Szenen dieses Tabs)",
     "%s (real time)": "%s (Echtzeit)", "Preparing scene ...": "Szene wird vorbereitet ...", "Pause": "Pause", "Play": "Abspielen",
-    "Fullscreen": "Vollbild", "Choice ...": "Auswahl ...", "No picture: ": "Kein Bild: ",
+    "Fullscreen": "Vollbild", "Window": "Fenster", "Text box": "Textbox", "Opacity of the text box": "Deckkraft der Textbox", "Choice ...": "Auswahl ...", "No picture: ": "Kein Bild: ",
     "Real time - engine %.1f ms per frame": "Echtzeit - Engine %.1f ms je Bild", "Frame at %.2f s: %s: %s": "Bild bei %.2f s: %s: %s",
 }
 TABLES = {"de": DE}

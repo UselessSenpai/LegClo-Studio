@@ -1,4 +1,4 @@
-# LegeClo Studio 0.1.0-beta
+# LegeClo Studio 0.1.1-beta
 
 > **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
