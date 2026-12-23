@@ -13,6 +13,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ### Fixed
 - **Watch, text box:** many Japanese characters were missing. The text now uses the game's own Japanese font.
 - **Watch, Reprint Events:** events 71 to 78 were listed one year too early (wrong year in the game's list; the start dates of the event table are right).
+- **Fades:** scenes that change the colour of a fade while it is still visible were refused (among them the last main story chapters 204 and 205). The behaviour is now taken from the game code.
 
 ### Known issues
 - Dialogues in the middle of a battle (53 scenes of the main and sub story) are not listed, because they have no background of their own.

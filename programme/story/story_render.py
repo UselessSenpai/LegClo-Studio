@@ -234,6 +234,10 @@ def _fv_alpha(e, t):
     if k >= n: return 0.0      # Ende des Einblendens: Blende wird ausgeblendet (0x28108cc)
     v_ = np.float32(1.0) - np.float32(k) / np.float32(n)
     return float(v_) if v_ < mx else p
+def _fv_col(e, t):
+    """Colour of the AdvFadeView at time t. playShowingAnimation (0x280fedc) and playHidingAnimation (0x280ff64) overwrite R, G, B (+0xd4 to +0xdc) at once but leave the last written opacity (+0xe0) alone;
+    the image gets both only in updateFrame -> applyFadeColor (0x2810778 / 0x2810718). So the picture of the command itself still shows the old colour (col0), every later one the new colour."""
+    return e['col'] if math.floor((t - e['t']) * UPDATE_FPS + 1e-6) >= 1 else e['col0']
 RES = [None]          # resource-Ordner des Spiels (set_res); sonst Standard unter U
 
 def set_res(p):
@@ -966,8 +970,7 @@ def compile_script(path, lengths=True, wahl=None):
         elif nm in ('COLOR_OUT', 'COLOR_IN'):      # (ms, R, G, B, Alpha %, Flag): procCommand_UserInstructionColorFadeOut/In (0x2390308 / 0x2390104) -> startFadeOutColor/InColor (0x251821c / 0x25181c4) -> AdvStageScreen.startFadeIn/OutColorArrange: Farbe = Wert/255, maxAlpha = Alpha/100 -> AdvFadeView.playShowing/HidingAnimation (wie BLACK_/WHITE_, belege BLENDE); Flag != 0 = kein Warten
             fr_ = ms2fr(v[0]); d_ = fr_ / float(UPDATE_FPS); c3_ = np.array([np.float32(int(x_)) / np.float32(255.0) for x_ in v[1:4]], np.float32)
             pv_ = _fv_alpha(fv_last[0], t) if fv_last[0] else 0.0
-            if pv_ > 0 and not np.allclose(np.broadcast_to(np.asarray(fv_last[0]['col'], np.float32), (3,)), c3_, atol=1e-6): raise LayoutNichtBelegt('%s: fade with a different colour while the previous one is still visible - colour change without evidence - no clip is created' % nm)
-            ev_c = dict(t=t, k='cover', col=c3_, dir=('out' if nm.endswith('OUT') else 'in'), dur=d_, wipe=False, fv=True, n=fr_, prev=pv_, mx=float(np.float32(int(v[4])) / np.float32(100.0))); fv_last[0] = ev_c; ev.append(ev_c)
+            ev_c = dict(t=t, k='cover', col=c3_, dir=('out' if nm.endswith('OUT') else 'in'), dur=d_, wipe=False, fv=True, n=fr_, prev=pv_, mx=float(np.float32(int(v[4])) / np.float32(100.0)), col0=_fv_col(fv_last[0], t) if pv_ > 0 else c3_); fv_last[0] = ev_c; ev.append(ev_c)
             if not (int(v[5] if len(v) > 5 else 0) != 0): t += d_
         elif nm in ('BLACK_OUT', 'WHITE_OUT', 'COLOR_OUT_H', 'BLACK_IN', 'WHITE_IN', 'COLOR_IN_H'):      # (ms, Flag[, ...]): Frames = Round(ms*60/1000); Flag != 0 = Skript wartet nicht (procCommand_UserInstructionBlackOut)
             fr_ = ms2fr(v[0]); d_ = fr_ / float(UPDATE_FPS); wipe_ = nm.startswith('COLOR_')
@@ -975,8 +978,7 @@ def compile_script(path, lengths=True, wahl=None):
             ev_c = dict(t=t, k='cover', col=col_, dir=('out' if '_OUT' in nm else 'in'), dur=d_, wipe=wipe_)
             if not wipe_:      # BLACK_/WHITE_: AdvFadeView-Modell (_fv_alpha); prev = zuletzt geschriebene Deckkraft zu diesem Zeitpunkt
                 pv_ = _fv_alpha(fv_last[0], t) if fv_last[0] else 0.0
-                if pv_ > 0 and fv_last[0].get('mx') is not None and not np.allclose(np.broadcast_to(np.asarray(fv_last[0]['col'], np.float32), (3,)), np.float32(col_), atol=1e-6): raise LayoutNichtBelegt('%s: different colour while the previous colour fade is still visible - without evidence - no clip is created' % nm)
-                ev_c.update(fv=True, n=fr_, prev=pv_); fv_last[0] = ev_c
+                ev_c.update(fv=True, n=fr_, prev=pv_, col0=_fv_col(fv_last[0], t) if pv_ > 0 else col_); fv_last[0] = ev_c
             ev.append(ev_c)
             if not (int(v[2] if wipe_ else (v[1] if len(v) > 1 else 0)) != 0): t += d_
         elif nm == 'MOVIE_PLAY':
@@ -2080,7 +2082,7 @@ class Scene:
                 else:
                     a = u
                     if cv['dir'] == 'in': a = 1 - a
-            fr = fr * (1 - a) + cv['col'] * a
+            fr = fr * (1 - a) + (_fv_col(cv, t) if cv.get('fv') else cv['col']) * a
         for e in self.ev:                       # Auswahlmenue im Video (AdvUIView-Knoepfe, auswahl_bild)
             if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']:
                 pm = self.menue_bild(e); fr = fr * (1 - pm[..., 3:4]) + pm[..., :3]
@@ -2243,7 +2245,7 @@ class Scene:
             else:
                 a = min(1.0, (t - cv['t']) / max(0.001, cv['dur']))
                 if cv['dir'] == 'in': a = 1 - a
-            comp.cover(cv['col'], float(a))
+            comp.cover(_fv_col(cv, t) if cv.get('fv') else cv['col'], float(a))
         if tw_ is not None: self._text_window.draw(comp, tw_)      # Watch: the game's text box (canvas order: above the fades, below menu and chapter card)
         for e in self.ev:      # Kapitelkarte (Prefab-Animation, ueber allem)
             if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: comp.overlay_pm(self.menue_bild(e))
