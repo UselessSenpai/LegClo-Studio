@@ -81,7 +81,8 @@ then the play button to watch it. A chapter plays like the game's album player: 
 then the scene after the quest. Battles themselves are not shown.
 
 **Reprint Events** – use **−** / **+** to choose the year and click an event to see its background, character and summary.
-The **Story** button (or a double click on the event) plays its scenes one after the other.
+The **Story** button opens the list of its scenes: play all, or start at any scene. A double click on the event plays it from the beginning.
+Story Theater has the same list behind the play button of a chapter. Closing the player ends the playback.
 
 On every page, the gear at the top right opens the options.
 
@@ -91,14 +92,14 @@ On every page, the gear at the top right opens the options.
 |---|---|
 | Import folder | The game's `resource` folder. Leave empty: the folder in `GameData` is used automatically |
 | Language | Interface language (applies after a restart) |
-| Auto play | After a scene, continue with the next ones (next episodes / chapters / events) |
+| Auto play | After the chosen episode, chapter or event, continue with the next one. The parts of one chapter or event always follow each other |
 | Save video | Also save each chosen scene as a video in the export folder |
 | Quality | small, medium, large or lossless |
 | Export folder | Where saved videos go (default `Export\` in the LegeClo folder). **Open export folder** opens it |
 
 ### Real-time player
 
-Space = pause, Left/Right = 5 s back/forward, F or double click = fullscreen, S = text box on/off, Esc = leave fullscreen.
+Space = pause, Left/Right = 5 s back/forward, F or double click = fullscreen, S = text box on/off, Up/Down = volume, M = mute, P/N = previous/next part, Esc = leave fullscreen.
 The text appears in the text box of the game. The slider next to **Text box** sets its opacity, like the slider in the game.
 In fullscreen, the controls disappear after 2.5 seconds; move the mouse to get them back. Saved videos have subtitles (.ass) instead of the text box.
 A choice menu is answered in the player, like in the game.

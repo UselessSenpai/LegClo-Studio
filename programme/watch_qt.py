@@ -212,7 +212,7 @@ class WatchWindow(QGraphicsView):
         self.main, self.theater, self.reprint = data
         self._fit_timer = QTimer(self); self._fit_timer.setSingleShot(True); self._fit_timer.timeout.connect(self._figures_fit)
         self.option_forms = []; self._figures = {}; self._scenes = None; self._player = None; self._voice = None
-        self._waiting = []; self._ready = []; self._open = False; self._preparing = False; self._page = None
+        self._list = []; self._own = 0; self._at = 0; self._ready = {}; self._preparing = None; self._run_no = 0; self._player_window = None; self._work = None; self._shown = -1; self._open = False; self._page = None
         self.setScene(QGraphicsScene(0, 0, wp.W, wp.H, self)); self.setBackgroundBrush(Qt.black)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.setFrameShape(QGraphicsView.NoFrame)
         self.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform | QPainter.TextAntialiasing)
@@ -304,20 +304,21 @@ class WatchWindow(QGraphicsView):
 
     def play_character(self, ci, ei):
         eps = [e["adv"] for e in self.main[ci]["episodes"]]
-        follow = eps[ei + 1:] + [e["adv"] for c in self.main[ci + 1:] for e in c["episodes"]]
+        follow = [[x] for x in eps[ei + 1:]] + [[e["adv"]] for c in self.main[ci + 1:] for e in c["episodes"]]
         self._play([eps[ei]], follow)
 
-    def play_theater(self, key, i):
+    def play_theater(self, key, i, part=0):
         l = self.theater.get(key, [])
-        self._play(l[i]["scenes"], [s for e in l[i + 1:] for s in e["scenes"]])
+        self._play(l[i]["scenes"], [e["scenes"] for e in l[i + 1:]], part)
 
-    def play_reprint(self, year, i):
+    def play_reprint(self, year, i, part=0):
         ys = list(self.reprint.keys()); l = self.reprint[year]
-        rest = [s for e in l[i + 1:] for s in e["scenes"]] + [s for y in ys[ys.index(year) + 1:] for e in self.reprint[y] for s in e["scenes"]]
-        self._play(l[i]["scenes"], rest)
+        rest = [e["scenes"] for e in l[i + 1:]] + [e["scenes"] for y in ys[ys.index(year) + 1:] for e in self.reprint[y]]
+        self._play(l[i]["scenes"], rest, part)
 
-    def _play(self, names, follow):
-        """Scenes of the chosen entry (in game order); with Auto play the following entries continue. Scenes missing in resource are skipped (log)."""
+    def _play(self, names, follow, part=0):
+        """Scenes of the chosen entry from its scene number part on (in game order), all in one window; with Auto play the following entries continue. Scenes missing in resource are skipped (log)."""
+        if self._open: return
         if not self.opt_res():
             self.page().show_status(T("Set the import folder (resource) in the options")); return
         if self.opt_bool("save_clips") and not self.opt_value("export_folder", ""):
@@ -328,47 +329,77 @@ class WatchWindow(QGraphicsView):
                 self._log(T("%s: not in resource\\adv\\scenario - skipped") % n)
         if not have:
             self.page().show_status(T("No scene of this entry is in the game data")); return
-        self._waiting = list(have) + ([self.scene_file(n) for n in follow if self.scene_file(n)] if self.opt_bool("autoplay") else [])
-        self._next()
+        start = sum(1 for n in names[:part] if self.scene_file(n))
+        if start >= len(have): start = 0
+        self._stop(); entries = [have] + ([[self.scene_file(n) for n in l if self.scene_file(n)] for l in follow] if self.opt_bool("autoplay") else [])
+        self._list = [n for l in entries for n in l]; self._marks = [(k + 1, len(l)) for l in entries for k in range(len(l))]      # part k of n within its entry
+        self._own = len(have); self._shown = -1; self._go(start)
         if self.opt_bool("save_clips"):
-            self.save_run.start(self.settings(), have, self.opt_value("export_folder", ""), True)
+            self.save_run.start(self.settings(), have[start:], self.opt_value("export_folder", ""), True)
 
-    def _next(self):
-        if self._open:
-            return
-        if self._ready:
-            n, r = self._ready.pop(0); self._show_scene(n, r); return
-        if self._waiting and not self._preparing:
-            n = self._waiting.pop(0); self._preparing = True; self.page().show_status(T("%s: preparing ...") % n); self.preparation.start(self.settings(), n)
+    # The list of a run: _list = scenes, _own = how many of them belong to the chosen entry, _at = scene to be shown, _ready = prepared scenes by number, _preparing = (run, number) that is being worked on.
+    def _stop(self):
+        """End of a run: nothing more is opened, what is prepared is thrown away (also a scene that is still being worked on, see _prepared)."""
+        self._run_no += 1; self._list = []; self._own = 0
+        for r in self._ready.values(): self._remove(r.get("work"))
+        self._ready = {}
 
-    def _prefetch(self):
-        if self._waiting and not self._preparing and not self._ready:
-            n = self._waiting.pop(0); self._preparing = True; self.preparation.start(self.settings(), n, low=True)
+    def _go(self, i):
+        """Show scene i of the list, as soon as it is prepared."""
+        if not 0 <= i < len(self._list): return
+        self._at = i
+        for k in [k for k in self._ready if k not in (i, i + 1)]: self._remove(self._ready.pop(k).get("work"))
+        if i in self._ready: self._show_scene(i, self._ready.pop(i)); return
+        text = T("%s: preparing ...") % self._list[i]
+        if self._player_window is not None: self._player_window.hold(text)
+        self.page().show_status(text); self._prepare(i)
+
+    def _prepare(self, i, low=False):
+        if self._preparing is None and 0 <= i < len(self._list) and i not in self._ready:
+            self._preparing = (self._run_no, i); self.preparation.start(self.settings(), self._list[i], low)
 
     def _prepared(self, name, r):
-        self._preparing = False; self._ready.append((name, r)); self._next()
+        run, i = self._preparing or (-1, -1); self._preparing = None
+        if run != self._run_no or i not in (self._at, self._at + 1): self._remove(r.get("work"))
+        else: self._ready[i] = r
+        if self._list and self._shown != self._at: self._go(self._at)
+        elif self._player_window is not None: self._prepare(self._at + 1, True)
 
-    def _show_scene(self, name, r):
+    def _show_scene(self, i, r):
+        name = self._list[i]
         if r.get("code") != 0:
-            self.page().show_status(T("%s: cannot play (code %s) - see log") % (name, r.get("code"))); self._remove(r.get("work")); self._next(); return
+            text = T("%s: cannot play (code %s) - see log") % (name, r.get("code")); self._log(text); self._remove(r.get("work"))
+            if i + 1 < len(self._list): self._go(i + 1); return
+            self.page().show_status(text); self._shown = i
+            if self._player_window is not None: self._player_window.hold(text)
+            return
         try:
             from realtime_player import RealtimeDialog
         except ImportError as ex:
-            self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("work")); return
+            self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("work")); self._stop(); return
         c = self.settings(); W, H = [int(x) for x in c["size"].lower().split("x")]
         cfg = dict(root=str(PROJECT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], script=r["script"], scene=r.get("scene"), variants=r.get("variants"),
-                   player=c["player"], text_box=self.opt_bool("text_box"), text_opacity=float(self.cfg.value("text_opacity", 1.0)))
-        d = RealtimeDialog(name, cfg, r["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
-        self._open = True
-        for f in self._figures.values():
-            f.pause(True)
-        d.destroyed.connect(lambda _=None, a=r["work"]: self._closed(a))
-        d.played.connect(lambda d=d: QTimer.singleShot(1500, d.close) if self.opt_bool("autoplay") and (self._waiting or self._ready or self._preparing) else None)
-        d.box_setting.connect(lambda on, op: (self.cfg.setValue("text_box", "true" if on else "false"), self.cfg.setValue("text_opacity", op)))
-        d.show(); self.page().show_status(""); self._prefetch()
+                   player=c["player"], text_box=self.opt_bool("text_box"), text_opacity=float(self.cfg.value("text_opacity", 1.0)), volume=int(self.cfg.value("volume", 80)))
+        old, self._work, self._shown = self._work, r["work"], i; d = self._player_window; self.page().show_status("")
+        if d is not None: d.load(name, cfg, r["wav"]); self._remove(old)
+        else:
+            self._open = True
+            for f in self._figures.values():
+                f.pause(True)
+            d = self._player_window = RealtimeDialog(name, cfg, r["wav"], self); d.setAttribute(Qt.WA_DeleteOnClose)
+            d.finished.connect(lambda _=0: self._closed()); d.played.connect(self._played); d.step.connect(lambda k: self._go(self._at + k))
+            d.box_setting.connect(lambda on, op: (self.cfg.setValue("text_box", "true" if on else "false"), self.cfg.setValue("text_opacity", op)))
+            d.volume_setting.connect(lambda v: self.cfg.setValue("volume", v)); d.show()
+        d.set_part(*self._marks[i], i > 0, i + 1 < len(self._list)); self._prepare(i + 1, True)
 
-    def _closed(self, work):
-        self._open = False; self._remove(work); self.page().on_enter(); self._next()
+    def _played(self):
+        """A part has played to its end: the next one follows by itself; behind the last part of the entry only with Auto play (then the list goes on)."""
+        run, i = self._run_no, self._at
+        QTimer.singleShot(300, lambda: self._go(i + 1) if self._player_window is not None and (run, i) == (self._run_no, self._at) and self._shown == i else None)
+
+    def _closed(self):
+        """The viewer has closed the window: that is the end, nothing more opens."""
+        self._stop(); self._player_window = None; self._open = False; w, self._work = self._work, None; self._remove(w); self.page().show_status(""); self.page().on_enter()
 
     def _saved(self, code, name, file, work):
         self._remove(work)
@@ -470,7 +501,7 @@ class WatchWindow(QGraphicsView):
     def closeEvent(self, e):
         for f in self._figures.values():
             f.stop()
-        for _, r in self._ready: self._remove(r.get("work"))      # scenes prepared but not played
+        self._stop()      # scenes prepared but not played
         self.save_run.cancel(); super().closeEvent(e)
 
 

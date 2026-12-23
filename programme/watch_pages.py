@@ -3,7 +3,7 @@ Pages: Title -> Char Story (hub) -> Story Theater / Reprint Events; Back on Thea
 Every picture comes from the game files (watch_bilder), every text from the master tables (watch_texte); nothing is drawn or written by hand.
 """
 __version__ = "0.1.0"
-from pathlib import Path
+import re
 
 from PySide6.QtCore import QObject, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QRegion, QTransform)
@@ -205,15 +205,71 @@ class Switch(QAbstractButton):
         outlined_text(p, QRectF(r.x() + (6 if on else h - 2), r.y(), r.width() - h - 4, h), T("ON") if on else T("OFF"), 15, width_=1.6)
 
 
-class OptionsWindow(QWidget):
+class Popup(QWidget):
+    """Window of the game in front of a page: the page behind it is darkened, a click beside the window closes it."""
+    def __init__(self, page, box):
+        super().__init__(page); self.f = page.f; self.setGeometry(0, 0, W, H); self.hide(); self._pic = None; self.box = box
+        self.close_button = sprite_button(self, (box.right() - 74, box.y() + 20, 50, 48), "CommonButtonClose", T("Close")); self.close_button.clicked.connect(self.hide)
+
+    def mousePressEvent(self, e):
+        if not self.box.contains(e.position()): self.hide()
+        e.accept()
+
+    def paintEvent(self, _e):
+        """Painted once, then copied (the figure behind it goes on moving)."""
+        p = QPainter(self); k = round(p.deviceTransform().m11(), 4)
+        if self._pic is None or self._pic[0] != k:
+            pm = QPixmap(max(1, int(round(W * k))), max(1, int(round(H * k)))); pm.fill(Qt.transparent); q = QPainter(pm); q.scale(pm.width() / W, pm.height() / H)
+            q.setRenderHint(QPainter.SmoothPixmapTransform); q.fillRect(self.rect(), QColor(30, 20, 12, 150)); nine_slice(q, "CharaListPlate01_rep", self.box); nine_slice(q, "CharaListPlate01_rep", self.box)
+            self._paint(q); q.end(); self._pic = (k, pm)
+        p.drawPixmap(self.rect(), self._pic[1])
+
+
+class PartsWindow(Popup):
+    """Scenes of an event or chapter: play everything or start at one of them. play(i) = start at scene i."""
+    def __init__(self, page):
+        super().__init__(page, QRectF(290, 40, 700, 640)); self.title = ""; self._play = None
+        self.all = Button(self, (510, 116, 260, 54), _pill("CommonButtonAM", T("Play all"), 19), T("Play all")); self.all.clicked.connect(lambda: self._start(0))
+        self.scroll = QScrollArea(self); self.scroll.setGeometry(336, 184, 610, 456); self.scroll.setFrameShape(QFrame.NoFrame); self.scroll.setWidgetResizable(True); self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet("QScrollArea{background:transparent}" + scroll_qss(page.f.image_cache)); self.scroll.viewport().setAutoFillBackground(False)
+
+    def _start(self, i):
+        self.hide(); self._play(i)
+
+    def open(self, title, scenes, play):
+        """Only one scene: it is played at once."""
+        self._play = play
+        if len(scenes) < 2: play(0); return
+        self.title = title; self._pic = None; w = QWidget(); w.setStyleSheet("background:transparent"); g = QGridLayout(w); g.setContentsMargins(2, 2, 8, 2); g.setHorizontalSpacing(12); g.setVerticalSpacing(9)
+        for i, n in enumerate(scenes):
+            b = Button(None, (0, 0, 288, 48), self._part_painter(i, n), part_name(n)); b.setFixedSize(288, 48); b.setEnabled(self.f.scene_available(n)); b.clicked.connect(lambda _=False, i=i: self._start(i)); g.addWidget(b, i // 2, i % 2)
+        g.setRowStretch(len(scenes) // 2 + 1, 1); self.scroll.setWidget(w); self.show(); self.raise_()
+
+    @staticmethod
+    def _part_painter(i, n):
+        def m(p, r, h, d):
+            nine_slice(p, "NormalVoicePlate", r, scale=r.height() / max(1.0, float(G.pm("NormalVoicePlate").height() or 1)))
+            plain_text(p, QRectF(r.x() + 34, r.y(), 40, r.height()), str(i + 1), 20, QColor("#c8702a")); plain_text(p, QRectF(r.x() + 74, r.y(), r.width() - 84, r.height()), part_name(n), 16)
+        return m
+
+    def _paint(self, p):
+        outlined_text(p, QRectF(350, 62, 560, 44), self.title, 25)
+
+
+def part_name(n):
+    """Name of a scene in the list, from its number in the game: sc_event2_1_3 -> Scene 1-3; _koma = dialogue during a battle."""
+    m = re.match(r"sc_[a-z_]+?\d+_(\d+(?:_\d+)*)(_koma)?$", n, re.I)
+    if not m: return n
+    return (T("Scene %s") % m.group(1).replace("_", "-")) + (" (" + T("battle") + ")" if m.group(2) else "")
+
+
+class OptionsWindow(Popup):
     """Watch options as a window in front of the page, the same on every page. Values live in the main window (opt_*)."""
     QUALITY = ("small", "medium", "large", "lossless")
 
     def __init__(self, page):
-        super().__init__(page); self.f = f = page.f; self.setGeometry(0, 0, W, H); self.setStyleSheet(QSS_FIELDS); self.hide(); self._pic = None
-        self.box = QRectF(270, 50, 740, 620)
+        super().__init__(page, QRectF(270, 50, 740, 620)); f = self.f; self.setStyleSheet(QSS_FIELDS)
         pill = lambda r, t, name="CommonButtonBM", px=17: Button(self, r, _pill(name, t, px), t)
-        self.close_button = sprite_button(self, (936, 70, 50, 48), "CommonButtonClose", T("Close")); self.close_button.clicked.connect(self.hide)
         self.heads = [(130, T("Game data")), (236, T("Playback")), (394, T("Save"))]
         self.rows = [(172, T("Import folder")), (278, T("Language (after restart)")), (330, T("Auto play (next video)")), (436, T("Save video")), (488, T("Quality")), (540, T("Export folder"))]
         def edit(y):
@@ -250,19 +306,7 @@ class OptionsWindow(QWidget):
     def toggle(self):
         self.setVisible(not self.isVisible()); self.raise_()
 
-    def mousePressEvent(self, e):
-        if not self.box.contains(e.position()): self.hide()      # click beside the window
-        e.accept()
-
-    def paintEvent(self, _e):
-        """Painted once, then copied (the figure behind it goes on moving)."""
-        p = QPainter(self); k = round(p.deviceTransform().m11(), 4)
-        if self._pic is None or self._pic[0] != k:
-            pm = QPixmap(max(1, int(round(W * k))), max(1, int(round(H * k)))); pm.fill(Qt.transparent); q = QPainter(pm); q.scale(pm.width() / W, pm.height() / H); self._paint(q); q.end(); self._pic = (k, pm)
-        p.drawPixmap(self.rect(), self._pic[1])
-
     def _paint(self, p):
-        p.setRenderHint(QPainter.SmoothPixmapTransform); p.fillRect(self.rect(), QColor(30, 20, 12, 150)); nine_slice(p, "CharaListPlate01_rep", self.box); nine_slice(p, "CharaListPlate01_rep", self.box)
         outlined_text(p, QRectF(270, 72, 740, 44), T("Options"), 30)
         for y, t in self.heads: r = QRectF(320, y, 640, 32); draw_sprite(p, "CommonPlateLabelA", r); outlined_text(p, r, t, 18)
         for y, t in self.rows: plain_text(p, QRectF(330, y, 330, 44), t, 20)
@@ -580,7 +624,7 @@ class TheaterPage(Page):
         up.painter = lambda p, r, h, d: (p.save(), p.translate(r.center()), p.rotate(180), p.translate(-r.center()), draw_sprite(p, "ui_Album_Block_Btn", r), p.restore())
         down = sprite_button(self, (1212, 586, 56, 56), "ui_Album_Block_Btn", T("Scroll down"))
         sbar = self.scroll.verticalScrollBar(); up.clicked.connect(lambda: sbar.setValue(sbar.value() - 136 * 3)); down.clicked.connect(lambda: sbar.setValue(sbar.value() + 136 * 3))
-        self.gear = GearMenu(self)
+        self.gear = GearMenu(self); self.parts = PartsWindow(self)
         self.set_tab(0)
 
     def set_tab(self, j):
@@ -623,7 +667,7 @@ class _FilmStrip(QWidget):
     def __init__(self, page, i, e):
         super().__init__(); self.s = page; self.i = i; self.e = e; self.setFixedSize(408, 128); self.setCursor(Qt.PointingHandCursor)
         self.play = Button(self, (279, 16, 86, 46), self._play_painter, T("Play")); self.play.setEnabled(any(page.f.scene_available(x) for x in e["scenes"]))
-        self.play.clicked.connect(lambda: page.f.play_theater(page.KEYS[page.tab], i))
+        self.play.clicked.connect(lambda: (page.select(i), page.parts.open(("%s  %s" % (e["no"], e["title"])).strip(), e["scenes"], lambda k, key=page.KEYS[page.tab]: page.f.play_theater(key, i, k))))
 
     @staticmethod
     def _play_painter(p, r, h, d):
@@ -670,7 +714,7 @@ class ReprintPage(Page):
         self.minus = Button(self, (900, 631, 72, 46), self._year_painter("ー", lambda: self.yi > 0), T("Previous year")); self.minus.clicked.connect(lambda: self.change_year(-1))
         self.plus = Button(self, (1166, 631, 72, 46), self._year_painter("+", lambda: self.yi < len(self.years) - 1), T("Next year")); self.plus.clicked.connect(lambda: self.change_year(1))
         self.story = Button(self, (720, 556, 138, 152), lambda p, r, h, d: draw_sprite(p, "reprint_story_button", r.adjusted(3, 3, -3, -3) if d else r), T("Play"))
-        self.story.clicked.connect(lambda: self.f.play_reprint(self.years[self.yi], self.sel))
+        self.story.clicked.connect(self._open_parts); self.parts = PartsWindow(self)
         self.gear = GearMenu(self)
         self.change_year(0)
 
@@ -697,6 +741,10 @@ class ReprintPage(Page):
 
     def select(self, i):
         self.sel = i; self.scroll.widget().update(); self._show_figure(); self.update()
+
+    def _open_parts(self):
+        e = self.entry()
+        if e: self.parts.open(e["name"], e["scenes"], lambda k, y=self.years[self.yi], i=self.sel: self.f.play_reprint(y, i, k))
 
     def _show_figure(self):
         e = self.entry(); self.figure.set_image(None); self.story.setEnabled(bool(e) and any(self.f.scene_available(x) for x in e["scenes"]))
@@ -752,7 +800,7 @@ class _EventRow(QWidget):
 
     def mouseDoubleClickEvent(self, _e):
         if self.s.story.isEnabled():
-            self.s.story.click()
+            self.s.f.play_reprint(self.s.years[self.s.yi], self.i)
 
     def paintEvent(self, _e):
         """Painted once, then copied."""
