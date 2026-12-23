@@ -1,27 +1,26 @@
 """Kampfkarten-Szene (ALTER_KOMAGEKI): echte Kampfansicht des Spiels als Hintergrund der Story-Szene.
 
 Alles stammt aus Spieldateien:
-  Karte    resource/battle/simulationmap/<karte>/<karte>.png   (UnityFS, Texture2D, 4096 x 4096)
+  Map      battle_map.py (which map and weather, its material), weather over it: battle_weather.py
   Figuren  Export/Spine/characters/<id>/avatar/sd/export/sd_*.skel|.atlas  +  Export/Bild/characters/<id>/avatar/sd/export/sd_*_material/sd_*.png
   Effekte  Export/Spine/effectspine/<name>/<name>_skeletondata/<name>.skel|.atlas  +  Export/Bild/effectspine/<name>/<name>_skeletondata/<name>.png
 Befehle (aus dem Skript, je Zeitpunkt): REAL_BATTLE, CAMERA_MOVE x y ms, CHARA_IN id x y chara team, CHARA_DIR id dir, CHARA_ANIME id anim loop,
 CHARA_MOVE id x y ms, CHARA_OUT id, PLAY_EFFECT x y effekt. (x, y = Gitterfeld.)
 """
-import os, json, math, subprocess, functools
+import os, json, math, subprocess
 from pathlib import Path
 import numpy as np, cv2
 
 # --- Belege aus Spielcode/-daten (BattleScene, libil2cpp + Prefabs im APK) ---
 CELL_UNITS = 4.5            # AreaManager.MASS_SIZE: Weltseite eines Feldes
 MAP_QUAD_PX_PER_UNIT = 4096 / 204.8      # SimulationMapQuad (BattleScene3d/3d): Skala 204,8, Textur 4096 px -> 20 px je Einheit
-MAP_QUAD_CENTER = 56.25     # Quad-Mitte lokal (+x, -y); Kartenmitte = Feld 12,5 (AreaManager: Mitte = Kartengroesse/2 = 25/2; Kartengroesse 25 x 25: siehe Beleg KOMAGEKI_KARTE)
-ORG = (CELL_UNITS / 2 + (204.8 / 2 - MAP_QUAD_CENTER)) * MAP_QUAD_PX_PER_UNIT     # Kartenpixel der Feldmitte (0,0): (2,25 + 46,15) * 20 = 968
+MAP_MID = 2048.0            # the middle of the picture is the middle of the map: SimulationMapQuad lies at (56.25, -56.25) = AreaManager.GetLocalPositionFromSignedMassData of the point size / 2 of the map (rows and columns of SimulationMap/<map>.csv)
 CELL = CELL_UNITS * MAP_QUAD_PX_PER_UNIT                       # 90 Kartenpixel je Feld
 EASE_POW = 5.0              # BELEGT: CameraMove -> BattleCameraController.TranslatePosition(Ease 15 = DG.Tweening.Ease.OutQuint; Formel (u-1)^5+1), Dauer GetExecutionTime(ms)/1000 s (ohne Schnellmodus = ms)
 # BELEGT (Spielcode): Kamerabewegung wird auf die Kartenraender begrenzt (BattleCameraController.GetAdjustEdgeCameraPos, bei CameraMove ist [0x98]=1):
-#   lokal x in [0, 112,5], y in [-112,5, 0]; Feld->lokal: x = (cx-12,5)*4,5+58,5 ; y = -58,5-(cy-12,5)*4,5  (AreaManager.GetLocalPositionFromSignedMassData, Mitte 12,5 = 56,25/4,5)
-#   => Kamerafeld cx, cy je in [-0,5 ; 24,5]
-CAM_MIN, CAM_MAX = -0.5, 24.5
+#   local x in [0, 112.5], y in [-112.5, 0]; cell -> local: x = (cx - size / 2) * 4.5 + 58.5, y the same downwards (AreaManager.GetLocalPositionFromSignedMassData)
+#   => camera cell in [size / 2 - 13 ; size / 2 + 12], a map of 25 cells: [-0.5 ; 24.5]
+CAM_BACK, CAM_ON = 13.0, 12.0
 # BELEGT (Spielcode): CHARA_MOVE = Common.TranslateGameObject.TranslatePosition mit Ease 1 (= DG.Tweening.Ease.Linear), Dauer GetExecutionTime(ms)/1000 s
 # BELEGT (Spielcode/Prefabs): Figur = UnitView (Wurzel Skala 1, Position = Feldmitte) -> SD-Avatar mit lokaler Position (0, -1,4, 0) (UnitView.SetDirection: x = 0 ohne Support-Avatar;
 #   _mainAvatarPosY = MainAvatarPosYDefault -1,4 bei Groesse < 2 ohne Reittier) und Skala UnitView.SimulationMainAvatarScale = 0,9 (x _scale = 1,0 aus AddKomagekiUnitView) x SkeletonDataAsset.scale
@@ -40,7 +39,7 @@ UNIT_DELAY = 0.0
 #   Shader der SD-Figuren = 'Spine/Skeleton Tint' (aus dem Material-Bundle gelesen; Blend One / OneMinusSrcAlpha; DXBC-Vertexprogramm: vertexColor = v.color x float4(_Color.rgb x _Color.a, _Color.a); Pixelprogramm: rgb = tex.rgb x vertexColor.rgb, a = tex.a x vertexColor.a, _Black = 0 ohne Wirkung)
 #   => bei _Color = (f,f,f,f): Farbe x f^2, Alpha x f (je Netz/Slot einzeln gezeichnet, nicht als fertiges Sprite) - das entspricht col x f in DRAW (rgb x col.rgb x col.a, alpha x col.a)
 FPS_UPDATE = 60.0
-MAPS = {'sc_main1_2': 'forest_2', 'sc_main1_3': 'forest_2'}
+SAME_BATTLE = {'sc_main1_3': 'sc_main1_2'}      # not in the tables of the last version; the second script of the same battle (map confirmed with a recording of the game)
 # BELEGT (Spielcode libil2cpp, 14.12.): AlterKomagekiCommand..cctor (0x25a65e4) fuellt AnimationEffectNameDictionary (Dictionary<EffectType,string>, Aufruf Dictionary<Int32Enum,object>.Add 0x3ad14f8);
 #   PlayEffect (0x25a485c): Name = GetEffectNameByEffectType(arg3) (0x25a4cf4, reiner Dictionary-Zugriff), Ort = AreaManager.GetWorldPositionFromSignedMassData(arg1, arg2), Animationsnummer = AnimationEffectNoDictionary[arg3] sonst 0,
 #   isLoop = (arg5 == 1), EffectController.Play(Name, weiss, isLoop, Ort, Animationsnummer, Rotation 0, Skala 1, Richtung 1, Tempo 1) ; arg4 = Unternummer fuer StopEffect. Animationsnummer -> Name ueber SpineAnimationDerived.GetAnimationItemNameArray (Reihenfolge der Skelettdaten, kein Sort im Code)
@@ -207,13 +206,18 @@ def out_quint(u):
     u = min(1.0, max(0.0, u)); return 1.0 - (1.0 - u) ** EASE_POW
 
 
+def map_of(stem):
+    """Map and weather of a script (battle_map.of_script) or None."""
+    import battle_map as BM
+    return BM.of_script(stem) or BM.of_script(SAME_BATTLE.get(stem, ''))
+
+
 class Komageki:
     def __init__(self, sr, script_stem, kg_events):
         """sr: Modul story_render (Pfade, Zeichnen, Node); kg_events: [dict(t, cmd, a)] in Skriptreihenfolge."""
-        self.sr = sr; self.stem = script_stem; self.map_name = MAPS.get(script_stem, 'forest_2')
-        self.cache = {}; self.res = {}; self._map = None; self._ortho = None
+        self.sr = sr; self.stem = script_stem; self.info = map_of(script_stem); self.size = self.info['size'] if self.info else (25, 25)
+        self.cache = {}; self.res = {}; self._map = None; self._wx = None; self._ortho = None
         self.start = None; self.cam = []; self.units = {}; self.fx = []
-        pos = (0.0, 0.0)
         self.end = 1e9      # end of the scene, set by the sound part (loops)
         for e in kg_events:
             t, c, a = e['t'], e['cmd'], e['a']
@@ -245,9 +249,8 @@ class Komageki:
                 for f_ in self.fx:
                     if f_['eid'] == ax[0] and f_['sub'] == ax[1] and f_['stop'] is None: f_['stop'] = t
 
-    @staticmethod
-    def _clamp(x, y):
-        return (min(CAM_MAX, max(CAM_MIN, x)), min(CAM_MAX, max(CAM_MIN, y)))
+    def _clamp(self, x, y):
+        return tuple(min(n / 2.0 + CAM_ON, max(n / 2.0 - CAM_BACK, v)) for v, n in zip((x, y), self.size))
 
     # ------------------------------------------------------------------ Zeitleiste
     def _cam_at(self, t):
@@ -269,36 +272,36 @@ class Komageki:
 
     def vorpruefung(self):
         """Loest alle Datenbelege vorab auf (Kamera-Einstellung, Skelettskalen, Dateien); fehlt eines -> LayoutNichtBelegt (kein Clip)."""
+        if self.info is None: _nb(self.sr, 'Battle card of %s: no battle with this scene in the master tables, so its map has no evidence' % self.stem)
         self._ppu(1080)
         for u in self.units.values(): self._sd(u['chara'])
         for e in self.fx:
             if e['eid'] in PARTICLE_EFFECTS: self._particles(e['eid'])
             else: self._fxr(e['eid'])
-        self._map_img()
+        self._map_draw(); self._weather(self.sr.P['W'], self.sr.P['H'])
 
     def active(self, t):
         return self.start is not None and t >= self.start
 
     # ------------------------------------------------------------------ Dateien
-    def _map_img(self):
+    def _map_draw(self):
         if self._map is None:
-            sr = self.sr
-            cache = Path(os.environ.get('KOMAGEKI_CACHE', '')) if os.environ.get('KOMAGEKI_CACHE') else None
-            png = None
-            for q in (cache / f'map_{self.map_name}.png' if cache else None, Path('/tmp/cc') / f'map_{self.map_name}.png'):
-                if q and q.exists(): png = q; break
-            if png is not None:
-                im = _imread(str(png))
-            else:
-                import UnityPy
-                f = sr._res() / 'battle/simulationmap' / self.map_name / (self.map_name + '.png')
-                im = None
-                for o in UnityPy.load(str(f)).objects:
-                    if o.type.name == 'Texture2D':
-                        im = cv2.cvtColor(np.array(o.read().image.convert('RGB')), cv2.COLOR_RGB2BGR); break
-                if im is None: raise RuntimeError('Card texture missing: ' + str(f))
-            self._map = im
+            import battle_map as BM, battle_weather as BW
+            try:
+                self._map = BM.Map(self.sr._res(), self.info)
+                import raster_soft
+                if raster_soft.lib() is not None: self._map.prepare()
+            except BW._errors() as ex: _nb(self.sr, 'Battle card map %s: %s' % (self.info['map'], ex))
         return self._map
+
+    def _weather(self, W, H):
+        """Weather of the battle over the whole view, or None."""
+        if not self.info['effect']: return None
+        if self._wx is None or (self._wx.W, self._wx.H) != (W, H):
+            import battle_weather as BW
+            try: self._wx = BW.Weather(self.sr._res(), self.info['effect'], self.stem, W, H)
+            except BW._errors() as ex: _nb(self.sr, 'Weather of the battle card (%s): %s' % (self.info['effect'], ex))
+        return self._wx
 
     def _sd(self, chara):
         k = ('sd', chara)
@@ -414,21 +417,21 @@ class Komageki:
                     cell = [p[2] for p in r['plays'] if p[3] <= t][-1]; x, y = self._screen(cell, self._cam_at(t), W, H)
                     if not (-4 * ppu < x < W + 4 * ppu and -4 * ppu < y < H + 4 * ppu): _nb(self.sr, 'Battle card effect %s leaves the picture while it repeats: not implemented' % name)
 
-    def _draw_particles(self, fr, eid, t, cam, W, H):
+    def _draw_particles(self, comp, eid, t, cam, W, H):
         import event_particles as EVP
         inst, seed = self._particles(eid); cell = inst.at(t, seed)
-        if cell is None: return fr
+        if cell is None: return
         ppu = self._ppu(H); sx, sy = self._screen(cell, cam, W, H); todo = []
         c = np.array([(cam[0] - cell[0]) * CELL_UNITS, -(cam[1] - cell[1]) * CELL_UNITS, CAM_Z + 0.1 * cell[1] + 0.1])      # camera seen from the effect
         for y in EVP.ordered(inst.sys): todo += EVP.visible(y, W / ppu, c, ppu, sx, sy, W, H)
-        if not todo: return fr
-        out = cv2.cvtColor(fr, cv2.COLOR_RGB2RGBA)
+        if not todo: return
+        out = cv2.cvtColor(comp.read_f(), cv2.COLOR_RGB2RGBA)
         if not EVP.blend(out, todo, 1):
             for q in todo:
                 p, a = EVP.sample(q, q[0], q[1]); R = out[q[0]:q[1], q[2]:q[3], :3]
                 if q[9]: R += p * a[..., None]; np.minimum(R, 1.0, out=R)
                 else: R += (p - R) * a[..., None]
-        return cv2.cvtColor(out, cv2.COLOR_RGBA2RGB)
+        comp.begin_f(np.ascontiguousarray(cv2.cvtColor(out, cv2.COLOR_RGBA2RGB)))
 
     def _fxan(self, eid):
         """(Animationsname, Dauer) der Effekt-Animation Nr. EFFECT_NO[eid] (sonst 0)."""
@@ -457,11 +460,14 @@ class Komageki:
 
     @staticmethod
     def _flip(d):
-        e2 = []
-        for e in d['draw']:
-            v = np.array(e['verts'], np.float32); v[0::2] *= -1
-            e2.append({**e, 'verts': v.tolist()})
-        return {**d, 'draw': e2}
+        """Mirrored pose (kept with the pose, a loop shows it again). Entries beginning with _ are what the compositors keep for the other pose."""
+        if '_flip' not in d:
+            e2 = []
+            for e in d['draw']:
+                v = np.array(e['verts'], np.float32); v[0::2] *= -1
+                e2.append({**e, 'verts': v.tolist()})
+            d['_flip'] = {**{k: v for k, v in d.items() if k[0] != '_'}, 'draw': e2}
+        return d['_flip']
 
     # ------------------------------------------------------------------ Bild
     def _ppu(self, H):
@@ -473,28 +479,35 @@ class Komageki:
         return self._ppu(H) / MAP_QUAD_PX_PER_UNIT      # Bildpixel je Kartenpixel
 
     def _screen(self, cell, cam, W, H):
-        z = self._z(H)
-        mx = ORG + CELL * cell[0]; my = ORG + CELL * cell[1]
-        return W / 2 + (mx - (ORG + CELL * cam[0])) * z, H / 2 + (my - (ORG + CELL * cam[1])) * z
+        z = self._z(H); return W / 2 + CELL * (cell[0] - cam[0]) * z, H / 2 + CELL * (cell[1] - cam[1]) * z
+
+    def _rect(self, cam, W, H):
+        """Place of the whole map picture on the screen: x, y, width, height."""
+        z = self._z(H); x, y = (W2 / 2 - z * (MAP_MID + (c + 0.5 - n / 2.0) * CELL) for W2, c, n in zip((W, H), cam, self.size)); return x, y, 4096 * z, 4096 * z
 
     def frame(self, t):
-        """Kartenansicht zur Skriptzeit t (RGB float 0..1, H x W x 3)."""
-        sr = self.sr; W, H = sr.P['W'], sr.P['H']; z = self._z(H); ppu = self._ppu(H)
-        cam = self._cam_at(t); cx = ORG + CELL * cam[0]; cy = ORG + CELL * cam[1]
-        M = np.float32([[z, 0, W / 2 - z * cx], [0, z, H / 2 - z * cy]])
-        fr = cv2.warpAffine(self._map_img(), M, (W, H), flags=cv2.INTER_AREA if z < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        fr = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        """View of the battle card at script time t (RGB float 0..1, H x W x 3): the picture of draw(), without a compositor of the caller."""
+        import raster_gl
+        W, H = self.sr.P['W'], self.sr.P['H']; soft = None
+        try:
+            import raster_soft
+            if raster_soft.lib() is not None: soft = raster_soft.get_comp(W, H)
+        except Exception as ex: print('Note: drawing library: %s' % ex, flush=True)      # noqa: BLE001
+        c = soft or raster_gl.get_comp(W, H); self.draw(c, t); return np.clip(c.read_f(), 0.0, 1.0)
+
+    def draw(self, comp, t):
+        """Battle card as new base picture of a compositor (raster_gl or raster_soft): map, effects, characters, weather."""
+        W, H = comp.W, comp.H; ppu = self._ppu(H); cam = self._cam_at(t); self._map_draw().draw(comp, t - self.start, self._rect(cam, W, H))
         todo = [(e['cell'][1], n, e) for n, e in enumerate(self.fx) if e['eid'] not in PARTICLE_EFFECTS]
         for eid in sorted({e['eid'] for e in self.fx if e['eid'] in PARTICLE_EFFECTS}):
             last = [e for e in self.fx if e['eid'] == eid and e['t'] <= t]      # one object: it lies where it was played last
             if last: todo.append((last[-1]['cell'][1], self.fx.index(last[-1]), eid))
         for _, _, e in sorted(todo, key=lambda x: x[:2]):      # effects lie behind the characters, far rows first
-            if not isinstance(e, dict): fr = self._draw_particles(fr, e, t, cam, W, H); continue
+            if not isinstance(e, dict): self._draw_particles(comp, e, t, cam, W, H); continue
             if t < e['t'] or (e['stop'] is not None and t >= e['stop']) or (not e['loop'] and t >= e['t'] + self._fxdur(e['eid'])): continue
             r = self._fxr(e['eid'])
             d = self._pose(r, self._fxan(e['eid'])[0], ((t - e['t']) % self._fxdur(e['eid'])) * FX_SPEED); sx, sy = self._screen(e['cell'], cam, W, H)
-            sp = sr.DRAW(d, r['tex'], H, W, FX_SCALE * r['scale'] * ppu, sx, sy)
-            fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
+            comp.sprite(d, r['tex'], FX_SCALE * r['scale'] * ppu, sx, sy, 1.0, 1.0, ('effekt',)); comp.clamp01()
         order = []
         for uid, u in self.units.items():
             if fade_faktor(u, t) is None: continue
@@ -514,10 +527,10 @@ class Komageki:
             if u['dir'] == 1: d = self._flip(d)
             sx, sy = self._screen(self._unit_cell(u, t), cam, W, H); sc = AVATAR_SCALE * r['scale'] * ppu
             f_ = fade_faktor(u, t)
-            if f_ < 1.0: d = {**d, 'draw': [{**e, 'col': [c * f_ for c in e['col']]} for e in d['draw']]}      # _Color = (f,f,f,f): je Slot rgb x f^2, alpha x f (Beleg oben)
-            sp = sr.DRAW(d, r['tex'], H, W, sc, sx, sy + AVATAR_DY * ppu)
-            fr = fr * (1 - sp[..., 3:4]) + sp[..., :3]
-        return fr
+            if f_ < 1.0: d = {**{k: v for k, v in d.items() if k[0] != '_'}, 'draw': [{**e, 'col': [c * f_ for c in e['col']]} for e in d['draw']]}      # _Color = (f,f,f,f): je Slot rgb x f^2, alpha x f (Beleg oben)
+            comp.sprite(d, r['tex'], sc, sx, sy + AVATAR_DY * ppu, 1.0, 1.0, None)
+        w = self._weather(W, H)
+        if w is not None: w.draw(comp, t - self.start)
 
     def _anim_len(self, r, an):
         k = ('len', r['stem'])

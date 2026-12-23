@@ -9,6 +9,7 @@
 "quest": "Main_001_01_m",
 "scenes": [
 "sc_main1_1",
+"sc_main1_2",
 "sc_tuto1_6_koma",
 "sc_main1_4"
 ]
@@ -22,6 +23,7 @@
 "quest": "Main_002_01_m",
 "scenes": [
 "sc_main2_1",
+"sc_main2_2",
 "sc_main2_3"
 ]
 },
@@ -34,6 +36,8 @@
 "quest": "Main_003_01_m",
 "scenes": [
 "sc_main3_1",
+"sc_main3_2",
+"sc_main3_3",
 "sc_main3_4"
 ]
 },
@@ -3671,6 +3675,7 @@
 "quest": "Sub_01_01_Normal_b",
 "scenes": [
 "sc_sub1_1_1",
+"sc_sub1_1_2",
 "sc_sub1_1_3"
 ]
 },
@@ -3683,6 +3688,7 @@
 "quest": "Sub_01_02_Normal_b",
 "scenes": [
 "sc_sub1_2_1",
+"sc_sub1_2_2",
 "sc_sub1_2_3"
 ]
 },
@@ -3695,6 +3701,8 @@
 "quest": "Sub_01_03_Normal_b",
 "scenes": [
 "sc_sub1_3_1",
+"sc_sub1_3_2",
+"sc_sub1_3_3",
 "sc_sub1_3_4"
 ]
 },
@@ -3707,6 +3715,7 @@
 "quest": "Sub_01_04_Normal_b",
 "scenes": [
 "sc_sub1_4_1",
+"sc_sub1_4_2",
 "sc_sub1_4_3"
 ]
 },
@@ -3719,6 +3728,8 @@
 "quest": "Sub_01_05_Normal_b",
 "scenes": [
 "sc_sub1_5_1",
+"sc_sub1_5_2",
+"sc_sub1_5_3",
 "sc_sub1_5_4"
 ]
 },
@@ -3731,6 +3742,7 @@
 "quest": "Sub_02_01_Normal_b",
 "scenes": [
 "sc_sub2_1_1",
+"sc_sub2_1_2",
 "sc_sub2_1_3"
 ]
 },
@@ -3743,6 +3755,7 @@
 "quest": "Sub_02_02_Normal_b",
 "scenes": [
 "sc_sub2_2_1",
+"sc_sub2_2_2",
 "sc_sub2_2_3"
 ]
 },
@@ -3755,6 +3768,7 @@
 "quest": "Sub_02_03_Normal_b",
 "scenes": [
 "sc_sub2_3_1",
+"sc_sub2_3_2",
 "sc_sub2_3_3"
 ]
 },
@@ -3767,6 +3781,7 @@
 "quest": "Sub_02_04_Normal_b",
 "scenes": [
 "sc_sub2_4_1",
+"sc_sub2_4_2",
 "sc_sub2_4_3"
 ]
 },
@@ -3779,6 +3794,7 @@
 "quest": "Sub_02_05_Normal_b",
 "scenes": [
 "sc_sub2_5_1",
+"sc_sub2_5_2",
 "sc_sub2_5_3"
 ]
 },
@@ -3791,6 +3807,7 @@
 "quest": "Sub_03_01_Normal_b",
 "scenes": [
 "sc_sub3_1_1",
+"sc_sub3_1_2",
 "sc_sub3_1_3"
 ]
 },
@@ -3803,6 +3820,7 @@
 "quest": "Sub_03_02_Normal_b",
 "scenes": [
 "sc_sub3_2_1",
+"sc_sub3_2_2",
 "sc_sub3_2_3"
 ]
 },
@@ -3815,6 +3833,7 @@
 "quest": "Sub_03_03_Normal_b",
 "scenes": [
 "sc_sub3_3_1",
+"sc_sub3_3_2",
 "sc_sub3_3_3"
 ]
 },
@@ -3827,6 +3846,7 @@
 "quest": "Sub_03_04_Normal_b",
 "scenes": [
 "sc_sub3_4_1",
+"sc_sub3_4_2",
 "sc_sub3_4_3"
 ]
 },
@@ -3839,6 +3859,7 @@
 "quest": "Sub_03_05_Normal_b",
 "scenes": [
 "sc_sub3_5_1",
+"sc_sub3_5_2",
 "sc_sub3_5_3"
 ]
 },
@@ -3850,7 +3871,9 @@
 "screen": "album_block_screen_2_004",
 "quest": "Sub_04_01_Normal_b",
 "scenes": [
-"sc_sub4_1_1"
+"sc_sub4_1_1",
+"sc_sub4_1_2",
+"sc_sub4_1_3"
 ]
 },
 {
@@ -3862,6 +3885,8 @@
 "quest": "Sub_04_02_Normal_b",
 "scenes": [
 "sc_sub4_2_1",
+"sc_sub4_2_2",
+"sc_sub4_2_3",
 "sc_sub4_2_4"
 ]
 },
@@ -3886,6 +3911,7 @@
 "quest": "Sub_04_04_Normal_b",
 "scenes": [
 "sc_sub4_4_1",
+"sc_sub4_4_2",
 "sc_sub4_4_3"
 ]
 },
@@ -3898,6 +3924,7 @@
 "quest": "Sub_04_05_Normal_b",
 "scenes": [
 "sc_sub4_5_1",
+"sc_sub4_5_2",
 "sc_sub4_5_3"
 ]
 },
@@ -3910,6 +3937,8 @@
 "quest": "Sub_05_01_Normal_b",
 "scenes": [
 "sc_sub5_1_1",
+"sc_sub5_1_2",
+"sc_sub5_1_3",
 "sc_sub5_1_4"
 ]
 },
@@ -3922,6 +3951,7 @@
 "quest": "Sub_05_02_Normal_b",
 "scenes": [
 "sc_sub5_2_1",
+"sc_sub5_2_2",
 "sc_sub5_2_3"
 ]
 },
@@ -3934,6 +3964,7 @@
 "quest": "Sub_05_03_Normal_b",
 "scenes": [
 "sc_sub5_3_1",
+"sc_sub5_3_2",
 "sc_sub5_3_3"
 ]
 },
@@ -3946,6 +3977,7 @@
 "quest": "Sub_05_04_Normal_b",
 "scenes": [
 "sc_sub5_4_1",
+"sc_sub5_4_2",
 "sc_sub5_4_3"
 ]
 },
@@ -3970,6 +4002,7 @@
 "quest": "Sub_06_01_Normal_b",
 "scenes": [
 "sc_sub6_1_1",
+"sc_sub6_1_2",
 "sc_sub6_1_3"
 ]
 },
@@ -3982,6 +4015,7 @@
 "quest": "Sub_06_02_Normal_b",
 "scenes": [
 "sc_sub6_2_1",
+"sc_sub6_2_2",
 "sc_sub6_2_3"
 ]
 },
@@ -3994,6 +4028,7 @@
 "quest": "Sub_06_03_Normal_b",
 "scenes": [
 "sc_sub6_3_1",
+"sc_sub6_3_2",
 "sc_sub6_3_3"
 ]
 },
@@ -4006,6 +4041,7 @@
 "quest": "Sub_06_04_Normal_b",
 "scenes": [
 "sc_sub6_4_1",
+"sc_sub6_4_2",
 "sc_sub6_4_3"
 ]
 },
@@ -4018,6 +4054,7 @@
 "quest": "Sub_06_05_Normal_b",
 "scenes": [
 "sc_sub6_5_1",
+"sc_sub6_5_2",
 "sc_sub6_5_3"
 ]
 },
@@ -4042,6 +4079,7 @@
 "quest": "Sub_07_02_Normal_b",
 "scenes": [
 "sc_sub7_2_1",
+"sc_sub7_2_2",
 "sc_sub7_2_3"
 ]
 },
@@ -4066,6 +4104,7 @@
 "quest": "Sub_07_04_Normal_b",
 "scenes": [
 "sc_sub7_4_1",
+"sc_sub7_4_2",
 "sc_sub7_4_3"
 ]
 },
@@ -4078,6 +4117,7 @@
 "quest": "Sub_07_05_Normal_b",
 "scenes": [
 "sc_sub7_5_1",
+"sc_sub7_5_2",
 "sc_sub7_5_3"
 ]
 },
@@ -4090,6 +4130,7 @@
 "quest": "Sub_08_01_Normal_b",
 "scenes": [
 "sc_sub8_1_1",
+"sc_sub8_1_2",
 "sc_sub8_1_3"
 ]
 },
@@ -4114,6 +4155,7 @@
 "quest": "Sub_08_03_Normal_b",
 "scenes": [
 "sc_sub8_3_1",
+"sc_sub8_3_2",
 "sc_sub8_3_3"
 ]
 },
@@ -4126,6 +4168,7 @@
 "quest": "Sub_08_04_Normal_b",
 "scenes": [
 "sc_sub8_4_1",
+"sc_sub8_4_2",
 "sc_sub8_4_3"
 ]
 },
@@ -4138,6 +4181,7 @@
 "quest": "Sub_08_05_Normal_b",
 "scenes": [
 "sc_sub8_5_1",
+"sc_sub8_5_2",
 "sc_sub8_5_3"
 ]
 },
@@ -4162,6 +4206,7 @@
 "quest": "Sub_09_02_Normal_b",
 "scenes": [
 "sc_sub9_2_1",
+"sc_sub9_2_2",
 "sc_sub9_2_3"
 ]
 },
@@ -4174,6 +4219,7 @@
 "quest": "Sub_09_03_Normal_b",
 "scenes": [
 "sc_sub9_3_1",
+"sc_sub9_3_2",
 "sc_sub9_3_3"
 ]
 },
@@ -4185,6 +4231,7 @@
 "screen": "album_block_screen_2_009",
 "quest": "Sub_09_04_Normal_b",
 "scenes": [
+"sc_sub9_4_1",
 "sc_sub9_4_2"
 ]
 },
@@ -4197,6 +4244,7 @@
 "quest": "Sub_09_05_Normal_b",
 "scenes": [
 "sc_sub9_5_1",
+"sc_sub9_5_2",
 "sc_sub9_5_3"
 ]
 },
@@ -4209,6 +4257,7 @@
 "quest": "Sub_10_01_Normal_b",
 "scenes": [
 "sc_sub10_1_1",
+"sc_sub10_1_2",
 "sc_sub10_1_3"
 ]
 },
@@ -4221,6 +4270,7 @@
 "quest": "Sub_10_02_Normal_b",
 "scenes": [
 "sc_sub10_2_1",
+"sc_sub10_2_2",
 "sc_sub10_2_3"
 ]
 },
@@ -4233,6 +4283,7 @@
 "quest": "Sub_10_03_Normal_b",
 "scenes": [
 "sc_sub10_3_1",
+"sc_sub10_3_2",
 "sc_sub10_3_3"
 ]
 },
@@ -4245,6 +4296,7 @@
 "quest": "Sub_10_04_Normal_b",
 "scenes": [
 "sc_sub10_4_1",
+"sc_sub10_4_2",
 "sc_sub10_4_3"
 ]
 },
@@ -4257,6 +4309,7 @@
 "quest": "Sub_10_05_Normal_b",
 "scenes": [
 "sc_sub10_5_1",
+"sc_sub10_5_2",
 "sc_sub10_5_3"
 ]
 },

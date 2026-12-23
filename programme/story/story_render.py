@@ -1692,14 +1692,15 @@ class Scene:
     def _prefab_skeleton(l):
         """(skeleton, key) of a figure layer of an event picture for the pose cache."""
         import event_prefab as EP
-        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'], l['rot'])
-    def _prefab_layers(self, e, t, W, H):
+        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'], l['rot'], l['flip'])
+    def _prefab_layers(self, e, t, W, H, p=None):
         """Event picture at time t, from back to front: ('base', 8-bit picture), ('picture', premultiplied RGBA, name of the texture or None) or ('figure', pose, texture, scale, x, y)."""
         if abs(W / H - 16.0 / 9.0) > 0.01: raise LayoutNichtBelegt('Event picture %s: only 16:9 is implemented (AdjustScale = 1), not %d x %d - no clip is created' % (e['name'], W, H))
-        p = event_prefab(e['name']); tt = max(0.0, t - e['t']); k = min(W / 1280.0, H / 720.0); im, n = p.base8(W, H); yield ('base', im, e['name'])
+        p = p or event_prefab(e['name']); tt = max(0.0, t - e['t']); k = min(W / 1280.0, H / 720.0); im, n = p.base8(W, H); yield ('base', im, e['name'])
         for i in range(n, len(p.layers)):
             l = p.layers[i]
             if l.get('flow'): yield ('base', l['flow'].at(tt, W, H), None); continue      # moving picture, covers everything below
+            if l['kind'] == 'shader': yield ('shader', p, i, tt); continue      # Image with the program of its material
             if l['kind'] == 'particles': yield ('picture', l['view'].picture(tt, W, H, zlib.crc32(('%s|%.4f|%s' % (self.name, e['t'], e['name'])).encode()) & 0x7fffffff), None); continue
             if l['kind'] == 'image': yield ('picture', p.picture_at(i, tt, W, H), None if l['moved'] else 'prefab:%s:%d' % (e['name'], i)); continue
             c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
@@ -1978,7 +1979,10 @@ class Scene:
             r = self._effekt_gpu(e, t, W, H, hinten)
             if r[0] == 'skip': continue
             _h0 = time.perf_counter()
-            if r[0] == 'prefab' and getattr(comp, 'soft', False): r = ('cpu',)      # processor draws alone: no OpenGL programs
+            if r[0] == 'prefab' and getattr(comp, 'soft', False):      # processor draws alone: the same program through soft.c (shader_soft)
+                import ui_shader, shader_soft
+                try: shader_soft.draw_prefab(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (processor)', _h0); continue
+                except ui_shader.NichtUmgesetzt: r = ('cpu',)
             if r[0] == 'prefab':      # UI-Prefab: dasselbe DXBC-Pixelprogramm wie auf der CPU, nach GLSL uebersetzt (ui_shader_gl); Vorbereitung vor dem Zeichnen, bei Ablehnung CPU-Weg (gleiche Meldung wie bisher)
                 try:
                     import ui_shader_gl; ui_shader_gl.draw(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (GPU)', _h0); continue
@@ -2148,6 +2152,7 @@ class Scene:
         if st['prefab']:      # PREFAB_PLAY: covers stage, effects and movie completely (checked when loading), not zoomed, not shaken; black frame and fades lie above it
             for l_ in self._prefab_layers(st['prefab'], t, W, H):
                 if l_[0] == 'base': fr = l_[1].astype(np.float32) / 255.0
+                elif l_[0] == 'shader': l_[1].shader_at(l_[2], l_[3]).draw(l_[3], fr, min(W / 1280.0, H / 720.0))
                 else:
                     sp = l_[1] if l_[0] == 'picture' else DRAW(l_[1], l_[2], H, W, l_[3], l_[4], l_[5]); fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
         else: fr = self._stage_frame(st, t, dim_all, W, H, masks)
@@ -2270,6 +2275,7 @@ class Scene:
             for l_ in self._prefab_layers(pf, t, W, H):
                 if l_[0] == 'base': comp.begin_u8('prefab:' + l_[2] if l_[2] else None, l_[1]); continue
                 if l_[0] == 'picture': comp.overlay_pm(l_[1], l_[2])
+                elif l_[0] == 'shader': l_[1].shader_draw(l_[2], l_[3], comp)
                 else: comp.sprite(l_[1], l_[2], l_[3], l_[4], l_[5], 1.0, 1.0, ('effekt',))
                 comp.clamp01()
         elif im8 is not None:
@@ -2294,13 +2300,11 @@ class Scene:
                     comp.begin_u8(None, u8_)
                 self._hy('Background moved', _h0)
             elif st['bgx'] and not kg_bg and st['bgx'][2] in (1, 2): comp.begin(st['bgx'][0], self.bg(st['bgx'][0])); comp.blend_bg(st['bg'], self.bg(st['bg']), st['bgx'][1])      # Typ 1/2: Ueberblendung auf der GPU (wie fr = alt*(1-p) + neu*p)
-            elif st['bgx'] or kg_bg:      # Hybrid: Hintergrund-Uebergang bzw. Kampfkarte werden auf der CPU gerechnet und als Grundbild hochgeladen
-                _h0 = time.perf_counter(); fr = self.bg(st['bg']).copy()
-                if st['bgx']:
-                    ob_, p_, ty_ = st['bgx']
-                    fr = self.bg(ob_) * (1.0 - p_) + fr * p_ if ty_ in (1, 2) else self.bg_trans(ob_, st['bg'], ty_, p_)
-                if kg_bg: fr = self.kg.frame(t)
-                comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Battle card' if kg_bg else 'Background transition', _h0)
+            elif kg_bg: _h0 = time.perf_counter(); self.kg.draw(comp, t); self._hy('Battle card', _h0)      # map, effects, characters and weather directly in the picture
+            elif st['bgx']:      # Hybrid: Hintergrund-Uebergang wird auf der CPU gerechnet und als Grundbild hochgeladen
+                _h0 = time.perf_counter(); ob_, p_, ty_ = st['bgx']; fr = self.bg(st['bg'])
+                fr = self.bg(ob_) * (1.0 - p_) + fr * p_ if ty_ in (1, 2) else self.bg_trans(ob_, st['bg'], ty_, p_)
+                comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Background transition', _h0)
             else: comp.begin(st['bg'], self.bg(st['bg']))
             if gbg[1] > 0: comp.gray(GRAY_STRENGTH[int(gbg[0])], gbg[1])
             if om: self._eo = ob

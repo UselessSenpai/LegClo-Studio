@@ -71,7 +71,8 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 - Middle: the character's standing model, animated like on the game's character page.
 - Right, tab **Episode**: the character story episodes. Click one to play it.
 - Tab **Voice**: the character's voice lines. Click one to hear it; the model shows the matching face and the line appears in a balloon.
-- Tab **Options**: settings (see below).
+- **Search field** above the list: part of a name or version, for example `arthur wedding`.
+- **Legend Record 1 to 3**: the story of the character. Some characters have only one record.
 - Below the tabs: the character's Legend Record text.
 - Bottom left: **Story Theater** and **Reprint Events**. **Back** returns to the title.
 
@@ -79,10 +80,10 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 then the play button to watch it. A chapter plays like the game's album player: the scene before the quest, the komageki of its battle,
 then the scene after the quest. Battles themselves are not shown.
 
-**Reprint Events** – use **−** / **+** to choose the year, click an event to see its background, character and summary,
-then the play button (or double-click) to watch the event's story.
+**Reprint Events** – use **−** / **+** to choose the year and click an event to see its background, character and summary.
+The **Story** button (or a double click on the event) plays its scenes one after the other.
 
-On Story Theater and Reprint Events, the gear at the top right opens the options.
+On every page, the gear at the top right opens the options.
 
 ### Options
 

@@ -11,7 +11,7 @@ Sources (table -> what it gives):
   Character/CharacterVoice.csv   VoiceName, CueSheetName, CueName(1..3), VoiceText(1..3), FaceType(1..3)
   Quest/Album.csv                Story Theater entries (QuestType 1 = main story with Part 1/2, 2 = sub story)
   Quest/MainQuest, SubQuest, EventQuest.csv   NormalAdvBeforeId / NormalAdvAfterId / BattleId of a quest
-  SimulationEvent/SimulationEvent.csv         ContentType 1 + name *_koma = komageki of a battle (album player: _komagekiIdList)
+  SimulationEvent/SimulationEvent.csv         ContentType 1 = scenes during a battle (album player SetAdvId 0x2899aa8: _komagekiIdList; the name does not matter)
   Event/Event.csv + Event/ReEventGroup.csv    Reprint events (name, release text, summary, logo, background, event character)
 Scene order of one album entry = the game's album player (AlbumPlayerPageBehaviour): before-ADV list, komageki list, after-ADV list.
 
@@ -21,7 +21,7 @@ part of the program). It holds only what the global tables do not have; watch_ex
 Usage: python watch_texts.py [Master_Tables.zip] [output folder]
        python watch_texts.py --jp <zip with the Japanese tables>
 """
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 import collections
 import csv
 import io
@@ -54,11 +54,11 @@ class Tables:
 
 
 def _komageki(sim, battle):
-    """Komageki scenes of a battle in UniqueId order (SimulationEvent ContentType 1, name ending in _koma)."""
+    """Komageki scenes of a battle in UniqueId order (SimulationEvent ContentType 1; the older ones have names without _koma)."""
     out = []
     for r in sim.get(battle, []):
         v = r["ContentValue"]
-        if r["ContentType"] == "1" and v.endswith("_koma") and v not in out:
+        if r["ContentType"] == "1" and v and v not in out:
             out.append(v)
     return out
 
@@ -107,7 +107,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
         main.append({"base": base, "cid": cid, "name": c.get("CharacterName", ""), "stand": c.get("StandResourceID", ""),
                      "episodes": [{"adv": a, "title": t, "button": b} for _, a, t, _s, b in eps],
                      "voices": [v for _, v in sorted(voices.get(cid, []), key=lambda x: x[0])],
-                     "desc": " ".join(t for _, t in sorted(prof.get(cid, []))) or c.get("Explanation", "")})
+                     "records": [t for _, t in sorted(prof.get(cid, []))] or [t for t in [c.get("Explanation", "")] if t]})      # Legend Record 1 to 3
     byname = collections.defaultdict(list)
     for r in main:
         byname[r["name"]].append(r)
@@ -155,7 +155,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
         m = re.match(r"(\d{4})", g["ReleaseDateText"])
         reprint.setdefault(m.group(1) if m else "", []).append({
             "id": e["EventId"], "name": e["EventName"], "release": g["ReleaseDateText"], "summary": g["Summary"], "group": g["ReleaseGroupDateText"],
-            "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
+            "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "prefab": e["PrefabPath"], "scenes": scenes})
 
     # ---- events the game never listed under Reprint Events: put in their place by the start date of the event table ----
     done = {e["id"] for l in reprint.values() for e in l}; seen = {s for l in reprint.values() for e in l for s in e["scenes"]}
@@ -168,7 +168,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
             scenes += [s for s in _quest_scenes(q, sim) if s not in scenes]
         if any(s.startswith("sc_") and s not in seen for s in scenes):
             seen.update(scenes)
-            flat.append({"id": e["EventId"], "name": e["EventName"], "release": "", "summary": "", "group": "", "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
+            flat.append({"id": e["EventId"], "name": e["EventName"], "release": "", "summary": "", "group": "", "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "prefab": e["PrefabPath"], "scenes": scenes})
     day = lambda s: "-".join(x.zfill(2) for x in re.findall(r"\d+", s)[:3])      # 2025/08/21 and 2025-08-21 occur
     dated = []; undated = []
     for e in flat:

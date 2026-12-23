@@ -2,6 +2,52 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.11-beta (23 December 2026)
+
+Characters and events in Watch are shown like in the game.
+
+### Fixed
+- **Size and place of the characters** (Char Story and Reprint Events): every character has the same scale and is placed by the anchor point the game uses. Before, each figure was made to fit into its area together with weapons, wings and capes, so some were tiny and some huge. What is wide now disappears behind the panels.
+- **Backgrounds of the events** (Reprint Events): complete and moving. 56 events have an illustration of their own (figures, light, particles), which was missing. The others show the background with all its layers, for example drifting clouds, floating stones and light. The event's character stands in front of it, as large as in the game.
+- **Event 23:** the light in two event pictures was a plain square, now it has its texture.
+- Colours of the event list as in the game.
+- Text in the speech balloons no longer touches the frame.
+- **Legend Records:** the story of 216 characters consists of three records. They were joined to one text, now each has its own tab.
+- Thin light lines in plates, balloons and patterns are gone.
+- The gear icon is no longer squashed.
+
+### Added
+- **Search field** for the characters.
+- **Options** open in a window of their own, the same on every page (gear at the top right).
+- **Reprint Events** rearranged: large logo, clearer list without doubled names, one Story button for the selected event (or double-click it).
+- The tabs Episode and Voice hang on the panel like in the game.
+- Particle effects: random direction of movement, movement noise that changes with age, shifted stretched particles.
+
+### Known issues
+- Six older events show their picture without one small effect (falling petals, dust or light): events 4, 8, 10, 13, 15 and Legeslo. Watch writes this into its log.
+- Not yet tested on Windows.
+
+## 0.1.10-beta (23 December 2026)
+
+Battle cards show the right map with the right weather.
+
+### Added
+- **Story Theater:** 53 dialogues during battles that were missing in the list (for example main story 1-2, 2-2, 3-2). The game shows them, but their names differ from the others.
+- **Weather on battle cards:** rain, mist, snow, sandstorm, thunderstorm and falling lights (46 scenes).
+- **Moving maps:** water, light and drifting clouds on the maps move as in the game.
+
+### Fixed
+- **Map of the battle cards:** all scenes showed the same forest. Now each scene has the map of its battle (54 maps, by day, cloudy or at night), and the camera stops at the edge of smaller maps as in the game.
+- Battle cards are drawn directly in the picture instead of through the main memory.
+- **Computers without a graphics card:** rain, mist, fire and similar effects are drawn 20 to 60 times faster (rain: 0.08 instead of 2 seconds per picture, measured on two processor cores at 1080p).
+- Anubis, Artemis (Bunny), Arthur (Wedding) and Ganesha, reported with display errors in 0.1.0-beta: checked against the game files. All parts are drawn in the order and transparency the game data states; this is the original artwork.
+
+### Known issues
+- One Japanese scene (`sc_main239_2_koma`, volcano weather) is refused: a part of its weather effect has no evidence yet.
+- 45 scripts of tutorial battles are refused: they are shown during a running battle, and no map is known for them. They are not in the list of Watch.
+- Sandstorm on battle cards takes 0.2 to 0.35 seconds per picture without a graphics card.
+- Not yet tested on Windows.
+
 ## 0.1.9-beta (23 December 2026)
 
 The 124 scenes that were still refused play now, and the sound follows the rules of the game.

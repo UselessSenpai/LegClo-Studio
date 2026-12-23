@@ -9,6 +9,7 @@
 "logo": "Event_TitleLogo_0001",
 "bg": "BG_Event001",
 "chara": "Ch006700203",
+"prefab": "",
 "scenes": [
 "sc_event1_1_1",
 "sc_event1_1_2_koma",
@@ -36,6 +37,7 @@
 "logo": "Event_TitleLogo_0002",
 "bg": "BG_Event002",
 "chara": "Ch002401104",
+"prefab": "Chara_Event002",
 "scenes": [
 "sc_event2_0_1",
 "sc_event2_1_1",
@@ -58,6 +60,7 @@
 "logo": "Event_TitleLogo_0003",
 "bg": "BG_Event003",
 "chara": "Ch008800103",
+"prefab": "",
 "scenes": [
 "sc_event3_1_1",
 "sc_event3_2_1_koma",
@@ -73,6 +76,7 @@
 "logo": "Event_TitleLogo_0006",
 "bg": "BG_Event001",
 "chara": "Ch008700206",
+"prefab": "",
 "scenes": [
 "sc_event6_1_1",
 "sc_event6_2_1_koma",
@@ -88,6 +92,7 @@
 "logo": "Event_TitleLogo_0004",
 "bg": "BG_Event004",
 "chara": "Ch003101107",
+"prefab": "Chara_Event003",
 "scenes": [
 "sc_event4_0_1",
 "sc_event4_1_1",
@@ -112,6 +117,7 @@
 "logo": "Event_TitleLogo_0005",
 "bg": "BG_Event005",
 "chara": "Ch000801106",
+"prefab": "",
 "scenes": [
 "sc_event5_1_1",
 "sc_event5_1_2_koma",
@@ -128,6 +134,7 @@
 "logo": "Event_TitleLogo_0007",
 "bg": "BG_Event006",
 "chara": "Ch009900101",
+"prefab": "",
 "scenes": [
 "sc_event7_1_1",
 "sc_event7_2_1_koma",
@@ -143,6 +150,7 @@
 "logo": "Event_TitleLogo_0008",
 "bg": "BG_Event007",
 "chara": "Ch001101104",
+"prefab": "Chara_Event007",
 "scenes": [
 "sc_event8_0_1",
 "sc_event8_1_1",
@@ -166,6 +174,7 @@
 "logo": "Event_TitleLogo_0009",
 "bg": "BG_Event008",
 "chara": "Ch010900108",
+"prefab": "",
 "scenes": [
 "sc_event9_1_1",
 "sc_event9_2_1_koma",
@@ -183,6 +192,7 @@
 "logo": "Event_TitleLogo_0010",
 "bg": "BG_Event009",
 "chara": "",
+"prefab": "",
 "scenes": [
 "sc_event_equip001_1"
 ]
@@ -196,6 +206,7 @@
 "logo": "Event_TitleLogo_Story_0010",
 "bg": "BG_Event_Story_010",
 "chara": "Ch010000202",
+"prefab": "",
 "scenes": [
 "sc_event10_1_1",
 "sc_event10_2_1_koma",
@@ -213,6 +224,7 @@
 "logo": "Event_TitleLogo_Story_0011",
 "bg": "BG_Event_Story_011",
 "chara": "Ch000701103",
+"prefab": "event_Story011",
 "scenes": [
 "sc_event11_0_1",
 "sc_event11_1_1",
@@ -236,6 +248,7 @@
 "logo": "Event_TitleLogo_Story_0012",
 "bg": "BG_Event_Story_012",
 "chara": "Ch006601201",
+"prefab": "event_Story012",
 "scenes": [
 "sc_event12_0_1",
 "sc_event12_1_1",
@@ -259,6 +272,7 @@
 "logo": "Event_TitleLogo_Story_0013",
 "bg": "BG_Event_Story_013",
 "chara": "Ch007300204",
+"prefab": "",
 "scenes": [
 "sc_event13_0_1",
 "sc_event13_0_2_koma",
@@ -278,6 +292,7 @@
 "logo": "Event_TitleLogo_Legeslot_0001",
 "bg": "BG_Event_Legeslot_001",
 "chara": "Ch900500100",
+"prefab": "",
 "scenes": [
 "sc_event_lege_slot001_1",
 "sc_event12_0_1",
@@ -302,6 +317,7 @@
 "logo": "Event_TitleLogo_Story_0014",
 "bg": "BG_Event_Story_014",
 "chara": "Ch008300206",
+"prefab": "event_Story014_01",
 "scenes": [
 "sc_event14_0_1",
 "sc_event14_1_1",
@@ -325,6 +341,7 @@
 "logo": "Event_TitleLogo_Story_0015",
 "bg": "BG_Event_Story_015",
 "chara": "Ch011000105",
+"prefab": "",
 "scenes": [
 "sc_event15_0_1",
 "sc_event15_1_1",
@@ -344,6 +361,7 @@
 "logo": "Event_TitleLogo_Story_0016",
 "bg": "BG_Event_Story_016",
 "chara": "Ch008400201",
+"prefab": "mo_event07_03",
 "scenes": [
 "sc_event16_0_1",
 "sc_event16_1_1",
@@ -367,6 +385,7 @@
 "logo": "Event_TitleLogo_Story_0017",
 "bg": "BG_Event_Story_017",
 "chara": "Ch012900204",
+"prefab": "mo_event06_01",
 "scenes": [
 "sc_event17_0_1",
 "sc_event17_1_1",
@@ -390,6 +409,7 @@
 "logo": "Event_TitleLogo_Story_0018",
 "bg": "BG_Event_Story_018",
 "chara": "Ch009000103",
+"prefab": "",
 "scenes": [
 "sc_event18_0_1",
 "sc_event18_1_1",
@@ -409,6 +429,7 @@
 "logo": "Event_TitleLogo_Story_0019",
 "bg": "BG_Event_Story_019",
 "chara": "Ch007600205",
+"prefab": "mo_event08_03",
 "scenes": [
 "sc_event19_0_1",
 "sc_event19_1_1",
@@ -432,6 +453,7 @@
 "logo": "Event_TitleLogo_Story_0020",
 "bg": "BG_Event_Story_020",
 "chara": "Ch000203101",
+"prefab": "mo_event09_03",
 "scenes": [
 "sc_event20_0_1",
 "sc_event20_1_1",
@@ -455,6 +477,7 @@
 "logo": "Event_TitleLogo_Story_0021",
 "bg": "BG_Event_Story_021",
 "chara": "Ch005101203",
+"prefab": "",
 "scenes": [
 "sc_event21_0_1",
 "sc_event21_1_1",
@@ -478,6 +501,7 @@
 "logo": "Event_TitleLogo_Story_0022",
 "bg": "BG_Event_Story_022",
 "chara": "Ch005201201",
+"prefab": "mo_event10_03",
 "scenes": [
 "sc_event22_0_1",
 "sc_event22_1_1",
@@ -503,6 +527,7 @@
 "logo": "Event_TitleLogo_Story_0023",
 "bg": "BG_Event_Story_023",
 "chara": "Ch006901203",
+"prefab": "mo_event11_01",
 "scenes": [
 "sc_event23_0_1",
 "sc_event23_1_1",
@@ -526,6 +551,7 @@
 "logo": "Event_TitleLogo_Story_0024",
 "bg": "BG_Event_Story_024",
 "chara": "Ch007900207",
+"prefab": "",
 "scenes": [
 "sc_event24_0_1",
 "sc_event24_1_1",
@@ -549,6 +575,7 @@
 "logo": "Event_TitleLogo_Story_0025",
 "bg": "BG_Event_Story_025",
 "chara": "Ch002301107",
+"prefab": "mo_event12_03",
 "scenes": [
 "sc_event25_0_1",
 "sc_event25_1_1",
@@ -572,6 +599,7 @@
 "logo": "Event_TitleLogo_Story_0026",
 "bg": "BG_Event_Story_026",
 "chara": "Ch011201206",
+"prefab": "mo_event13_01",
 "scenes": [
 "sc_event26_0_1",
 "sc_event26_1_1",
@@ -595,6 +623,7 @@
 "logo": "Event_TitleLogo_Story_0027",
 "bg": "BG_Event_Story_027",
 "chara": "Ch014200205",
+"prefab": "mo_event14_03",
 "scenes": [
 "sc_event27_0_1",
 "sc_event27_1_1",
@@ -618,6 +647,7 @@
 "logo": "Event_TitleLogo_Story_0028",
 "bg": "BG_Event_Story_028",
 "chara": "Ch002001101",
+"prefab": "mo_event15_03",
 "scenes": [
 "sc_event28_0_1",
 "sc_event28_1_1",
@@ -641,6 +671,7 @@
 "logo": "Event_TitleLogo_Story_0029",
 "bg": "BG_Event_Story_029",
 "chara": "Ch007301208",
+"prefab": "mo_event15_04",
 "scenes": [
 "sc_event29_0_1",
 "sc_event29_1_1",
@@ -664,6 +695,7 @@
 "logo": "Event_TitleLogo_Story_0030",
 "bg": "BG_Event_Story_030",
 "chara": "Ch011901101",
+"prefab": "",
 "scenes": [
 "sc_event30_0_1",
 "sc_event30_1_1",
@@ -687,6 +719,7 @@
 "logo": "Event_TitleLogo_Story_0031",
 "bg": "BG_Event_Story_031",
 "chara": "Ch006701205",
+"prefab": "mo_event16_03",
 "scenes": [
 "sc_event31_0_1",
 "sc_event31_1_1",
@@ -710,6 +743,7 @@
 "logo": "Event_TitleLogo_Story_0032",
 "bg": "BG_Event_Story_032",
 "chara": "Ch014600104",
+"prefab": "",
 "scenes": [
 "sc_event32_0_1",
 "sc_event32_1_1",
@@ -733,6 +767,7 @@
 "logo": "Event_TitleLogo_Story_0033",
 "bg": "BG_Event_Story_033",
 "chara": "Ch009901106",
+"prefab": "mo_event17_03",
 "scenes": [
 "sc_event33_0_1",
 "sc_event33_1_1",
@@ -756,6 +791,7 @@
 "logo": "Event_TitleLogo_Story_0034",
 "bg": "BG_Event_Story_034",
 "chara": "Ch014800104",
+"prefab": "",
 "scenes": [
 "sc_event34_0_1",
 "sc_event34_1_1",
@@ -779,6 +815,7 @@
 "logo": "Event_TitleLogo_Story_0035",
 "bg": "BG_Event_Story_035",
 "chara": "Ch004502203",
+"prefab": "mo_event18_03",
 "scenes": [
 "sc_event35_0_1",
 "sc_event35_1_1",
@@ -802,6 +839,7 @@
 "logo": "Event_TitleLogo_Story_0036",
 "bg": "BG_Event_Story_036",
 "chara": "Ch000803101",
+"prefab": "",
 "scenes": [
 "sc_event36_0_1",
 "sc_event36_1_1",
@@ -825,6 +863,7 @@
 "logo": "Event_TitleLogo_Story_0037",
 "bg": "BG_Event_Story_037",
 "chara": "",
+"prefab": "mo_event19_02",
 "scenes": [
 "sc_event37_0_1",
 "sc_event37_1_1",
@@ -848,6 +887,7 @@
 "logo": "Event_TitleLogo_Story_0038",
 "bg": "BG_Event_Story_038",
 "chara": "Ch011501108",
+"prefab": "",
 "scenes": [
 "sc_event38_0_1",
 "sc_event38_1_1",
@@ -871,6 +911,7 @@
 "logo": "Event_TitleLogo_Story_0039",
 "bg": "BG_Event_Story_039",
 "chara": "Ch000702105",
+"prefab": "",
 "scenes": [
 "sc_event39_0_1",
 "sc_event39_1_1",
@@ -894,6 +935,7 @@
 "logo": "Event_TitleLogo_Story_0041",
 "bg": "BG_Event_Story_041",
 "chara": "Ch004202206",
+"prefab": "mo_event21_03",
 "scenes": [
 "sc_event41_0_1",
 "sc_event41_1_1",
@@ -917,6 +959,7 @@
 "logo": "Event_TitleLogo_Story_0040",
 "bg": "BG_Event_Story_040",
 "chara": "Ch001501107",
+"prefab": "mo_event20_03",
 "scenes": [
 "sc_event40_0_1",
 "sc_event40_1_1",
@@ -940,6 +983,7 @@
 "logo": "Event_TitleLogo_Story_0042",
 "bg": "BG_Event_Story_042",
 "chara": "Ch000204101",
+"prefab": "",
 "scenes": [
 "sc_event42_0_1",
 "sc_event42_1_1",
@@ -959,6 +1003,7 @@
 "logo": "Event_TitleLogo_Story_0043",
 "bg": "BG_Event_Story_043",
 "chara": "Ch006902108",
+"prefab": "",
 "scenes": [
 "sc_event43_0_1",
 "sc_event43_1_1",
@@ -978,6 +1023,7 @@
 "logo": "Event_TitleLogo_Story_0045",
 "bg": "BG_Event_Story_045",
 "chara": "Ch015600203",
+"prefab": "mo_event23_03",
 "scenes": [
 "sc_event45_0_1",
 "sc_event45_1_1",
@@ -1001,6 +1047,7 @@
 "logo": "Event_TitleLogo_Story_0046",
 "bg": "BG_Event_Story_046",
 "chara": "Ch010501104",
+"prefab": "",
 "scenes": [
 "sc_event46_0_1",
 "sc_event46_1_1",
@@ -1026,6 +1073,7 @@
 "logo": "Event_TitleLogo_Story_0044",
 "bg": "BG_Event_Story_044",
 "chara": "Ch015300207",
+"prefab": "mo_event22_03",
 "scenes": [
 "sc_event44_0_1",
 "sc_event44_1_1",
@@ -1049,6 +1097,7 @@
 "logo": "Event_TitleLogo_Story_0047",
 "bg": "BG_Event_Story_047",
 "chara": "Ch004302106",
+"prefab": "",
 "scenes": [
 "sc_event47_0_1",
 "sc_event47_1_1",
@@ -1069,6 +1118,7 @@
 "logo": "Event_TitleLogo_Story_0048",
 "bg": "BG_Event_Story_048",
 "chara": "Ch015700205",
+"prefab": "mo_event24_03",
 "scenes": [
 "sc_event48_0_1",
 "sc_event48_1_1",
@@ -1092,6 +1142,7 @@
 "logo": "Event_TitleLogo_Story_0049",
 "bg": "BG_Event_Story_049",
 "chara": "Ch013800108",
+"prefab": "",
 "scenes": [
 "sc_event49_0_1",
 "sc_event49_1_1",
@@ -1111,6 +1162,7 @@
 "logo": "Event_TitleLogo_Story_0050",
 "bg": "BG_Event_Story_050",
 "chara": "Ch009700104",
+"prefab": "mo_event25_02",
 "scenes": [
 "sc_event50_0_1",
 "sc_event50_1_1",
@@ -1134,6 +1186,7 @@
 "logo": "Event_TitleLogo_Story_0051",
 "bg": "BG_Event_Story_051",
 "chara": "Ch016000205",
+"prefab": "mo_event26_02",
 "scenes": [
 "sc_event51_0_1",
 "sc_event51_1_1",
@@ -1157,6 +1210,7 @@
 "logo": "Event_TitleLogo_Story_0052",
 "bg": "BG_Event_Story_052",
 "chara": "Ch000403103",
+"prefab": "",
 "scenes": [
 "sc_event52_0_1",
 "sc_event52_1_1",
@@ -1176,6 +1230,7 @@
 "logo": "Event_TitleLogo_Story_0053",
 "bg": "BG_Event_Story_053",
 "chara": "Ch013201206",
+"prefab": "mo_event27_01",
 "scenes": [
 "sc_event53_0_1",
 "sc_event53_1_1",
@@ -1199,6 +1254,7 @@
 "logo": "Event_TitleLogo_Story_0054",
 "bg": "BG_Event_Story_054",
 "chara": "Ch013101108",
+"prefab": "mo_event27_03",
 "scenes": [
 "sc_event54_0_1",
 "sc_event54_1_1",
@@ -1222,6 +1278,7 @@
 "logo": "Event_TitleLogo_Story_0055",
 "bg": "BG_Event_Story_055",
 "chara": "Ch001502103",
+"prefab": "",
 "scenes": [
 "sc_event55_0_1",
 "sc_event55_1_1",
@@ -1241,6 +1298,7 @@
 "logo": "Event_TitleLogo_Story_0056",
 "bg": "BG_Event_Story_056",
 "chara": "Ch016200205",
+"prefab": "mo_event28_01",
 "scenes": [
 "sc_event56_0_1",
 "sc_event56_1_1",
@@ -1264,6 +1322,7 @@
 "logo": "Event_TitleLogo_Story_0057",
 "bg": "BG_Event_Story_057",
 "chara": "Ch011603108",
+"prefab": "",
 "scenes": [
 "sc_event57_0_1",
 "sc_event57_1_1",
@@ -1283,6 +1342,7 @@
 "logo": "Event_TitleLogo_Story_0058",
 "bg": "BG_Event_Story_058",
 "chara": "Ch016300206",
+"prefab": "mo_event29_03",
 "scenes": [
 "sc_event58_0_1",
 "sc_event58_1_1",
@@ -1306,6 +1366,7 @@
 "logo": "Event_TitleLogo_Story_0059",
 "bg": "BG_Event_Story_059",
 "chara": "Ch006903102",
+"prefab": "mo_event30_03",
 "scenes": [
 "sc_event59_0_1",
 "sc_event59_1_1",
@@ -1329,6 +1390,7 @@
 "logo": "Event_TitleLogo_Story_0060",
 "bg": "BG_Event_Story_060",
 "chara": "Ch003701101",
+"prefab": "",
 "scenes": [
 "sc_event60_0_1",
 "sc_event60_1_1",
@@ -1349,6 +1411,7 @@
 "logo": "Event_TitleLogo_Story_0061",
 "bg": "BG_Event_Story_061",
 "chara": "Ch016400203",
+"prefab": "mo_event31_01",
 "scenes": [
 "sc_event61_0_1",
 "sc_event61_1_1",
@@ -1372,6 +1435,7 @@
 "logo": "Event_TitleLogo_Story_0062",
 "bg": "BG_Event_Story_062",
 "chara": "",
+"prefab": "mo_event31_02",
 "scenes": [
 "sc_event62_0_1",
 "sc_event62_1_1",
@@ -1395,6 +1459,7 @@
 "logo": "Event_TitleLogo_Story_0063",
 "bg": "BG_Event_Story_063",
 "chara": "Ch016600205",
+"prefab": "mo_event32_02",
 "scenes": [
 "sc_event63_0_1",
 "sc_event63_1_1",
@@ -1418,6 +1483,7 @@
 "logo": "Event_TitleLogo_Story_0064",
 "bg": "BG_Event_Story_064",
 "chara": "Ch001203103",
+"prefab": "",
 "scenes": [
 "sc_event64_0_1",
 "sc_event64_1_1",
@@ -1437,6 +1503,7 @@
 "logo": "Event_TitleLogo_Story_0065",
 "bg": "BG_Event_Story_065",
 "chara": "Ch016800101",
+"prefab": "",
 "scenes": [
 "sc_event65_0_1",
 "sc_event65_1_1",
@@ -1460,6 +1527,7 @@
 "logo": "Event_TitleLogo_Story_0066",
 "bg": "BG_Event_Story_066",
 "chara": "Ch004503206",
+"prefab": "mo_event33_03",
 "scenes": [
 "sc_event66_0_1",
 "sc_event66_1_1",
@@ -1483,6 +1551,7 @@
 "logo": "Event_TitleLogo_Story_0067",
 "bg": "BG_Event_Story_067",
 "chara": "",
+"prefab": "mo_event33_04",
 "scenes": [
 "sc_event67_0_1",
 "sc_event67_1_1",
@@ -1506,6 +1575,7 @@
 "logo": "Event_TitleLogo_Story_0068",
 "bg": "BG_Event_Story_068",
 "chara": "Ch014601105",
+"prefab": "",
 "scenes": [
 "sc_event68_0_1",
 "sc_event68_1_1",
@@ -1529,6 +1599,7 @@
 "logo": "Event_TitleLogo_Story_0069",
 "bg": "BG_Event_Story_069",
 "chara": "Ch017200106",
+"prefab": "",
 "scenes": [
 "sc_event69_0_1",
 "sc_event69_1_1",
@@ -1548,6 +1619,7 @@
 "logo": "Event_TitleLogo_Story_0070",
 "bg": "BG_Event_Story_070",
 "chara": "Ch017000204",
+"prefab": "mo_event34_02",
 "scenes": [
 "sc_event70_0_1",
 "sc_event70_1_1",
@@ -1571,6 +1643,7 @@
 "logo": "Event_TitleLogo_Story_0071",
 "bg": "BG_Event_Story_071",
 "chara": "Ch010702103",
+"prefab": "",
 "scenes": [
 "sc_event71_0_1",
 "sc_event71_1_1",
@@ -1594,6 +1667,7 @@
 "logo": "Event_TitleLogo_Story_0072",
 "bg": "BG_Event_Story_072",
 "chara": "Ch017300205",
+"prefab": "mo_event35_01",
 "scenes": [
 "sc_event72_0_1",
 "sc_event72_1_1",
@@ -1619,6 +1693,7 @@
 "logo": "Event_TitleLogo_Story_0073",
 "bg": "BG_Event_Story_073",
 "chara": "Ch000902108",
+"prefab": "",
 "scenes": [
 "sc_event73_0_1",
 "sc_event73_1_1",
@@ -1642,6 +1717,7 @@
 "logo": "Event_TitleLogo_Story_0074",
 "bg": "BG_Event_Story_074",
 "chara": "Ch013801102",
+"prefab": "",
 "scenes": [
 "sc_event74_0_1",
 "sc_event74_1_1",
@@ -1665,6 +1741,7 @@
 "logo": "Event_TitleLogo_Story_0075",
 "bg": "BG_Event_Story_075",
 "chara": "Ch013002104",
+"prefab": "mo_event36_01",
 "scenes": [
 "sc_event75_0_1",
 "sc_event75_1_1",
@@ -1688,6 +1765,7 @@
 "logo": "Event_TitleLogo_Story_0076",
 "bg": "BG_Event_Story_076",
 "chara": "Ch003601101",
+"prefab": "",
 "scenes": [
 "sc_event76_0_1",
 "sc_event76_1_1",
@@ -1711,6 +1789,7 @@
 "logo": "Event_TitleLogo_Story_0077",
 "bg": "BG_Event_Story_077",
 "chara": "Ch009101106",
+"prefab": "mo_event37_01",
 "scenes": [
 "sc_event77_0_1",
 "sc_event77_1_1",
@@ -1734,6 +1813,7 @@
 "logo": "Event_TitleLogo_Story_0078",
 "bg": "BG_Event_Story_078",
 "chara": "Ch013602108",
+"prefab": "mo_event37_02",
 "scenes": [
 "sc_event78_0_1",
 "sc_event78_1_1",
@@ -1757,6 +1837,7 @@
 "logo": "Event_TitleLogo_Story_0079",
 "bg": "BG_Event_Story_079",
 "chara": "Ch006201204",
+"prefab": "mo_event38_01",
 "scenes": [
 "sc_event79_0_1",
 "sc_event79_1_1",
@@ -1780,6 +1861,7 @@
 "logo": "Event_TitleLogo_Story_0080",
 "bg": "BG_Event_Story_080",
 "chara": "Ch002701107",
+"prefab": "mo_event38_02",
 "scenes": [
 "sc_event80_0_1",
 "sc_event80_1_1",
@@ -1803,6 +1885,7 @@
 "logo": "Event_TitleLogo_Story_0081",
 "bg": "BG_Event_Story_081",
 "chara": "Ch014402107",
+"prefab": "",
 "scenes": [
 "sc_event81_0_1",
 "sc_event81_1_1",
@@ -1826,6 +1909,7 @@
 "logo": "Event_TitleLogo_Story_0082",
 "bg": "BG_Event_Story_082",
 "chara": "Ch017900105",
+"prefab": "mo_event39_01",
 "scenes": [
 "sc_event82_0_1",
 "sc_event82_1_1",
@@ -1849,6 +1933,7 @@
 "logo": "Event_TitleLogo_Story_0083",
 "bg": "BG_Event_Story_083",
 "chara": "Ch001204106",
+"prefab": "mo_event40_01",
 "scenes": [
 "sc_event83_0_1",
 "sc_event83_1_1",
@@ -1872,6 +1957,7 @@
 "logo": "Event_TitleLogo_Story_0084",
 "bg": "BG_Event_Story_084",
 "chara": "Ch006403204",
+"prefab": "mo_event41_01",
 "scenes": [
 "sc_event84_0_1",
 "sc_event84_1_1",
@@ -1895,6 +1981,7 @@
 "logo": "Event_TitleLogo_Story_0085",
 "bg": "BG_Event_Story_085",
 "chara": "Ch018000102",
+"prefab": "",
 "scenes": [
 "sc_event85_0_1",
 "sc_event85_1_1",
@@ -1918,6 +2005,7 @@
 "logo": "Event_TitleLogo_Story_0086",
 "bg": "BG_Event_Story_086",
 "chara": "Ch011605104",
+"prefab": "mo_event42_02",
 "scenes": [
 "sc_event86_0_1",
 "sc_event86_1_1",
@@ -1941,6 +2029,7 @@
 "logo": "Event_TitleLogo_Story_0087",
 "bg": "BG_Event_Story_087",
 "chara": "Ch002002108",
+"prefab": "mo_event43_01",
 "scenes": [
 "sc_event87_0_1",
 "sc_event87_1_1",
@@ -1964,6 +2053,7 @@
 "logo": "Event_TitleLogo_Story_0088",
 "bg": "BG_Event_Story_088",
 "chara": "Ch001303108",
+"prefab": "mo_event43_02",
 "scenes": [
 "sc_event88_0_1",
 "sc_event88_1_1",
@@ -1987,6 +2077,7 @@
 "logo": "Event_TitleLogo_Story_0089",
 "bg": "BG_Event_Story_089",
 "chara": "Ch014904101",
+"prefab": "mo_event44_01",
 "scenes": [
 "sc_event89_0_1",
 "sc_event89_1_1",
@@ -2010,6 +2101,7 @@
 "logo": "Event_TitleLogo_Story_0092",
 "bg": "BG_Event_Story_092",
 "chara": "Ch013603106",
+"prefab": "mo_event45_01",
 "scenes": [
 "sc_event92_0_1",
 "sc_event92_1_1",
@@ -2033,6 +2125,7 @@
 "logo": "Event_TitleLogo_Story_0093",
 "bg": "BG_Event_Story_093",
 "chara": "Ch010703107",
+"prefab": "mo_event46_01",
 "scenes": [
 "sc_event93_0_1",
 "sc_event93_1_1",
@@ -2056,6 +2149,7 @@
 "logo": "Event_TitleLogo_Story_0094",
 "bg": "BG_Event_Story_094",
 "chara": "Ch014403105",
+"prefab": "mo_event46_02",
 "scenes": [
 "sc_event94_0_1",
 "sc_event94_1_1",
@@ -2079,6 +2173,7 @@
 "logo": "Event_TitleLogo_Story_0095",
 "bg": "BG_Event_Story_095",
 "chara": "Ch019100104",
+"prefab": "",
 "scenes": [
 "sc_event95_0_1",
 "sc_event95_1_1",
@@ -2102,6 +2197,7 @@
 "logo": "Event_TitleLogo_Story_0090",
 "bg": "BG_Event_Story_090",
 "chara": "Ch006504101",
+"prefab": "",
 "scenes": [
 "sc_event90_0_1",
 "sc_event90_1_1",
@@ -2125,6 +2221,7 @@
 "logo": "Event_TitleLogo_Story_0096",
 "bg": "BG_Event_Story_096",
 "chara": "Ch001503101",
+"prefab": "mo_event47_01",
 "scenes": [
 "sc_event96_0_1",
 "sc_event96_1_1",
@@ -2148,6 +2245,7 @@
 "logo": "Event_TitleLogo_Story_0091",
 "bg": "BG_Event_Story_091",
 "chara": "Ch018700103",
+"prefab": "",
 "scenes": [
 "sc_event91_0_1",
 "sc_event91_1_1",

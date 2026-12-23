@@ -12,7 +12,7 @@ import numpy as np
 import raster_gl
 
 D = Path(__file__).resolve().parent / 'soft'
-BG, MIXBG, FLOAT, FULL, SPRITE, COVER, ROWS, COLS, OVER, GRAY, CLAMP, ZOOM, SHIFT = range(1, 14)
+BG, MIXBG, FLOAT, FULL, SPRITE, COVER, ROWS, COLS, OVER, GRAY, CLAMP, ZOOM, SHIFT = range(1, 14); PROG = 15
 ONE = 16320.0
 _RUN = threading.Lock()      # the threads of the library work on one picture at a time (scene and character page)
 _L = None; _why = ''; _TEX = {}; _COMP = {}; _BG = {}
@@ -46,7 +46,7 @@ def lib():
             l.soft_texture.argtypes = [P, I, I, P]; l.soft_sprite.argtypes = [P, P, I, P, P, I, P, P, I, I, F, F, I, F, F, P, P, I]
             l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
             l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]
-            if l.soft_version() != 1: raise OSError('wrong version')
+            if l.soft_version() != 2: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
@@ -150,6 +150,12 @@ class SoftCompositor:
         """Finished piece (premultiplied, int16, 1.0 = ONE) at picture point x, y with opacity f; rows = opaque_rows(a): figures below are not drawn where nobody can see them."""
         self.refs.append((a, rows))
         if _L.soft_patch(self.j, _p(a), int(x), int(y), a.shape[1], a.shape[0], float(f), _p(rows) if rows is not None else None): raise RuntimeError('too many drawing orders in one picture')
+
+    def fill(self, colour): self._start(); self._op(BG, _clear(self.W, self.H)); self.cover(colour, 1.0)      # one colour everywhere
+    def program(self, order, keep):
+        """Pixel program of the game (shader_soft.draw)."""
+        self.refs.append((order, keep)); v = (C.c_double * 1)()
+        if _L.soft_op(self.j, PROG, C.addressof(order), v, 0): raise RuntimeError('too many drawing orders in one picture')
 
     def clamp01(self): self._op(CLAMP)
     def zoom(self, zk, cx, cy):
