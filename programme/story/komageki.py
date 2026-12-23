@@ -98,8 +98,37 @@ EFFECTS = {
     4155: 'ef_kouka_unique_enemy_ammon_01', 4156: 'ef_kouka_unique_enemy_belial_01', 4157: 'ef_kouka_unique_enemy_satanachia_01',
     4158: 'ef_kouka_unique_enemy_ziz_01', 4159: 'ef_kouka_unique_enemy_dantalion_02', 4160: 'ef_kouka_unique_enemy_dantalion_01',
     4161: 'ef_kouka_unique_enemy_astaroth_01',
-}   # EffectType (= PLAY_EFFECT-arg3) -> Effektname (effectspine); 6 und 7 stehen im ParticleEffectNameDictionary (Partikel, nicht umgesetzt): {6: 'ef_ba_charge_common_shuriken', 7: 'ef_slg_trigger_skill'}
+}   # EffectType (= PLAY_EFFECT-arg3) -> Effektname (effectspine); 6 and 7: PARTICLE_EFFECTS
 EFFECT_NO = {18: 0, 19: 1, 20: 2}      # AnimationEffectNoDictionary (cctor 0x25a8c00..0x25a8c40); alle anderen Typen: Animation 0
+PARTICLE_EFFECTS = {6: 'ef_ba_charge_common_shuriken', 7: 'ef_slg_trigger_skill'}      # ParticleEffectNameDictionary (same class constructor): particleeffect/prefabs/common/<name>.prefab
+# Sound of an effect: EffectController.PlayEffectSound (0x2abc0a8) plays the cue of EffectSoundDataAsset (Resources 'Common/EffectSoundDataAsset', first entry of a name counts, 0x2abe188) through BattleSoundManager.PlaySe,
+#   once per PLAY_EFFECT, cue sheet sound/native/se/se_bui.acb (BattleController.LoadBattleSound 0x24cf7e8, also for the album). Effects that are not listed have no sound in the game.
+EFFECT_SOUND = {
+    'ef_kouka_attack_ariel_shot': 'se_bui_0120', 'ef_kouka_attack_bloody_curse': 'se_bui_0124', 'ef_kouka_attack_clash_harricane': 'se_bui_0123', 'ef_kouka_attack_flameburst': 'se_bui_0125',
+    'ef_kouka_attack_hookshot': 'se_bui_0085', 'ef_kouka_attack_light_road': 'se_bui_0128', 'ef_kouka_attack_magic_fear': 'se_bui_0127', 'ef_kouka_attack_pain': 'se_bui_0126', 'ef_kouka_attack_senpuu': 'se_bui_0131',
+    'ef_kouka_attack_shadow_flare': 'se_bui_0071', 'ef_kouka_attack_sword_dance': 'se_bui_0072', 'ef_kouka_attack_thunder_storm': 'se_bui_0137', 'ef_kouka_attack_under_seal': 'se_bui_0119',
+    'ef_kouka_attack_vanflame': 'se_bui_0073', 'ef_kouka_normal_buff_01_l': 'se_bui_0062', 'ef_kouka_normal_buff_01_m': 'se_bui_0061', 'ef_kouka_normal_buff_01_s': 'se_bui_0060',
+    'ef_kouka_normal_guard_01_l': 'se_bui_0122', 'ef_kouka_normal_guard_01_m': 'se_bui_0121', 'ef_kouka_normal_heal_01_l': 'se_bui_0065', 'ef_kouka_normal_heal_01_s': 'se_bui_0063',
+    'ef_kouka_re_aciton_01': 'se_bui_0075', 'ef_kouka_team_enhance_blue': 'se_bui_0081', 'ef_kouka_team_enhance_green': 'se_bui_0081', 'ef_kouka_team_enhance_red': 'se_bui_0081',
+    'ef_kouka_unique_asklepios_07': 'se_bui_0066', 'ef_kouka_unique_cu_chulainn_08': 'se_bui_0106', 'ef_kouka_unique_enemy_ammon_01': 'se_bui_0115', 'ef_kouka_unique_enemy_astaroth_01': 'se_bui_0136',
+    'ef_kouka_unique_enemy_belial_01': 'se_bui_0125', 'ef_kouka_unique_enemy_cthugha_03_01': 'se_bui_0088', 'ef_kouka_unique_enemy_dagon_01_01': 'se_bui_0082', 'ef_kouka_unique_enemy_dagon_02_01': 'se_bui_0091',
+    'ef_kouka_unique_enemy_dantalion_01': 'se_bui_0133', 'ef_kouka_unique_enemy_dantalion_02': 'se_bui_0132', 'ef_kouka_unique_enemy_gilles_de_rais_makaku_01': 'se_bui_0126',
+    'ef_kouka_unique_enemy_hastur_01_01': 'se_bui_0090', 'ef_kouka_unique_enemy_hastur_02': 'se_bui_0104', 'ef_kouka_unique_enemy_nug_and_yeb_01_01': 'se_bui_0093', 'ef_kouka_unique_enemy_satanachia_01': 'se_bui_0135',
+    'ef_kouka_unique_enemy_ziz_01': 'se_bui_0134', 'ef_kouka_unique_jeanne_02': 'se_bui_0067', 'ef_kouka_unique_mary_antoinette_02': 'se_bui_0129', 'ef_kouka_unique_mary_antoinette_03_a': 'se_bui_0130',
+    'ef_kouka_unique_napoleon_02': 'se_bui_0070', 'ef_kouka_unique_okita_souji_01_01': 'se_bui_0109', 'ef_kouka_unique_sup_amaterasu_01_01': 'se_bui_0096', 'ef_kouka_unique_sup_anubis_01_01': 'se_bui_0111',
+    'ef_kouka_unique_sup_apollon_01': 'se_bui_0098', 'ef_kouka_unique_sup_artemis_01': 'se_bui_0086', 'ef_kouka_unique_sup_byakko_01': 'se_bui_0113', 'ef_kouka_unique_sup_cait_sith_01': 'se_bui_0097',
+    'ef_kouka_unique_sup_cupido_01': 'se_bui_0101', 'ef_kouka_unique_sup_ganesha_01': 'se_bui_0087', 'ef_kouka_unique_sup_gembu_01_01': 'se_bui_0089', 'ef_kouka_unique_sup_idaten_01': 'se_bui_0115',
+    'ef_kouka_unique_sup_joka_01': 'se_bui_0114', 'ef_kouka_unique_sup_kikimora_01': 'se_bui_0100', 'ef_kouka_unique_sup_koropokkuru_01': 'se_bui_0102', 'ef_kouka_unique_sup_kyuuten_gennyo_01_01': 'se_bui_0095',
+    'ef_kouka_unique_sup_loki_01': 'se_bui_0084', 'ef_kouka_unique_sup_mermaid_01': 'se_bui_0099', 'ef_kouka_unique_sup_michael_01': 'se_bui_0079', 'ef_kouka_unique_sup_nyarlathote_01_01': 'se_bui_0105',
+    'ef_kouka_unique_sup_nymue_01': 'se_bui_0107', 'ef_kouka_unique_sup_odin_01_01': 'se_bui_0078', 'ef_kouka_unique_sup_poseidon_01': 'se_bui_0080', 'ef_kouka_unique_sup_quetzalcoatl_01_01': 'se_bui_0112',
+    'ef_kouka_unique_sup_salamander_01': 'se_bui_0110', 'ef_kouka_unique_sup_seiryu_01_01': 'se_bui_0116', 'ef_kouka_unique_sup_shiva_01_01': 'se_bui_0094', 'ef_kouka_unique_sup_susanoo_01_01': 'se_bui_0092',
+    'ef_kouka_unique_sup_thor_01_01': 'se_bui_0083', 'ef_kouka_unique_tristan_02': 'se_bui_0069', 'ef_kouka_unique_yamatotakeru_02': 'se_bui_0074', 'ef_slg_defeat': 'se_bui_0021', 'ef_slg_heal': 'se_bui_0020',
+    'ef_slg_status_damage': 'se_bui_0023', 'ef_slg_trigger_skill': 'se_bui_0015',
+}
+# Drawing order on the card (all in sorting layer 'Default', transparent queue): characters order 2 (AnimationAvatar.Start 0x26907c4: _currentSortingOrder -1 -> 2), effects order 0 (AnimationEffectController._defaultSortingOrder, set to 0
+#   by BattleController.SetupComponent 0x24d4914; particle prefabs m_SortingOrder 0). So effects lie BEHIND the characters. The battle itself sets 3 by hand for its own effects (CharacterDeadLogic 0x26605ec), PLAY_EFFECT does not.
+#   Same order: far to near, z = -0.1 * row - 0.1 (AreaManager.GetLocalPositionFromSignedMassData 0x2555038), camera at z = -30 looking along +z (prefab BattleScene3d/3d/SimulationMapCamera).
+CAM_Z = -30.0
 FLAT = os.environ.get('KOMAGEKI_FLAT')       # nur fuer Tests: flacher Ordner mit sd/ und fx/
 
 
@@ -185,6 +214,7 @@ class Komageki:
         self.cache = {}; self.res = {}; self._map = None; self._ortho = None
         self.start = None; self.cam = []; self.units = {}; self.fx = []
         pos = (0.0, 0.0)
+        self.end = 1e9      # end of the scene, set by the sound part (loops)
         for e in kg_events:
             t, c, a = e['t'], e['cmd'], e['a']
             if c == 'REAL_BATTLE': self.start = t
@@ -241,7 +271,9 @@ class Komageki:
         """Loest alle Datenbelege vorab auf (Kamera-Einstellung, Skelettskalen, Dateien); fehlt eines -> LayoutNichtBelegt (kein Clip)."""
         self._ppu(1080)
         for u in self.units.values(): self._sd(u['chara'])
-        for e in self.fx: self._fxr(e['eid'])
+        for e in self.fx:
+            if e['eid'] in PARTICLE_EFFECTS: self._particles(e['eid'])
+            else: self._fxr(e['eid'])
         self._map_img()
 
     def active(self, t):
@@ -294,6 +326,48 @@ class Komageki:
                 self.res[k] = dict(dir=d, stem=stem, tex=tex, names=names, scale=sc_, mix=mix_)
         return self.res[k]
 
+    def sounds(self):
+        """[(time, cue)] of the sounds that PLAY_EFFECT starts (EFFECT_SOUND); without entry the effect is silent in the game."""
+        return [(e['t'], EFFECT_SOUND[n]) for e in self.fx for n in [PARTICLE_EFFECTS.get(e['eid']) or EFFECTS.get(e['eid'])] if n in EFFECT_SOUND]
+
+    def _sd_prefab(self, chara):
+        """(cue sheet, [(animation, time in the animation, cue)]) of a small character: component AnimationAvatar in characters/<id>/avatar/sd/ch<id>.prefab (soundCueSheetName, soundAttachInfoList); frame 1 = 0 s, 60 per second (CheckAnimationFrame 0x2691a4c)."""
+        k = ('sdp', chara)
+        if k not in self.res:
+            import UnityPy
+            f = self.sr._res() / 'characters' / f'{chara:09d}' / 'avatar/sd' / f'ch{chara:09d}.prefab'
+            if not f.exists(): _nb(self.sr, 'Prefab of the SD character %s missing (sounds of its movements)' % chara)
+            r = None
+            for o in UnityPy.load(str(f)).objects:
+                if o.type.name != 'MonoBehaviour': continue
+                try: tr = o.read_typetree()
+                except Exception: continue
+                if 'soundAttachInfoList' in tr:
+                    r = (tr['soundCueSheetName'], [(x['AnimationName'], (x['FrameKey'] - 1) / 60.0, x['cueName']) for x in tr['soundAttachInfoList'] if x['cueName']])
+                    if any(x['EffectObject']['m_PathID'] for x in tr.get('_effectAttachInfoList', [])): print('Note: SD character %s has attached effects, they are not drawn' % chara, flush=True)
+            if r is None: _nb(self.sr, 'Prefab of the SD character %s: component with the sounds not found' % chara)
+            self.res[k] = r
+        return self.res[k]
+
+    def unit_sounds(self):
+        """[(time, cue, cue sheets loaded so far)] of the movements of the small characters: AnimationAvatar.UpdateIgnitionAnimationTask 0x26912c8 plays a cue when the running animation reaches its frame, also in every loop.
+        All characters of the scripts are in the master table of characters, so all have sounds (InitializeAvatarSound 0x2690358). Panning only exists in a battle that has been set up (BattleSoundPanManager.Initialize), not when a story is played: middle."""
+        out = []; sheets = sorted((u['t_in'], self._sd_prefab(u['chara'])[0]) for u in self.units.values())
+        for u in self.units.values():
+            snd = self._sd_prefab(u['chara'])[1]
+            if not snd: continue
+            r = self._sd(u['chara']); names = r['names']; end = 1e9 if u['t_out'] is None else u['t_out'] + u['n_out'] / FPS_UPDATE
+            for i, (t0, no, loop) in enumerate(u['anim']):
+                t1 = min(end, u['anim'][i + 1][0] if i + 1 < len(u['anim']) else self.end); an = names[no] if 0 <= no < len(names) else names[0]; dur = self._anim_len(r, an)
+                for name, key, cue in snd:
+                    if name != an or key > dur: continue
+                    t = t0 + key; n = 0
+                    while t < t1 - 1e-6:
+                        if n == 0 or key > 0: out.append((t, cue, [s for q, s in sheets if q <= t]))
+                        if not loop or dur <= 0: break
+                        n += 1; t = t0 + key + n * dur
+        return sorted(out, key=lambda x: x[:2])
+
     def _fxres(self, name):
         k = ('fx', name)
         if k not in self.res:
@@ -311,8 +385,50 @@ class Komageki:
         return self.res[k]
 
     def _fxr(self, eid):
-        if eid not in EFFECTS: _nb(self.sr, 'Battle card effect %s: particle effect (ParticleEffectNameDictionary) or not in AnimationEffectNameDictionary - not implemented' % eid)
+        if eid not in EFFECTS: _nb(self.sr, 'Battle card effect %s: not in AnimationEffectNameDictionary' % eid)
         return self._fxres(EFFECTS[eid])
+
+    def _particles(self, eid):
+        """Particle effect: its one object with the whole history of this scene (event_particles.Instance)."""
+        k = ('pfx', eid)
+        if k not in self.res:
+            import zlib, event_particles as EVP, event_prefab as EP
+            from particles_lines import NichtUmgesetzt
+            sr = self.sr; res = sr._res(); name = PARTICLE_EFFECTS[eid]; f = [e for e in self.fx if e['eid'] == eid]
+            try:
+                env = EP._load(res, 'particleeffect/prefabs/common/%s.prefab' % name); ext = [x.path for x in next(iter(env.assets)).externals]; sy = EVP.systems(env, lambda p, what: EVP.material(res, env, ext, p, what), name)
+            except NichtUmgesetzt as ex: _nb(sr, 'Battle card effect %s: %s' % (name, ex))
+            inst = EVP.Instance(sy, [(e['t'], e['loop'], e['cell']) for e in f], sorted({e['stop'] for e in f if e['stop'] is not None}))
+            if any(y.culling == 0 for y in sy): self._always_seen(name, inst)
+            self.res[k] = (inst, zlib.crc32(('%s|%s' % (self.stem, name)).encode()) & 0x7fffffff)
+        return self.res[k]
+
+    def _always_seen(self, name, inst):
+        """Systems with culling mode 'automatic' that loop stand still while nobody sees them: only allowed if the effect is in view the whole time."""
+        W, H = self.sr.P['W'], self.sr.P['H']; ppu = self._ppu(H)
+        for r in inst.runs:
+            if not any(p[1] for p in r['plays']): continue
+            for c in self.cam:
+                for t in (c['t'], c['t'] + c['ms'] / 1000.0):
+                    if t < r['t'] or r['end'] is not None and t > r['end']: continue
+                    cell = [p[2] for p in r['plays'] if p[3] <= t][-1]; x, y = self._screen(cell, self._cam_at(t), W, H)
+                    if not (-4 * ppu < x < W + 4 * ppu and -4 * ppu < y < H + 4 * ppu): _nb(self.sr, 'Battle card effect %s leaves the picture while it repeats: not implemented' % name)
+
+    def _draw_particles(self, fr, eid, t, cam, W, H):
+        import event_particles as EVP
+        inst, seed = self._particles(eid); cell = inst.at(t, seed)
+        if cell is None: return fr
+        ppu = self._ppu(H); sx, sy = self._screen(cell, cam, W, H); todo = []
+        c = np.array([(cam[0] - cell[0]) * CELL_UNITS, -(cam[1] - cell[1]) * CELL_UNITS, CAM_Z + 0.1 * cell[1] + 0.1])      # camera seen from the effect
+        for y in EVP.ordered(inst.sys): todo += EVP.visible(y, W / ppu, c, ppu, sx, sy, W, H)
+        if not todo: return fr
+        out = cv2.cvtColor(fr, cv2.COLOR_RGB2RGBA)
+        if not EVP.blend(out, todo, 1):
+            for q in todo:
+                p, a = EVP.sample(q, q[0], q[1]); R = out[q[0]:q[1], q[2]:q[3], :3]
+                if q[9]: R += p * a[..., None]; np.minimum(R, 1.0, out=R)
+                else: R += (p - R) * a[..., None]
+        return cv2.cvtColor(out, cv2.COLOR_RGBA2RGB)
 
     def _fxan(self, eid):
         """(Animationsname, Dauer) der Effekt-Animation Nr. EFFECT_NO[eid] (sonst 0)."""
@@ -368,6 +484,17 @@ class Komageki:
         M = np.float32([[z, 0, W / 2 - z * cx], [0, z, H / 2 - z * cy]])
         fr = cv2.warpAffine(self._map_img(), M, (W, H), flags=cv2.INTER_AREA if z < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         fr = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        todo = [(e['cell'][1], n, e) for n, e in enumerate(self.fx) if e['eid'] not in PARTICLE_EFFECTS]
+        for eid in sorted({e['eid'] for e in self.fx if e['eid'] in PARTICLE_EFFECTS}):
+            last = [e for e in self.fx if e['eid'] == eid and e['t'] <= t]      # one object: it lies where it was played last
+            if last: todo.append((last[-1]['cell'][1], self.fx.index(last[-1]), eid))
+        for _, _, e in sorted(todo, key=lambda x: x[:2]):      # effects lie behind the characters, far rows first
+            if not isinstance(e, dict): fr = self._draw_particles(fr, e, t, cam, W, H); continue
+            if t < e['t'] or (e['stop'] is not None and t >= e['stop']) or (not e['loop'] and t >= e['t'] + self._fxdur(e['eid'])): continue
+            r = self._fxr(e['eid'])
+            d = self._pose(r, self._fxan(e['eid'])[0], ((t - e['t']) % self._fxdur(e['eid'])) * FX_SPEED); sx, sy = self._screen(e['cell'], cam, W, H)
+            sp = sr.DRAW(d, r['tex'], H, W, FX_SCALE * r['scale'] * ppu, sx, sy)
+            fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
         order = []
         for uid, u in self.units.items():
             if fade_faktor(u, t) is None: continue
@@ -390,12 +517,6 @@ class Komageki:
             if f_ < 1.0: d = {**d, 'draw': [{**e, 'col': [c * f_ for c in e['col']]} for e in d['draw']]}      # _Color = (f,f,f,f): je Slot rgb x f^2, alpha x f (Beleg oben)
             sp = sr.DRAW(d, r['tex'], H, W, sc, sx, sy + AVATAR_DY * ppu)
             fr = fr * (1 - sp[..., 3:4]) + sp[..., :3]
-        for e in self.fx:
-            r = self._fxr(e['eid'])
-            if not r or t < e['t'] or (e['stop'] is not None and t >= e['stop']) or (not e['loop'] and t >= e['t'] + self._fxdur(e['eid'])): continue
-            d = self._pose(r, self._fxan(e['eid'])[0], ((t - e['t']) % self._fxdur(e['eid'])) * FX_SPEED); sx, sy = self._screen(e['cell'], cam, W, H)
-            sp = sr.DRAW(d, r['tex'], H, W, FX_SCALE * r['scale'] * ppu, sx, sy)
-            fr = np.clip(fr * (1 - sp[..., 3:4]) + sp[..., :3], 0, 1)
         return fr
 
     def _anim_len(self, r, an):

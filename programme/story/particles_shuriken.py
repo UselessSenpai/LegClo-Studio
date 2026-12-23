@@ -1,6 +1,6 @@
 """Shuriken-Hintergrundeffekte (AdvEffectType.Kind 1): ae_sunaarashi_all (砂嵐), ae_yuki_all (雪), ae_fubuki_all (吹雪) - Unity-Partikelsysteme aus dem Prefab, selbst simuliert.
 
-STATUS (23.12.): snow (ae_yuki_all) has complete evidence (PARTIKEL_SCHNEE). Sandstorm and blizzard are still refused (PARTIKEL_SHURIKEN), one open point each, see OPEN below.
+STATUS (23.12.): all three have complete evidence (PARTIKEL_SCHNEE for the snow, PARTIKEL_SHURIKEN for sandstorm and blizzard).
 Alle Werte kommen aus Prefab/Material/Shader/Textur des Spiels (Dateien), die Rechenregeln aus der Unity-Laufzeit des Spiels (lib/arm64-v8a/libunity.so, 2022.3.62f2) oder - wo dort nicht gelesen - aus der Unity-Dokumentation/-Quelle.
 
 BELEGT (libunity.so, mit Emulation des echten Codes gegengeprueft wo angegeben):
@@ -24,7 +24,14 @@ EVIDENCE OF 23.12. (libunity.so; two assumptions of 14.12. were wrong):
     (the later direction step 0xd04a70 gets 0 for it); position = radius * (x, y, 0).
   - Particles whose time is over: 0xb806e4 copies the last one to their place (0xb91df4) and shortens the list; tested in groups of four, from the last to the first, until none of the group is over (0xb904b0).
   - Snow: texture, start colour and gradient are pure white, one system: the drawing order cannot change the picture. Sizes (0.06 to 0.25) are far below the limit.
-OPEN: sandstorm: drawing order of its two systems (different colours), i.e. which point of a system the engine sorts by. Blizzard: whether the limit also changes the length of the stretched particles (Blizzard2: size 10 to 30, limit 8.9).
+  - Drawing order of several systems (sandstorm, blizzard): the engine sorts by the CENTRE OF THE BOUNDS, not by the transform. 0x9c7f4c takes the centre of the world bounds of the node (+0x80) and the sorting fudge (+0x108, here 0);
+    0x9c761c computes for an orthographic camera (sort mode 2; m_TransparencySortMode of the game is 0 = by camera type) the depth along the view minus the fudge; the far one is drawn first. All materials have queue 3000.
+    Bounds of a system: 0xb923f8, smallest and largest particle position in the space of the system; for stretched particles also the end of the tail (position - velocity * (velocity scale + length scale * size / speed));
+    the margin for the size is the same on both sides and does not move the centre. The analytic bounds are not used: 0xb93540 rules them out as soon as the noise module is on (0xce0), and all of these systems have it.
+    The centre goes linearly through the matrix of the system (0xb93a0c). The order can therefore change while the effect runs.
+  - Stretched particles (job 0xd8eb08, branch 0xd8fb40; the real code was run in an emulator with test particles and the corners compared): head = position + direction * 2 * pivot.y * size, tail = head - direction * (length scale * size +
+    velocity scale * speed), all in three dimensions; m_MaxParticleSize limits only the width, never length or pivot. The side vector is the x/y part of cross(head, tail) in camera space, made to length 1 (0xd8fccc).
+    Corners: head + side, tail + side, tail - side, head - side; texture table 0xd8ec60..0xd8eca0 = (0,1) (1,1) (1,0) (0,0).
 Zufall: autoRandomSeed = true -> das Spiel wuerfelt bei jedem Abspielen neu; hier fester Startwert je Szene/Zeitpunkt.
 Fehlt/weicht etwas ab (Modul, Modus, Skalierung, Blend), bricht Shuriken mit NichtUmgesetzt ab (kein Clip)."""
 import numpy as np
@@ -173,6 +180,7 @@ class _System:
         if Z['enabled']:
             if Z['separateAxes']: raise NichtUmgesetzt('%s: Size separate axes' % self.name)
             self.sizecurve = _mmc(Z['curve'], 'Size')
+            if r['m_RenderMode'] == 1: raise NichtUmgesetzt('%s: size curve of stretched particles not implemented' % self.name)      # which size the bounds use is not read
         # Rauschen
         N = d['NoiseModule']; self.noise = None
         if N['enabled']:
@@ -184,9 +192,11 @@ class _System:
         if r['m_RenderMode'] not in (0, 1): raise NichtUmgesetzt('%s: render mode %s not implemented' % (self.name, r['m_RenderMode']))
         if r['m_SortMode'] != 0 or r['m_MinParticleSize'] != 0.0 or r['m_CameraVelocityScale'] != 0.0 or any(r['m_Flip'][k] != 0.0 for k in 'xyz') or r['m_Pivot']['x'] != 0.0 or r['m_Pivot']['z'] != 0.0: raise NichtUmgesetzt('%s: renderer setting not implemented' % self.name)
         if r['m_RenderMode'] == 0 and r['m_Pivot']['y'] != 0.0: raise NichtUmgesetzt('%s: pivot in the billboard' % self.name)
+        if r['m_RenderMode'] == 1 and (r['m_FreeformStretching'] or not r['m_RotateWithStretchDirection']): raise NichtUmgesetzt('%s: freeform stretching not implemented' % self.name)
+        if r['m_SortingFudge'] != 0.0 or r['m_SortingOrder'] != 0 or r['m_SortingLayer'] != 0: raise NichtUmgesetzt('%s: sorting order not implemented' % self.name)
+        if self.noise is None: raise NichtUmgesetzt('%s: bounds without noise module not implemented' % self.name)
         self.mode = r['m_RenderMode']; self.len_scale = float(r['m_LengthScale']); self.vel_scale = float(r['m_VelocityScale']); self.pivot_y = float(r['m_Pivot']['y']); self.max_part = float(r['m_MaxParticleSize'])
         self.mat = mat; self.Rw = Rw; self.Tw = Tw; self.Rinv = Rw.T
-        self.zkey = float(Tw[2])
 
     # --- Simulation
     def reset(self, seed):
@@ -263,6 +273,16 @@ class _System:
         return P, V, size, col, alp
 
 
+    def depth(self):
+        """Depth of the centre of the bounds (libunity 0xb923f8): the engine draws the system with the largest one first."""
+        n = self.n; p = self.p[:n]
+        if not n: return float(self.Tw[2])
+        if self.mode == 1:
+            v = self.v[:n] + self.anim[:n]; ln = np.linalg.norm(v, axis=1); k = self.vel_scale + np.where(ln > 1e-9, self.len_scale * self.sz[:n] / np.maximum(ln, 1e-12), 0.0)
+            p = np.concatenate([p, p - v * k[:, None]])
+        return float((self.Rw @ ((p.min(0) + p.max(0)) / 2) + self.Tw)[2])
+
+
 # ---------------------------------------------------------------- Material
 def _mip(tex):
     L = [tex]
@@ -290,28 +310,44 @@ def _material(env, objs, deps, mp, res, UnityPy, what, ext):
         if fl.get(k, 0.0) != 0.0: raise NichtUmgesetzt('%s: material keyword %s not implemented' % (what, k))
     if shname == 'Particles/Standard Unlit' and (fl.get('_ColorMode', 0.0) != 0.0 or fl.get('_Mode', 0.0) not in (2.0,)): raise NichtUmgesetzt('%s: Standard Unlit mode %s/%s not implemented' % (what, fl.get('_Mode'), fl.get('_ColorMode')))
     # Blend-Zustand der Vorwaerts-Pass (Eigenschaften -> Werte)
-    cand = []
+    cand = []; b_cull = []
     for sub in sh['m_SubShaders']:
         for p in sub['m_Passes']:
             rb = p['m_State']['rtBlend0']; res_ = {}
             for k, v in rb.items():
                 nm = v['name']; res_[k] = fl[nm] if nm.startswith('_') and nm in fl else v['val']
-            if res_['srcBlend'] == 5.0 and res_['destBlend'] == 10.0: cand.append(res_)
+            if res_['srcBlend'] == 5.0 and res_['destBlend'] == 10.0: cand.append(res_); b_cull.append(p['m_State']['culling'])
     if len(cand) != 1: raise NichtUmgesetzt('%s: blend state not clear (%d passes with SrcAlpha/OneMinusSrcAlpha)' % (what, len(cand)))
     b = cand[0]
     if b['srcBlendAlpha'] != 5.0 or b['destBlendAlpha'] != 10.0 or b['blendOp'] != 0.0 or b['blendOpAlpha'] != 0.0: raise NichtUmgesetzt('%s: alpha blending not SrcAlpha/OneMinusSrcAlpha' % what)
     mask = int(b['colMask'])
     if mask & 14 != 14: raise NichtUmgesetzt('%s: colour channel mask %d not implemented' % (what, mask))
+    if int(fl.get('_ZWrite', 0.0)) != 0 and shname == 'Particles/Standard Unlit': raise NichtUmgesetzt('%s: material writes depth' % what)
+    cu = b_cull[0]; cull = int(fl[cu['name']] if cu['name'].startswith('_') and cu['name'] in fl else cu['val'])
+    if cull not in (0, 2): raise NichtUmgesetzt('%s: culling %d not implemented' % (what, cull))
     te = tx['_MainTex']
     if (te['m_Scale']['x'], te['m_Scale']['y'], te['m_Offset']['x'], te['m_Offset']['y']) != (1.0, 1.0, 0.0, 0.0): raise NichtUmgesetzt('%s: texture scale/offset not implemented' % what)
     tp = te['m_Texture']
     if tp['m_FileID'] != 0 or tp['m_PathID'] not in mobjs: raise NichtUmgesetzt('%s: texture is not in the material bundle' % what)
     im = np.array(mobjs[tp['m_PathID']].read().image.convert('RGBA'), np.float32) / 255.0
     mc = col.get('_Color', dict(r=1.0, g=1.0, b=1.0, a=1.0))
-    return dict(mips=_mip(im), shader=shname, color=np.array([mc['r'], mc['g'], mc['b']], np.float32), alpha=float(mc['a']), write_alpha=bool(mask & 1))
+    return dict(mips=_mip(im), shader=shname, color=np.array([mc['r'], mc['g'], mc['b']], np.float32), alpha=float(mc['a']), write_alpha=bool(mask & 1), cull=cull)
 
 
 # ---------------------------------------------------------------- Effekt
+def stretched(P, V, size, width, pivot_y, len_scale, vel_scale):
+    """Stretched particle as in libunity 0xd8fb40: (head, head - tail, side vector of half the width; x and y each), (depth of head, of tail), seen from behind. None if it has no extent in the picture."""
+    sp = float(np.linalg.norm(V))
+    if sp * sp <= 1e-9: return None
+    p = np.array([P[0], P[1], CAM_Z - P[2]]); e = np.array([V[0], V[1], -V[2]]) / sp      # camera space: the view goes along -z
+    h = p + e * (2.0 * pivot_y * size); t = h - e * (len_scale * size + sp * vel_scale)
+    n = np.array([h[2] * t[1] - h[1] * t[2], h[0] * t[2] - h[2] * t[0]]); ln = float(np.hypot(*n))
+    if ln < 1e-9: return None
+    n /= ln; a = h[:2] - t[:2]; c = a[0] * n[1] - a[1] * n[0]
+    if abs(c) < 1e-9: return None
+    return h[:2], a, n * (width / 2), (-h[2], -t[2]), c > 0
+
+
 class Shuriken:
     def __init__(self, prefab, res):
         import UnityPy
@@ -346,7 +382,6 @@ class Shuriken:
             if key not in cache: cache[key] = _material(env, objs, deps, mats[0], res, UnityPy, prefab.name, ext)
             self.sys.append(_System(d, r, Rw, Tw, prefab.stem, cache[key], i))
         self.name = prefab.stem
-        self.sys.sort(key=lambda s: -s.zkey)      # weit hinten zuerst (OPEN for the sandstorm)
 
     def draw(self, tt, fr, ppu, cx, cy, seed, ui=True):
         """Zeichnet in fr (H,W,3 float32; 0..1): tt = Zeit seit Start (>= 0), ppu = Pixel je Welt-Einheit (108 * Pixel je Canvas-Einheit), (cx, cy) = Pixel der Effekt-Mitte."""
@@ -356,43 +391,53 @@ class Shuriken:
         rgb_rt = np.zeros((H, W, 3), np.float32); t_rt = np.ones((H, W), np.float32)
         x0c = int(max(0, np.ceil(cx - HALF_W * ppu - 1e-6))); x1c = int(min(W, np.floor(cx + HALF_W * ppu + 1e-6))); y0c = int(max(0, np.ceil(cy - HALF_H * ppu - 1e-6))); y1c = int(min(H, np.floor(cy + HALF_H * ppu + 1e-6)))
         if x1c <= x0c or y1c <= y0c: return fr
-        for s in self.sys:
-            s.at(tt, seed + 0)
+        for s in self.sys: s.at(tt, seed + 0)
+        for s in sorted(self.sys, key=lambda q: -q.depth()):      # far to near by the centre of the bounds
             if not s.n: continue
             P, V, size, col, alp = s.teilchen(); m = s.mat
             for i in range(s.n):
                 zc = P[i, 2] - CAM_Z
-                if zc < NEAR or zc > FAR: continue
+                if s.mode == 0 and (zc < NEAR or zc > FAR): continue
                 sz = min(size[i], s.max_part * MAXFRAC_BASIS)      # m_MaxParticleSize: Billboard ganze Groesse; gestreckt nur die Breite
                 if sz <= 0: continue
                 cxp = cx + P[i, 0] * ppu; cyp = cy - P[i, 1] * ppu
                 if s.mode == 0:
                     d = np.array([1.0, 0.0]); lo, hi, wd = -sz / 2, sz / 2, sz; ca = 1.0 / sz; cb = 0.5; ra = -1.0 / sz; rb = 0.5      # Textur-Spalte waechst nach rechts, Zeile nach unten (Welt y nach oben)
                 else:
-                    v2 = V[i, :2]; vn = np.hypot(v2[0], v2[1])
-                    if vn < 1e-9: continue
-                    d = v2 / vn; L = size[i] * s.len_scale + float(np.linalg.norm(V[i])) * s.vel_scale; hi = s.pivot_y * size[i]; lo = hi - L; wd = sz
-                    ca = -1.0 / (hi - lo); cb = hi / (hi - lo); ra = 1.0 / wd; rb = 0.5      # Kopf = Textur-Spalte 0, Schwanz = 1; Zeile waechst nach links der Flugrichtung (wie Konzentrationslinien)
+                    q = stretched(P[i], V[i], size[i], sz, s.pivot_y, s.len_scale, s.vel_scale)
+                    if q is None or (m['cull'] == 2 and q[4]): continue      # q: head, along (head - tail), side vector (x, y), depth of head and tail, seen from behind
+                    hd, al_, sd, dz, _ = q
                 # Umrandung (Pixel)
                 cs = []
-                for a_ in (lo, hi):
-                    for b_ in (-wd / 2, wd / 2): cs.append((cxp + (d[0] * a_ - d[1] * b_) * ppu, cyp - (d[1] * a_ + d[0] * b_) * ppu))
+                if s.mode == 0:
+                    for a_ in (lo, hi):
+                        for b_ in (-wd / 2, wd / 2): cs.append((cxp + (d[0] * a_ - d[1] * b_) * ppu, cyp - (d[1] * a_ + d[0] * b_) * ppu))
+                else:
+                    for a_ in (0.0, 1.0):
+                        for b_ in (-1.0, 1.0): w_ = hd - al_ * a_ + sd * b_; cs.append((cx + w_[0] * ppu, cy - w_[1] * ppu))
                 xs = [c[0] for c in cs]; ys = [c[1] for c in cs]
                 bx0 = max(x0c, int(np.floor(min(xs)))); bx1 = min(x1c, int(np.ceil(max(xs)))); by0 = max(y0c, int(np.floor(min(ys)))); by1 = min(y1c, int(np.ceil(max(ys))))
                 if bx1 <= bx0 or by1 <= by0: continue
                 # Abbildung Zielpixel (x,y) -> Textur (Spalte, Zeile); a = d.(w), b = (-d1,d0).(w), w = Weltversatz zur Mitte
                 def ab_(x, y):
                     wx = (x + 0.5 - cxp) / ppu; wy = -(y + 0.5 - cyp) / ppu; return d[0] * wx + d[1] * wy, -d[1] * wx + d[0] * wy
-                a00, b00 = ab_(0, 0); a10, b10 = ab_(1, 0); a01, b01 = ab_(0, 1)
-                tw = (hi - lo) if s.mode == 1 else sz; px_len = abs(tw) * 108.0; px_wid = wd * 108.0      # the game draws into a render texture with 108 points per unit
+                px_len, px_wid = (sz * 108.0, wd * 108.0) if s.mode == 0 else (float(np.hypot(*al_)) * 108.0, sz * 108.0)      # the game draws into a render texture with 108 points per unit
                 lvl = 0; mips = m['mips']; Wt0, Ht0 = mips[0].shape[1], mips[0].shape[0]
                 sc = max(Wt0 / max(px_len, 1e-6), Ht0 / max(px_wid, 1e-6)); lvl = int(np.clip(np.ceil(np.log2(max(sc, 1.0)) - 0.5), 0, len(mips) - 1)); tex = mips[lvl]; Ht, Wt = tex.shape[:2]
-                def tc(a, b): return (ca * a + cb) * Wt - 0.5, (ra * b + rb) * Ht - 0.5
-                u00, v00 = tc(a00, b00); u10, v10 = tc(a10, b10); u01, v01 = tc(a01, b01)
+                if s.mode == 0:
+                    def tc(x, y): a, b = ab_(x, y); return (ca * a + cb) * Wt - 0.5, (ra * b + rb) * Ht - 0.5
+                else:
+                    Q = np.linalg.inv(np.array([[-al_[0], sd[0]], [-al_[1], sd[1]]]))      # world -> (u from the head to the tail, side -1 to 1)
+                    def us_(x, y): return Q @ np.array([(x + 0.5 - cx) / ppu - hd[0], -(y + 0.5 - cy) / ppu - hd[1]])
+                    def tc(x, y): u_, s_ = us_(x, y); return u_ * Wt - 0.5, (1.0 - s_) / 2 * Ht - 0.5      # side +1 = upper edge of the texture
+                u00, v00 = tc(0, 0); u10, v10 = tc(1, 0); u01, v01 = tc(0, 1)
                 M = np.array([[u10 - u00, u01 - u00, u00 + (u10 - u00) * (-bx0) + (u01 - u00) * (-by0)], [v10 - v00, v01 - v00, v00 + (v10 - v00) * (-bx0) + (v01 - v00) * (-by0)]], np.float64)
                 # M bildet ROI-Pixel (x-bx0, y-by0) ab: u = u(bx0+X, by0+Y)
                 M[0, 2] = u00 + (u10 - u00) * bx0 + (u01 - u00) * by0; M[1, 2] = v00 + (v10 - v00) * bx0 + (v01 - v00) * by0
                 roi = cv2.warpAffine(tex, M, (bx1 - bx0, by1 - by0), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+                if s.mode == 1 and min(dz) < NEAR:      # part of the particle lies behind the camera
+                    k0, kx, ky = us_(bx0, by0)[0], Q[0, 0] / ppu, -Q[0, 1] / ppu
+                    roi[dz[0] + (dz[1] - dz[0]) * (k0 + kx * np.arange(bx1 - bx0)[None, :] + ky * np.arange(by1 - by0)[:, None]) < NEAR] = 0.0
                 a_px = np.clip(roi[..., 3] * (alp[i] * m['alpha']), 0.0, 1.0)
                 c_px = roi[..., :3] * (col[i] * m['color'])[None, None, :]
                 R_ = rgb_rt[by0:by1, bx0:bx1]; T_ = t_rt[by0:by1, bx0:bx1]

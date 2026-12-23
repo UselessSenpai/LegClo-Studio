@@ -215,28 +215,18 @@ def main(argv=None):
         if e['k'] != 'voice': continue
         w = vwav(e['cue'])
         if w: vo_.append(dict(t0=e['t'], t1=e['t'] + e.get('cut', e['len']), speaker='', text='', kind='voiced', wav=str(w), len=e.get('cut')))
-    bgm = []; cur = None
-    BG = s.ROOT / 'Sound/sound/native/bgm'
-    import struct
-    def f32(bits): return struct.unpack('<f', struct.pack('<I', int(bits) & 0xFFFFFFFF))[0]
-    def vol_(bits):      # Lautstaerke-Argument: 0 -> 1,0 (AlterAdx2Manager.PlayAdvBgm/PlayAdvSe: fcsel), x Sound-Einstellung (Studio-Regler, Spielstandard 0,5)
-        v = f32(bits); return (1.0 if v == 0 else v)
+    # Music and sound effects: which sound plays when and how loud = sound_plan.py (AlterAdx2Manager of the game); the volume of the cue itself comes from the cue sheet (scene_audio.cue_volume)
+    import acbcues, sound_plan
     kb = a.musik_prozent / 100.0; ke = a.effekt_prozent / 100.0      # = SoundConfigSetting.bgmVolume / soundEffectVolume (Standard 0,5), Regler im Studio
-    for e in sc.ev:
-        if e['k'] != 'audio': continue
-        if e['op'] == 'BGM_START':
-            if cur: bgm.append((cur[0], cur[1], e['t'], cur[2], 0.0, cur[3]))
-            av = e['args']
-            if len(av) < 4: print('BGM_START with %d arguments (expected 4) - no clip' % len(av), flush=True); raise SystemExit(3)
-            f = BG / (av[0] + '_1.wav')
-            cur = (str(f), e['t'], int(av[2]) / 1000.0, vol_(av[3]) * kb) if f.exists() else None
-        elif e['op'] == 'BGM_STOP' and cur:
-            fo = (int(e['args'][1]) if len(e['args']) > 1 else 0) / 1000.0
-            bgm.append((cur[0], cur[1], e['t'], cur[2], fo, cur[3])); cur = None
-    if cur: bgm.append((cur[0], cur[1], sc.total, cur[2], 0.0, cur[3]))
-    # Effekttoene (SE_START .. SE_STOP + Ausblendzeit): se_scene_NNNN_01.acb -> adv/se_scene_NNNN_01_<n>.wav
-    import acbcues
-    se = []; cur = {}; _lp = {}; vols = {}
+    BG = s.ROOT / 'Sound/sound/native/bgm'
+    try:
+        bg_, bl_ = sound_plan.music(sc.ev, sc.total, kb, lambda n: (BG / (n + '_1.wav')).exists())
+        se_, sl_ = sound_plan.effects(sc.ev, sc.total, ke, lambda n: (adv / (n + '_1.wav')).exists())
+    except ValueError as ex: print('%s - no clip' % ex, flush=True); raise SystemExit(3)
+    bgm = [(str(BG / (n + '_1.wav')), t0_, t1_, fi, fo, bl_) for n, t0_, t1_, fi, fo in bg_]
+    ks = sorted(sc.kg.sounds()) if sc.kg is not None else []
+    sl_ = [(-1.0, ke)] + sorted(sl_ + [(t_, ke) for t_, _ in ks] + [(e['t'], ke) for e in sc.ev if e['k'] == 'jingle'], key=lambda x: x[0])      # every PlaySe sets the volume of the category "SE" again (SetSeVolume 0x244d6d0)
+    _lp = {}
     def se_loop(n):
         """Schleife laut ACB (WaveformTable.LoopFlag 2); ohne lesbare ACB kein Schaetzen -> Abbruch."""
         if n not in _lp:
@@ -244,20 +234,21 @@ def main(argv=None):
             if _lp[n] is None:
                 print('Sound effect %s: loop flag not readable (ACB missing) - no clip is created' % n, flush=True); raise SystemExit(3)
         return _lp[n]
-    for e in sc.ev:
-        if e['k'] != 'audio': continue
-        if e['op'] == 'SE_START':
-            cur[e['args'][0]] = e['t']; vols[e['args'][0]] = vol_(e['args'][2] if len(e['args']) > 2 else 0) * ke
-        elif e['op'] == 'SE_STOP' and e['args'][0] in cur:
-            n = e['args'][0]; f = adv / (n + '_1.wav'); fo = (e['args'][1] if len(e['args']) > 1 else 0) / 1000.0
-            if f.exists(): se.append((str(f), cur[n], e['t'] + fo, fo, se_loop(n), vols[n]))
-            del cur[n]
-    for n, t0 in cur.items():      # kein SE_STOP im Skript: Schleifenton laeuft bis Szenenende, einmaliger Ton spielt einmal
-        f = adv / (n + '_1.wav')
-        if f.exists(): se.append((str(f), t0, sc.total, 0.0, se_loop(n), vols[n]))
+    se = [(str(adv / (n + '_1.wav')), t0_, t1_ + fo, fo, se_loop(n), sl_, False, cut) for n, t0_, t1_, fo, cut in se_]
     for e in sc.ev:      # Kapitelkarte: Ton se_jingle_0001 beginnt mit der Karte (QuestIntroAdvPageBehaviour.OnEnterTitleCallState)
         if e['k'] == 'jingle' and e['t'] >= a.t0 and e['t'] < t1:
-            jf, jl = s.jingle_wav(e['cue']); se.append((str(jf), e['t'], e['t'] + jl, 0.0))
+            jf, jl = s.jingle_wav(e['cue']); se.append((str(jf), e['t'], e['t'] + jl, 0.0, True, sl_))
+    for i_, (t_, cue_) in enumerate(ks):      # sounds of the battle effects (EffectController.PlayEffectSound -> BattleSoundManager.PlaySe -> AlterAdx2Manager.PlaySe 0x244d5b4): the same cue stops its own earlier sound and starts anew
+        f, ln_ = s.battle_sound(cue_); nx_ = next((x[0] for x in ks[i_ + 1:] if x[1] == cue_ and x[0] > t_), None)
+        if not f.exists(): print('Battle sound %s: WAV missing - no clip is created' % cue_, flush=True); raise SystemExit(3)
+        if not any(x == (t_, cue_) for x in ks[:i_]): se.append((str(f), t_, t_ + ln_, 0.0, False, sl_, True, nx_))
+    if sc.kg is not None:      # sounds of the movements of the small characters: AvatarSoundManager.Play -> PlayBattleAvatarSound 0x244e25c (no stop, the same cue can sound several times); category VOICE = voice setting, category SE = its last volume
+        sc.kg.end = sc.total
+        for t_, cue_, sh_ in sc.kg.unit_sounds():
+            q_ = s.unit_sound(cue_, sh_)
+            if q_ is None: continue
+            if not q_[0].exists(): print('Battle sound %s: WAV missing - no clip is created' % cue_, flush=True); raise SystemExit(3)
+            se.append((str(q_[0]), t_, t_ + q_[1]['length'], 0.0, False, sl_ if q_[1]['category'] == 1 else a.stimme_prozent / 100.0, True, None, q_[1]))
     # Film-Ton: je Film-Abschnitt (movie ... naechster movie/movie_stop/Ende) Tonspur im Loop auf die Zeitachse legen
     spans = []; cur = None
     for e in sc.ev:

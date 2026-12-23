@@ -1,5 +1,6 @@
 """Story-Szenen (sc_*.evsc) -> Zeitleiste -> Einzelbild/Video. Alle Werte stehen mit Quelle in evidence.py (Spielcode/-daten, libil2cpp, resources.assets);
 Aufnahmen des Originalvideos dienen nur der Kontrolle, nie als Produktionswert. Fehlt ein Beleg, entsteht kein Clip."""
+import zlib
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
 import utf8fix  # noqa
@@ -723,6 +724,27 @@ def card_len():
     except Exception: v = 0.0
     if v <= 0: raise NichtBelegt('No data evidence: length of the chapter card clip (chapter_card_data/clip.json) not readable - no substitute value')
     return v
+
+def battle_sound(cue):
+    """Sound of a battle effect: cue of se_bui.acb -> (WAV file, length in s); without evidence no clip is created."""
+    from evidence import NichtBelegt
+    import acbcues
+    try: n, _, ln = acbcues.one_shot(_res() / 'sound/native/se/se_bui.acb.bytes', cue)
+    except (ValueError, OSError, TypeError, KeyError) as ex: raise NichtBelegt('No data evidence: battle sound %s (se_bui.acb: %s) - no clip' % (cue, ex))
+    return ROOT / ('Sound/sound/native/se/se_bui_%d.wav' % n), ln
+
+
+def unit_sound(cue, sheets):
+    """Sound of a movement of a small character: the first loaded sheet (sound/native/chb) that has the cue -> (WAV file, acbcues.battle_cue) or None = silent, as in the game."""
+    from evidence import NichtBelegt
+    import acbcues
+    for sh in sheets:
+        p = _res() / 'sound/native/chb' / (sh + '.acb.bytes')
+        try: r = acbcues.battle_cue(p, cue)
+        except (ValueError, OSError, TypeError, KeyError) as ex: raise NichtBelegt('No data evidence: sound %s (%s.acb: %s) - no clip' % (cue, sh, ex))
+        if r: return ROOT / ('Sound/sound/native/chb/%s_%d.wav' % (sh, r['n'])), r
+    return None
+
 
 def jingle_wav(cue=JINGLE_CUE):
     """Kartenton: Cue 'se_jingle_0001' aus se_jingle.acb -> (WAV-Datei, Laenge in s); fehlt ein Beleg, wird kein Clip erzeugt"""
@@ -1670,13 +1692,15 @@ class Scene:
     def _prefab_skeleton(l):
         """(skeleton, key) of a figure layer of an event picture for the pose cache."""
         import event_prefab as EP
-        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'])
+        return dict(dir=l['dir'], stem=l['stem'], convert=functools.partial(EP.EventPrefab.slots, l)), ('prefab', l['dir'], l['pma'], l['again'], l['rot'])
     def _prefab_layers(self, e, t, W, H):
         """Event picture at time t, from back to front: ('base', 8-bit picture), ('picture', premultiplied RGBA, name of the texture or None) or ('figure', pose, texture, scale, x, y)."""
         if abs(W / H - 16.0 / 9.0) > 0.01: raise LayoutNichtBelegt('Event picture %s: only 16:9 is implemented (AdjustScale = 1), not %d x %d - no clip is created' % (e['name'], W, H))
         p = event_prefab(e['name']); tt = max(0.0, t - e['t']); k = min(W / 1280.0, H / 720.0); im, n = p.base8(W, H); yield ('base', im, e['name'])
         for i in range(n, len(p.layers)):
             l = p.layers[i]
+            if l.get('flow'): yield ('base', l['flow'].at(tt, W, H), None); continue      # moving picture, covers everything below
+            if l['kind'] == 'particles': yield ('picture', l['view'].picture(tt, W, H, zlib.crc32(('%s|%.4f|%s' % (self.name, e['t'], e['name'])).encode()) & 0x7fffffff), None); continue
             if l['kind'] == 'image': yield ('picture', p.picture_at(i, tt, W, H), None if l['moved'] else 'prefab:%s:%d' % (e['name'], i)); continue
             c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
             if d.get('clip'): raise LayoutNichtBelegt('Event picture %s: figure %s uses a clipping mask - not implemented, no clip is created' % (e['name'], l['stem']))
@@ -2244,7 +2268,7 @@ class Scene:
             else: _h0 = time.perf_counter(); im8 = self.movie_frame(ov[1], t, u8=True); self._hy('Reading movie', _h0)
         if pf:
             for l_ in self._prefab_layers(pf, t, W, H):
-                if l_[0] == 'base': comp.begin_u8('prefab:' + l_[2], l_[1]); continue
+                if l_[0] == 'base': comp.begin_u8('prefab:' + l_[2] if l_[2] else None, l_[1]); continue
                 if l_[0] == 'picture': comp.overlay_pm(l_[1], l_[2])
                 else: comp.sprite(l_[1], l_[2], l_[3], l_[4], l_[5], 1.0, 1.0, ('effekt',))
                 comp.clamp01()
