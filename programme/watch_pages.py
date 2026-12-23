@@ -356,7 +356,7 @@ class CharStoryPage(Page):
         self.back = sprite_button(self, (20, 14, 82, 46), "CommonButtonReturn", T("Back")); self.back.clicked.connect(lambda: window.show_page("title"))
         self.names = _NameList(self, window.image_cache); self.names.setGeometry(18 + 30, 74 + 44, 300 - 54, 470 - 70)
         for c in self.data:
-            it = QListWidgetItem("%s (%s)" % (c["name"], c["version"]) if c["version"] != "base" else c["name"]); self.names.addItem(it)
+            it = QListWidgetItem(("%s (%s)" % (c["name"], c["version"]) if c["version"] != "base" else c["name"]) + (" - JP" if c.get("jp") else "")); self.names.addItem(it)
         self.names.currentRowChanged.connect(self.select)
         self.th = sprite_button(self, (22, 560, 150, 145), "ui_Album_btn", T("Story Theater")); self.th.clicked.connect(lambda: window.show_page("theater"))
         self.rp = sprite_button(self, (172, 566, 156, 139), "reprint_event_list_button", T("Reprint Events")); self.rp.clicked.connect(lambda: window.show_page("reprint"))
@@ -533,7 +533,7 @@ class TheaterPage(Page):
             pm = G.res(self.f.images.find(e["screen"], "ui/components/pages/album"))
             if not pm.isNull():
                 p.drawPixmap(sr, pm, QRectF(pm.rect()))
-            outlined_text(p, QRectF(125, 262, 460, 26), e["no"], 18)
+            outlined_text(p, QRectF(125, 262, 460, 26), e["no"] + (" - " + T("Japanese only") if e.get("jp") else ""), 18)
             outlined_text(p, QRectF(125, 288, 460, 32), e["title"], 22)
             nine_slice(p, "ui_Album_line", QRectF(128, 324, 453, 8))
             plain_text(p, QRectF(232, 472, 370, 210), e["summary"], 18, QColor(0, 0, 0, 150), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap)
@@ -563,7 +563,7 @@ class _FilmStrip(QWidget):
         if not pm.isNull():
             cover(p, pm, QRectF(29, 9, 224, 109))
         nine_slice(p, "ui_Album_Film_01", QRectF(0, 0, 408, 128))
-        outlined_text(p, QRectF(41, 63, 332, 20), self.e["no"], 13, align=Qt.AlignLeft | Qt.AlignVCenter)
+        outlined_text(p, QRectF(41, 63, 332, 20), self.e["no"] + (" - JP" if self.e.get("jp") else ""), 13, align=Qt.AlignLeft | Qt.AlignVCenter)
         outlined_text(p, QRectF(41, 84, 332, 24), self.e["title"], 16, align=Qt.AlignLeft | Qt.AlignVCenter)
 
 
@@ -635,11 +635,13 @@ class ReprintPage(Page):
         """Drawn above the event character (balloon, mascot, date plate), like the game's layer order."""
         e = self.entry()
         if e:
+            if not e["summary"] and not e["release"]: return
             br = QRectF(160, 440, 420, 100); nine_slice(p, "reprint_event_baloon", br)
             plain_text(p, br.adjusted(22, 6, -22, -6), e["summary"], 17, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap)
             p.save(); p.translate(20 + 150, 410); p.scale(-1, 1)
             draw_sprite(p, "reprint_littly_wing_left", QRectF(70, 0, 85, 105)); draw_sprite(p, "reprint_littly_wing_right", QRectF(10, 10, 58, 99)); draw_sprite(p, "reprint_littly", QRectF(18, 10, 114, 143))
             p.restore()
+            if not e["release"]: return
             mr = QRectF(40, 580, 560, 44); nine_slice(p, "masterrank_page_mask_01", mr, opacity=0.9); outlined_text(p, mr, e["release"], 22)
 
 
@@ -661,13 +663,16 @@ class _EventRow(QWidget):
         if self.s.sel == self.i:
             p.fillRect(self.rect(), QColor(77, 66, 43, 64)); p.setPen(QPen(QColor("#806e4f"), 2)); p.drawLine(0, 1, self.width(), 1); p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
         fm = QFontMetricsF(font(16)); tw = fm.horizontalAdvance(self.e["release"])
-        tr = QRectF(70, 2, max(200.0, tw + 70), 30); nine_slice(p, "reevent_title_plate", tr, opacity=0.9)
-        draw_sprite(p, "reprint_detail_icon", QRectF(tr.x() + 6, tr.y() + 1, 28, 28))
+        tr = QRectF(70, 2, max(200.0, tw + 70), 30)
+        if self.e["release"]:
+            nine_slice(p, "reevent_title_plate", tr, opacity=0.9)
+            draw_sprite(p, "reprint_detail_icon", QRectF(tr.x() + 6, tr.y() + 1, 28, 28))
         outlined_text(p, QRectF(tr.x() + 40, tr.y(), tr.width() - 44, tr.height()), self.e["release"], 16, align=Qt.AlignLeft | Qt.AlignVCenter)
         banner = QRectF(110, 34, 280, 140); p.fillRect(banner, QColor("#cfc2a8"))
         pm = G.res(self.s.f.images.find(self.e["logo"], "ui/event/banner"))
         if not pm.isNull():
             k = min(banner.width() / pm.width(), banner.height() / pm.height()); w_, h_ = pm.width() * k, pm.height() * k
             p.drawPixmap(QRectF(banner.center().x() - w_ / 2, banner.center().y() - h_ / 2, w_, h_), pm, QRectF(pm.rect()))
-        draw_sprite(p, "reprint_label", QRectF(92, 26, 92, 41))
-        plain_text(p, QRectF(110, 150, 280, 26), self.e["name"], 13, QColor("#5a3a22"), Qt.AlignHCenter | Qt.AlignVCenter)
+        if self.e["release"]:
+            draw_sprite(p, "reprint_label", QRectF(92, 26, 92, 41))
+        plain_text(p, QRectF(110, 150, 280, 26), self.e["name"] + (" - JP" if self.e.get("jp") else ""), 13, QColor("#5a3a22"), Qt.AlignHCenter | Qt.AlignVCenter)

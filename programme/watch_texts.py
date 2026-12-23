@@ -151,6 +151,30 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
             "id": e["EventId"], "name": e["EventName"], "release": g["ReleaseDateText"], "summary": g["Summary"], "group": g["ReleaseGroupDateText"],
             "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
 
+    # ---- events the game never listed under Reprint Events: put in their place by the start date of the event table ----
+    done = {e["id"] for l in reprint.values() for e in l}; seen = {s for l in reprint.values() for e in l for s in e["scenes"]}
+    flat = [e for l in reprint.values() for e in l]
+    for e in sorted(events.values(), key=lambda r: r["EventId"]):
+        if e["EventId"] in done:
+            continue
+        scenes = [e["AdvId"]] if e.get("AdvId") else []
+        for q in eq.get(e["QuestGroupId"], []):
+            scenes += [s for s in _quest_scenes(q, sim) if s not in scenes]
+        if any(s.startswith("sc_") and s not in seen for s in scenes):
+            seen.update(scenes)
+            flat.append({"id": e["EventId"], "name": e["EventName"], "release": "", "summary": "", "group": "", "logo": e["LogoResourceId"], "bg": e["BgResourceId"], "chara": e["CharacterId"], "scenes": scenes})
+    day = lambda s: "-".join(x.zfill(2) for x in re.findall(r"\d+", s)[:3])      # 2025/08/21 and 2025-08-21 occur
+    dated = []; undated = []
+    for e in flat:
+        s, z = day(events[e["id"]]["Start"]), day(events[e["id"]]["End"])
+        if s[:4] > "2100":      # placeholder date of an event that was never released: placed by its number behind the last released one
+            e["release"] = ""; undated.append(e); continue
+        if not e["release"].startswith(s): e["release"] = "%s ~ %s held" % (s, z)      # not listed by the game, or the list names the wrong year (events 71 to 78)
+        dated.append((s, e))
+    dated.sort(key=lambda x: x[0]); reprint = collections.OrderedDict()
+    for s, e in dated: reprint.setdefault(s[:4], []).append(e)
+    if undated: reprint[list(reprint)[-1] if reprint else ""] += undated
+
     for name, data in zip(FILES, (main, theater, reprint)):
         tmp = out / (name + ".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
