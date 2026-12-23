@@ -7,7 +7,7 @@ _lang = "en"
 
 DE = {
     "Pick a scene - watch - save": "Szene waehlen - ansehen - speichern",
-    "Search scene ...": "Szene suchen ...",
+    "Search scene ...": "Szene suchen ...", "Search name ...": "Name suchen ...", "Clear": "Leeren", "Close": "Schliessen", "ON": "AN", "OFF": "AUS",
     "Source folder (resource)": "Quellpfad (resource)",
     "Output folder": "Ausgabeordner",
     "Save clips  (off = watch only, delete afterwards)": "Clips speichern  (aus = nur ansehen, danach loeschen)",

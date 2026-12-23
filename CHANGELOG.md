@@ -12,8 +12,14 @@ Characters and events in Watch are shown like in the game.
 - **Event 23:** the light in two event pictures was a plain square, now it has its texture.
 - Colours of the event list as in the game.
 - Text in the speech balloons no longer touches the frame.
+- **Legend Records:** the story of 216 characters consists of three records. They were joined to one text, now each has its own tab.
+- Thin light lines in plates, balloons and patterns are gone.
+- The gear icon is no longer squashed.
 
 ### Added
+- **Search field** for the characters.
+- **Options** open in a window of their own, the same on every page (gear at the top right).
+- The tabs Episode and Voice hang on the panel like in the game.
 - Particle effects: random direction of movement, movement noise that changes with age, shifted stretched particles.
 
 ### Known issues

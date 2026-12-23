@@ -99,7 +99,7 @@ def add(main, theater, reprint, resource, names, log=print):
             for k in range(len(t) - 1, 0, -1):      # known character in a new version (cs_anastasia_valentine)
                 b = "cs_" + "_".join(t[:k])
                 if b in bases and "_".join(t[k:]) in versions: name, version = bases[b], "_".join(t[k:]); break
-            chars.append({"base": g, "cid": "", "name": name, "stand": _figure(resource, g, ids), "version": version, "voices": [], "desc": "", "jp": jp,
+            chars.append({"base": g, "cid": "", "name": name, "stand": _figure(resource, g, ids), "version": version, "voices": [], "records": [], "jp": jp,
                           "episodes": [{"adv": s, "title": "Episode %d" % _key(s)[-1], "button": min(i + 1, 3)} for i, s in enumerate(l)]})
     theater.setdefault("main2", []).extend(e for _, e in sorted(chapters, key=lambda x: x[0]))
     if events:      # behind the last year in the order of their numbers, together with the undated ones of the tables: their dates are those of the Japanese version, which was ahead of the global one

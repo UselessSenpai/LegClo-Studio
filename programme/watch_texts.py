@@ -107,7 +107,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
         main.append({"base": base, "cid": cid, "name": c.get("CharacterName", ""), "stand": c.get("StandResourceID", ""),
                      "episodes": [{"adv": a, "title": t, "button": b} for _, a, t, _s, b in eps],
                      "voices": [v for _, v in sorted(voices.get(cid, []), key=lambda x: x[0])],
-                     "desc": " ".join(t for _, t in sorted(prof.get(cid, []))) or c.get("Explanation", "")})
+                     "records": [t for _, t in sorted(prof.get(cid, []))] or [t for t in [c.get("Explanation", "")] if t]})      # Legend Record 1 to 3
     byname = collections.defaultdict(list)
     for r in main:
         byname[r["name"]].append(r)
