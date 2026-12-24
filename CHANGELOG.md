@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.34-beta (24 December 2026)
+
+### Fixed
+- **LegeClo Translate, voice list on the page Char Story:** a click on a voice line plays it again, and a right click opens the window with the suggestion. Before, both did nothing.
+
 ## 0.1.33-beta (24 December 2026)
 
 ### Fixed
