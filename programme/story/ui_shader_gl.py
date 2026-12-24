@@ -2,6 +2,7 @@
 Anweisung fuer Anweisung nach GLSL uebersetzt und auf der Grafikkarte ausgefuehrt. Nichts wird nachgebaut: gleiche Anweisungen, gleiche Parameter, gleiche Texturen.
 Die Texturabtastung ahmt cv2.remap (CPU-Weg) nach: Koordinaten werden wie dort auf 1/32 Texel gerundet (INTER_TAB_SIZE), Wrap/Clamp und Nearest/Linear gleich.
 Was die CPU-Version mit NichtUmgesetzt ablehnt, lehnt auch diese ab (gleiche Pruefungen vor dem Uebersetzen)."""
+import math
 import numpy as np
 import moderngl
 from ui_shader import NichtUmgesetzt, decode_dxbc, _SUPPORTED, _blend  # noqa: F401
@@ -106,7 +107,7 @@ def translate(prog, params, v3=False):
         elif n == 'ftou': e = 'uintBitsToFloat(uvec4(max(trunc(%s), 0.0)))' % a[0]
         else: raise NichtUmgesetzt('DXBC: %s not implemented' % n)
         L.append(_store(ops[0], e, sat))
-    head = ['#version 330', 'uniform vec4 C[%d];' % max(1, len(cbkeys)), 'uniform vec4 uCol; uniform vec4 uST; uniform vec4 uRect; uniform vec2 uWH; uniform int uH;']
+    head = ['#version 330', 'uniform vec4 C[%d];' % max(1, len(cbkeys)), 'uniform vec4 uCol; uniform vec4 uST; uniform vec4 uRect; uniform vec2 uWH; uniform vec2 uRot; uniform int uH;']
     for r in texres: head.append('uniform sampler2D T%d; uniform ivec2 TS%d; uniform ivec2 TM%d;' % (r, r, r))
     head.append('out vec4 fo;')
     head.append(_HELP)
@@ -115,6 +116,7 @@ def translate(prog, params, v3=False):
     body = ['void main(){',
             '  float px = floor(gl_FragCoord.x); float py = float(uH - 1) - floor(gl_FragCoord.y);',
             '  vec2 uv0 = vec2((px + 0.5 - uRect.x) / uWH.x, 1.0 - (py + 0.5 - uRect.y) / uWH.y);',
+            '  if (uRot.y != 0.0) { vec2 g = vec2(px, py) + 0.5 - uRect.xy - 0.5 * uWH; uv0 = vec2(g.x * uRot.x - g.y * uRot.y, -(g.x * uRot.y + g.y * uRot.x)) / uWH + 0.5; }',      # picture turned by the angle with this cosine and sine
             '  if (uv0.x < 0.0 || uv0.x > 1.0 || uv0.y < 0.0 || uv0.y > 1.0) discard;',
             '  vec2 uv = uv0 * uST.xy + uST.zw;',
             '  vec4 v1 = uCol; vec4 v2 = vec4(uv, 0.0, 0.0); vec4 o0 = vec4(0.0);']
@@ -165,11 +167,13 @@ def draw(pf, tt, comp, scale, off=(0.0, 0.0)):
         w = im['w'] * scale; h = im['h'] * scale
         x0 = W / 2.0 + im['cx'] * scale - w / 2.0; y0 = H / 2.0 - im['cy'] * scale - h / 2.0
         if off[0] or off[1]: x0 += off[0]; y0 += off[1]
-        xa = max(0, int(np.floor(x0))); xb = min(W, int(np.ceil(x0 + w))); ya = max(0, int(np.floor(y0))); yb = min(H, int(np.ceil(y0 + h)))
+        rot = im.get('rot', 0.0); rot = rot if abs(rot) > 1e-9 else 0.0; cr, sr = math.cos(rot), math.sin(rot); bw, bh = (w * abs(cr) + h * abs(sr), w * abs(sr) + h * abs(cr)) if rot else (w, h); mx, my = x0 + w / 2.0, y0 + h / 2.0      # limits of the turned picture
+        xa = max(0, int(np.floor(mx - bw / 2.0))); xb = min(W, int(np.ceil(mx + bw / 2.0))); ya = max(0, int(np.floor(my - bh / 2.0))); yb = min(H, int(np.ceil(my + bh / 2.0)))
         if xb <= xa or yb <= ya: continue
         c = im['color']; col = (float(c['r']), float(c['g']), float(c['b']), float(c['a'])); mat = im['mat']
-        uni = dict(uCol=col, uRect=(float(x0), float(y0), 0.0, 0.0), uWH=(float(w), float(h)), uH=H); binds = []; cbytes = None
+        uni = dict(uCol=col, uRect=(float(x0), float(y0), 0.0, 0.0), uWH=(float(w), float(h)), uH=H, uRot=(cr, sr)); binds = []; cbytes = None
         if mat is None:
+            if rot: raise NichtUmgesetzt('Turned picture without a material not implemented')
             ent = _QB.get(('plain', id(ctx)))
             if ent is None:
                 src = """#version 330
@@ -261,7 +265,7 @@ def draw_map(comp, m, tt, rect, base, st):
     pr = st['pr']; x, y, w, h = rect
     if m.blend[0] not in _GLF or m.blend[1] not in _GLF: raise NichtUmgesetzt('Blend factor %d/%d not implemented' % m.blend)
     for i, (r, g) in enumerate(st['tex']): g.use(i + 1); _setu(pr, 'T%d' % r, i + 1)
-    for k, v in dict(uCol=m.v1, uST=(1.0, 1.0, 0.0, 0.0), uRect=(float(x), float(y), 0.0, 0.0), uWH=(float(w), float(h)), uH=H).items(): _setu(pr, k, v)
+    for k, v in dict(uCol=m.v1, uST=(1.0, 1.0, 0.0, 0.0), uRect=(float(x), float(y), 0.0, 0.0), uWH=(float(w), float(h)), uRot=(1.0, 0.0), uH=H).items(): _setu(pr, k, v)
     if m.v3 is not None: _setu(pr, 'v3', m.v3)
     if 'C' in pr: pr['C'].write(np.array([P[k] for k in st['keys']] or [np.zeros(4, np.float32)], np.float32).reshape(-1, 4).tobytes())
     comp.out.use(); comp.out.viewport = (0, 0, W, H); comp.out.clear(*base, 1.0); ctx.enable(moderngl.BLEND); ctx.blend_func = (_GLF[m.blend[0]], _GLF[m.blend[1]], moderngl.ZERO, moderngl.ONE)

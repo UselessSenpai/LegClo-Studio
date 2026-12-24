@@ -6,6 +6,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Fixed
 - **Films** showed their first picture twice, ran one picture (1/30 second) late and never showed their last one. Repeating films stuttered a little at every new start. The working copy of a film is made again the first time it is played.
+- **Rain** falls slightly tilted, as in the game. With a graphics card it was drawn straight down.
 - **Without a graphics card:** pictures with magic effects are drawn about 2 to 3 times faster.
 
 ## 0.1.19-beta (23 December 2026)
