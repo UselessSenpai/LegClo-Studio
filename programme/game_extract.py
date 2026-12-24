@@ -111,7 +111,7 @@ def to_mp4(usm_bytes, dst, loop, ctx):
         src = Path(td) / "in.usm"
         src.write_bytes(usm_bytes)
         enc = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(src),
-               "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-an"]
+               "-fps_mode", "passthrough", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-an"]
         if loop > 0:
             mid = Path(td) / "once.mp4"
             subprocess.run(enc + [str(mid)], check=True)

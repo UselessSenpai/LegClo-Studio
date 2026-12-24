@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.20-beta (24 December 2026)
+
+### Fixed
+- **Films** showed their first picture twice, ran one picture (1/30 second) late and never showed their last one. Repeating films stuttered a little at every new start. The working copy of a film is made again the first time it is played.
+
 ## 0.1.19-beta (23 December 2026)
 
 ### New

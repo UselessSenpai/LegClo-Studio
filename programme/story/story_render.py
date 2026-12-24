@@ -642,7 +642,7 @@ def film_roh(name):
         if not info: return None
         n = int(info[0]); sz = src.stat().st_size
         d = ROOT / 'Video/adv/movie_roh'; dst = d / (name + '.mp4'); side = d / (name + '.json')
-        try: ok = dst.exists() and dst.stat().st_size > 0 and json.loads(side.read_text(encoding='utf8')) == [sz, n]
+        try: ok = dst.exists() and dst.stat().st_size > 0 and json.loads(side.read_text(encoding='utf8')) == [sz, n, 1]      # 1 = pictures copied one by one (0.1.20)
         except Exception: ok = False
         if ok: return dst
         fp = _ffprobe()
@@ -657,11 +657,11 @@ def film_roh(name):
         d.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=str(d)) as td:
             u = Path(td) / 'in.usm'; u.write_bytes(raw); o = Path(td) / 'out.mp4'
-            subprocess.run([ff, '-y', '-v', 'error', '-i', str(u), '-an', '-frames:v', str(n), '-c:v', 'libx264', '-crf', '6', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(o)], check=True)
+            subprocess.run([ff, '-y', '-v', 'error', '-i', str(u), '-an', '-frames:v', str(n), '-fps_mode', 'passthrough', '-c:v', 'libx264', '-crf', '6', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(o)], check=True)
             r = subprocess.run([fp, '-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'default=nw=1:nk=1', str(o)], capture_output=True, text=True)
             if int((r.stdout.split() or ['0'])[0]) != n: return None      # Bilderzahl muss genau der der Spieldatei entsprechen
             os.replace(str(o), str(dst))
-        side.write_text(json.dumps([sz, n]), encoding='utf8')
+        side.write_text(json.dumps([sz, n, 1]), encoding='utf8')
         return dst
     except Exception:
         return None
