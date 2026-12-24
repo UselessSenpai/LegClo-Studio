@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.32-beta (24 December 2026)
+
+### Added
+- **Approved translations:** save files of LegeClo Translate in the folder `Translate/Approved` are delivered with the program. Watch puts the finished scenes, titles, profiles and voice lines together from them, without LegeClo Translate. Several files are possible; for the same line the newest one counts. The own output folder comes first, then the approved translations, then the text of the game. The folder is still empty.
+- Character stories set at the school or with characters shown as school students or children are not delivered this way.
+
+### Known issues
+- LegeClo Translate and the approved translations are not yet tested on Windows.
+
 ## 0.1.31-beta (24 December 2026)
 
 ### Added

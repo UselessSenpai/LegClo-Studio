@@ -182,6 +182,8 @@ Some scenes have no suggestion. A language model on your computer can fill them 
 
 Send your save file (**Back up ...**) to the others; they take it over with **Add another save file ...**. `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.
 
+**For everybody:** save files in the folder `Translate\Approved` are used by Watch directly, also by people who never open LegeClo Translate. Put a file there with **Back up ...**; it is delivered with the next version. Details: `Translate\Approved\README.md`.
+
 ---
 
 ## 4. LegeClo Studio
