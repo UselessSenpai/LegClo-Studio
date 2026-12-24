@@ -1,6 +1,6 @@
 @echo off
 rem LegeClo first start, step 1: uv (Python manager) and Python - all inside Tools\ of the install folder, nothing installed in Windows.
-rem Called by Start_Watch_Render.bat and Start_Studio.bat. Sets UV and the uv folders; asks before downloading.
+rem Called by Start_Watch_Render.bat and Legacy\Start_Studio.bat. Sets UV and the uv folders; asks before downloading.
 for %%I in ("%~dp0..") do set "LC_HOME=%%~fI"
 set "LC_TOOLS=%LC_HOME%\Tools"
 set "UV_CACHE_DIR=%LC_TOOLS%\uv-cache"

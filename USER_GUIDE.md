@@ -4,7 +4,7 @@ LegeClo plays and saves the story scenes of the discontinued game *legend clover
 It has two programs:
 
 - **LegeClo Watch** (`Start_Watch_Render.bat`) – watch scenes in real time in an interface that looks like the game. Recommended for most users.
-- **LegeClo Studio** (`Start_Studio.bat`) – the full tool: library of all scenes, batch video production, phone sync and story bot.
+- **LegeClo Studio** (`Legacy\Start_Studio.bat`) – the full tool: library of all scenes, batch video production, phone sync and story bot.
 
 Both run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or anything else yourself.
 
@@ -48,7 +48,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 |---|---|
 | `Start_Watch_Render.bat` | starts LegeClo Watch |
 | `Start_Translate.bat` | starts LegeClo Translate (guide: `Translate/README.md`) |
-| `Start_Studio.bat` | starts LegeClo Studio |
+| `Legacy\Start_Studio.bat` | starts LegeClo Studio |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
 | `Data\Master\Master_Tables.zip` | the game's master tables (names, episode titles, Story Theater, events) |
@@ -112,7 +112,7 @@ the next scene is already prepared while the current one plays.
 
 ## 3. LegeClo Studio
 
-Start `Start_Studio.bat`. The game data in `GameData` is found automatically (otherwise set it under **Settings → resource**).
+Start `Legacy\Start_Studio.bat`. The game data in `GameData` is found automatically (otherwise set it under **Settings → resource**).
 
 | Page | What it does |
 |---|---|

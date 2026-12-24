@@ -2,6 +2,18 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.25-beta (24 December 2026)
+
+### Added
+- **LegeClo Translate:** prepared suggestions for Main Quest Ch.152 to 170, and for the names of all speakers in the Main Quest and the events. More will follow.
+
+### Changed
+- **LegeClo Studio** is started with `Legacy\Start_Studio.bat`. It works as before; Watch and Translate stay in the main folder.
+- The glossary has more names and terms from the official English texts.
+
+### Known issues
+- LegeClo Translate is not yet tested on Windows.
+
 ## 0.1.24-beta (24 December 2026)
 
 ### Added

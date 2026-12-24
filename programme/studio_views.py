@@ -267,7 +267,7 @@ def run_checks(cfg):
     for mod, nm in (("PySide6", "Interface (PySide6)"), ("UnityPy", "UnityPy (read game files)"), ("PIL", "Pillow (images)"),
                     ("numpy", "NumPy"), ("cv2", "OpenCV (bot image recognition)")):
         ok = importlib.util.find_spec(mod) is not None
-        out.append(("ok" if ok else "bad", nm, "installed" if ok else "missing", "Starting via Start_Studio.bat installs everything automatically"))
+        out.append(("ok" if ok else "bad", nm, "installed" if ok else "missing", "Starting via Legacy/Start_Studio.bat installs everything automatically"))
     import paths
     tools = {"ffmpeg": "build videos", "ffprobe": "check videos", "vgmstream-cli": "convert voices/music", "node": "story engine (Spine)", "adb": "phone connection"}
     for t, why in tools.items():

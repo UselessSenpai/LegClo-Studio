@@ -1,5 +1,5 @@
 External programs used by LegeClo. This folder is filled automatically on the first start
-(Start_Watch_Render.bat / Start_Studio.bat ask before downloading):
+(Start_Watch_Render.bat / Legacy/Start_Studio.bat ask before downloading):
 
     uv, python, uv-cache   Python 3.12 and the Python packages
     ffmpeg                 ffmpeg + ffprobe (video/audio)

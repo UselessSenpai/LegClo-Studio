@@ -174,7 +174,7 @@
 ["Folder with the final pictures (default: Export\\Bild\\adv\\still)", "Ordner mit den Abschlussbildern (Standard: Export\\Bild\\adv\\still)", "", ""],
 ["Converting: nothing to catch up on (all steps finished cleanly)", "Umwandeln: nichts nachzuholen (alle Schritte sauber fertig)", "", ""],
 ["Still missing - sync fetches it from the phone, then conversion", "Standbild fehlt - Sync holt es vom Handy, danach Umwandlung", "Image fixe manquante - la sync la récupère, puis conversion", "静止画不足 - 同期で取得し、その後変換"],
-["Starting via Start_Studio.bat installs everything automatically", "Start über Start_Studio.bat installiert alles automatisch", "Le démarrage via Start_Studio.bat installe tout automatiquement", "Start_Studio.bat から起動すると自動でインストールされます"],
+["Starting via Legacy/Start_Studio.bat installs everything automatically", "Start über Legacy/Start_Studio.bat installiert alles automatisch", "Le démarrage via Legacy/Start_Studio.bat installe tout automatiquement", "Legacy/Start_Studio.bat から起動すると自動でインストールされます"],
 [": not exported (e.g. prefab/mesh – use AssetRipper for that): ", ": nicht exportiert (z. B. Prefab/Mesh – dafür AssetRipper): ", "", ""],
 ["### Comparison with the load list of the script (FILE_PRELOAD)", "### Abgleich mit der Ladeliste des Skripts (FILE_PRELOAD)", "", ""],
 ["IP: no entry with a port in the settings (adb_serial), skipped", "IP: kein Eintrag mit Port in den Einstellungen (adb_serial), uebersprungen", "", ""],
