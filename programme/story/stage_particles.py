@@ -34,6 +34,11 @@ def _material(res, env, ext, ptr, what):
     return dict(tex=tex, add=False, cull=q['cull'], white=False, colour=colour, light=False)
 
 
+def _again(y):
+    """Copy of a prepared system: the prepared state itself stays (sample pictures before the start and jumps back use it too)."""
+    z = copy.copy(y); z.a = {k: v.copy() for k, v in y.a.items()}; z.scr = copy.copy(y.scr); return z
+
+
 class Effect:
     def __init__(self, res, name, ui):
         env = EP._load(res, 'particleeffect/prefabs/adv/%s.prefab' % name); ext = [x.path for x in next(iter(env.assets)).externals]; self.name = name; self.ui = ui; self.ready = {}
@@ -54,7 +59,7 @@ class Effect:
     def todo(self, t, seed, ppu, cx, cy, W, H):
         """Visible particles; ppu = points per unit, (cx, cy) = middle of the effect. What lies outside the render texture is cut off."""
         for i, y in enumerate(self.sys):
-            if seed in self.ready and getattr(y, 'seed', None) != seed and t < 1.0: y = self.sys[i] = self.ready[seed].pop(i, None) or y
+            if seed in self.ready and t < 1.0 and (getattr(y, 'seed', None) != seed or y.steps > int(round(t * 60)) + 1): y = self.sys[i] = _again(self.ready[seed][i]) if i in self.ready[seed] else y
             y.at(t, seed)
         out = []; a = (max(0, int(np.ceil(cy - HALF_H * ppu - 1e-6))), min(H, int(np.floor(cy + HALF_H * ppu + 1e-6))), max(0, int(np.ceil(cx - HALF_W * ppu - 1e-6))), min(W, int(np.floor(cx + HALF_W * ppu + 1e-6))))
         for y in EVP.ordered(self.sys): out += EVP.visible(y, 2 * HALF_W, CAM, ppu, cx, cy, W, H, FAR, ppu / UNIT)

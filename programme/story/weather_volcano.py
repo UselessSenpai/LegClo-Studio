@@ -128,6 +128,6 @@ class Pictures:
     def frame(self, fr, t): return np.minimum(fr + self.embers.light(t), 1.0) * (1.0 - self.dark)
 
     def draw(self, comp, t):
-        if hasattr(comp, 'quads'): self.embers.draw(comp, t)
+        if not getattr(comp, 'soft', False): self.embers.draw(comp, t)
         else: q = cv2.cvtColor(self.embers.light(t), cv2.COLOR_RGB2RGBA); q[..., 3] = 0.0; comp.overlay_pm(q); comp.clamp01()      # opacity 0: only adds light
         comp.overlay_pm(self.over, key='volcano gradient')

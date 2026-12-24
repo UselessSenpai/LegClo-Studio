@@ -215,7 +215,7 @@ INL V unit(V a) { return vmin(add(add(a, a), shr(a, 7)), set(32767)); }      /* 
 INL int k15(double x) { int v = (int)lrint(x * 32768.0); return v < 0 ? 0 : v > 32767 ? 32767 : v; }
 
 /* ---- orders ---- */
-enum { O_BG = 1, O_MIXBG, O_FLOAT, O_FULL, O_SPRITE, O_COVER, O_ROWS, O_COLS, O_OVER, O_GRAY, O_CLAMP, O_ZOOM, O_SHIFT, O_PATCH, O_PROG };
+enum { O_BG = 1, O_MIXBG, O_FLOAT, O_FULL, O_SPRITE, O_COVER, O_ROWS, O_COLS, O_OVER, O_GRAY, O_CLAMP, O_ZOOM, O_SHIFT, O_PATCH, O_PROG, O_DOTS };
 typedef struct { float x[3], y[3]; double ux, uy, u0, vx, vy, v0, s02, s01, s12; int32_t run; int32_t y0, y1, in; } Tri;
 typedef struct { int add, tint; int16_t c[4]; float cf[4]; } Run;
 typedef struct { int32_t op; int32_t i[6]; double f[12]; const void *p, *q; int64_t tw, th;
@@ -324,6 +324,18 @@ static void sprite_band(Job *J, Order *o, Local *l, int16_t *fr, int b) {
   }
   for (int i = 0; i < y1 - y0; i++) if (l->hi[i] >= 0) memset(l->ss + (size_t)i * pt + l->lo[i] * 4, 0, (size_t)(l->hi[i] - l->lo[i]) * 8); }
 
+API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, int n, const double *par, const uint8_t *const *tex);
+/* particles (soft_dots): the rows of this strip as numbers 0..1, the particles into them, back. sheet 0: directly into the picture; otherwise on black with alpha 1, then 1: added to the picture, 2: picture * alpha + colour */
+static void dots_band(const Order *o, int16_t *fr, int W, int y0, int y1) { const double *p = (const double *)o->tri; int n = o->i[0], sheet = o->i[1], hit = 0, N = (y1 - y0) * W * 4; for (int i = 0; i < n && !hit; i++) hit = p[i * 23] < y1 && p[i * 23 + 1] > y0;
+  if (!hit) return; float *b = (float *)malloc(sizeof(float) * N); if (!b) return;
+  if (sheet) for (int i = 0; i < N; i++) b[i] = (i & 3) == 3; else for (int i = 0; i < N; i++) b[i] = fr[i] * (1.f / ONE);
+  soft_quads(b - (size_t)y0 * W * 4, W, y0, y1, 1, 0, n, p, (const uint8_t *const *)o->run);
+  if (sheet == 2) for (int x = 0; x < N; x += 4) { const float a = b[x + 3]; for (int c = 0; c < 4; c++) b[x + c] += fr[x + c] * (1.f / ONE) * a; }
+  else if (sheet) for (int i = 0; i < N; i++) b[i] += fr[i] * (1.f / ONE);
+  for (int i = 0; i < N; i++) { float v = b[i]; v = v < 0 ? 0 : v; v = v > 1 ? 1 : v; fr[i] = (int16_t)(int32_t)(v * ONE + 0.5f); }
+  for (int i = 3; i < N; i += 4) fr[i] = ONE;
+  free(b); }
+
 /* ---- one strip of the picture ---- */
 /* Pixel program of the game (shader_soft.py): registers of 64 points; an input below 0 is a constant (-1 ...), a value per column (-1025 ...) or per row (-2049 ...).
    op 40 = texture anywhere, 41 = texture whose position depends only on column and row (the two texture rows are mixed first, then only along the row). Results are limited to 0..1 and blended with 32 bit numbers. */
@@ -423,6 +435,7 @@ static void band(Job *J, int b, Local *l) {
     switch (o->op) {
     case O_BG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, from8(s + x * 4)); for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] = s[x * 4 + c] * 64; break; }
     case O_PROG: prog_band((const Prog *)o->p, fr, W, y0, y1); break;
+    case O_DOTS: dots_band(o, fr, W, y0, y1); break;
     case O_MIXBG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; V f = set(k15(o->f[0])); int kk = k15(o->f[0]), x = 0;
       for (; x + NP <= n; x += NP) { V a = ld(fr + x * 4); st(fr + x * 4, add(a, mul(sub(from8(s + x * 4), a), f))); }
       for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] += (int16_t)(((s[x * 4 + c] * 64 - fr[x * 4 + c]) * (kk >> 1) + 8192) >> 14); break; }
@@ -565,6 +578,25 @@ static void upright(float *out, int W, int b0, int b1, const double *q, const ui
       e = add ? e + a * al : e + (a - e) * al; __typeof__(e > one) m = e > one; e = (F8)(((__typeof__(m))e & ~m) | ((__typeof__(m))one & m)); memcpy(d + x * 4, &e, 32); }
     for (; x < n; x++) for (int k = 3, z = 0; z < 1; z++) { float p[4]; for (int i = 0; i < 4; i++) p[i] = A[x * 4 + i] + (B[x * 4 + i] - A[x * 4 + i]) * fv; for (int i = 0; i < 4; i++) { float e = d[x * 4 + i]; e = add ? e + p[i] * p[k] : e + (p[i] - e) * p[k]; d[x * 4 + i] = e > 1 ? 1 : e; } } } }
 
+#if defined(__AVX2__)
+/* a turned quad, one row, 8 points at once (the same calculation as the loop for single points in soft_quads); returns the first point that is left */
+static int turned8(float *row, const uint8_t *t, int w, int h, int xa, int xb, float u, float v, float ux, float vx, const double *col, int add) {
+  const __m256 st = _mm256_setr_ps(0, 1, 2, 3, 4, 5, 6, 7), one = _mm256_set1_ps(1.f), zf = _mm256_setzero_ps(); const __m256i w1 = _mm256_set1_epi32(w - 1), h1 = _mm256_set1_epi32(h - 1), z = _mm256_setzero_si256(), i1 = _mm256_set1_epi32(1), ff = _mm256_set1_epi32(255), wi = _mm256_set1_epi32(w); int x = xa;
+  for (; x + 8 <= xb; x += 8) { __m256 k = _mm256_add_ps(_mm256_set1_ps((float)(x - xa)), st), su = _mm256_add_ps(_mm256_set1_ps(u), _mm256_mul_ps(_mm256_set1_ps(ux), k)), sv = _mm256_add_ps(_mm256_set1_ps(v), _mm256_mul_ps(_mm256_set1_ps(vx), k)), fu = _mm256_floor_ps(su), fv = _mm256_floor_ps(sv);
+    __m256i x0 = _mm256_cvttps_epi32(fu), y0 = _mm256_cvttps_epi32(fv), x1 = _mm256_add_epi32(x0, i1), y1 = _mm256_add_epi32(y0, i1); fu = _mm256_sub_ps(su, fu); fv = _mm256_sub_ps(sv, fv);
+    x0 = _mm256_min_epi32(_mm256_max_epi32(x0, z), w1); x1 = _mm256_min_epi32(_mm256_max_epi32(x1, z), w1); y0 = _mm256_mullo_epi32(_mm256_min_epi32(_mm256_max_epi32(y0, z), h1), wi); y1 = _mm256_mullo_epi32(_mm256_min_epi32(_mm256_max_epi32(y1, z), h1), wi);
+    int32_t o[4][8]; _mm256_storeu_si256((__m256i *)o[0], _mm256_add_epi32(y0, x0)); _mm256_storeu_si256((__m256i *)o[1], _mm256_add_epi32(y0, x1)); _mm256_storeu_si256((__m256i *)o[2], _mm256_add_epi32(y1, x0)); _mm256_storeu_si256((__m256i *)o[3], _mm256_add_epi32(y1, x1));
+    __m256i p[4]; for (int c = 0; c < 4; c++) { int32_t e[8]; for (int i = 0; i < 8; i++) memcpy(e + i, t + (size_t)o[c][i] * 4, 4); p[c] = _mm256_loadu_si256((const __m256i *)e); }
+    __m256i any = _mm256_or_si256(_mm256_or_si256(p[0], p[1]), _mm256_or_si256(p[2], p[3])); if (_mm256_testz_si256(any, _mm256_set1_epi32((int)0xff000000u))) continue;      /* nothing to see here */
+    __m256 q[4]; for (int c = 0; c < 4; c++) { const __m128i sh = _mm_cvtsi32_si128(c * 8); __m256 g[4]; for (int j = 0; j < 4; j++) g[j] = _mm256_cvtepi32_ps(_mm256_and_si256(_mm256_srl_epi32(p[j], sh), ff));
+      __m256 a = _mm256_add_ps(g[0], _mm256_mul_ps(_mm256_sub_ps(g[1], g[0]), fu)), b = _mm256_add_ps(g[2], _mm256_mul_ps(_mm256_sub_ps(g[3], g[2]), fu)); q[c] = _mm256_mul_ps(_mm256_add_ps(a, _mm256_mul_ps(_mm256_sub_ps(b, a), fv)), _mm256_set1_ps((float)col[c])); }
+    const __m256 al = _mm256_max_ps(q[3], zf); __m256 l0 = _mm256_unpacklo_ps(q[0], q[1]), l1 = _mm256_unpackhi_ps(q[0], q[1]), l2 = _mm256_unpacklo_ps(q[2], q[3]), l3 = _mm256_unpackhi_ps(q[2], q[3]);
+    __m256 m[4] = {_mm256_shuffle_ps(l0, l2, 0x44), _mm256_shuffle_ps(l0, l2, 0xee), _mm256_shuffle_ps(l1, l3, 0x44), _mm256_shuffle_ps(l1, l3, 0xee)}, n[4] = {_mm256_permute_ps(al, 0x00), _mm256_permute_ps(al, 0x55), _mm256_permute_ps(al, 0xaa), _mm256_permute_ps(al, 0xff)};
+    for (int j = 0; j < 4; j++) { const int i = j & 1, hi = j >> 1; __m256 P = hi ? _mm256_permute2f128_ps(m[i * 2], m[i * 2 + 1], 0x31) : _mm256_permute2f128_ps(m[i * 2], m[i * 2 + 1], 0x20), A = hi ? _mm256_permute2f128_ps(n[i * 2], n[i * 2 + 1], 0x31) : _mm256_permute2f128_ps(n[i * 2], n[i * 2 + 1], 0x20);
+      float *D = row + (size_t)(x + j * 2) * 4; __m256 d = _mm256_loadu_ps(D); d = _mm256_add_ps(d, _mm256_mul_ps(add ? P : _mm256_sub_ps(P, d), A)); _mm256_storeu_ps(D, _mm256_min_ps(d, one)); } }
+  return x; }
+#endif
+
 API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, int n, const double *par, const uint8_t *const *tex) {
   float *buf = 0; int all = 1; for (int i = 0; i < n; i++) if (par[i * 23 + 7] != 0 || par[i * 23 + 9] != 0 || par[i * 23 + 13] != 0 || par[i * 23 + 15] != 0) all = 0;
   if (all && (buf = malloc((size_t)W * 32 + 32))) {      /* same order for every point as below, but one quad at a time */
@@ -583,7 +615,11 @@ slow:;
     for (int i = 0; i < n; i++, q += 23) { if (!(y >= q[0] && y < q[1])) continue;
       const double *M = q + 6, *U = q + 12; double lo = q[2], hi = q[3]; inside(U[0], U[1] * y + U[2], &lo, &hi); inside(U[3], U[4] * y + U[5], &lo, &hi); int xa = (int)ceil(lo), xb = (int)ceil(hi); if (xa >= xb) continue;
       int w = (int)q[4], h = (int)q[5]; float ux = (float)M[0], vx = (float)M[3], u = (float)(M[0] * xa + M[1] * y + M[2]), v = (float)(M[3] * xa + M[4] * y + M[5]); const uint8_t *t = tex[i]; F4 c = {(float)q[18], (float)q[19], (float)q[20], (float)q[21]}, one = {1, 1, 1, 1}; int add = q[22] != 0;
-      for (int x = xa; x < xb; x++) { float su = u + ux * (x - xa), sv = v + vx * (x - xa), fu = floorf(su), fv = floorf(sv); int x0 = (int)fu, y0 = (int)fv, x1 = x0 + 1, y1 = y0 + 1; fu = su - fu; fv = sv - fv;
+      int x = xa;
+#if defined(__AVX2__)
+      x = turned8(row, t, w, h, xa, xb, u, v, ux, vx, q + 18, add);
+#endif
+      for (; x < xb; x++) { float su = u + ux * (x - xa), sv = v + vx * (x - xa), fu = floorf(su), fv = floorf(sv); int x0 = (int)fu, y0 = (int)fv, x1 = x0 + 1, y1 = y0 + 1; fu = su - fu; fv = sv - fv;
         x0 = x0 < 0 ? 0 : x0 >= w ? w - 1 : x0; x1 = x1 < 0 ? 0 : x1 >= w ? w - 1 : x1; y0 = y0 < 0 ? 0 : y0 >= h ? h - 1 : y0; y1 = y1 < 0 ? 0 : y1 >= h ? h - 1 : y1;
         F4 p = (texel(t, w, x0, y0) * (1 - fu) + texel(t, w, x1, y0) * fu) * (1 - fv) + (texel(t, w, x0, y1) * (1 - fu) + texel(t, w, x1, y1) * fu) * fv; p *= c; float al = p[3]; if (al <= 0) continue;
         F4 d; memcpy(&d, row + x * 4, 16); d = add ? d + p * al : d + (p - d) * al; __typeof__(d > one) m = d > one; d = (F4)(((__typeof__(m))d & ~m) | ((__typeof__(m))one & m)); memcpy(row + x * 4, &d, 16); } }
@@ -597,4 +633,16 @@ API void soft_embers(const float *su, const float *sv, float dx, float dy, int W
         float l = p[0] + (p[1] - p[0]) * a, r = p[st] + (p[st + 1] - p[st]) * a; Q[x] += (l + (r - l) * b) * g; } }
     for (int x = 0; x < W; x++) { float al = Q[x] * aura[3]; al = (al > 1 ? 1 : al) * gain; for (int c = 0; c < 3; c++) { float e = Q[x] * aura[c]; O[x * 3 + c] = (e < 0 ? 0 : e > 1 ? 1 : e) * al; } } } }
 
-API int soft_version(void) { return 3; }
+/* n particles for the picture of J, 23 numbers each as in soft_quads (both lists are copied, the textures are not) */
+API int soft_dots(Job *J, int n, const double *par, const uint8_t *const *tex, int sheet) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n]; memset(o, 0, sizeof *o); o->tri = (Tri *)malloc(sizeof(double) * 23 * n + 8); o->run = (Run *)malloc(sizeof(void *) * n + 8); if (!o->tri || !o->run) { free(o->tri); free(o->run); memset(o, 0, sizeof *o); return 2; }
+  memcpy(o->tri, par, sizeof(double) * 23 * n); memcpy(o->run, tex, sizeof(void *) * n); o->op = O_DOTS; o->i[0] = n; o->i[1] = sheet; J->n++; return 0; }
+/* noise that moves particles (particles_shuriken.noise_velocity without its strength): p = n places (3 numbers each), r = random start (3), s = scroll, table = 512 numbers, out = n x 3 */
+static void wave(const uint8_t *T, double x, double y, double z, double f, double *a, double *b) { static const signed char G[16][3] = {{1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, {1, 0, 1}, {-1, 0, 1}, {1, 0, -1}, {-1, 0, -1}, {0, 1, 1}, {0, -1, 1}, {0, 1, -1}, {0, -1, -1}, {1, 1, 0}, {-1, 1, 0}, {0, -1, 1}, {0, -1, -1}};
+  double p[3] = {x * f, y * f, z * f}, r[3], u[2][3], d[2][3]; int I[3]; for (int k = 0; k < 3; k++) { double q = floor(p[k]); I[k] = (int)((int64_t)q & 255); q = r[k] = p[k] - q; double w = q * q * q * (q * (q * 6 - 15) + 10), v = 30 * q * q * (q - 1) * (q - 1); u[1][k] = w; u[0][k] = 1 - w; d[1][k] = v; d[0][k] = -v; }
+  double A = 0, B = 0; for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) { const signed char *g = G[T[T[T[I[0] + i] + I[1] + j] + I[2] + k] & 15]; double v = g[0] * (r[0] - i) + g[1] * (r[1] - j) + g[2] * (r[2] - k), xy = u[i][0] * u[j][1] * u[k][2]; A += d[i][0] * u[j][1] * u[k][2] * v + xy * g[0]; B += u[i][0] * d[j][1] * u[k][2] * v + xy * g[1]; }
+  *a = f * A; *b = f * B; }
+API void soft_noise(int n, const double *p, const double *r, double s, double f, int oct, double om, double os, const uint8_t *T, double *out) {
+  for (int i = 0; i < n; i++, p += 3, out += 3) { double X = p[0] + 100 * r[0], Y = p[1] + 100 * r[1], Z = p[2] + 100 * r[2], a[6] = {0}, sum = 0, fk = f, w = 1;
+    for (int k = 0; k < (oct < 1 ? 1 : oct); k++, fk *= os, w *= om) { double q[6]; wave(T, Z, Y, X + s, fk, q, q + 1); wave(T, X + 100, Z, Y + s, fk, q + 2, q + 3); wave(T, Y, X + 100, Z + s, fk, q + 4, q + 5); sum += w; for (int c = 0; c < 6; c++) a[c] += w * q[c]; }
+    out[0] = (a[4] - a[3]) / sum; out[1] = (a[0] - a[5]) / sum; out[2] = (a[2] - a[1]) / sum; } }
+API int soft_version(void) { return 4; }

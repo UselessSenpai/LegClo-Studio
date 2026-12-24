@@ -1,6 +1,6 @@
 """Drawing by the processor alone (soft/soft.c): same interface and same picture as raster_gl.Compositor, for computers without a usable graphics card.
 The orders of a picture are collected and carried out at the end, in strips shared between all processor cores."""
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 import ctypes as C
 import os
 import platform
@@ -44,9 +44,10 @@ def lib():
             l = C.CDLL(str(D / n)); P = C.c_void_p; I = C.c_int; F = C.c_double
             l.soft_new.restype = P; l.soft_new.argtypes = [I, I]; l.soft_free.argtypes = l.soft_drop.argtypes = [P]; l.soft_run.argtypes = [P, P, I, I, P]; l.soft_op.argtypes = [P, I, P, P, I]; l.soft_full.restype = P; l.soft_full.argtypes = [P]
             l.soft_texture.argtypes = [P, I, I, P]; l.soft_sprite.argtypes = [P, P, I, P, P, I, P, P, I, I, F, F, I, F, F, P, P, I]
+            l.soft_dots.argtypes = [P, I, P, P, I]; l.soft_noise.restype = None; l.soft_noise.argtypes = [I, P, P, F, F, I, F, F, P, P]
             l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
             l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]
-            if l.soft_version() != 3: raise OSError('wrong version')
+            if l.soft_version() != 4: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
@@ -156,6 +157,12 @@ class SoftCompositor:
         """Pixel program of the game (shader_soft.draw)."""
         self.refs.append((order, keep)); v = (C.c_double * 1)()
         if _L.soft_op(self.j, PROG, C.addressof(order), v, 0): raise RuntimeError('too many drawing orders in one picture')
+
+    def quads(self, todo, sheet=0):
+        """Particles (list of event_particles.visible) in their order, as raster_gl.Compositor.quads."""
+        if not todo: return
+        par = np.array([[q[0], q[1], q[2], q[3], q[4].shape[1], q[4].shape[0], *q[5].reshape(-1), *q[6].reshape(-1), *q[7], q[8], float(q[9])] for q in todo], np.float64); tx = (C.c_void_p * len(todo))(*[q[4].ctypes.data for q in todo]); self.refs.append([q[4] for q in todo])
+        if _L.soft_dots(self.j, len(todo), _p(par), tx, sheet): raise RuntimeError('particles could not be drawn')
 
     def clamp01(self): self._op(CLAMP)
     def zoom(self, zk, cx, cy):

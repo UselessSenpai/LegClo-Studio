@@ -2,6 +2,16 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.22-beta (24 December 2026)
+
+### Fixed
+- **Stutters during playback:** snow, blizzards and sandstorms were calculated a second time at the moment they begin, up to half a second for one picture. The state prepared before the scene starts is now really used.
+- **Smaller stutters** when figures change their pose: poses are prepared in smaller parts and with lower priority, so they get in the way of the drawing less often.
+- **Without a graphics card:** sandstorms are drawn about 4 times faster. Shaking and zooming backgrounds and blizzards are faster too.
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.21-beta (24 December 2026)
 
 ### Changed
