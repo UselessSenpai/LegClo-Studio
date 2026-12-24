@@ -1,0 +1,245 @@
+{
+"scene": "sc_main271_1",
+"lines": {
+"33": [
+"cc02e9d79608",
+"How is it going?"
+],
+"39": [
+"e876721f9457",
+"We have ordered the residents to stay indoors. We should be the only ones out in the town right now."
+],
+"44": [
+"d59a00f43d0f",
+"I see. If you spot a suspicious figure, it is the enemy. There is no need for a warning. Attack without hesitation. Understood?"
+],
+"49": [
+"de0b9e56171c",
+"Yes, ma'am."
+],
+"64": [
+"a51813edb14b",
+"Hmm... They've got an awful lot of guards."
+],
+"68": [
+"a1740cf10c54",
+"That is strange. It should not be this heavily guarded..."
+],
+"72": [
+"de467a653126",
+"They may have tightened security because Nicolas came up to the moon."
+],
+"78": [
+"1158b998c791",
+"What will we do? Do we go over the plan again?"
+],
+"82": [
+"3d5419e69d0c",
+"No... The plan stays as it is. If Nicolas and the others were to attack this place, it would get complicated."
+],
+"85": [
+"48f1b462cee4",
+"We can handle Angel Soldiers and Hera's personal unit. But I think that Nicolas is too much for us right now."
+],
+"101": [
+"1a59ec1b18af",
+"Artorius... huh? She was incredibly powerful."
+],
+"102": [
+"8d2bd9cdfb30",
+"Another possibility of Arthur... We mustn't underestimate her..."
+],
+"103": [
+"2431f75274cb",
+"......"
+],
+"112": [
+"c3538b4860fe",
+"And then there's the one who looks just like Claudette and helped us. She called herself Overlord..."
+],
+"124": [
+"f76ddc10571b",
+"As for her, we can't tell if she's a friend or an enemy. But if what she told us is true, that's what Claudette is really supposed to be like... apparently."
+],
+"127": [
+"6aad3d5ef83c",
+"There's no point in racking our brains over it now. Our goal is to gather information on the Lord and Hera. We'll think about the rest after that."
+],
+"131": [
+"20119e5dc50c",
+"Indeed. If the others are fine with that as well, then I have nothing to say."
+],
+"133": [
+"efe2a21c6e15",
+"Yato looks at the others. They nod to show that they have no objections. Hohenheim sees it and nods, too."
+],
+"138": [
+"76864e7d549a",
+"All right... Then let's go over the plan once more."
+],
+"151": [
+"96e50868e88d",
+"We'll split into two groups, one for the diversion and one to sneak in. Andromeda, Cassiopeia, Nuwa and Lu Bu are the diversion. Everyone else sneaks in."
+],
+"154": [
+"7fecf964d3d5",
+"First, we draw the attention of the patrolling Angel Soldiers. I've told you what each of you has to do. Are you all right with that?"
+],
+"158": [
+"c196d67c10eb",
+"Um, Mom and I just have to fire blanks from far away, right?"
+],
+"164": [
+"4722f1f37d71",
+"That's right, Andy. We keep on firing without a pause, so that they'll think it's a raid."
+],
+"169": [
+"4f3113c48a20",
+"Then, when the Angel Soldiers have gathered, we make them think that it was Lu Bu and I who attacked them..."
+],
+"172": [
+"92fdc4d86ee0",
+"We draw them after us and away from the facility, and when the time is right, we run away."
+],
+"176": [
+"db395339ec9a",
+"Running away is a disgrace for a warrior... but if it's for my lord, I'll see it through."
+],
+"180": [
+"670b651b446e",
+"The goal of the diversion is to get the Angel Soldiers to leave their posts while avoiding unnecessary fights. I'm counting on you all."
+],
+"200": [
+"0796fcda7ff0",
+"Got it!"
+],
+"210": [
+"ee85ae95db07",
+"Now, on to the group that sneaks in. According to Adeline, only those who are registered can enter the building."
+],
+"214": [
+"6a925d750745",
+"What happens if someone tries to force their way in?"
+],
+"218": [
+"e77ed7277aa8",
+"The alarm system is triggered, and Angel Soldiers will come running. I believe a call for reinforcements would also go out at the same time."
+],
+"222": [
+"9c960a5ef151",
+"Then the diversion would be pointless. That's why I want to get in without triggering the alarm system."
+],
+"227": [
+"b89a65ad2de7",
+"Without triggering it? How are we supposed to do that? It might be easy to get in if Adeline were still registered, but..."
+],
+"231": [
+"b8051fe7a112",
+"I am sure that they have deleted my registration by now. And we do not have the time to find out."
+],
+"236": [
+"440c71d24974",
+"Then how do we get inside?"
+],
+"240": [
+"5639a92d1f7e",
+"It seems that this facility has an emergency exit. That's the only door that can be opened by entering a code."
+],
+"243": [
+"5b284c06ac27",
+"It's on the west side of the building. We'll use the confusion of the diversion to sneak in there."
+],
+"247": [
+"f2a7aaa094ba",
+"But the door won't open unless we enter the code, right? Do we break it down? Won't that trigger the system?"
+],
+"251": [
+"a0ed7781d951",
+"No, breaking down the door would certainly trigger the system. So the best way is to get hold of the access code."
+],
+"255": [
+"57e488c6c633",
+"Huh? But how do we get it?"
+],
+"265": [
+"91feb452469e",
+"I'm gonna access the system and get us the security code."
+],
+"269": [
+"bef3bf05c00d",
+"You are, Syldra?"
+],
+"273": [
+"73e03a1a986a",
+"Yep. I can't rewrite the registered data, but just cracking a code shouldn't be too hard."
+],
+"280": [
+"66e61e8a7379",
+"Have you ever cracked a system like this before?"
+],
+"285": [
+"60177e05aa4f",
+"A looong time ago. I've accessed systems run by the moon a couple of times, so it'll probably be fine."
+],
+"290": [
+"29daae975695",
+"You heard Syldra, so I decided to leave it to her. If she can't crack it, we'll have no choice but to break the door down."
+],
+"294": [
+"731a146e0b15",
+"In that case, we could not avoid a fight with the Angel Soldiers. It all depends on Syldra, then."
+],
+"298": [
+"066633439f66",
+"I am sure that Syldra will be fine."
+],
+"302": [
+"66043b7262a4",
+"Hey! Don't put weird pressure on me. ...Well, I'll try to live up to your expectations."
+],
+"307": [
+"804f0e839185",
+"All right. That's the whole plan. Everyone, take your positions."
+],
+"323": [
+"eca6a86bf09f",
+"Ngh..."
+],
+"327": [
+"34afe3d87678",
+"Arthur, your wounds haven't healed yet. Wouldn't it be better if you didn't take part...?"
+],
+"332": [
+"5745e9fe3f84",
+"She's right. You're a great asset to us, Arthur. We wouldn't mind if you went back to the town until your wounds have healed."
+],
+"337": [
+"22b459b61805",
+"Yeah, Arthur. I'll go with you, so let's head back to that town, okay?"
+],
+"342": [
+"42fb67b512f6",
+"...I'm fine. With wounds like these, I can move without any trouble."
+],
+"346": [
+"b9344a2240ad",
+"Arthur..."
+],
+"348": [
+"bd406e1786ea",
+"Galahad, Tristan. There's no stopping Arthur when she's like this. Arthur, just don't push yourself too hard. Okay?"
+],
+"351": [
+"83204063d58e",
+"To think I'd hear that from you, <name></name>, when you're always so reckless... Hehe, all right."
+],
+"353": [
+"ff6446feb4ea",
+"Okay, let's go. Hohenheim, I'll leave the command to you."
+],
+"358": [
+"c27426a79119",
+"All right. Then let the operation begin."
+]
+}
+}

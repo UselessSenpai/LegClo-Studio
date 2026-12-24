@@ -1,0 +1,293 @@
+{
+"scene": "sc_main296_1",
+"lines": {
+"19": [
+"23e4b5dc0e0d",
+"Let us go back to four days before Nicolas attacked the southern control tower. In other words, to the day when a magic circle appeared in the factory district, and the Abyss bombs summoned from it attacked."
+],
+"20": [
+"b8d23a500966",
+"At the western control tower and base, the Angel Soldiers increased their patrols and the Crusaders devoted themselves to training, each in their own way preparing for Nicolas's attack."
+],
+"21": [
+"16b97e1c76fa",
+"Meanwhile, Zeus, the commander of the unit, had received a call from Orca, who had gone to the southern base with the captain and the others, and was discussing with her what to do from here on—"
+],
+"30": [
+"dd08459f1144",
+"That is all I have to report."
+],
+"31": [
+"7461899e6942",
+"I'm relieved to hear Orca's report. I'm glad that none of the soldiers were lost, but it's especially important that there was no damage to the factory district."
+],
+"34": [
+"a89cf0da2983",
+"Thank you for the report. It's fortunate that the factories weren't damaged."
+],
+"36": [
+"55f3fca4c530",
+"Yes, it is. The Abyss appeared at a vital line where our arms are produced. If it had been destroyed, I think that the moon's military strength would have dropped considerably."
+],
+"40": [
+"19863f79f221",
+"I'm glad that you dealt with it so quickly. But... it's remarkable that they could summon Abyss right at that very spot."
+],
+"45": [
+"4d84a5a7bcd5",
+"What do you mean?"
+],
+"49": [
+"8a7e0209b99c",
+"Only a handful of people know the details of the southern area. And yet, the enemy attacked as if they knew."
+],
+"51": [
+"ccc3890d706c",
+"Where which things are produced and where the wedge really is, only Orca and some of my soldiers in certain positions know. Even Nicolas shouldn't be able to get hold of that information."
+],
+"53": [
+"2d506ce07471",
+"Then... Nicolas Flamel may have already gotten in?"
+],
+"56": [
+"74319bbd94c2",
+"No... I don't think so. The southern area has the strongest security on the moon. It doesn't let anyone in that easily."
+],
+"59": [
+"12f72daa3109",
+"One possibility... is that she got in by using something as a medium... Let me see... For example, by using our soldiers..."
+],
+"79": [
+"7a028c4f9e4d",
+"Nyarlatophis controlled soldiers whose selves had collapsed. If Nicolas is doing something similar, she might be able to slip past the eyes of the guards."
+],
+"92": [
+"c5a2cd1f6a0d",
+"You are telling me to suspect my own soldiers...?"
+],
+"95": [
+"d4f6028517e2",
+"Nyarlatophis did control our soldiers in the desert. The possibility isn't zero."
+],
+"98": [
+"65bc83b3be3a",
+"I understand that you don't want to doubt your soldiers, Orca. But... once it has happened, it's too late. You see that, don't you?"
+],
+"100": [
+"f623ea0bae5d",
+"It is as you say..."
+],
+"104": [
+"1319736edb19",
+"If <name></name> or the others tell you the same thing, then take measures. All right?"
+],
+"106": [
+"47b4b0bcf7d1",
+"...Understood."
+],
+"110": [
+"8a3c1e96a1d0",
+"(If anyone brings it up, it'll probably be Syldra. She's sensitive to things like that.)"
+],
+"123": [
+"cb778f144fb5",
+"Now, Orca. Let's talk about concrete countermeasures."
+],
+"125": [
+"4ce834eb5a3a",
+"First, we will check whether there are any magic circles in the base and the factory district. At the same time, I would like to increase the number of patrols."
+],
+"129": [
+"4bbe076f8a97",
+"I think that's a good idea. Search every corner, and if you find a magic circle, destroy it quickly, even if it isn't working. I agree about the patrols as well."
+],
+"131": [
+"d96b6efa1679",
+"However, we do not have enough soldiers. The search for magic circles will take quite some time, too, with the number of magic devices we have now."
+],
+"135": [
+"d97b5e2adeb0",
+"Then I'll send you some of the soldiers stationed at the western base."
+],
+"137": [
+"1cc78d1aa2e7",
+"Are you sure? Will the base not be poorly guarded then...?"
+],
+"141": [
+"8b0c5bccfe7e",
+"There's no need to worry about that. We can make up for them with magic devices."
+],
+"144": [
+"8f0f8c228353",
+"You need them to detect magic circles as well, so stop one of the production lines and have it make magic devices."
+],
+"146": [
+"a67122e69082",
+"Is that all right? I mean... without the official procedure, you will once again..."
+],
+"150": [
+"05d2a340f07f",
+"You want to say that I'll be in a difficult position, don't you? I don't mind. This is an emergency, a wedge might be destroyed. If anything happens, I'll take care of it."
+],
+"152": [
+"c104ff2a4c5a",
+"Understood. I will arrange for it at once. When can we expect the reinforcements?"
+],
+"159": [
+"39276c6b17d9",
+"Hmm... Let's see... I'll send them by this evening. It would help if you had the magic devices ready by then."
+],
+"161": [
+"de5a33f8fae9",
+"I am sorry to trouble you, but thank you. We will make the number of magic devices you need as well and send them when the reinforcements arrive."
+],
+"162": [
+"144689114e5d",
+"\"I will prepare it at once,\" says Orca and is about to end the call. But there's one more thing I want to tell her, so I stop her."
+],
+"164": [
+"428aaca005d6",
+"Zeus? What is it?"
+],
+"167": [
+"8704d142f439",
+"Orca... There's not much time until the plan is carried out. It might be only a few more days."
+],
+"170": [
+"15692eddeb6f",
+"As I told you, once the plan begins, please support <name></name>."
+],
+"172": [
+"85efaa724d0e",
+"...Yes. It will be farewell for a while, but no matter what happens, I am your soldier, Zeus. Please never forget that."
+],
+"176": [
+"0ba8739c24b3",
+"Of course. Well then... farewell for a while."
+],
+"189": [
+"4c439424c9bc",
+"After the call, I contacted my soldiers at the base and ordered them to arrange the reinforcements for the south."
+],
+"190": [
+"ea81b85d6395",
+"When everything is arranged and I take a breath, a security device waiting nearby gives off light, and a picture appears on the wall."
+],
+"194": [
+"c72815464dc1",
+"(So that's what I asked for.)"
+],
+"196": [
+"3c17a467d3a8",
+"The picture shows <name></name> fighting the Abyss bombs in the factory district."
+],
+"223": [
+"438469a238ee",
+"■■■...!!"
+],
+"230": [
+"8e5fbc6a3ee5",
+"<name></name>! There's an Abyss bomb charging at you from behind!"
+],
+"232": [
+"0d45cfc840c6",
+"An Abyss bomb closes in on <name></name> from behind. An ordinary human couldn't possibly dodge it."
+],
+"241": [
+"f323b90987ad",
+"Thanks, Littley. It's okay. I can see it."
+],
+"242": [
+"2adcc59df62d",
+"But <name></name> leaps lightly out of the way of the charging Abyss bomb, as if he had seen it from the start."
+],
+"255": [
+"82259f014772",
+"■■■......"
+],
+"264": [
+"b44cf4458062",
+"(What's more, he used that power the moment he dodged. My... So he has already mastered it to that extent.)"
+],
+"265": [
+"adb544d0eb21",
+"In the blink of an eye, <name></name> gave his power a physical form, brought that out, and attacked the Abyss with it."
+],
+"268": [
+"8912928a8d98",
+"You dodged it without even turning around! That's amazing! Do you have eyes in the back of your head, <name></name>?"
+],
+"270": [
+"7ef668635a11",
+"No, that was just luck. If you hadn't called out to me, I would've been in trouble."
+],
+"272": [
+"201dd87375b8",
+"From what I can see in the picture, nobody around <name></name> noticed that he used his power. That's how quick the attack was."
+],
+"287": [
+"596b81171db8",
+"<name></name> has mastered his power better than I had imagined, and it brings a smile to my face."
+],
+"291": [
+"c22fa96c3667",
+"(So he can already use it this well. It must be only a matter of time until he can give it its full physical form.)"
+],
+"294": [
+"05a2102d9a22",
+"The rest depends on Nicolas's next move. That will decide when the plan is set in motion."
+],
+"306": [
+"1089fc2d664f",
+"I'm turning the plan over in my mind when I hear a knock at the door."
+],
+"310": [
+"846bfa99c968",
+"Come in."
+],
+"315": [
+"d23fe67d4bbc",
+"Excuse me. Zeus... Nyarlatophis has appeared again."
+],
+"318": [
+"ccf0f8e1a8c6",
+"She is absorbing the mana of the desert without a pause, and although we do not know yet if that is the reason..."
+],
+"326": [
+"c2df762ea38b",
+"I can already guess what my soldier hesitates to say. To see if I'm right, I tell her what must be happening now."
+],
+"330": [
+"1bf7dabd2c29",
+"The Vortex Storm has stopped, hasn't it?"
+],
+"336": [
+"c66a4cd2343d",
+"Y-yes, exactly."
+],
+"341": [
+"285ea9e2b01f",
+"(I knew it... I'm beginning to see what Nicolas is after.)"
+],
+"350": [
+"8c9e29cc4bf9",
+"I can't say for certain, but she's probably using Nyarlatophis to absorb the mana of the entire western area. If she does, the Vortex Storm won't blow anymore."
+],
+"353": [
+"0a00e2a4ee91",
+"Then this area will be almost defenseless. She can walk right up to the transfer device in the desert and get to the wedge."
+],
+"357": [
+"07cebd79424e",
+"(But... it would be a problem for me if the Vortex Storm stopped blowing now. And personally, I have to repay her for what she did to my soldiers.)"
+],
+"360": [
+"ae17ade3eb87",
+"We're going to defeat Nyarlatophis. And we'll do it so thoroughly that she can never be active in this world again."
+],
+"372": [
+"88f5e9db7447",
+"Call the soldiers together at once. And the Crusaders, too, of course."
+]
+}
+}

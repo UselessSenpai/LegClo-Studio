@@ -1,0 +1,217 @@
+{
+"scene": "sc_main287_1",
+"lines": {
+"28": [
+"55a9d6a44395",
+"The Vortex Storm affected the transfer: the Crusaders made it to the western area, but ended up in the mountains, far from the base."
+],
+"29": [
+"06f3d22f8cb1",
+"With Zeus in the lead, they set out for the base. There was all kinds of trouble on the way, but in the end, the Crusaders made it safely down the mountain—"
+],
+"42": [
+"3ceb15787a99",
+"Everyone, there it is."
+],
+"49": [
+"3c8ea9b2094d",
+"Where, where...? Hm...? Hmmmmmmmm?? Am I seeing things? There's this huge storm over there!"
+],
+"54": [
+"85412a763d58",
+"It's all right, Littley. You're not seeing things. It seems that this is the Vortex Storm."
+],
+"66": [
+"e0c21ed71bf0",
+"I follow Littley's and Arthur's eyes and see a desert beyond the base."
+],
+"67": [
+"6fb8d9817671",
+"At first glance, it looks like a perfectly ordinary desert. But mana with nowhere to go swirls there, and the closer we get to the base, the denser it becomes."
+],
+"79": [
+"6a86f7fe4d9c",
+"Ugh... This is more troublesome than I thought. If we are not careful, we might lose consciousness."
+],
+"83": [
+"2f4db4a4f653",
+"Zeus, now that I've seen and felt it for myself, I still think that it's dangerous to be active in a place like this."
+],
+"89": [
+"ef0479aabab1",
+"You mean that it's dangerous because to be active here, we'd have no choice but to take in the wild mana as well. Is that right?"
+],
+"94": [
+"91a25811f4f9",
+"Yes. You can tell us to be careful, but isn't it impossible to stay on guard the whole time while we're active?"
+],
+"99": [
+"470e0300f8a4",
+"You're right. We've taken measures against that, so don't worry."
+],
+"108": [
+"bbd4e663a5bc",
+"Zeus, everyone, I am sorry that I could not come to meet you. Thank you for coming all this way."
+],
+"112": [
+"2c2d3150c5da",
+"Hey, Orca. Perfect timing. You've brought what I asked for."
+],
+"118": [
+"0d3d36c59deb",
+"Yes. The Vortex Storm has a strong effect inside the base, so I brought them to give them to you before you enter."
+],
+"121": [
+"5076872eca4b",
+"Orca holds out the box-shaped bag in her hand. Zeus opens it, and there are magic stones inside."
+],
+"124": [
+"23bb572727b5",
+"These are magic stones, right? Do they keep us from taking in the wild mana?"
+],
+"136": [
+"628519ea030c",
+"No, these magic stones do not look special to us... Hmm... Oh, I see, this is interesting."
+],
+"141": [
+"11e38c350837",
+"Hey, don't just nod to yourself. Tell us, too."
+],
+"156": [
+"fc0882676655",
+"You see, these magic stones take in the wild mana first, so that you do not take it in directly, and convert it into ordinary mana."
+],
+"159": [
+"486adb99fc10",
+"You will not destroy yourself if you take in the converted mana. The Angel Soldiers who are active here must be safe because they carry these magic stones."
+],
+"164": [
+"eede531d2098",
+"Impressive that you can tell that much just by looking. Yes, if you carry one of these magic stones, you can be active as usual even inside the Vortex Storm."
+],
+"167": [
+"c02a87822754",
+"There's one for each of you. As long as you're active in this area, keep it on you at all times."
+],
+"176": [
+"f15632cd4fea",
+"Thank you very much. Then I'll take one."
+],
+"189": [
+"4bbd098f564c",
+"Oh... Amazing. I could hardly breathe before, but the moment I held the magic stone, it was gone."
+],
+"210": [
+"b7b580ac372c",
+"There is that as well, but... I feel more power welling up in me than usual. How strange. The mana of the Vortex Storm felt unpleasant before, and now it feels good."
+],
+"215": [
+"1b51966d5a85",
+"Put simply, the magic stone filters mana that is full of impurities and leaves only the pure mana."
+],
+"220": [
+"4d81822938fe",
+"What's more, it's mana that has piled up in the Vortex Storm, so it's many times denser than ordinary mana. If you use it so that it doesn't become poison, it's a real asset in battle."
+],
+"231": [
+"fcf9fa8bd7af",
+"After receiving the magic stones from Zeus, we set foot in the control tower base that protects the western wedge."
+],
+"234": [
+"88a68397de46",
+"Zeus has told me that you have not rested at all since yesterday's defense. Your quarters are ready, so I will show you the way."
+],
+"238": [
+"16b6b8fc2979",
+"Take your time and rest today. We'll continue our talk once you've recovered. Tell me when it suits you, and I'll adjust."
+],
+"242": [
+"c53605572218",
+"Then how about tonight? We can't rest properly while there are still doubts between us. So I think the sooner, the better."
+],
+"248": [
+"facf9c62640e",
+"I don't mind... but how about you, <name></name>? Hm...? Are you all right?"
+],
+"253": [
+"b34fb1a8addb",
+"Yeah... My body's been feeling heavy since we came down the mountain..."
+],
+"258": [
+"051495ba4a8e",
+"Excuse me, Master. I will feel your forehead."
+],
+"270": [
+"cf3c9d428422",
+"Your temperature seems to be quite high. You have most likely caught a cold."
+],
+"274": [
+"a9f29ae861b8",
+"We have been transferred very often lately. Could that be the reason? He caught a cold because of that once before, too..."
+],
+"280": [
+"4396c8f6e451",
+"Yes. The transfers put a strain on his body, but I think that yesterday was the greatest strain of all."
+],
+"286": [
+"d6a3e9a37590",
+"Hohenheim. Let's have our talk once he's well again."
+],
+"291": [
+"7b959a724b9a",
+"...Would you do that? We can't very well listen to it without <name></name>."
+],
+"296": [
+"58d1789102d8",
+"Then please leave it to me to nurse Master. I hope that all of you will rest without worrying."
+],
+"300": [
+"ca97fd74fc97",
+"Leave the nursing to Orca and get some rest yourself. All right?"
+],
+"304": [
+"69d2fdfaf81f",
+"...Certainly. Then I will rest as well."
+],
+"308": [
+"6d274cbbd52d",
+"Orca. Take <name></name> to his room. I leave the nursing to you. And put up a barrier around his room."
+],
+"311": [
+"da8bde3d321f",
+"Even with the magic stone, his body is weakened by illness, so the Vortex Storm will affect him to some extent."
+],
+"313": [
+"4116268d733f",
+"At Zeus's orders, Orca comes over to me as I stagger and lends me her shoulder."
+],
+"322": [
+"ca8a9c2bf9a4",
+"Thank you, Orca. Sorry for the trouble..."
+],
+"326": [
+"2f9004ff5fcc",
+"I do not think of it as trouble. Now, please think only of resting your body."
+],
+"329": [
+"541ba9c8dd8b",
+"Then let us go to your quarters. Please follow me, everyone."
+],
+"341": [
+"a819e07c5e23",
+"Leaning on Orca's shoulder, I arrive at our quarters with the others, and everyone enters the room assigned to them."
+],
+"355": [
+"ee34bc2f7b25",
+"Nursed by Orca, I concentrated on getting rid of my cold."
+],
+"372": [
+"27db1e77fca3",
+"From the next day on, Hermie helped nurse me, too, and I could feel myself getting better day by day."
+],
+"384": [
+"c5fae71cbd71",
+"Before I knew it, three days had passed since I caught the cold—"
+]
+}
+}

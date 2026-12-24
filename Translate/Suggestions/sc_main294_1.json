@@ -1,0 +1,369 @@
+{
+"scene": "sc_main294_1",
+"lines": {
+"31": [
+"d6370c179bb4",
+"A night has passed since the Abyss intruded. After resting in our quarters at the base, we're eating in the dining hall and listening to Orca's report."
+],
+"34": [
+"97cb13bf1ef5",
+"Everyone, the search of the base and the factory district is complete. As a result, no magic circles were found except where the Abyss appeared."
+],
+"40": [
+"cce576748515",
+"Does that mean that there's no chance of Abyss being summoned for now?"
+],
+"45": [
+"263cc295289f",
+"Let me see... There is no chance of them being summoned from a magic circle."
+],
+"50": [
+"3455c8b85e0a",
+"No chance of them being summoned from a magic circle...? Um. What do you mean by that?"
+],
+"54": [
+"0d300cebf2c1",
+"The possibility of Abyss being summoned is gone, but it is still possible that Nicolas Flamel and the others will come here themselves."
+],
+"57": [
+"30e05bf146eb",
+"They may already be hiding somewhere and preparing their attack."
+],
+"64": [
+"3a2ad1472583",
+"Maybe... they're inside the base... Hehehehehe..."
+],
+"82": [
+"cf48b371c738",
+"Th-they're not, right? They're not here, right? They're not right behind me, are they?"
+],
+"89": [
+"13defc27e157",
+"Littley, it is all right. Nicolas Flamel and the others are nowhere to be seen. Gabriel was only joking."
+],
+"95": [
+"e30338d403dd",
+"Hehehe... It's fun to tease you, Littley... You're cute... It makes me want to tease you more..."
+],
+"102": [
+"6c69f42216b0",
+"Grrr, stop teasing me!"
+],
+"107": [
+"fb66ecffc472",
+"Orca, are there any signs that Nicolas has gotten in? Or places where she could be hiding?"
+],
+"111": [
+"3df43b8d64e0",
+"No... My soldiers searched every corner on patrol and with the magic devices for detection, but there were no signs of anyone having gotten in."
+],
+"114": [
+"7a73820f0e14",
+"As for places to hide, I cannot say that there are absolutely none. There are sections in the factory district that are not in operation."
+],
+"117": [
+"eb4fe531a8f6",
+"However, we have installed many watching devices in such places. My soldiers patrol them as well, so I think that it would be difficult to hide there."
+],
+"121": [
+"9ff82b43211c",
+"You're right... I thought so when I was on patrol, too. With security that tight, it'd be hard to hide."
+],
+"124": [
+"0614df74f0a0",
+"But I don't think that the possibility Overlord mentioned is zero. Even if they aren't hiding here, they might be preparing an attack..."
+],
+"133": [
+"90a557ff979a",
+"I am of the same opinion. That magic circle was probably the first stage of the attack. Though I do not know how they placed it..."
+],
+"137": [
+"bd8b0b4c49f2",
+"Orca, can you not increase the number of guards even further?"
+],
+"143": [
+"91995c295f3a",
+"I can. No... I have already arranged for it. I spoke with Zeus, and she will send us soldiers from the western base."
+],
+"148": [
+"97214a760557",
+"Will they be all right over there, with fewer guards and less strength?"
+],
+"152": [
+"f8bc5a93b6b5",
+"There is no problem. I have spoken with Zeus about that as well, and more magic devices for security will be made. They will make up for the missing soldiers."
+],
+"156": [
+"07f6281f6c33",
+"When will the Angel Soldiers arrive here? And the new magic devices will have to be installed, too."
+],
+"162": [
+"97b320ece1b8",
+"They will arrive this evening. We plan to install the devices then."
+],
+"167": [
+"4af63a884a64",
+"Then we will help as well. <name></name>, is that all right?"
+],
+"169": [
+"503035168ba9",
+"Sure. The more hands, the better."
+],
+"174": [
+"5d18f15d20f1",
+"Thank you very much. I will call you when it is time, so until then, you are free to—"
+],
+"179": [
+"eec44692a60d",
+"Orca, wait a sec. Can I make a suggestion?"
+],
+"184": [
+"7690cf7abaf1",
+"Syldra? What is it?"
+],
+"190": [
+"900f70642caa",
+"I think it's important to beef up security, but shouldn't we check the Angel Soldiers, too?"
+],
+"195": [
+"e05df3c95ca9",
+"Do you mean... that there may be a traitor among my soldiers?"
+],
+"200": [
+"ca290bd85630",
+"Syldra... Isn't that a bit too suspicious?"
+],
+"207": [
+"9cba692b0e1a",
+"Uh... I put that badly. You know, when we fought Nyarlatophis in the desert, there were those Angel Soldiers who'd had the mana sucked out of their magic stones, right?"
+],
+"210": [
+"eb681f4bb4de",
+"Their selves had collapsed, but they still moved on Nyarlatophis's orders. That's been bugging me."
+],
+"226": [
+"173982f92537",
+"It's true. The Angel Soldiers who were with Nyarlatophis in the desert obeyed her orders, even though their selves should have collapsed."
+],
+"238": [
+"7fb136962492",
+"After we had driven Nyarlatophis away, the Angel Soldiers she left behind attacked us. Judging by that, it was easy to imagine that she had been controlling them."
+],
+"253": [
+"ab0d3a9a4db1",
+"So, what if? We can't rule out that Nicolas can do the same thing, right?"
+],
+"256": [
+"faaf4d787e51",
+"If there's an Angel Soldier among us who's already lost her self and is controlled by Nicolas, she might be able to place a magic circle without anyone suspecting her."
+],
+"260": [
+"28013d028072",
+"...Is something like that possible?"
+],
+"266": [
+"2eb246b0a507",
+"The possibility is not zero. Nyarlatophis is Nicolas's Legend. What is more, if she was summoned with a ring, they may be sharing their powers as well."
+],
+"270": [
+"c79c33298647",
+"Orca, it is best to be careful. You had better check the state of the Angel Soldiers once."
+],
+"274": [
+"d72f74483d9a",
+"Of course, you may check us as well. If there is nothing wrong, we can rule out one of the possibilities. How about it? I think that the more reassurance we have, the better."
+],
+"277": [
+"15273d5ab096",
+"Orca was reluctant about Syldra's suggestion, but with Overlord backing it as well, it was decided to examine every soldier at the base, including us."
+],
+"280": [
+"39153ad4e464",
+"Let us do the examination once the reinforcements from the western base are here. Until then, you are free to do as you please, as I said before."
+],
+"291": [
+"bb067f376a35",
+"The Crusaders agreed to Orca's suggestion and broke up. Some trained, others rested, and everyone spent the time until then as they pleased."
+],
+"292": [
+"769a39b9b2e0",
+"But nobody knew it then: a magic device was staring at Orca and the Crusaders as they talked—"
+],
+"308": [
+"089429c681b8",
+"I had been watching <name></name> and the others talk through the magic device. After a small sigh, I stretch my back."
+],
+"315": [
+"f7a8d7617225",
+"Mmmmm... I got tired. Maybe it's because I'm not used to it yet."
+],
+"318": [
+"aa710ce144a7",
+"Hehe... They were on the right track, but it's not the Angel Soldiers I'm controlling. It's the magic devices."
+],
+"321": [
+"edb10f5ada84",
+"(But they even guessed that I'm using Nyarlatophis's power. I can only say that I'd expect no less of them.)"
+],
+"324": [
+"1f071a1243b5",
+"(Well, it's too late now, though. It's only a matter of time until I've mastered this power. By then, Sigurd and the others should have recovered, too.)"
+],
+"327": [
+"ee55e2afbe83",
+"(Until then, I'll take my time and get everything ready. Taking control of the magic devices, getting to know the terrain, finding out where the wedge is... There's a lot to do.)"
+],
+"330": [
+"99619c3bee25",
+"Hehe, things are getting busy."
+],
+"344": [
+"e685d216259b",
+"What are you so happy about? Are the preparations for the attack done?"
+],
+"349": [
+"866f27b85cfa",
+"Hm? No, not yet. But they'll be done in a few more days."
+],
+"355": [
+"19be6c27022c",
+"I see. I will be in top condition by then. Jeanette, will you train with me?"
+],
+"361": [
+"361b23a60abe",
+"Yes, all right. I've been concentrating on resting for a while, so I've grown rusty. I have to get my edge back."
+],
+"366": [
+"675285fa0cea",
+"How reassuring. Oh? Come to think of it, where did Lucifer go?"
+],
+"375": [
+"9cf92b6c6677",
+"She went to see how Nyarlatophis is doing. It seems that she's regaining her physical form, but in this world, she can only do that one more time."
+],
+"380": [
+"2c1be76058df",
+"That's a help. The next time we attack, it'll probably be one battle after another. Also, I think you know this, but..."
+],
+"384": [
+"cae76f22a419",
+"...I falter. It's about the words I spoke when I summoned them."
+],
+"388": [
+"af440e9288ed",
+"\"If you fall, I will make use of your power,\" is it? Use us up, to the marrow of our bones... no, down to our very souls."
+],
+"397": [
+"42dda2af7dca",
+"The same goes for me. I have no intention of refusing now."
+],
+"405": [
+"005cd29d0b0b",
+"...!"
+],
+"407": [
+"22d4bf61976e",
+"That's right. I had told them that I would use their power when they fell. In fact, I have already taken in Femme Fatale's power and part of Nyarlatophis's."
+],
+"411": [
+"8c00a006b45b",
+"(While we were traveling together, I must have remembered how I felt on my journey three thousand years ago. That I didn't want this fun journey to end...)"
+],
+"414": [
+"4a7b15cc33a7",
+"(It was <name></name> who made me remember, back on our date... Honestly, I don't want to let go of it... But I...)"
+],
+"417": [
+"8c2f8dd0438c",
+"Ah, as long as you know it, all is well! I'll make use of you to the very end to achieve my goal!"
+],
+"419": [
+"7d4219dd7f3f",
+"So that Jeanette and Sigurd won't see what's in my heart, I paste a smile on my face as I answer—"
+],
+"433": [
+"f9e74289777b",
+"Once the Angel Soldiers from the western base had arrived as reinforcements, all of the Angel Soldiers and the Crusaders were examined."
+],
+"434": [
+"74d3ef3a4f36",
+"There was nothing wrong with anyone, and everyone was relieved. After that, more magic devices were installed in the base district and the factory district, and the patrols were increased to tighten security further."
+],
+"435": [
+"98adcc880a8e",
+"The Crusaders helped to guard the place, too, and patrolled so as not to miss even the smallest change, but nothing unusual was found."
+],
+"447": [
+"25fbd4e61fca",
+"And so, four days had passed since the Abyss appeared—"
+],
+"483": [
+"7475a5cebb37",
+"\"Enemy attack! Enemy attack!! All soldiers on standby in the base, assemble in the operations room at once! I repeat, all soldiers on standby in the base—\""
+],
+"511": [
+"0264fc11c33e",
+"Whoa! Wh-what's this shaking?!"
+],
+"513": [
+"2fa189f9517c",
+"\"Enemy attack! Enemy attack!! All soldiers on standby in the base, assemble in the operations room at once!\""
+],
+"514": [
+"5f0f22d58db8",
+"An enemy attack...! Littley, let's hurry to the operations room!"
+],
+"517": [
+"6d76168f9cb1",
+"O-okay!!"
+],
+"534": [
+"2802109aa2e0",
+"When we arrive at the operations room, many Angel Soldiers and the other Crusaders are already there."
+],
+"535": [
+"e47f1e24c980",
+"Orca, what's the situation?"
+],
+"538": [
+"71439c917e7c",
+"We have confirmed that Abyss are appearing in all districts. The soldiers on patrol have already begun to fight them."
+],
+"540": [
+"e2d34fc692b0",
+"How did they summon this many Abyss?"
+],
+"544": [
+"1af217fc00da",
+"...According to my soldiers, magic circles suddenly appeared, and Abyss were summoned at the same moment."
+],
+"548": [
+"8a286d569ad1",
+"...What about Nicolas Flamel and the others? With an attack on this scale, I think that they are already here."
+],
+"552": [
+"d757ea9dd05c",
+"We are searching for them now. ...How is it? Have you found them?"
+],
+"558": [
+"6c0d6fc95075",
+"Not yet... Wait, this is! Captain Orca, I have found them! They are... in front of the control tower!"
+],
+"566": [
+"8724c26bfd1a",
+"What?! Can you show us a picture from the magic device at the control tower?"
+],
+"571": [
+"d8907fc7e9c5",
+"Right away... Here it is!!"
+],
+"596": [
+"cd5aa61780f9",
+"Nicolas...!"
+],
+"597": [
+"0f8dbf5e7077",
+"The magic device shows us a picture. There, in front of the control tower, stand Nicolas Flamel and Sigurd, with bold smiles on their faces—"
+]
+}
+}

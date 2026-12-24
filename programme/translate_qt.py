@@ -2,17 +2,17 @@
 """LegeClo Translate - translate the Japanese texts of the game, line by line. The pages are those of LegeClo Watch (Char Story, Story Theater, Reprint Events), but a scene opens in the translation window instead of
 the player: one still picture per line, the voice line with play/pause and speed, the English text to edit, back / next and Save for every line. Texts of the pages (titles, summaries, profiles, voice lines) are
 edited by a click on them. Data, save file and output: translate_store.py; pictures: translate_pictures.py. The game folder is only read."""
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
-import html, os, re, subprocess, sys, threading
+import html, json, os, re, subprocess, sys, threading, time
 from pathlib import Path
 
 import temp_folder; temp_folder.activate()
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor, QTextDocument
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
 import paths, version
 import translate_store as store
@@ -476,14 +476,20 @@ class Main(QWidget):
     def __init__(self, images, data, cfg):
         super().__init__(); self.cfg = cfg; base = paths.INSTALL / "Translate"; self.setWindowTitle("LegeClo Translate %s" % version.STUDIO_VERSION); self.resize(1400, 850); self.setStyleSheet("Main{background:#f6efe2}")
         save = Path(cfg.value("save", "") or base / "Progress" / "Translation.save.json"); notes = []
-        try: self.st = store.Store(save, cfg.value("output", "") or base / "Output", cfg.value("suggestions", "") or base / "Suggestions", notes.append)
+        if not save.is_file(): save = base / "Progress" / "Translation.save.json"      # chosen file is gone, e.g. with the folder of an older version
+        docs = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation); self.copies = Path(docs or Path.home()) / "LegeClo Translate"
+        new = lambda f: store.Store(f, store.chosen_folder(cfg, "output"), store.chosen_folder(cfg, "suggestions"), notes.append, copies=self.copies)
+        try: self.st = new(save)
         except (OSError, ValueError) as ex:      # never write over a save file that cannot be read
             QMessageBox.warning(self, "LegeClo Translate", T("The save file cannot be read:\n%s\n\nA new one is started next to it.") % ex); k = 1
             while save.with_name("%s_%d.json" % (save.name.split(".")[0], k)).exists(): k += 1
-            self.st = store.Store(save.with_name("%s_%d.json" % (save.name.split(".")[0], k)), cfg.value("output", "") or base / "Output", cfg.value("suggestions", "") or base / "Suggestions", notes.append); cfg.setValue("save", str(self.st.path))
+            self.st = new(save.with_name("%s_%d.json" % (save.name.split(".")[0], k))); cfg.setValue("save", str(self.st.path))
         v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0); self.w = TranslateWindow(images, data, self.st, cfg); self.w.setMinimumSize(640, 360); v.addWidget(self.w, 1); self.bar = QWidget(); self.bar.setStyleSheet(STYLE); h = QHBoxLayout(self.bar); h.setContentsMargins(10, 6, 10, 6); v.addWidget(self.bar)
         self.info = QLabel(); h.addWidget(self.info); h.addStretch(); self.st.log = self.w._log; [self.w._log(n) for n in notes]
-        for t, f, tip in ((T("Open save file"), self.open_save, ""), (T("Save as"), self.save_as, ""), (T("Add another save file"), self.merge, T("Take over the lines of another translator")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts"))):
+        m = QMenu(self); b = QPushButton(T("Save file")); b.setMenu(m); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b); m.setToolTipsVisible(True)
+        for t, f, tip in ((T("Restore ..."), self.restore, T("Bring back your work after an update, from a safety copy or from the save file of the old version")), (T("Back up ..."), self.back_up, T("Write a copy of your work to a place of your choice")), (T("Add another save file ..."), self.merge, T("Take over the lines of another translator")), (T("Open ..."), self.open_save, T("Go on working in another save file")), (T("Save as ..."), self.save_as, T("Go on working in a new save file"))):
+            a = m.addAction(t); a.setToolTip(tip); a.triggered.connect(lambda _=False, f=f: f())
+        for t, f, tip in ((T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts"))):
             b = QPushButton(t); b.setToolTip(tip); b.clicked.connect(f); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b)
         self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(1000); self.timer.timeout.connect(self.save); self.w.changed.connect(lambda: self.timer.start()); self.labels()
@@ -507,11 +513,33 @@ class Main(QWidget):
         self.save()
         try: self.st.d = store.Store.read(f)
         except (OSError, ValueError) as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
-        self.st.path = Path(f); self.st.changed = False; self.cfg.setValue("save", f); self.st.write_texts(); self.w.refresh(); self.labels()
+        self.st.path = Path(f); self.st.changed = False; self.cfg.setValue("save", f); self.st.write_texts(); self.w_all(); self.w.refresh(); self.labels()
+
+    def restore(self, f=None):
+        if f is None: f, _ = QFileDialog.getOpenFileName(self, T("Restore"), str(self.copies if self.copies.is_dir() else self.st.path.parent), "*.json")
+        if not f: return
+        if self.st.entries(self.st.d) and QMessageBox.question(self, "LegeClo Translate", T("The work you see now is replaced by the chosen save file. A copy of it stays in\n%s\n\nGo on?") % self.copies) != QMessageBox.Yes: return
+        self.save()
+        try: n = self.st.restore(f)
+        except (OSError, ValueError) as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
+        written = self.w_all(); self.save(); self.w.refresh(); QMessageBox.information(self, "LegeClo Translate", T("%d entries restored, %d finished scenes in the output folder") % (n, written))
+
+    def offer_copy(self):
+        """New version in a new folder: nothing translated here yet, but there is a safety copy."""
+        if self.st.entries(self.st.d): return
+        c = store.Store.newest_copy(self.copies)
+        if c and QMessageBox.question(self, "LegeClo Translate", T("Your work from another LegeClo folder was found:\n%d entries, last change %s\n\nRestore it here?") % (self.st.entries(c[1]), c[2])) == QMessageBox.Yes: self.restore(str(c[0]))
+
+    def back_up(self):
+        f, _ = QFileDialog.getSaveFileName(self, T("Back up"), str(self.copies.parent / ("LegeClo_Translate_%s.json" % time.strftime("%Y-%m-%d"))), "*.json")
+        if not f: return
+        self.save()
+        try: store.write(f, json.dumps(self.st.d, ensure_ascii=False, indent=1))
+        except OSError as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex))
 
     def save_as(self):
         f, _ = QFileDialog.getSaveFileName(self, T("Save as"), str(self.st.path), "*.json")
-        if f: self.st.path = Path(f); self.st.changed = True; self.cfg.setValue("save", f); self.save()
+        if f: self.st.path = Path(f); self.st.d.pop("id", None); self.st.changed = True; self.cfg.setValue("save", f); self.save()
 
     def merge(self):
         f, _ = QFileDialog.getOpenFileName(self, T("Add another save file"), str(self.st.path.parent), "*.json")
@@ -555,7 +583,7 @@ def main():
     while th.is_alive(): app.processEvents(); th.join(0.05)
     msg.close()
     if "v" not in res: sys.exit("LegeClo Translate: game data could not be prepared (%s)" % res.get("why", ""))
-    w = Main(*res["v"], QSettings("LegeClo", "Translate")); [w.w._log(n) for n in notes]; w.show()
+    w = Main(*res["v"], QSettings("LegeClo", "Translate")); [w.w._log(n) for n in notes]; w.show(); w.offer_copy()
     if not w.st.user: w.ask_user()
     if not w.w.opt_res(): QMessageBox.information(w, "LegeClo Translate", T("No game data found.\n\nCopy your folder com.dmm.johren.ntk.legeclo (with files\\resource inside) into\n%s\nand start again (or choose the resource folder in the options).") % paths.GAME_DATA)
     threading.Thread(target=temp_folder.clean_old, daemon=True).start(); sys.exit(app.exec())
