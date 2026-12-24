@@ -1,0 +1,353 @@
+{
+"scene": "cs_joka_and_ryofu_01",
+"lines": {
+"27": [
+"242f98617a58",
+"Aah, <name></name>. I'm glad you came!"
+],
+"32": [
+"34f71bbe1db9",
+"My lord, we were waiting."
+],
+"34": [
+"1cf41dddadbb",
+"Sorry I'm late. So, what did you want from me?"
+],
+"38": [
+"add267e1ff6f",
+"Yes. It's about nothing other than the ring."
+],
+"43": [
+"b2a15494c208",
+"We worked hard to get the ring. So we demand a reward from you, my lord."
+],
+"45": [
+"68ded85aa9a2",
+"I see. It's true that you had a hard time while we were apart. What kind of reward would you like?"
+],
+"51": [
+"3f62411feceb",
+"A date with you, <name></name>, of course!"
+],
+"53": [
+"dafbd6a079af",
+"A d-date!?"
+],
+"57": [
+"50ad76f99024",
+"At first, Nuwa was going to say something that cannot be spoken aloud. But I stopped her. One should know moderation. A date is appropriate. I want one, too."
+],
+"59": [
+"1a452f4bcf90",
+"I see... Well, I'd like to thank you for your efforts, and if that's what you both want, I don't mind, but..."
+],
+"63": [
+"e84b8af59bc1",
+"As expected of my lord. You are quick to understand. Then, right away..."
+],
+"75": [
+"dbfea96b6b07",
+"Huh? Wha...? N-Nuwooooh!? L-L-Lu Bu! What do you think you're doing, sitting on his lap!?"
+],
+"80": [
+"ed651402d30a",
+"It is natural to flirt on a date. My lord, I also demand that you stroke my head."
+],
+"89": [
+"2d43412a85ba",
+"Wait, wait, waaait! Then I'm sitting there, too! Move over a little!"
+],
+"94": [
+"e079c4222f0f",
+"Too bad. My lord's lap has room for only one. Nuwa will wait until I am satisfied."
+],
+"99": [
+"66386798d600",
+"Grrr... <name></name>! What are you grinning for!? Are you that happy to have her on your lap!?"
+],
+"101": [
+"02b8f87edefb",
+"T-That's not why I was smiling... I was just thinking that you two always get along so well."
+],
+"108": [
+"35123f2f35da",
+"How can you look at us now and think so!?"
+],
+"110": [
+"662e8a0a472f",
+"Well, you not only do so many things together, you can also speak your mind like that. I think that only really good friends can do that..."
+],
+"111": [
+"1221edf8df91",
+"You've been like that ever since we first met. I was just thinking about it, and... By the way, how long have you known each other?"
+],
+"115": [
+"017c408ff909",
+"Hm... How long I've known Lu Bu...? Let me see... We first met when..."
+],
+"130": [
+"fca2ddf1edaa",
+"My name is Lu Bu Fengxian, the Flying General. I will join you in restoring righteousness."
+],
+"144": [
+"14cdb82cacd4",
+"I can handle this much by myself. Listen and be amazed. I'm no Legend! I'm Nuwa, the famous goddess of the moon. The goddess who won't be silent."
+],
+"160": [
+"4780070c70e3",
+"I met Lu Bu in the middle of the turmoil in Tlahas. She suddenly came to my aid, though I hadn't asked for it... Now that I think of it, we've known each other for quite a long time."
+],
+"164": [
+"612970b1cf91",
+"I did all kinds of things together with Nuwa. We fought against you, too, my lord. But now, we are companions. ...I miss it all."
+],
+"169": [
+"90588db8f0b8",
+"Yes... But come to think of it, it was the same back then. I was so happy that I'd met Fuxi... that I'd met you, and then Lu Bu came along and competed with me..."
+],
+"174": [
+"66102ada1218",
+"My lord was the one who summoned me in the first place. I met him before you did, Nuwa."
+],
+"178": [
+"89833692c6ce",
+"Even so, <name></name> is still the one I'm destined for!"
+],
+"183": [
+"f436fc7430fd",
+"But he is my lord. We have a much firmer bond."
+],
+"185": [
+"d2f6b72833bb",
+"W-Well, you two, that's enough... Come on, if it's a date, let's go outside."
+],
+"202": [
+"83f90be0f546",
+"It is lively today. There are many people, too. Is it some kind of event?"
+],
+"206": [
+"f9d9786f0afd",
+"Didn't you hear that there's a festival today? They've been announcing it everywhere since we came to this town."
+],
+"211": [
+"b13565f7ce69",
+"...I knew that. I was only testing if you know."
+],
+"216": [
+"a8564948044e",
+"Dear me, you never change. ...Hm? Why are you staring at that stall? If you're hungry, shall we buy something?"
+],
+"220": [
+"55f1c0a9dcbc",
+"I am not hungry. I was thinking of the Tanabata festival."
+],
+"225": [
+"27857c20c88e",
+"Ah, that festival. Yes, there was that, too."
+],
+"244": [
+"576caed939f7",
+"Are those fireworks? Why are there fireworks...? They weren't part of my plan... Ah."
+],
+"249": [
+"5219bca27d6b",
+"I see... I thought that you were up to something... So this is what you were preparing."
+],
+"253": [
+"e937cb12b6f6",
+"You worked so hard to prepare everything for everyone, Nuwa... You said that it makes you happy when everyone is glad..."
+],
+"256": [
+"3e95fd77dbab",
+"But... I wanted you to have fun, too, Nuwa. I wanted you to have memories of it. So..."
+],
+"270": [
+"eb3ff60d79bc",
+"You did your best back then, Nuwa. So that everyone would have fun."
+],
+"275": [
+"e935f0caadd1",
+"The fireworks that you showed me in return were truly beautiful."
+],
+"278": [
+"74c836210b99",
+"It's not only the fireworks, the yukata I wore is a good memory, too. And you seemed to like it."
+],
+"283": [
+"65f4e14d0957",
+"He praised my yukata, too. Which one did you like better, my lord?"
+],
+"285": [
+"f3ac4ed90ae9",
+"Which one...? Well, that's... Oh, t-that stall looks good. Let's go there!"
+],
+"290": [
+"1fe38e31175d",
+"Hehe, you're cute when you get shy like that, <name></name>."
+],
+"306": [
+"7b68c2e8e7c5",
+"Mm... Munch, munch... Yes, this is quite delicious... You have a good eye, <name></name>."
+],
+"308": [
+"2221499590be",
+"Right?"
+],
+"312": [
+"2b72ba2f454a",
+"...But I know. What first caught my lord's eye was the woman who was calling out to customers."
+],
+"316": [
+"0dc85cfb37c7",
+"It's true that she was dressed rather revealingly, as if to show off her nice body..."
+],
+"319": [
+"f4b871a05716",
+"Kuh! If that's how it is, you should have told me! If you like that kind of thing, I'll wear a sexy outfit for you again anytime!"
+],
+"321": [
+"e7102bc45043",
+"W-Wait a moment. That's a misunderstanding... And what do you mean, \"again\"...?"
+],
+"332": [
+"ed484d14cf4a",
+"The lovey-dovey prank carnival for me and <name></name> begins~♪"
+],
+"336": [
+"fca4e68c6ebe",
+"Yes, pranks..."
+],
+"339": [
+"efca0f39096f",
+"I know. The basis of any prank is a wardrobe mishap. It does not start until the clothes come off."
+],
+"360": [
+"f342b579c610",
+"Nuwa, my lord is troubled. Lewd acts are not good. And you are too pushy. If you do it, you should slyly show an opening and wait for him to touch you."
+],
+"362": [
+"70fa285b2c30",
+"A-Ahahaha..."
+],
+"378": [
+"4d3ac47d413a",
+"Oh... It is a wedding."
+],
+"382": [
+"0ba2bdc18902",
+"A wedding on the day of the festival, how lively. So many people are celebrating them."
+],
+"386": [
+"f80b30456166",
+"I miss it... We did that, too. It was only practice, though..."
+],
+"391": [
+"9c9412b8c16c",
+"Yes, there was that, too. I had you as my partner... That's a good memory, too... Hehe..."
+],
+"396": [
+"e162b5c47e1d",
+"Nuwa?"
+],
+"400": [
+"e851e22fd7f7",
+"Oh, it's nothing. I just remembered how it was back then. We never learned and kept fighting over him..."
+],
+"419": [
+"fead66d70016",
+"I cannot let it pass that you are the first wife, Nuwa, as if it were a matter of course."
+],
+"424": [
+"c62fe7748455",
+"It is a matter of course. No matter who I'm up against, I have no intention of giving up my place as his lawful wife."
+],
+"425": [
+"cd57a269a56f",
+"If anything, you should be grateful that I accept you as his second wife."
+],
+"430": [
+"0a797cfff7ae",
+"I will be, too... No, I will be my lord's first wife."
+],
+"445": [
+"5ba7a73cd66d",
+"But... in the end, we made up. Because I did not want to lose Nuwa as a friend..."
+],
+"449": [
+"fe81bb793b5a",
+"Yes. You said that you want to be my friend... and my rival forever."
+],
+"454": [
+"613239209278",
+"It is embarrassing to hear it again."
+],
+"458": [
+"5d4ec9532b83",
+"There's nothing wrong with that. I feel the same way. I want to be a good friend to you... I think that this feeling is what led us to be in tune."
+],
+"463": [
+"21d363aba4be",
+"...Yes."
+],
+"484": [
+"c4e3e8b96f69",
+"Tamayaaa!"
+],
+"486": [
+"7adaa44e34d8",
+"Fireworks on the moon are unusual. Do the people of the moon enjoy them by their sound?"
+],
+"490": [
+"360e69db8e85",
+"The lord of this town seems to be interested in the culture of the earth. That's why they recreate it like this for events."
+],
+"493": [
+"1ad17c323a9a",
+"Nuwa, I have a question. What does \"tamaya\" mean?"
+],
+"496": [
+"379ca2ed7529",
+"I don't know much about it, either. But Goemon told me that this is what you shout at fireworks, so it must mean something."
+],
+"499": [
+"6ced62f07d24",
+"Hmm..."
+],
+"502": [
+"e5341675b13a",
+"By the way, my lord. There is something that I want to ask you now."
+],
+"505": [
+"a57abbfbc924",
+"Which one of us will you choose, me or Nuwa?"
+],
+"508": [
+"fb7b5199140c",
+"Huh!? Choose...? Why are you suddenly talking about that...?"
+],
+"511": [
+"dbf0a64692fa",
+"It's not sudden. We're always thinking about it."
+],
+"514": [
+"321e844b3f1d",
+"Both Lu Bu and I want to get along with you, the two of us together... But for convenience, it's easier to understand if there's an order."
+],
+"517": [
+"7f9529a34230",
+"It is all right. Even if I am not chosen, I will do my best as the second wife."
+],
+"518": [
+"689fdaf0e768",
+"Even if I end up as the second wife, I don't mean to leave it at that. I'll do my best so that you choose me as the first wife after all."
+],
+"521": [
+"3a3b74e72a19",
+"And so we will go on competing. Nuwa and I are friends and rivals. So..."
+],
+"525": [
+"ec828075eb88",
+"Choose, <name></name>!"
+]
+}
+}

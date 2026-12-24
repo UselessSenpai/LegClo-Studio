@@ -2,6 +2,13 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.31-beta (24 December 2026)
+
+### Added
+- Prepared suggestions for the first episode of 19 more character stories, 23 in total. Two explicit lines, the explicit episodes 2 and 3, and the stories of ten characters have no suggestion. With this, the prepared suggestions are complete.
+- Names of the speakers in these stories.
+- Translate shows where a line comes from: official English text of the game, suggestion, or the translator. Scenes that are already English are marked.
+
 ## 0.1.30-beta (24 December 2026)
 
 ### Added
