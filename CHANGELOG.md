@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.46-beta (24 December 2026)
+
+### Fixed
+- **No voices at all in LegeClo Translate with some headphones** ("OpenError", seen with a Corsair VOID PRO Wireless): the sound output refused the format it had been opened with, and every line then showed "No voice". Translate now tries the other formats of the device, and if it refuses all of them, plays through a second way of Windows (waveOut).
+- If the sound output cannot be opened, the Play button stays usable, so the line can be tried again.
+
+### Added
+- The logs now say which sound format is in use, which ones were refused, and how long a scene needed to load.
+
 ## 0.1.45-beta (24 December 2026)
 
 ### Fixed

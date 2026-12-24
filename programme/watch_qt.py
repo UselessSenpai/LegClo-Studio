@@ -8,7 +8,7 @@ __version__ = "0.1.1"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
-import os, re, shutil, subprocess, sys, threading
+import time, os, re, shutil, subprocess, sys, threading
 import paths as _paths; _paths.migrate()      # data folders of versions before 0.1.0
 import temp_folder; temp_folder.activate()      # temporary files in _Temp of the install folder, not in C:\\...\\Temp
 from pathlib import Path
@@ -181,7 +181,7 @@ class Preparation(QObject):
             return [[]]
 
     def _run(self, cfg, n, low=False):
-        work = Path(temp_folder.work_dir("legeclo_realtime_")); result = dict(code=3, work=str(work))
+        begin = time.monotonic(); files = [0.0]; work = Path(temp_folder.work_dir("legeclo_realtime_")); result = dict(code=3, work=str(work))
         try:
             evsc = provide_script(cfg["resource"], work, n); cfg["subs"] = "sidecar"
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")
@@ -198,6 +198,7 @@ class Preparation(QObject):
                 build_ = {}
                 for l in p.stdout:
                     if not l.startswith("@@"): self.line.emit(l.rstrip())
+                    if l.startswith("Scene plan (temporary)") and not files[0]: files[0] = time.monotonic() - begin
                     if not low and not build_ and l.startswith("Scene plan (temporary)"):      # files are ready: create the scene now while the sound is being mixed
                         def _build(b_=build_, w2=w_):
                             try: b_["scene"] = Preparation.create_scene(cfg, work, evsc, w2 or None)
@@ -212,7 +213,7 @@ class Preparation(QObject):
                 result.update(code=0, wav=items[0]["wav"], export=str(work / "Export"), script=str(evsc), scene=items[0]["scene"], variants=items)
         except Exception as ex:      # noqa: BLE001
             self.line.emit("%s: %s" % (n, ex))
-        self.done.emit(n, result); temp_folder.trim(temp_folder.file_cache())
+        self.line.emit("%s: prepared in %.1f s (game files after %.1f s)%s" % (n, time.monotonic() - begin, files[0], ", in advance" if low else "")); self.done.emit(n, result); temp_folder.trim(temp_folder.file_cache())
 
 
 def migrate_settings(cfg):
