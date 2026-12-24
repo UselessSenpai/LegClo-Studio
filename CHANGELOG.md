@@ -2,6 +2,16 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.42-beta (24 December 2026)
+
+### Added
+- **Older computers (AMD, Intel and NVIDIA):** on the first start, Watch and Translate draw a test picture with the graphics card and with the processor, which takes a second or two. If the graphics card draws it wrong or is too slow, and the processor is clearly faster, the processor draws from then on. The picture is the same in both cases. The test runs again after a change of graphics card, driver or processor. The result is in `Logs/Watch_log.txt`.
+
+### Changed
+- Fire, force fields and fog need less work of the graphics card, about a quarter less in our measurement. The picture is exactly the same.
+- New installations download FFmpeg 8.1 instead of the newest development version. That one no longer works together with the video encoders of older NVIDIA cards (GTX 900 and 1000 series).
+- The log now names the video encoder that is really used. Saving always uses the processor (libx264), which works on every computer; the log used to name the graphics card's encoder.
+
 ## 0.1.41-beta (24 December 2026)
 
 ### Added

@@ -24,9 +24,13 @@ def _ffmpeg_key(ff):
 
 
 def _probe(ff, enc, extra):
-    r = subprocess.run([ff, '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-frames:v', '30', '-pix_fmt', 'yuv420p', '-c:v', enc, *extra, '-f', 'null', '-'],
-                       capture_output=True, text=True, timeout=60)
-    return r.returncode == 0, (r.stderr.strip().splitlines() or [''])[-1][:160]
+    """Trial with exactly the arguments used later (both presets): an older card can refuse single settings."""
+    why = ''
+    for small in (False, True):
+        r = subprocess.run([ff, '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-frames:v', '30', *arguments(enc, 20, small), '-f', 'null', '-'], capture_output=True, text=True, timeout=60)
+        l = r.stderr.strip().splitlines() or ['']; why = next((x for x in l if 'required' in x.lower() or 'driver' in x.lower() or 'not supported' in x.lower()), l[-1])[:200]
+        if r.returncode != 0: return False, why
+    return True, why
 
 
 def detect(ff='ffmpeg', force=False, log=print):
@@ -47,14 +51,14 @@ def detect(ff='ffmpeg', force=False, log=print):
             pass
     gpu = _gpu() if gpu is None else gpu; trials = {}; choice = 'x264'
     for k, enc, extra in CANDIDATES:
-        try: trials[k] = _probe(ff, enc, extra)
+        try: trials[k] = _probe(ff, k, extra)
         except Exception as ex: trials[k] = (False, str(ex)[:160])  # noqa: BLE001
         if trials[k][0] and choice == 'x264': choice = k
     if forced in trials and trials[forced][0]: choice = forced
     d = dict(ffmpeg=key, gpu=gpu, choice=choice, trials=trials, date=time.strftime('%Y-%m-%d %H:%M:%S'))
     try: RESULT_FILE.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding='utf-8')
     except OSError: pass
-    log('Encoder detected: %s (graphics: %s; trials: %s)' % (choice, gpu or '?', ', '.join('%s %s' % (k, 'ok' if v[0] else 'no') for k, v in trials.items())))
+    log('Encoders of the graphics card (%s): %s' % (gpu or '?', ', '.join('%s %s' % (k, 'ok' if v[0] else 'no') for k, v in trials.items())))
     return d
 
 
@@ -79,7 +83,7 @@ def start_detection(log=print):
             sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
             import studio_core as core
             ff = shutil.which('ffmpeg') or next((str(Path(d) / 'ffmpeg.exe') for d in core.tool_dirs() if (Path(d) / 'ffmpeg.exe').exists()), 'ffmpeg')
-            d = detect(ff, log=log); log('Video encoder: %s' % d['choice'])
+            d = detect(ff, log=log); log('Video encoder: libx264 (works on every processor)%s' % (', %s of the graphics card works too' % d['choice'] if d['choice'] != 'x264' else '') if os.environ.get('LEGECLO_ENCODER', '').strip().lower() in ('', 'x264') else 'Video encoder: %s' % d['choice'])
         except Exception as ex:  # noqa: BLE001
             log('Encoder detection failed: %s (story_build then uses libx264 or detects it itself)' % ex)
     threading.Thread(target=run, daemon=True).start()

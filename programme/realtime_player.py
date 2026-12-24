@@ -54,6 +54,7 @@ def detect_hardware(log=print):
         except Exception: RG = None      # noqa: BLE001
         way = window_gl.attach(RG); info = RG._ctx.info if RG is not None and RG._ctx is not None else {}
         for z in hardware.report(way if ok or way != "direct" else "copy", info.get("GL_RENDERER", ""), info.get("GL_VERSION", ""), window_gl.reason()): log(z)
+        if window_gl.check(): log(window_gl.check())
     _gl_queue().put(job)
 
 

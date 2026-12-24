@@ -68,7 +68,16 @@ def attach(raster_gl):
     way = os.environ.get("LEGECLO_DRAW", "")      # "processor" or "opengl" forces a way (for tests)
     if way == "processor" or way != "opengl" and raster_gl.software():      # OpenGL only imitated by the processor: the own drawing core is several times faster
         if raster_gl.use_processor(): _S["why"] = "chosen by LEGECLO_DRAW" if way == "processor" else "OpenGL is only imitated by the processor"; return "processor"
+    elif way == "":      # old or built-in graphics: is the picture right, and is the card faster than the processor? (measured once, then kept)
+        import drawing_check
+        d = drawing_check.result(raster_gl); _S["check"] = drawing_check.line(d)
+        if d["way"] == "processor" and raster_gl.use_processor(): _S["why"] = d["why"]; return "processor"
     return "direct" if available() else "copy"
+
+
+def check():
+    """The result of drawing_check for the log, or an empty text."""
+    return _S.get("check", "")
 
 
 def available():
