@@ -51,6 +51,7 @@ INL V shl(V a, int n) { return _mm256_slli_epi16(a, n); }
 INL V shr(V a, int n) { return _mm256_srai_epi16(a, n); }
 INL V set(int x) { return _mm256_set1_epi16((short)x); }
 INL V set4(int r, int g, int b, int a) { return _mm256_setr_epi16(r, g, b, a, r, g, b, a, r, g, b, a, r, g, b, a); }
+#define channel(a, k) _mm256_shufflehi_epi16(_mm256_shufflelo_epi16(a, (k) * 0x55), (k) * 0x55)      /* one colour of every point four times */
 INL V alpha(V a) { return _mm256_shufflehi_epi16(_mm256_shufflelo_epi16(a, 0xFF), 0xFF); }
 INL V and_(V a, V b) { return _mm256_and_si256(a, b); }
 INL V andnot(V a, V b) { return _mm256_andnot_si256(a, b); }
@@ -122,6 +123,7 @@ INL V shl(V a, int n) { return _mm_slli_epi16(a, n); }
 INL V shr(V a, int n) { return _mm_srai_epi16(a, n); }
 INL V set(int x) { return _mm_set1_epi16((short)x); }
 INL V set4(int r, int g, int b, int a) { return _mm_setr_epi16(r, g, b, a, r, g, b, a); }
+#define channel(a, k) _mm_shufflehi_epi16(_mm_shufflelo_epi16(a, (k) * 0x55), (k) * 0x55)
 INL V alpha(V a) { return _mm_shufflehi_epi16(_mm_shufflelo_epi16(a, 0xFF), 0xFF); }
 INL V and_(V a, V b) { return _mm_and_si128(a, b); }
 INL V andnot(V a, V b) { return _mm_andnot_si128(a, b); }
@@ -172,6 +174,7 @@ INL V shl(V a, int n) { return vshlq_s16(a, vdupq_n_s16((int16_t)n)); }
 INL V shr(V a, int n) { return vshlq_s16(a, vdupq_n_s16((int16_t)-n)); }
 INL V set(int x) { return vdupq_n_s16((int16_t)x); }
 INL V set4(int r, int g, int b, int a) { int16_t q[8] = {r, g, b, a, r, g, b, a}; return vld1q_s16(q); }
+#define channel(a, k) vcombine_s16(vdup_laneq_s16(a, k), vdup_laneq_s16(a, (k) + 4))
 INL V alpha(V a) { return vcombine_s16(vdup_laneq_s16(a, 3), vdup_laneq_s16(a, 7)); }
 INL V and_(V a, V b) { return vandq_s16(a, b); }
 INL V andnot(V a, V b) { return vbicq_s16(b, a); }
@@ -234,21 +237,27 @@ INL void put(int16_t *d, V b, V s, int addb, V m, int masked) {
   if (!zero(b)) s = sub(s, mul(s, unit(alpha(b))));
   st(d, add(b, s)); }
 
-static V magic(V s, const double *f, V tint) {      /* ColorConvert (HSV) of the magic effects, see magic_colour.py: f = 3 x 3 matrix, a, b, s */
-  int16_t q[NP * 4]; st(q, mul(s, tint));
-  for (int i = 0; i < NP; i++) { float r[3], x[3]; for (int k = 0; k < 3; k++) r[k] = q[i * 4 + k] / (float)ONE;
-    for (int k = 0; k < 3; k++) x[k] = (float)(f[9] * (f[k * 3] * r[0] + f[k * 3 + 1] * r[1] + f[k * 3 + 2] * r[2]) + f[10]);
-    float L = x[0] * 0.39f + x[1] * 0.59f + x[2] * 0.11f;
-    for (int k = 0; k < 3; k++) { float y = L + (float)f[11] * (x[k] - L); y = y < 0 ? 0 : y > 1 ? 1 : y; q[i * 4 + k] = (int16_t)lrintf(y * ONE); } }
-  return ld(q); }
+/* ColorConvert (HSV) of the magic effects, see magic_colour.py: f = 3 x 3 matrix, a, b, s. Matrix, brightness and saturation together are one matrix M and one offset D per colour, only then the result is limited to 0..1.
+   Calculated with 1 / 2^n of the values so that they fit into 16 bits. */
+typedef struct { V c[3], d; int n; } Magic;
+INL Magic magic_set(const double *f) { double M[3][4], L[4]; Magic m; for (int k = 0; k < 3; k++) { for (int c = 0; c < 3; c++) M[k][c] = f[9] * f[k * 3 + c]; M[k][3] = f[10]; }
+  for (int c = 0; c < 4; c++) L[c] = M[0][c] * 0.39 + M[1][c] * 0.59 + M[2][c] * 0.11;
+  double most = 0; for (int k = 0; k < 3; k++) { double z = 0; for (int c = 0; c < 4; c++) { M[k][c] = L[c] + f[11] * (M[k][c] - L[c]); z += fabs(M[k][c]); } if (z > most) most = z; }
+  m.n = 0; while (most >= 1.9 * (1 << m.n)) m.n++; const double q = 1.0 / (1 << m.n);      /* 1.9 * 16320 still fits */
+  int bad = 0; for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) if (fabs(M[k][c]) * q >= 1) bad = 1; if (bad) m.n++; const double p = 1.0 / (1 << m.n);
+  for (int c = 0; c < 3; c++) m.c[c] = set4((int)lrint(M[0][c] * p * 32768 > 32767 ? 32767 : M[0][c] * p * 32768), (int)lrint(M[1][c] * p * 32768 > 32767 ? 32767 : M[1][c] * p * 32768), (int)lrint(M[2][c] * p * 32768 > 32767 ? 32767 : M[2][c] * p * 32768), 0);
+  m.d = set4((int)lrint(M[0][3] * p * ONE), (int)lrint(M[1][3] * p * ONE), (int)lrint(M[2][3] * p * ONE), 0); return m; }
+INL V magic(V s, const Magic *m, V tint) { s = mul(s, tint); V y = add(add(mul(channel(s, 0), m->c[0]), mul(channel(s, 1), m->c[1])), add(mul(channel(s, 2), m->c[2]), m->d));
+  y = vmax(y, set(0)); for (int i = 0; i < m->n; i++) y = add(y, y); y = vmin(y, set(ONE)); return add(and_(y, set4(-1, -1, -1, 0)), and_(s, set4(0, 0, 0, -1))); }
 
 /* row of a triangle with positions outside the texture or with a magic colour: every position is limited, one step at a time */
 static void slow_row(const Order *o, const Run *r, int16_t *d, int n, double u, double v, double ux, double vx) {
+  Magic mf; if (o->i[3]) mf = magic_set(o->f);
   const uint8_t *t = (const uint8_t *)o->q; int pitch = (int)o->tw * 4; double w = (double)(o->i[4]) - 1e-3, h = (double)(o->i[5]) - 1e-3; int32_t U[NP], Z[NP]; V tint = set4(r->c[0], r->c[1], r->c[2], r->c[3]);
   for (int x = 0; x < n; x += NP) { int m = n - x < NP ? n - x : NP;
     for (int i = 0; i < NP; i++) { double a = u + ux * (x + i), b = v + vx * (x + i); a = a < 0 ? 0 : a > w ? w : a; b = b < 0 ? 0 : b > h ? h : b; U[i] = (int32_t)(a * 65536.0); Z[i] = (int32_t)(b * 65536.0); }
     V s = fetch(t, pitch, posn(U), posn(Z));
-    if (o->i[3]) s = magic(s, o->f, tint); else if (r->tint) s = mul(s, tint);
+    if (o->i[3]) s = magic(s, &mf, tint); else if (r->tint) s = mul(s, tint);
     put(d + x * 4, ld(d + x * 4), s, r->add, first(m), m < NP); } }
 
 /* all rows of one triangle inside a strip; addb and tinted are constants in every use, so each case gets its own fast loop */
@@ -256,6 +265,7 @@ INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int 
   const uint8_t *tex = (const uint8_t *)o->q; const int pitch = (int)o->tw * 4; const V tint = set4(r->c[0], r->c[1], r->c[2], r->c[3]); const int fast = t->in && !o->i[3];
   const int32_t du = (int32_t)(t->ux * 65536.0), dv = (int32_t)(t->vx * 65536.0), mu = o->i[4] * 65536 - 64, mv = o->i[5] * 65536 - 64;      /* the steps are cut to 1/65536 texel: over 4000 samples less than 1/16 texel */
   const Pos su = pos(0, du), sv = pos(0, dv); const double lim2 = W2 + 1.0; const V rgb = set4(-1, -1, -1, 0);
+  Magic mf; int blank = 0; if (o->i[3]) { mf = magic_set(o->f); blank = zero(magic(set(0), &mf, tint)); }      /* blank: what is transparent stays without colour */
   /* first the limits and start positions of all rows (the processor calculates several at once and knows the row lengths early), then the points */
   int X0[BAND * 2], N[BAND * 2]; double US[BAND * 2], VS[BAND * 2]; const int cnt = e - a;
   const double ax = t->x[0], ay = t->y[0], bx = t->x[1], by = t->y[1], s02 = t->s02, s01 = t->s01, s12 = t->s12, u00 = t->u0, v00 = t->v0, ux = t->ux, uy = t->uy, vx = t->vx, vy = t->vy;
@@ -267,7 +277,10 @@ INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int 
   for (int k = 0; k < cnt; k++) { int n = N[k], x0 = X0[k], i = a + k - y0; if (n <= 0) continue;
     int16_t *d = l->ss + (size_t)i * pt + (size_t)x0 * 4; double u = US[k], v = VS[k];
     l->lo[i] = x0 < l->lo[i] ? x0 : l->lo[i]; l->hi[i] = x0 + n > l->hi[i] ? x0 + n : l->hi[i];
-    if (!fast) { slow_row(o, r, d, n, u, v, ux, vx); continue; }
+    if (!fast) { if (!t->in) { slow_row(o, r, d, n, u, v, ux, vx); continue; }
+      Pos U = at((int32_t)(u * 65536.0), su), Z = at((int32_t)(v * 65536.0), sv);      /* magic colour */
+      for (int x = 0; x < n; x += NP, U = next(U, du), Z = next(Z, dv)) { V b = ld(d + x * 4); if (covered(b)) continue; V s = fetch(tex, pitch, within(U, mu), within(Z, mv)); if (blank && zero(s)) continue; put(d + x * 4, b, magic(s, &mf, tint), addb, first(n - x < NP ? n - x : NP), n - x < NP); }
+      continue; }
     Pos U = at((int32_t)(u * 65536.0), su), Z = at((int32_t)(v * 65536.0), sv);
     for (int x = 0; x < n; x += NP, U = next(U, du), Z = next(Z, dv)) { V b = ld(d + x * 4); if (covered(b)) continue;
       V s = close_ ? fetch_near(tex, pitch, within(U, mu), within(Z, mv)) : fetch(tex, pitch, within(U, mu), within(Z, mv));
@@ -486,7 +499,7 @@ API int soft_sprite(Job *J, const float *vt, int nv, const uint32_t *ix, const d
       for (int c = 0; c < 3; c++) { T->x[c] = (float)x[s[c]]; T->y[c] = (float)y[s[c]]; }
       double mn = fmin(x[0], fmin(x[1], x[2])), mx = fmax(x[0], fmax(x[1], x[2])); T->y0 = up(fmin(fmax(y[s[0]], -1), H2 + 1)); T->y1 = up(fmin(fmax(y[s[2]], -1), H2 + 1)); if (T->y0 < 0) T->y0 = 0; if (T->y1 > H2) T->y1 = H2; if (T->y1 <= T->y0 || mx < 0 || mn > W2) continue;
       T->s02 = (double)(T->x[2] - T->x[0]) / (T->y[2] - T->y[0]); T->s01 = T->y[1] > T->y[0] ? (double)(T->x[1] - T->x[0]) / (T->y[1] - T->y[0]) : 0; T->s12 = T->y[2] > T->y[1] ? (double)(T->x[2] - T->x[1]) / (T->y[2] - T->y[1]) : 0;
-      T->in = 1; for (int c = 0; c < 3; c++) if (!(u[c] >= 0 && v[c] >= 0 && u[c] <= w && v[c] <= h)) T->in = 0;
+      T->in = 1; for (int c = 0; c < 3; c++) if (!(fabs(u[c]) < 16000 && fabs(v[c]) < 16000)) T->in = 0;      /* the fast rows limit every position themselves; only the numbers have to fit */
       T->run = g; for (int b = T->y0 / (BAND * 2); b <= (T->y1 - 1) / (BAND * 2); b++) o->bstart[b + 1]++; n++; } }
   o->ntri = n; for (int b = 0; b < J->bands; b++) o->bstart[b + 1] += o->bstart[b];
   int *at = (int *)malloc(sizeof(int) * (J->bands + 1)); o->bin = (int *)malloc(sizeof(int) * (o->bstart[J->bands] + 1)); if (!at || !o->bin) return 2; memcpy(at, o->bstart, sizeof(int) * J->bands);

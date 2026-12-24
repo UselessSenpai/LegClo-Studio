@@ -47,7 +47,7 @@ def full_movie(resource, export, name, log=print):
         dst.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as td:
             u = Path(td) / "in.usm"; u.write_bytes(raw)
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(u), "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-an", str(dst)], check=False)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(u), "-fps_mode", "passthrough", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-an", str(dst)], check=False)
         return dst if dst.exists() and dst.stat().st_size > 0 else None
     except Exception as e:  # noqa: BLE001
         log(f"  Movie (full) {name}: {e}")
