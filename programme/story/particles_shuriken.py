@@ -74,8 +74,19 @@ def _kern(P, f):
     d = _dnoise(P * f); return f * d[:, 0], f * d[:, 1]
 
 
+_TABLE = np.ascontiguousarray(_PERM, np.uint8)
+def _noise_lib(pos, rvec, S, f, octaves, oct_mult, oct_scale):
+    """The same calculation with the drawing library (soft.c, soft_noise); None = library not usable here."""
+    import raster_soft
+    l = raster_soft.lib()
+    if l is None or not len(pos): return None
+    p = np.ascontiguousarray(pos, np.float64); r = np.ascontiguousarray(rvec, np.float64); o = np.empty_like(p); l.soft_noise(len(p), p.ctypes.data, r.ctypes.data, float(S), float(f), int(octaves), float(oct_mult), float(oct_scale), _TABLE.ctypes.data, o.ctypes.data); return o
+
+
 def noise_velocity(pos, rvec, S, freq, strength, damping, pos_amount, octaves, oct_mult, oct_scale):
     """Animierte Geschwindigkeit (N,3) aus dem Rausch-Modul (noise_mod.position_delta, vektorisiert)."""
+    c = _noise_lib(pos, rvec, S, max(freq, 1e-6), octaves, oct_mult, oct_scale)
+    if c is not None: return pos_amount * ((1.0 / max(freq, 1e-6)) if damping else 1.0) * strength * c
     X = pos[:, 0] + 100 * rvec[0]; Y = pos[:, 1] + 100 * rvec[1]; Z = pos[:, 2] + 100 * rvec[2]
     f = max(freq, 1e-6); a = [0.0] * 6; wsum = 0.0
     for k in range(max(octaves, 1)):

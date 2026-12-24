@@ -73,6 +73,7 @@ def ensure_node():
 SPINE = str(HERE / 'spine_pose.bundle.js')
 
 _POSE_NOTES = set()
+STACK = 16      # poses per request for the figures; reading an answer stops Python for its whole length, with 48 poses that was up to 25 ms
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
 _PS = [None]; _PS_LOCK = threading.Lock()
@@ -86,7 +87,10 @@ def _pose_server(args, env, binaer=False):
     with _PS_LOCK:
         try:
             if _PS[0] is None or _PS[0].poll() is not None:
-                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+                if hasattr(os, 'setpriority'):      # preparing poses never takes time from the drawing
+                    try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 5)
+                    except OSError: pass
             p = _PS[0]; p.stdin.write((json.dumps({'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
             h = json.loads(p.stdout.readline().decode('utf-8'))
             if not h.get('ok'): return None      # Fehler: der Einzelaufruf ermittelt die genaue Meldung und Zeit
@@ -1388,7 +1392,7 @@ class Scene:
         jobs = []
         for e in self.ev:
             if e['k'] == 'show': jobs.append((self.char, e.get('model', e.get('id'))))
-            elif e['k'] == 'bg' and e.get('name'): jobs += [(self.bg, e['name']), (self.bg_full, e['name'])]
+            elif e['k'] == 'bg' and e.get('name'): jobs += [(self.bg, e['name']), (self.bg_full, e['name'])] + ([(lambda n_: self._bg_off8(n_, (0.5, 0.5)), e['name'])] if any(x['k'] in ('shake', 'czoom') for x in self.ev) else [])
             elif e['k'] == 'still' and e.get('name'): jobs.append((self.still8, e['name']))
             elif e['k'] == 'prefab': jobs.append((lambda n_: event_prefab(n_).base8(P['W'], P['H']), e['name']))
             elif e['k'] == 'effect' and len(e['args']) > 1:
@@ -1400,6 +1404,11 @@ class Scene:
             try: j[0](j[1])
             except Exception: pass  # noqa: BLE001
         with ThreadPoolExecutor(max_workers=faeden) as ex_: list(ex_.map(_eins, jobs))
+        import sys as _sys
+        if getattr(self, '_vorausladen', False):
+            _sys.setswitchinterval(0.0005)      # real time: threads that prepare poses give way to the drawing thread 10 times faster than usual
+            for k in range(6): self.vorausschauen(k * 0.1)      # the first half second
+            for th_ in list(self._voraus.values()): th_.join(5.0)
         if self.kg is not None:
             try: self.kg.prepare(self.total)
             except Exception: pass  # noqa: BLE001  (reported while drawing, as before)
@@ -1407,13 +1416,16 @@ class Scene:
             if e['k'] == 'effect' and len(e['args']) > 3 and effekt_typ(str(e['args'][1])).get('kind') == 1:
                 try: a_ = self._stage_dots(e, e['t'], P['W'], P['H']); a_[0].prepare(a_[2])
                 except Exception: pass  # noqa: BLE001
+        self._weather_start()
+        for e in self.ev:      # open the film files now, not when the film starts
+            if e['k'] == 'movie': _eins((self._mv_meta, e))
+        return len(jobs)
+    def _weather_start(self):
+        """Weather of a battle card as it is at the start of the scene."""
         try:
             w_ = self.kg._weather(P['W'], P['H']) if self.kg is not None else None
             for y in (w_.sys if w_ else ()): y.at(0.0, w_.seed)
         except Exception: pass  # noqa: BLE001
-        for e in self.ev:      # open the film files now, not when the film starts
-            if e['k'] == 'movie': _eins((self._mv_meta, e))
-        return len(jobs)
     def gpu_vorwaermen(self):
         """Echtzeit: geladene Figuren- und Effekt-Texturen schon auf die Grafikkarte legen (im Zeichenfaden aufrufen; dieselben Texturen wie beim ersten Zeichnen)."""
         try:
@@ -1446,6 +1458,7 @@ class Scene:
         for te_ in probe_[:200]:
             try: Scene.frame8(self, te_)
             except Exception: pass  # noqa: BLE001
+        self._weather_start()      # the sample pictures have moved it on
         self._probe_s = time.perf_counter() - t_p0; self._ruhe = (None, None)
     def char(self, i):
         if i not in self.chars:
@@ -1727,16 +1740,16 @@ class Scene:
     def _pose_at(self, c, cid, an, att, tt, hide, show):
         fi = int(tt * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; key = (cid, an, fi, att)       # SPR_FPS = Bildrate des Videos (Spiel: Spine laeuft fluessig mit der Bildrate)
         if key not in self.cache and _POSE_ALT:      # bisheriger Ablauf woertlich (nur fuer den Gleichheitstest, LEGECLO_POSE_OLD=1)
-            n_ = 48; fps_ = self._fps()
+            n_ = STACK; fps_ = self._fps()
             for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
         if key not in self.cache:
-            b_ = (fi // 48) * 48 if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen 48er-Grenzen, damit Vorausrechnen und Abruf denselben Stapel meinen
+            b_ = (fi // STACK) * STACK if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen 48er-Grenzen, damit Vorausrechnen und Abruf denselben Stapel meinen
             th_ = self._voraus.pop((cid, an, b_, att), None)
             if th_ is not None: th_.join()      # genau dieser Stapel wird schon im Voraus gerechnet
             if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
-        if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // 48) * 48)] = time.perf_counter()
+        if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // STACK) * STACK)] = time.perf_counter()
         if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
-            st_ = (fi // 48) * 48; nb_ = st_ + 48 if not um_ or st_ + 48 < um_ else 0; nk_ = (cid, an, nb_, att)
+            st_ = (fi // STACK) * STACK; nb_ = st_ + STACK if not um_ or st_ + STACK < um_ else 0; nk_ = (cid, an, nb_, att)
             if fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
                 th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, nb_, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
         return self.cache[key]
@@ -1766,7 +1779,7 @@ class Scene:
         for v, k in old:
             if now - v < idle: break
             u.pop(k, None); cid, an, att, b = k; n += 1
-            for j in range(48): self.cache.pop((cid, an, b + j, att), None)
+            for j in range(STACK): self.cache.pop((cid, an, b + j, att), None)
             if self._stapel_ab.get((cid, an, att)) == b: self._stapel_ab.pop((cid, an, att), None)
         return n
     def _packed(self, d):
@@ -1775,7 +1788,7 @@ class Scene:
         return d
     def _pose_stapel(self, c, cid, an, att, fi, hide, show):
         """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
-        n_ = 48; fps_ = self._fps(); um_ = self._umlauf(c, an)
+        n_ = STACK; fps_ = self._fps(); um_ = self._umlauf(c, an)
         if um_: n_ = max(1, min(n_, um_ - fi))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(c['convert'](d_) if 'convert' in c else d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
@@ -1790,13 +1803,13 @@ class Scene:
                 mid = s.get('model', cid); c = self.char(mid)
                 if not c: continue
                 att = st['att'].get(cid, 0); hide = self.hidden_slots(mid, att + 1); show = self.shown_attachments(mid, att + 1); an = self.anim_name(mid, s['expr'], s.get('fpat', 0))
-                fi = int((s['ao'] + (t - s['a0'])) * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (mid, an, b_, att)
+                fi = int((s['ao'] + (t - s['a0'])) * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // STACK) * STACK; k = (mid, an, b_, att)
                 if (mid, an, b_, att) not in self.cache and k not in self._voraus:
                     th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
             except Exception: pass  # noqa: BLE001
         for l in (event_prefab(st['prefab']['name']).layers if st['prefab'] else ()):
             if l['kind'] != 'spine' or not l['anim']: continue
-            c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * self._fps() + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // 48) * 48; k = (key, l['anim'], b_, 0)
+            c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * self._fps() + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // STACK) * STACK; k = (key, l['anim'], b_, 0)
             if k not in self.cache and k not in self._voraus:
                 th_ = threading.Thread(target=self._pose_stapel, args=(c, key, l['anim'], 0, b_, [], []), daemon=True); self._voraus[k] = th_; th_.start()
         try:      # verschobener Hintergrund (Schuetteln/Zoom-Rand) fuer die spaetere Zeit
@@ -1971,6 +1984,13 @@ class Scene:
 
     def _bg_off8(self, name, o):
         """_bg_off als fertiges 8-Bit-Bild (gerundet wie beim Hochladen)."""
+        W, H = P['W'], P['H']
+        if name[:7] not in ('ab_997_', 'ab_998_', 'ab_999_') and not name.startswith('ab_ep_'):      # inside the picture: moved with 8 bit numbers (10 times faster, at most one step of 255 away)
+            full = self.bg_full(name); sh, sw = full.shape[:2]; ax, ay = (sw - W) // 2 - o[0], (sh - H) // 2 - o[1]
+            if ax >= -1e-6 and ay >= -1e-6 and ax + W <= sw + 1e-6 and ay + H <= sh + 1e-6:
+                k = 'full8:' + name
+                if k not in self.bgc: self.bgc[k] = np.ascontiguousarray((np.clip(full, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
+                return np.ascontiguousarray(cv2.warpAffine(self.bgc[k], np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
         return np.ascontiguousarray((np.clip(self._bg_off(name, o), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
     def _bg_off(self, name, o):
         """Hintergrund wie bg(name), aber die ganze Buehne um o = (x, y) Bildpunkte verschoben (Inhalt wandert um +o): sichtbar wird der Rand des
