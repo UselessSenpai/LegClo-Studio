@@ -6,7 +6,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Added
 - **LegeClo Translate, Local model:** a language model on your own computer (Ollama or LM Studio) can write suggestions for the lines that have none. Optional, works offline, can be stopped and continued.
-- Prepared suggestions for the events: Event 91 is complete, and the single Japanese scenes of older events. More will follow.
+- Prepared suggestions for the events: Events 91 and 97 are complete, and the single Japanese scenes of older events. More will follow.
 
 ### Known issues
 - LegeClo Translate is not yet tested on Windows. The local model was tested with a stand-in, not with a real model.
