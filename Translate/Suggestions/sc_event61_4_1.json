@@ -1,0 +1,409 @@
+{
+"scene": "sc_event61_4_1",
+"lines": {
+"28": [
+"129bdb78f79a",
+"Thank you for your hard work, <name></name>. It must have been tough, helping out so many people today."
+],
+"34": [
+"141bada417fa",
+"You jumped into Suzaku's hero show, too, didn't you? You were so cool, Captain."
+],
+"38": [
+"9b6dce229fa5",
+"She suddenly picked me. So you saw that, too..."
+],
+"45": [
+"da67181a7d68",
+"You looked like you were having fun. ...Oh, that's right. While we're at it, buy something from us, too."
+],
+"49": [
+"0d85c7622005",
+"With that, Michael shows me the goods laid out before her. They were selling drinks and sweets from the restaurants in the town to the tourists on the beach."
+],
+"50": [
+"8d30ff75cc2e",
+"Then I'll have a cup of tea. How has it been going for you?"
+],
+"56": [
+"0d2e31764dd0",
+"It's been fairly busy. Though it's calmed down a bit since it got dark."
+],
+"60": [
+"003e46411a13",
+"*sigh*... To think that the captain of the angels is working as a salesgirl in a place like this..."
+],
+"68": [
+"922571aeb128",
+"How utterly deplorable... if I may say so."
+],
+"74": [
+"7333b4b2f3aa",
+"Oh, Sariel. You came, too?"
+],
+"80": [
+"618f18bc9c75",
+"I'm on vacation, so I came to see how you're all doing."
+],
+"87": [
+"182bd7ec27a2",
+"It's been a while, Sariel. How have you been?"
+],
+"93": [
+"28b00df6fd73",
+"Good. You look well, too, Juno."
+],
+"99": [
+"8e943f7e3bdf",
+"Did you two already know each other?"
+],
+"105": [
+"f25cbf1e3992",
+"It was not long after I woke up on the moon. We had a Halloween party to celebrate that the Crusaders were back together."
+],
+"110": [
+"6988dc161976",
+"Sariel was giving an idol concert, and I went to see it with Gabriel."
+],
+"114": [
+"f6d19ec68508",
+"Oh, I wouldn't have expected that."
+],
+"121": [
+"fbdcfad6c308",
+"Yeah, and that's when Sariel taught me how to impersonate Michael. ...D-don't get the wrong idea! Things like that."
+],
+"127": [
+"c202e3d87129",
+"That's just like her... You've gotten better. Show me more. Let me hear more."
+],
+"133": [
+"5f242688c77b",
+"Let's see... I guess this is the latest one I've learned. *ahem*."
+],
+"138": [
+"9bd0b084b128",
+"Ha, come on, Michael... Nobody falls for that tsundere act these days."
+],
+"146": [
+"5e019f2bf1c1",
+"Now you're doing Raphael? That's enough of that! Jeez!"
+],
+"151": [
+"948a24ab490e",
+"And so, at Sariel's request, Juno's impromptu impersonation recital began. After a good laugh, I returned to Lapse's shop."
+],
+"163": [
+"2dcde66a506a",
+"Thank you for waiting. Two special shaved ices. Here you are."
+],
+"169": [
+"0217208cf78e",
+"Claudette, three plates of fried noodles are ready! Take them out!"
+],
+"175": [
+"bfa1a39e0ae6",
+"Yes, right away!"
+],
+"179": [
+"9891b4f51c29",
+"Lapse's shop was bustling even after sunset. I decided to help with things like cleaning and washing the dishes."
+],
+"184": [
+"072b10612c13",
+"You're a big help, <name></name>!"
+],
+"188": [
+"08ba54095eb7",
+"You look really busy. Maybe I should have come back sooner."
+],
+"194": [
+"9eb5395663fa",
+"If you put it that way, it is due to my own inadequacy. I had done similar work on the moon, so I thought that I was used to it..."
+],
+"204": [
+"f021ab0a7d0d",
+"Lapse's shaved ice seems to have been even more popular than expected. It wasn't until just before closing time that things finally calmed down."
+],
+"209": [
+"a3628fbf4703",
+"You were such a huge help! Thank you, everyone!"
+],
+"214": [
+"6d415b83f18d",
+"You were especially quick, Cu Chulainn. Have you done this kind of work before?"
+],
+"220": [
+"4c6684dfc3ff",
+"It was not so much work... In the Land of Shadows, it was my daily task to look after my master."
+],
+"225": [
+"3bfddd4e9c48",
+"I begrudged every moment taken from my training, so I naturally came to do it all quickly, the cooking and everything else."
+],
+"231": [
+"b49ba0cf330d",
+"Ahaha... Looking after Scathach would certainly make you good at housework."
+],
+"237": [
+"bfc99216a298",
+"Captain... Do you by any chance think that I've always been this lazy? I'm hurt."
+],
+"242": [
+"2e61312aa35d",
+"The moment I'd finished raising Cu, I felt that I had passed on everything I had, and the thread of my motivation snapped. Back then, I was full of drive."
+],
+"248": [
+"74bdff949e34",
+"No... As strict as you were in training, you were surprisingly lax in your private life. Even then, there were signs of your laziness, were there not?"
+],
+"254": [
+"9cd36008d74d",
+"Were there? I don't remember~."
+],
+"261": [
+"dfbd04ef06f7",
+"There's no need to remember what you've forgotten. And so, one more glass!"
+],
+"268": [
+"c9e9a363d224",
+"Enough, last orders are already over! You drunkard!"
+],
+"280": [
+"c7b034b98aeb",
+"The next morning, everyone who had taken part in the sales contest gathered on the beach. Yesterday's sales had been counted, and they were all waiting restlessly for the results."
+],
+"285": [
+"106413242b13",
+"Now, it's finally time to announce the results! In yesterday's sales contest, the glorious first place goes to... —"
+],
+"290": [
+"d7187fff9249",
+"Ta-daa! Lapse's beach house!! Congratulations on your victory!!"
+],
+"299": [
+"a44e1a6a878b",
+"Congratulations from me as well!"
+],
+"304": [
+"98e26a19e88d",
+"As promised, I'll spare no effort to help you. What wish do you want me to grant?"
+],
+"310": [
+"9c6f2a014a7e",
+"W-well, even if you ask me... All I wish for is that the town is lively, so there's nothing I need you to grant."
+],
+"315": [
+"1a79e1673aa2",
+"In fact, my wish is coming true right now. So I'd rather that Claudette and Cu Chulainn, who helped me, get the prize."
+],
+"321": [
+"42d44691b789",
+"But... I do not wish to have someone else grant my wishes."
+],
+"328": [
+"860cc7efae38",
+"I-I... Ugh, I want that, and I want to do this... I cannot possibly choose!"
+],
+"335": [
+"78bded672ea8",
+"Then why don't you just leave it to chance?"
+],
+"341": [
+"5619e2edd0cb",
+"What do you mean?"
+],
+"347": [
+"580b95b77095",
+"I just happen to have a set for drawing lots with me. You draw one of these and have whatever it says come true."
+],
+"354": [
+"6cff962cd218",
+"That might be a good idea. Then allow me to draw first."
+],
+"360": [
+"8c5e12dbc4ab",
+"......Th-this is...!?"
+],
+"366": [
+"c13bfe3cca95",
+"What does it say?"
+],
+"372": [
+"b0c1cb4c6d0a",
+"...\"Feed each other with <name></name>,\" it says."
+],
+"379": [
+"70fc20e9006a",
+"Wh-what?! Why is it <name></name>, of all people?! Don't tell me that you set this up!"
+],
+"385": [
+"a0b183686574",
+"No, I have no idea what's going on, either..."
+],
+"391": [
+"7a37527926dd",
+"You're wrong, Toshizo. If anyone set this up, it was me."
+],
+"396": [
+"064807dc0947",
+"You see, these are flirting lots! I made them for when I want to flirt with <name></name> but can't decide what to do!"
+],
+"402": [
+"8a2116bf3575",
+"F-flirting lots..."
+],
+"408": [
+"41f457adb26b",
+"S-something that bizarre... is invalid!"
+],
+"414": [
+"8758f15e4992",
+"...No. Wait, Toshizo."
+],
+"419": [
+"71b44430414e",
+"It is true that I was made to draw something bizarre, but it would be dishonest to reject what I drew myself. Let us do as the lot says."
+],
+"426": [
+"65e06d433932",
+"Bizarre? That's mean... But that's the spirit!"
+],
+"440": [
+"6bc15cc08d1a",
+"After that, Claudette and I took our seats. Before long, a bowl of shaved ice was placed on the table."
+],
+"441": [
+"b6024178bc8e",
+"Then please open your mouth, <name></name>."
+],
+"442": [
+"1b61a54a0f11",
+"With an unpracticed hand, Claudette holds out a spoonful of shaved ice to me."
+],
+"443": [
+"b93b0d6b6f85",
+"The tip of the spoon trembled a little. I moved my mouth toward it and ate."
+],
+"444": [
+"1007bdd46bef",
+"Aah... Mm, mm..."
+],
+"445": [
+"8343e2fa0d3a",
+"...How is it? Is it all right?"
+],
+"446": [
+"34d1522d2794",
+"Yeah, it's fine."
+],
+"447": [
+"dd62c5bf2aca",
+"I see... It looked very difficult to eat, though."
+],
+"448": [
+"463eaa3506a8",
+"...This is a somewhat strange feeling. When I was inspecting the castle town as queen, I once saw a young couple do the same thing."
+],
+"449": [
+"50053703eeb1",
+"I wondered why they went to the trouble of eating in such an inconvenient way. To be honest, I still do not understand it."
+],
+"450": [
+"5ed16ebf0aba",
+"Then it's your turn next, Claudette. Come on, open your mouth."
+],
+"451": [
+"60a384a12a1b",
+"Pardon?"
+],
+"452": [
+"21119bf86c46",
+"The lot said \"feed each other.\" And it'd be unfair if only I got fed, right?"
+],
+"453": [
+"6930478f6ed9",
+"That is certainly true. Very well... Aah, mm..."
+],
+"454": [
+"9f1303e16240",
+"How is it?"
+],
+"455": [
+"30ba88652038",
+"This is... I see. One could call it a new experience..."
+],
+"456": [
+"84e36f0261a4",
+"Um... I think that I may understand it a little now."
+],
+"471": [
+"ebd01796ab87",
+"H-how I envy you..."
+],
+"476": [
+"4f150d5d7edf",
+"Then... I-I am next! I want to feed my comrade and be fed, too!"
+],
+"482": [
+"7f6849719be3",
+"There, there, one at a time. I have plenty of shaved ice ready."
+],
+"495": [
+"fb2c105037bc",
+"Hehe, Claudette, Cu Chulainn and <name></name>... They all look like they're having fun."
+],
+"500": [
+"d1265f2934f0",
+"...Do you want power?"
+],
+"506": [
+"6dc3a99ae189",
+"Huh...?"
+],
+"510": [
+"1e52a117b4fc",
+"To catch up with your friend and overtake your rival... For that, you must wrap yourself in allure and seduce him..."
+],
+"517": [
+"3dffd39373c5",
+"Th-that voice is...!"
+],
+"521": [
+"3d6bfbc12b2b",
+"Do you want the power... to make him turn his head toward you?"
+],
+"528": [
+"cc92983fd31d",
+"...Fafnir, what are you doing?"
+],
+"536": [
+"32854c2d3681",
+"What am I doing? I'm playing the mysterious dragon who grants power to a human brought to their knees by adversity."
+],
+"542": [
+"dad96dbcb922",
+"There was a scene like that in a book you've read lately, wasn't there? And you wanted to imitate it?"
+],
+"548": [
+"c4062360335f",
+"Well guessed. But that aside, it's a fact that you were watching Claudette and the others with envy, isn't it, Sieg?"
+],
+"554": [
+"f5acdf31bbb3",
+"Well, that's..."
+],
+"560": [
+"44be8aa88a9a",
+"I'll take that hesitation as a yes. Then I shall roll up my sleeves for you, Sieg."
+],
+"567": [
+"14837cb4eeee",
+"Not that I have any sleeves to roll up, though."
+],
+"577": [
+"931f781fa78f",
+"—To be continued in the second part—"
+]
+}
+}
