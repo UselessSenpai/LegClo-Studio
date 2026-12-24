@@ -164,6 +164,19 @@ You can also do it yourself with the button **Save file** at the bottom of the w
 
 New suggestions of an update never replace a line that you have edited.
 
+### Suggestions from a model on your own computer (optional)
+
+Some scenes have no suggestion. A language model on your computer can fill them in. It works offline, no text is sent to the internet. Nobody needs this to translate or to watch.
+
+1. Install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) and download a model that knows Japanese. With 8 GB of graphics memory, models with about 8 to 9 billion parameters fit (a download of about 5 to 8 GB, once). LM Studio: also start its local server.
+2. In Translate, click **Local model** at the bottom of the window. The model is found by itself.
+3. Choose what to translate (character stories, events, Main Quest and Sub Quest, or all scenes) and click **Start**. You can go on working meanwhile, or stop and continue later.
+
+- Lines that already have a suggestion, or that you have edited, are left alone.
+- The model sees the speaker, the lines before and the terms of the glossary. Answers with Japanese letters, without the name of the player or with other mistakes are asked again once, then the line stays empty.
+- The suggestions are in your documents, `LegeClo Translate\Local suggestions`, one small file per scene. They are still there after an update. To give them to somebody else, copy the files into the same folder on the other computer.
+- They are only a first draft. Check every line before you save it.
+
 ### Work together
 
 Send your save file (**Back up ...**) to the others; they take it over with **Add another save file ...**. `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.

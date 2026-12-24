@@ -12,7 +12,7 @@ from pathlib import Path
 import temp_folder; temp_folder.activate()
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor, QTextDocument
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
 import paths, version
 import translate_store as store
@@ -471,6 +471,58 @@ class TranslateWindow(watch_qt.WatchWindow):
         QApplication.instance().removeEventFilter(self); super().closeEvent(e)
 
 
+class LocalModel(QDialog):
+    """Suggestions from a language model on this computer (translate_local.py)."""
+    told = Signal(int, int, str, str); seen = Signal(object)
+    SCOPES = (("Character stories", "cs_"), ("Events", "sc_event"), ("Main Quest and Sub Quest", ("sc_main", "sc_sub", "sc_tuto")), ("All scenes", ""))
+
+    def __init__(self, st, cfg, pages, parent=None):
+        super().__init__(parent); import translate_local
+        self.L = translate_local; self.st = st; self.cfg = cfg; self.pages = pages; self.work = None; self.found = []; self.setWindowTitle("LegeClo Translate - " + T("Local model")); self.setStyleSheet(STYLE); self.resize(640, 420); v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
+        self.head = QLabel(); self.head.setWordWrap(True); self.head.setOpenExternalLinks(True); v.addWidget(self.head); h = QHBoxLayout(); v.addLayout(h); self.model = QComboBox(); self.again = QPushButton(T("Search again")); h.addWidget(QLabel(T("Model"))); h.addWidget(self.model, 1); h.addWidget(self.again)
+        h = QHBoxLayout(); v.addLayout(h); self.scope = QComboBox(); [self.scope.addItem(T(a), b) for a, b in self.SCOPES]; h.addWidget(QLabel(T("Translate"))); h.addWidget(self.scope, 1); self.bar = QProgressBar(); self.bar.setTextVisible(False); v.addWidget(self.bar); self.now = QLabel(" "); self.now.setWordWrap(True); v.addWidget(self.now)
+        self.last = QPlainTextEdit(); self.last.setReadOnly(True); v.addWidget(self.last, 1); h = QHBoxLayout(); v.addLayout(h); h.addStretch(); self.go = QPushButton(T("Start")); self.go.setObjectName("save"); h.addWidget(self.go)
+        for b in self.findChildren(QPushButton): b.setAutoDefault(False)
+        self.go.clicked.connect(self.start_stop); self.again.clicked.connect(self.look); self.told.connect(self._told); self.seen.connect(self._seen); self.model.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon); self.go.setEnabled(False)
+
+    def look(self):
+        if self.work is not None: return
+        self.head.setText(T("Looking for a model on this computer ...")); self.go.setEnabled(False); threading.Thread(target=lambda: self.seen.emit(self.L.find(self.cfg.value("local_url", "") or "")), daemon=True).start()
+
+    def _seen(self, found):
+        if self.work is not None: return
+        self.model.clear(); self.found = found; want = self.cfg.value("local_model", "") or ""
+        for n, u, ms in found:
+            for m in ms: self.model.addItem("%s  (%s)" % (m, n), (u, m))
+        k = next((i for i in range(self.model.count()) if self.model.itemData(i)[1] == want), 0); self.model.setCurrentIndex(k); ok = self.model.count() > 0; self.go.setEnabled(ok)
+        self.head.setText(T("The model runs on this computer. No text is sent to the internet. Lines that already have a suggestion or that you have edited are left alone.") if ok else
+                          T("A program with a model is running, but it has no model yet. Download one there and search again.") if found else
+                          T("No model found. Install <a href='https://ollama.com'>Ollama</a> or <a href='https://lmstudio.ai'>LM Studio</a>, download a model there, start its server and search again. The user guide explains it."))
+
+    def start_stop(self):
+        if self.work is not None: self.stop(); return
+        res = self.pages.opt_res(); d = self.model.currentData()
+        if not res or not d: return
+        pre = self.scope.currentData(); pre = tuple(pre) if isinstance(pre, (list, tuple)) else pre; names = sorted((n for n in watch_qt.scenes_in(res) if n.lower().startswith(pre)), key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", n.lower())])
+        self.cfg.setValue("local_model", d[1]); self.last.clear(); self.names = names; self.bar.setMaximum(max(1, len(names))); self.bar.setValue(0); self.go.setText(T("Stop")); self.model.setEnabled(False); self.scope.setEnabled(False); self.now.setText(T("Starting ..."))
+        self.work = self.L.Worker(d[0], d[1], names, lambda n: script(res, n), self.st, self.st.sug.local, self.L.glossary(paths.INSTALL / "Translate" / "Glossary.md"), self.told.emit); self.work.start()
+
+    def stop(self, wait=False):
+        if self.work is None: return
+        self.work.stop(); self.go.setEnabled(False); self.now.setText(T("Stopping after this line ..."))
+        if wait: self.work.join(10)
+
+    def _told(self, done, n, scene, why):
+        w = self.work
+        if w is None: return
+        if done >= 0:
+            if why: self.last.appendPlainText(why)
+            if scene in self.names: self.bar.setValue(self.names.index(scene))
+            if n: self.now.setText(T("%s: line %d of %d") % (scene, done, n))
+            return
+        self.work = None; self.bar.setValue(0 if why else self.bar.maximum()); self.go.setText(T("Start")); self.go.setEnabled(True); self.model.setEnabled(True); self.scope.setEnabled(True); self.now.setText(T("%d new suggestions, %d lines without a usable answer") % (w.new, w.empty) + ("  -  " + why if why else "")); self.last.appendPlainText(self.now.text())
+
+
 class Main(QWidget):
     """Pages of the game above, save file and folders below."""
     def __init__(self, images, data, cfg):
@@ -489,7 +541,7 @@ class Main(QWidget):
         m = QMenu(self); b = QPushButton(T("Save file")); b.setMenu(m); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b); m.setToolTipsVisible(True)
         for t, f, tip in ((T("Restore ..."), self.restore, T("Bring back your work after an update, from a safety copy or from the save file of the old version")), (T("Back up ..."), self.back_up, T("Write a copy of your work to a place of your choice")), (T("Add another save file ..."), self.merge, T("Take over the lines of another translator")), (T("Open ..."), self.open_save, T("Go on working in another save file")), (T("Save as ..."), self.save_as, T("Go on working in a new save file"))):
             a = m.addAction(t); a.setToolTip(tip); a.triggered.connect(lambda _=False, f=f: f())
-        for t, f, tip in ((T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts"))):
+        for t, f, tip in ((T("Local model"), self.local_model, T("Let a language model on this computer translate the lines that have no suggestion yet")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts"))):
             b = QPushButton(t); b.setToolTip(tip); b.clicked.connect(f); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b)
         self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(1000); self.timer.timeout.connect(self.save); self.w.changed.connect(lambda: self.timer.start()); self.labels()
@@ -558,15 +610,20 @@ class Main(QWidget):
             except Exception as ex: self.w._log("%s: %s" % (s, ex))      # noqa: BLE001
         return n
 
+    def local_model(self):
+        if getattr(self, "local", None) is None: self.local = LocalModel(self.st, self.cfg, self.w, self)
+        self.local.show(); self.local.raise_(); self.local.look()
+
     def folder(self, k):
         d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else self.st.sug.folder))
         if not d: return
         self.cfg.setValue(k, d)
         if k == "output": self.st.output = Path(d); self.st.write_texts(); self.w_all()
-        else: self.st.sug = store.Suggestions(d, self.w._log); self.w.refresh()
+        else: self.st.sug = store.Suggestions(d, self.w._log, self.st.sug.local); self.w.refresh()
 
     def closeEvent(self, e):
         if self.w.window is not None: self.w.window.close()
+        if getattr(self, "local", None) is not None: self.local.stop(wait=True)
         self.save(); self.w.close(); super().closeEvent(e)
 
 

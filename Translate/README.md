@@ -39,6 +39,10 @@ Click the text on the page. On buttons and lists, use the right mouse button.
 
 Everybody enters a name (button at the bottom left). It is stored with every line. **Save file → Add another save file** takes over the work of somebody else: a saved line wins against an open one, otherwise the newer one.
 
+## Local model
+
+Button **Local model**: a language model on your own computer (Ollama or LM Studio) writes suggestions for lines that have none. Details: `USER_GUIDE.md`, section 3.
+
 ## Dictionary
 
 `programme/jp_words.json.gz` is an extract of JMdict and KANJIDIC2, (c) Electronic Dictionary Research and Development Group (www.edrdg.org), licence CC BY-SA 4.0.

@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.27-beta (24 December 2026)
+
+### Added
+- **LegeClo Translate, Local model:** a language model on your own computer (Ollama or LM Studio) can write suggestions for the lines that have none. Optional, works offline, can be stopped and continued.
+- Prepared suggestions for the events: Events 91, 97 and 98 are complete, and the single Japanese scenes of older events. More will follow.
+
+### Known issues
+- LegeClo Translate is not yet tested on Windows. The local model was tested with a stand-in, not with a real model.
+
 ## 0.1.26-beta (24 December 2026)
 
 ### Added

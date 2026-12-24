@@ -29,6 +29,7 @@ import evsc      # noqa: E402
 BRANCH_DISP = 55
 CJK = re.compile(r"[\u3001-\u3011\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff9f]")      # letters and Japanese punctuation
 PLAYER = "<name></name>"
+LOCAL = "Local suggestions"      # folder next to the safety copies
 KEEP_DAYS = 7      # number of former days kept as safety copies of one save file
 FORMAT = 1
 
@@ -75,27 +76,33 @@ def write(path, data):
 
 class Suggestions:
     """Folder with one <scene>.json per scene ({"lines": {key: [check value, English text]}}) and texts.json ({check value: English text} for names, titles, summaries, profiles)."""
-    def __init__(self, folder, log=print):
-        self.folder = Path(folder); self.log = log; self.scenes = {}; self.texts = self._read("texts.json")
+    def __init__(self, folder, log=print, local=None):
+        """local = second folder, with the suggestions of a model on this computer (translate_local.py): only used where the first one has nothing."""
+        self.folder = Path(folder); self.local = Path(local) if local else None; self.log = log; self.scenes = {}; self.texts = self._read("texts.json")
 
-    def _read(self, name):
-        p = self.folder / name
+    def forget(self, scene): self.scenes.pop(scene.lower(), None)
+
+    def _read(self, name, folder=None):
+        p = (folder or self.folder) / name
         if not p.is_file(): return {}
         try: return json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError) as ex: self.log("%s cannot be read: %s" % (p, ex)); return {}
 
     def line(self, scene, l):
         s = scene.lower()
-        if s not in self.scenes: self.scenes[s] = self._read(s + ".json").get("lines", {})
-        e = self.scenes[s].get(l["key"])
-        return e[1] if e and e[0] == check(l["text"]) else ""
+        both = self.scenes.get(s)
+        if both is None: both = self.scenes[s] = [self._read(s + ".json", f).get("lines", {}) for f in (self.folder, self.local) if f]
+        for d in both:
+            e = d.get(l["key"])
+            if e and e[0] == check(l["text"]) and e[1]: return e[1]
+        return ""
 
     def text(self, jp): return self.texts.get(check(jp), "")
 
 
 class Store:
     def __init__(self, save, output, suggestions, log=print, user="", copies=None):
-        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log); self.changed = False; self.d = self._empty(); self.written = {}
+        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}
         if self.path.is_file(): self.d = self.read(self.path)
 
     @staticmethod
