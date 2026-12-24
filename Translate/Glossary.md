@@ -20,6 +20,8 @@ Words of the official English scripts, for suggestions and translators. The numb
 | ヘラ様 | Lady Hera | |
 | トハラス / ヌビナ / リフェイル / バロア | Tlahas / Nubina / Refail / Valois | |
 | シシキア | Shisshika | |
+| 錬石補天 | Renseki Hoten (floating ring of Nuwa) | |
+| 張角 | Zhang Jue | |
 | 天使兵 | Angel Soldier | 631 lines |
 | あちらのユノ | the other Juno | 58 lines |
 | お兄ちゃん (Gabriel) | big brother | |
