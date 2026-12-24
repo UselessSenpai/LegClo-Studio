@@ -2,12 +2,18 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.31-beta (24 December 2026)
+
+### Added
+- Prepared suggestions for the first episode of 19 more character stories, 23 in total. Two explicit lines, the explicit episodes 2 and 3, and the stories of ten characters have no suggestion. With this, the prepared suggestions are complete.
+- Names of the speakers in these stories.
+- Translate shows where a line comes from: official English text of the game, suggestion, or the translator. Scenes that are already English are marked.
+
 ## 0.1.30-beta (24 December 2026)
 
 ### Added
 - Prepared suggestions for the page texts: all chapter titles and summaries, all event names, and names, episode titles, profiles and voice lines of 38 Japan-only characters. The texts of ten characters and a few explicit lines have no suggestion.
-- Prepared suggestions for the first episode of 23 character stories. Two explicit lines, the explicit episodes 2 and 3, and the stories of ten characters have no suggestion.
-- Translate shows where a line comes from: official English text of the game, suggestion, or the translator. Scenes that are already English are marked.
+- Prepared suggestions for the first character stories: Kirin 1, Sherlock Holmes 1, Overlord 1 and Minamotono Yoshitsune 1.
 
 ## 0.1.29-beta (24 December 2026)
 
