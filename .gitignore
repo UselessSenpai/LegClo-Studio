@@ -48,3 +48,7 @@ sync_busy.flag
 
 # Drawing library: only the Windows files are part of the program
 programme/story/soft/*.so
+
+# LegeClo Translate: own progress and finished scenes stay on the PC
+Translate/Progress/
+Translate/Output/

@@ -51,8 +51,9 @@ def scenes_in(resource):
     return sorted(p.name[:-len(".evsc.bytes")] for p in d.iterdir() if p.is_file() and p.name.lower().endswith(".evsc.bytes"))
 
 
-def provide_script(resource, work, name):
-    """Script text (TextAsset) from resource to <work>\\Export\\Text\\adv\\scenario\\<name>.evsc, written only if new or changed. Returns the path. Bundle missing: stop (no substitute)."""
+def provide_script(resource, work, name, translated=True):
+    """Script text (TextAsset) from resource to <work>\\Export\\Text\\adv\\scenario\\<name>.evsc, written only if new or changed. Returns the path. Bundle missing: stop (no substitute).
+    translated: a scene finished with LegeClo Translate is taken instead of the Japanese one."""
     from adv_text_english import text_von_buendel
     src = Path(resource) / "adv" / "scenario" / (name + ".evsc.bytes")
     if not src.is_file():
@@ -60,6 +61,8 @@ def provide_script(resource, work, name):
     e, o, t, data = text_von_buendel(src)
     if o is None:
         raise RuntimeError("%s: no TextAsset in the bundle - no clip" % name)
+    if translated:
+        import translate_store; data = translate_store.finished_scene(name, data) or data
     target = Path(work) / "Export" / "Text" / "adv" / "scenario" / (name + ".evsc")
     target.parent.mkdir(parents=True, exist_ok=True)
     if not (target.is_file() and target.read_bytes() == data):
@@ -150,7 +153,7 @@ class Preparation(QObject):
         """Choice variants of the script (choice menus, skript_vm): [[]] without a menu, otherwise the list of choices per variant."""
         sys.path.insert(0, str(APP / "story"))
         try:
-            import story_render as s, skript_vm as V
+            import story_render as s, script_vm as V
             d_, h_, r_, p_ = s.parse(str(evsc))
             if not V.hat_vm(d_): return [[]]
             return [w for w, _ in V.varianten(d_, lambda v: s.S(d_, p_, v))] or [[]]
@@ -203,6 +206,7 @@ def migrate_settings(cfg):
 
 class WatchWindow(QGraphicsView):
     """Main window: one 1280x720 page at a time (game layout), scaled to the window like the game's CanvasScaler (aspect kept)."""
+    LOG = "Watch_log.txt"
     def __init__(self, images, data):
         super().__init__()
         import watch_pages as wp
@@ -219,7 +223,7 @@ class WatchWindow(QGraphicsView):
         self.pages = {}; self.proxies = {}
         for k, cls in (("title", wp.TitlePage), ("char", wp.CharStoryPage), ("theater", wp.TheaterPage), ("reprint", wp.ReprintPage)):
             pg = cls(self); self.pages[k] = pg; self.proxies[k] = self.scene().addWidget(pg); self.proxies[k].setVisible(False)
-        self._log_file = paths.INSTALL / "Logs" / "Watch_log.txt"
+        self._log_file = paths.INSTALL / "Logs" / self.LOG
         try:
             self._log_file.parent.mkdir(exist_ok=True); self._log_file.write_text("", encoding="utf-8")
         except OSError:
@@ -519,7 +523,7 @@ def wp_cache():
     return watch_images.CACHE
 
 
-def _prepare_data(log):
+def _prepare_data(log, translated=True):
     """Game pictures + master texts before the window opens (first start: sprites from the APK, texts from the master tables)."""
     import json as _json
     import watch_images, watch_texts
@@ -540,6 +544,8 @@ def _prepare_data(log):
             import watch_extra; watch_extra.add(*data, r, scenes_in(r), log)
         except Exception as ex:  # noqa: BLE001  (without the additional scenes Watch works as before)
             log("Additional scenes not listed: %s: %s" % (type(ex).__name__, ex))
+    if translated:
+        import translate_store; translate_store.Labels(translate_store.finished_texts()).add(list(data))
     return images, data
 
 

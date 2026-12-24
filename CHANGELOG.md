@@ -2,6 +2,24 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.24-beta (24 December 2026)
+
+### Added
+- **LegeClo Translate** (`Start_Translate.bat`): translate the Japanese scenes and page texts.
+  - One still picture per line with the game's text box, English text to edit, back / next and Save for every line.
+  - Voice line with play / pause and a speed slider.
+  - Button **Original text**: the Japanese text below the English one. The mouse over a word shows its reading and meaning (dictionary included, works offline).
+  - Titles, summaries, profiles and voice lines are edited by a click on them.
+  - Save file, changelog, name of the translator for every line, and save files of several people can be put together.
+  - Prepared suggestions for Main Quest Ch.151, the titles up to Ch.154 and 84 names. More will follow.
+- **Watch** plays finished translations instead of the Japanese text.
+
+### Fixed
+- **Choice menus in Watch:** the menu did not appear and the first answer was always taken (19 scenes).
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.23-beta (24 December 2026)
 
 ### Changed

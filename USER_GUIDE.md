@@ -47,6 +47,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | Folder / file | Contents |
 |---|---|
 | `Start_Watch_Render.bat` | starts LegeClo Watch |
+| `Start_Translate.bat` | starts LegeClo Translate (guide: `Translate/README.md`) |
 | `Start_Studio.bat` | starts LegeClo Studio |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
