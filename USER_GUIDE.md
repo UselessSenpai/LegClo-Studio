@@ -198,8 +198,11 @@ Some scenes have no suggestion. A language model on your computer can fill them 
 ### Work together
 
 1. Send your save file to the others: **Save file → Back up ...**
-2. They take it over with **Save file → Add another save file ...** and go on with the open lines. For the same line, a saved one wins against an open one, otherwise the newer one.
+2. They take it over with **Save file → Add another save file ...** and go on with the open lines. You can add as many save files as you like, one after the other.
 
+- Everything is joined line by line, so several people can also work on the same scene.
+- If two people have translated the same line, a saved one wins against an open one, otherwise the newer one. LegeClo Translate does not ask. The other text is not lost: it stays in the list of changes (`Translate\Output\Changelog.txt`).
+- To avoid double work, agree beforehand who takes which chapter, event or character.
 - A suggestion only counts after **Save line**, even if you change nothing. **Ctrl+Enter** saves the line and goes on to the next one.
 - `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.
 - To give finished translations to everybody, put the checked save file into `Translate\Approved` of the repository. It is delivered with the next version, see section 2, *Play translations made by others*.

@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.33-beta (24 December 2026)
+
+### Fixed
+- **LegeClo Translate:** when save files are joined, the newer line now also wins if the translators live in different time zones. Times are shown in the time of your computer as before.
+- `Changelog.txt` lists the changes of an added save file at once.
+
+### Changed
+- The user guide explains what happens when two people translate the same line.
+
 ## 0.1.32-beta (24 December 2026)
 
 ### Added
