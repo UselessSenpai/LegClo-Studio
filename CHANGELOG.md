@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.43-beta (24 December 2026)
+
+### Fixed
+- **Drawing check:** if the graphics card fails while drawing the test picture, the processor now draws. If a damaged driver ends the whole program during the test, the next start uses the processor instead of running into the same problem again.
+
 ## 0.1.42-beta (24 December 2026)
 
 ### Added

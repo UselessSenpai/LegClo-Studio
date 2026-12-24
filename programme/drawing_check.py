@@ -5,7 +5,7 @@ A test picture made of invented shapes (figures, additive effect, camera zoom, f
   - graphics card too slow for 60 pictures per second and the processor clearly faster (old or built-in graphics) -> the processor draws
   - otherwise                                                                -> the graphics card draws
 The picture on the screen is the same in all cases. The result is kept in Logs/drawing_check.json until graphics card, driver or processor change. LEGECLO_DRAW=opengl or processor skips the check."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import json
 import os
 import time
@@ -59,6 +59,9 @@ def measure(RG):
     try:
         _picture(comp, things); a = np.frombuffer(comp.finish(), np.uint8).reshape(H, W, 3).copy(); end = time.perf_counter() + 0.6
         while len(card) < 3 or len(card) < 12 and time.perf_counter() < end: q = time.perf_counter(); _picture(comp, things); ctx.finish(); card.append((time.perf_counter() - q) * 1e3)      # a card that was asleep gets time to wake up
+    except Exception as ex:      # noqa: BLE001  (the card cannot even draw the test picture)
+        if raster_soft.lib() is None: raise
+        return dict(way="processor", card=None, cpu=None, why="the graphics card stopped during the test: %s: %s" % (type(ex).__name__, str(ex)[:120]), once=True)
     finally:
         for t in tex:
             g = RG._tex.pop(id(t), None)
@@ -91,12 +94,22 @@ def result(RG, file=None):
     try:
         d = json.loads(file.read_text(encoding="utf-8"))
         if d.get("computer") == k and d.get("way") in ("card", "processor"): return d
-    except (OSError, ValueError): pass
+        if d.get("computer") == k and d.get("way") == "running":      # the program ended in the middle of the last test: a driver that takes everything down with it
+            import raster_soft
+            if raster_soft.lib() is not None: return dict(d, way="processor", why="the program was ended by the last test of the graphics card; delete Logs/drawing_check.json to test again")
+    except (OSError, ValueError, AttributeError): pass
+
+    def keep(d):
+        try: file.parent.mkdir(exist_ok=True); file.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        except OSError: pass
+    keep(dict(computer=k, way="running"))
     try: d = measure(RG)
-    except Exception as ex: return dict(way="card", why="check not possible: %s: %s" % (type(ex).__name__, ex), card=None, cpu=None)      # noqa: BLE001  (the check must never stop the program)
-    d["computer"] = k
-    try: file.parent.mkdir(exist_ok=True); file.write_text(json.dumps(d, indent=1), encoding="utf-8")
-    except OSError: pass
+    except Exception as ex: d = dict(once=True, way="card", why="check not possible: %s: %s" % (type(ex).__name__, ex), card=None, cpu=None)      # noqa: BLE001  (the check must never stop the program)
+    if d.pop("once", False):      # may be different next time (memory full, driver just being updated): test again then
+        try: file.unlink(missing_ok=True)
+        except OSError: pass
+        return d
+    d["computer"] = k; keep(d)
     return d
 
 
