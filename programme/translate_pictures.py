@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import traceback
 from collections import OrderedDict
 from pathlib import Path
@@ -59,7 +60,7 @@ class Pictures(QObject):
         with self._cond: self._n += 1; self._wish = (self._n, key, name, text); self._ahead = list(ahead); self._cond.notify_all(); return self._n
 
     def _prepare(self, scene, data, lines, halt):
-        work = Path(temp_folder.work_dir("legeclo_translate_")); evsc = work / "Export" / "Text" / "adv" / "scenario" / (scene + ".evsc")
+        begin = time.monotonic(); work = Path(temp_folder.work_dir("legeclo_translate_")); evsc = work / "Export" / "Text" / "adv" / "scenario" / (scene + ".evsc")
         try:
             evsc.parent.mkdir(parents=True, exist_ok=True); evsc.write_bytes(data); (work / "tmp").mkdir(exist_ok=True)
             env = dict(paths.tool_env(), PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", TEMP=str(work / "tmp"), TMP=str(work / "tmp"), LEGECLO_SCRIPT_JP="0")
@@ -69,7 +70,7 @@ class Pictures(QObject):
                 l = l.rstrip(); self.line.emit("%s: %s" % (scene, l))
                 if l.startswith(("Missing:", "Stopped:")): bad.append(l)
                 if halt.is_set(): p.kill()
-            code = p.wait()
+            code = p.wait(); self.line.emit("%s: game files ready after %.1f s" % (scene, time.monotonic() - begin))
             if halt.is_set(): temp_folder.remove(str(work)); return
             if code or bad: self.failed.emit("; ".join(bad)[:400] or "code %d" % code)
             if code: temp_folder.remove(str(work)); return

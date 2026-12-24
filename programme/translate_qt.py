@@ -18,6 +18,7 @@ import paths, version
 import translate_store as store
 import watch_qt
 import watch_voice
+import wave_out
 from ui_lang import T, set_lang
 
 SPEEDS = (50, 150)      # percent
@@ -43,29 +44,39 @@ class Speaker(QObject):
     _play = Signal(object, object, object, float); _stop = Signal(); _pause = Signal(bool); _loud = Signal(float); _end = Signal(); trouble = Signal(int, str); AHEAD = 1.0      # seconds
 
     def __init__(self):
-        super().__init__(); self.sink = self.buf = None; self.thread_ = QThread(); self.thread_.setObjectName("legeclo-voice"); self.moveToThread(self.thread_)
+        super().__init__(); self.sink = self.buf = self.wave = None; self.thread_ = QThread(); self.thread_.setObjectName("legeclo-voice"); self.moveToThread(self.thread_)
         for a, b in ((self._play, self._do_play), (self._stop, self._do_stop), (self._pause, self._do_pause), (self._loud, self._do_loud), (self._end, self._do_end)): a.connect(b, Qt.QueuedConnection)
         self.thread_.start(QThread.HighPriority)
 
     @Slot(object, object, object, float)
     def _do_play(self, device, form, job, volume):
         from PySide6.QtMultimedia import QAudioSink
-        self._do_stop(); n, data = job; self.data = QByteArray(data); self.buf = QBuffer(self); self.buf.setData(self.data); self.buf.open(QIODevice.ReadOnly)
+        self._do_stop(); n, data = job
+        if self.wave is not None:
+            try: self.wave.play(data, volume)
+            except RuntimeError as ex: self.trouble.emit(n, "sound output: %s" % ex)
+            return
+        self.data = QByteArray(data); self.buf = QBuffer(self); self.buf.setData(self.data); self.buf.open(QIODevice.ReadOnly)
         self.sink = QAudioSink(device, form, self); self.sink.setBufferSize(form.bytesForDuration(int(self.AHEAD * 1e6))); self.sink.setVolume(volume); self.sink.start(self.buf)
         if self.sink.error().name not in ("NoError", "UnderrunError"): e = self.sink.error().name; self._do_stop(); self.trouble.emit(n, "sound output %s: %s" % (device.description(), e))
 
     @Slot()
     def _do_stop(self):
         s, b, self.sink, self.buf = self.sink, self.buf, None, None
+        if self.wave is not None: self.wave.stop()
         if s is not None: s.stop(); s.deleteLater()
         if b is not None: b.close(); b.deleteLater()
 
     @Slot(bool)
     def _do_pause(self, on):
+        if self.wave is not None: self.wave.pause(on)
         if self.sink is not None: self.sink.suspend() if on else self.sink.resume()
 
     @Slot(float)
     def _do_loud(self, v):
+        if self.wave is not None:
+            try: self.wave.loud(v)
+            except RuntimeError as ex: self.trouble.emit(-1, "sound output: %s" % ex)
         if self.sink is not None: self.sink.setVolume(v)
 
     @Slot()
@@ -101,30 +112,55 @@ class Voice(QObject):
         super().__init__(parent)
         from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QMediaDevices
         self.F = QAudioFormat; self.S = QAudioSink; self.D = QMediaDevices
-        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.speaker = Speaker(); self.speaker.trouble.connect(self._error); self.out = Volume(self.speaker); self.sink = None; self.format = None; self.on = self.paused = False
+        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.device = self.refused = None; self.speaker = Speaker(); self.second = False; self.speaker.trouble.connect(self._trouble); self.out = Volume(self.speaker); self.sink = None; self.format = None; self.on = self.paused = False
         self.length = self.past = self.since = 0.0; self.clock = QTimer(self); self.clock.setInterval(40); self.clock.timeout.connect(self._look); self.silence = Silence(self); self.devices = QMediaDevices(self); self.devices.audioOutputsChanged.connect(self._new_devices); self._ready.connect(self._start); self._broken.connect(self._error)
 
     # ---- the sound output ----
     def _open(self):
         """Open the output of the computer. Returns the format (rate, channels, floats)."""
         if self.sink is not None and self.sink.state().name != "StoppedState": return self.format
-        self._shut(); d = self.D.defaultAudioOutput()
+        if self.speaker.wave is not None: return self.format
+        if self.refused and time.monotonic() - self.refused[0] < 5: raise RuntimeError(self.refused[1])      # every try can take a moment: not again for every line
+        self._shut(); d = self.D.defaultAudioOutput(); tried = []; begin = time.monotonic(); self.refused = None
         if d.isNull(): raise RuntimeError(T("no sound output found"))
-        f = d.preferredFormat(); g = self.F(f); g.setSampleFormat(self.F.Int16)
-        if d.isFormatSupported(g): f = g
-        if f.sampleFormat() not in (self.F.Int16, self.F.Float): raise RuntimeError("sound output %s: format %s" % (d.description(), f.sampleFormat().name))
-        self.sink = self.S(d, f, self); self.sink.setVolume(0.0); self.sink.start(self.silence); self.device, self.qformat = d, f
-        if self.sink.error().name != "NoError": e = self.sink.error().name; self._shut(); raise RuntimeError("sound output %s: %s" % (d.description(), e))
-        self.format = (f.sampleRate(), f.channelCount(), f.sampleFormat() == self.F.Float); self.made = {}; self.note.emit("Sound output: %s, %d Hz, %d channels" % ((d.description(),) + self.format[:2])); return self.format
+        say = lambda f: "%d Hz, %d channels, %s" % (f.sampleRate(), f.channelCount(), f.sampleFormat().name)
+        for f in [] if self.second else self._formats(d):      # some devices refuse a format although they claim to know it: then the next one
+            k = self.S(d, f, self); k.setVolume(0.0); k.start(self.silence); e = k.error().name
+            if e in ("NoError", "UnderrunError"):
+                self.sink, self.device, self.qformat = k, d, f; self.format = (f.sampleRate(), f.channelCount(), f.sampleFormat() == self.F.Float); self.made = {}
+                self.note.emit("Sound output: %s, %s%s" % (d.description(), say(f), " (refused before: %s)" % "; ".join(tried) if tried else "")); return self.format
+            k.stop(); k.deleteLater(); tried.append("%s: %s" % (say(f), e))
+        try:
+            self.speaker.wave = wave_out.Player(); self.device = d; self.qformat = None; self.format = (wave_out.RATE, wave_out.CHANNELS, False); self.made = {}
+            self.note.emit("Sound output: %s, second way (waveOut), after %.1f s (refused before: %s)" % (d.description(), time.monotonic() - begin, "; ".join(tried))); return self.format
+        except RuntimeError as ex: tried.append(str(ex))
+        s = "sound output %s: %s" % (d.description(), "; ".join(tried)); self.refused = (time.monotonic(), s); raise RuntimeError(s)
+
+    def _formats(self, d):
+        """The formats to try, the best one first: that of the device in 16 bit, unchanged, then stereo in the usual kinds."""
+        p = d.preferredFormat(); out = []
+        def add(rate, channels, kind):
+            f = self.F(p) if (rate, channels) == (p.sampleRate(), p.channelCount()) else self.F()
+            f.setSampleRate(rate); f.setSampleFormat(kind)
+            if channels != f.channelCount(): f.setChannelCount(channels)
+            if f not in out: out.append(f)
+        if d.isFormatSupported(self._as(p, self.F.Int16)): add(p.sampleRate(), p.channelCount(), self.F.Int16)
+        for a in ((p.sampleRate(), p.channelCount()), (p.sampleRate(), 2), (48000, 2), (44100, 2)):
+            for k in (self.F.Float, self.F.Int16): add(a[0], a[1], k)
+        return out
+
+    def _as(self, f, kind): g = self.F(f); g.setSampleFormat(kind); return g
 
     def _shut(self):
-        s, self.sink = self.sink, None; self.speaker._stop.emit()
+        s, self.sink = self.sink, None; self.speaker._stop.emit(); w, self.speaker.wave = self.speaker.wave, None
         if s is not None: s.stop(); s.deleteLater()
+        if w is not None: w.close()
 
     def _new_devices(self):
         """Windows reports every change of any sound device (a screen with sound wakes up, a headset connects). Only if the standard output is another one now, the line starts again there; otherwise it simply goes on."""
-        if self.sink is None or self.D.defaultAudioOutput().id() == self.device.id(): return
-        again = self.playing(); self.note.emit("Sound output changed"); self.stop(); self._shut()
+        self.refused = None      # after a failure the next line tries at once
+        if self.device is None or self.sink is None and self.speaker.wave is None or self.D.defaultAudioOutput().id() == self.device.id(): return
+        self.second = False; again = self.playing(); self.note.emit("Sound output changed"); self.stop(); self._shut()
         if again and not self.D.defaultAudioOutput().isNull(): self.play()
 
     # ---- lines ----
@@ -192,6 +228,12 @@ class Voice(QObject):
         if n != self.n or not self.on: return
         if self.left: self.on = False; self._next()
         else: self.on = False; self.state.emit(False)
+
+    def _trouble(self, n, s):
+        """The line itself could not be started on the open output: once more on the second way."""
+        if n != self.n: return
+        if self.second or wave_out.library() is None: self._error(n, s); return
+        self.note.emit("Voice: %s, trying the second way" % s); self.second = True; self.stop(); self._shut(); self.play()
 
     def _error(self, n, s):
         if n == self.n: self.stop(); self.failed.emit(s)
@@ -406,7 +448,7 @@ class SceneWindow(QDialog):
         self.keep(); self.k = k; self.why_not = ""; name = self.scenes[k]
         try: self.data = script(self.resource, name); self.lines = [l for l in store.lines_of(self.data)]
         except Exception as ex: self.log("%s: %s" % (name, ex)); self.data = b""; self.lines = []      # noqa: BLE001
-        self.pic.show_picture(None); self.pic.show_text(T("Preparing the pictures ... the text can already be edited.") if self.lines else T("%s has no texts") % name)
+        self.opened = time.monotonic(); self.pic.show_picture(None); self.pic.show_text(T("Preparing the pictures ... the text can already be edited.") if self.lines else T("%s has no texts") % name)
         if self.lines: self.pics.open(name, self.data, self.lines)
         todo = next((i for i, l in enumerate(self.lines) if not self.st.line(name, l)[1]), 0); self.i = -1; self.show_line(len(self.lines) - 1 if last else todo)
 
@@ -493,12 +535,13 @@ class SceneWindow(QDialog):
         if self.line(): self.wish = self.pics.want(*self._job(self.i), ahead=[self._job(j) for j in (self.i + 1, self.i + 2, self.i - 1) if 0 <= j < len(self.lines)])
 
     def _picture(self, n, im):
+        if self.opened and not im.isNull(): self.log("%s: first picture after %.1f s" % (self.scenes[self.k], time.monotonic() - self.opened)); self.opened = 0.0
         if n == self.wish and not im.isNull(): self.why_not = ""; self.pic.show_text(""); self.pic.show_picture(im)
 
     def _no_picture(self, why):
         if self.why_not: return      # the first reason is the cause of the others
         self.why_not = why; self.pic.show_picture(None); self.pic.show_text(T("No picture for this scene - the text can still be edited.") + "\n\n" + why)
-    def _voice_failed(self, s): self.vbar.has_voice(False); self.note.setText(T("Voice: %s") % s); self.log("Voice: %s" % s)
+    def _voice_failed(self, s): self.note.setText(T("Voice: %s") % s); self.log("Voice: %s" % s)
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Escape: self.close(); return
