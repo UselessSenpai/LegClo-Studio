@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 __version__ = "0.1.0"
-STUDIO_VERSION = "0.1.40-beta"      # new counting from the bug fixes of 23 Dec 2026 on (before: 6.4.0-test)
+STUDIO_VERSION = "0.1.41-beta"      # new counting from the bug fixes of 23 Dec 2026 on (before: 6.4.0-test)
 APP = Path(__file__).resolve().parent
 
 

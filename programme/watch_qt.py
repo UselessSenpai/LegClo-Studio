@@ -84,18 +84,34 @@ class SaveRun(QObject):
     line = Signal(str); progress = Signal(int); done = Signal(int, str, str, str); finished = Signal(); live = Signal(str, str)      # done: code, name, output file, work folder; live: name, live.m3u8
 
     def __init__(self):
-        super().__init__(); self.proc = None; self.stop = False
+        super().__init__(); self.proc = None; self.stop = False; self.name = ""; self.waiting = []; self._lock = threading.Lock(); self._on = False
 
     def start(self, cfg, names, output, save):
-        threading.Thread(target=self._run, args=(cfg, list(names), Path(output) if output else None, save), daemon=True).start()
+        """Scenes are saved one after the other: a scene chosen while another one is being saved waits (two at the same time would only slow each other and the player down). Returns how many were added."""
+        with self._lock:
+            there = {self.name} | {n for _, n, _, _ in self.waiting}; new = [n for n in names if n not in there]
+            self.waiting += [(dict(cfg), n, Path(output) if output else None, save) for n in new]
+            if self._on or not new: return len(new)
+            self._on = True; self.stop = False
+        threading.Thread(target=self._work, daemon=True).start(); return len(new)
 
     def cancel(self):
-        self.stop = True
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+        """Stop the scene that is being saved and forget the waiting ones."""
+        with self._lock: self.stop = True; self.waiting = []
+        p = self.proc
+        if p and p.poll() is None:
+            if os.name == "nt": subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))      # with the processes that draw and encode
+            if p.poll() is None: p.terminate()
+
+    def _work(self):
+        while True:
+            with self._lock:
+                if not self.waiting: self._on = False; self.name = ""; break
+                cfg, n, output, save = self.waiting.pop(0); self.name = n; self.stop = False
+            self.progress.emit(0); self._run(cfg, [n], output, save)
+        self.finished.emit()
 
     def _run(self, cfg, names, output, save):
-        self.stop = False
         for i, n in enumerate(names):
             if self.stop:
                 break
@@ -110,8 +126,8 @@ class SaveRun(QObject):
                 out = Path(temp_folder.work_dir("legeclo_watch_")) / (n + ".mp4")
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
             (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")      # scene plan and other intermediate files of story_build go to the work folder
-            env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
-            self.line.emit("== %s (%d/%d) ==" % (n, i + 1, len(names)))      # no live parts (no --live): the main run itself is fast
+            env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")]); env["LEGECLO_FILE_CACHE"] = temp_folder.file_cache()      # external programs only from Tools; converted game files are used again
+            self.line.emit(T("== %s: saving video ==") % n)      # no live parts (no --live): the main run itself is fast
             self.proc = subprocess.Popen(build_command(cfg, evsc, out, work), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))      # saving a video runs next to the player: the player comes first (all processes started from here take over the class); without anything else to do the computer saves as fast as before
             for l in self.proc.stdout:
@@ -127,8 +143,12 @@ class SaveRun(QObject):
             code = self.proc.wait()
             if code != 0 and not save:
                 shutil.rmtree(out.parent, ignore_errors=True)      # leave nothing half-finished in the temp folder
-            self.done.emit(code, n, str(out) if code == 0 and out.exists() else "", str(work))
-        self.finished.emit()
+            if self.stop and save and code != 0:      # stopped by the viewer: no half-finished files in the export folder
+                temp_folder.remove(str(out.with_name(out.stem + "_parts")))
+                for q in (Path(str(out) + ".wav"),):
+                    try: q.unlink(missing_ok=True)
+                    except OSError: pass
+            self.done.emit(-1 if self.stop else code, n, str(out) if code == 0 and out.exists() else "", str(work))
 
 
 class Preparation(QObject):
@@ -165,7 +185,7 @@ class Preparation(QObject):
         try:
             evsc = provide_script(cfg["resource"], work, n); cfg["subs"] = "sidecar"
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")
-            env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
+            env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")]); env["LEGECLO_FILE_CACHE"] = temp_folder.file_cache()      # external programs only from Tools; converted game files are used again
             self.line.emit(T("== %s: preparing real-time playback ==") % n)
             fl_ = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if low else 0)      # while a scene is playing: prepare the next one with low priority (no stutter)
             vars_ = Preparation.variants(evsc)      # choice menu (BRANCH_DISP) -> sound + subtitles per variant; the viewer chooses in real time
@@ -192,7 +212,7 @@ class Preparation(QObject):
                 result.update(code=0, wav=items[0]["wav"], export=str(work / "Export"), script=str(evsc), scene=items[0]["scene"], variants=items)
         except Exception as ex:      # noqa: BLE001
             self.line.emit("%s: %s" % (n, ex))
-        self.done.emit(n, result)
+        self.done.emit(n, result); temp_folder.trim(temp_folder.file_cache())
 
 
 def migrate_settings(cfg):
@@ -230,7 +250,7 @@ class WatchWindow(QGraphicsView):
             self._log_file = None
         for sig in (self.save_run.line, self.preparation.line):
             sig.connect(self._log)
-        self.save_run.done.connect(self._saved); self.preparation.done.connect(self._prepared)
+        self.save_run.done.connect(self._saved); self.save_run.progress.connect(self._save_status); self.save_run.finished.connect(self._save_end); self._save_text = ""; self._saved_n = self._save_bad = 0; self.preparation.done.connect(self._prepared)
         import video_encoder; video_encoder.start_detection(self._log)      # video encoder detection (as before)
         self.show_page("title")
 
@@ -262,7 +282,11 @@ class WatchWindow(QGraphicsView):
         return v
 
     def opt_bool(self, k):
-        return str(self.cfg.value(k, "true" if k in ("save_clips", "text_box") else "false")) == "true"
+        return str(self.cfg.value(k, "true" if k == "text_box" else "false")) == "true"
+
+    def save_mode(self):
+        """off = do not save; watch = save each scene that is played; only = save without playing. The switch of earlier versions (save_clips) counts if it was ever used."""
+        m = str(self.cfg.value("save_mode", "")); return m if m in ("off", "watch", "only") else "watch" if self.opt_bool("save_clips") else "off"
 
     def opt_res(self):
         """Game resource folder: GameData first (automatic), else the folder set in the options."""
@@ -329,7 +353,8 @@ class WatchWindow(QGraphicsView):
         if self._open: return
         if not self.opt_res():
             self.page().show_status(T("Set the import folder (resource) in the options")); return
-        if self.opt_bool("save_clips") and not self.opt_value("export_folder", ""):
+        mode = self.save_mode()
+        if mode != "off" and not self.opt_value("export_folder", ""):
             self.page().show_status(T("Please set an export folder to save videos")); return
         have = [self.scene_file(n) for n in names if self.scene_file(n)]
         for n in names:
@@ -339,10 +364,14 @@ class WatchWindow(QGraphicsView):
             self.page().show_status(T("No scene of this entry is in the game data")); return
         start = sum(1 for n in names[:part] if self.scene_file(n))
         if start >= len(have): start = 0
+        if mode == "only":      # the chosen episode, chapter or event goes to the export folder, nothing is played
+            n = self.save_run.start(self.settings(), have[start:], self.opt_value("export_folder", ""), True); self._save_status()
+            if not n: self._save_text = T("Already being saved"); self.page().show_status(self._save_text)
+            return
         self._stop(); entries = [have] + ([[self.scene_file(n) for n in l if self.scene_file(n)] for l in follow] if self.opt_bool("autoplay") else [])
         self._list = [n for l in entries for n in l]; self._marks = [m for l in entries for m in self._part_marks(l)]
         self._own = len(have); self._shown = -1; self._go(start)
-        if self.opt_bool("save_clips"):
+        if mode == "watch":
             self.save_run.start(self.settings(), have[start:], self.opt_value("export_folder", ""), True)
 
     def _part_marks(self, scenes):
@@ -418,8 +447,27 @@ class WatchWindow(QGraphicsView):
         """The viewer has closed the window: that is the end, nothing more opens."""
         self._stop(); self._player_window = None; self._open = False; w, self._work = self._work, None; self._remove(w); self.page().show_status(""); self.page().on_enter()
 
+    def _save_status(self, percent=0):
+        """Line at the bottom of the page while videos are saved; a click on it stops the saving."""
+        if not self.save_run.name and not self.save_run.waiting: return
+        n = len(self.save_run.waiting); t = T("Saving %s: %d %%") % (self.save_run.name or self.save_run.waiting[0][1], percent) + (" - " + T("%d waiting") % n if n else "") + "  (" + T("click to stop") + ")"; pg = self.page()
+        if not pg.status.isVisible() or pg.status.text() in ("", self._save_text): pg.show_status(t, self.stop_saving)
+        self._save_text = t
+
+    def stop_saving(self): self.save_run.cancel()
+
+    def _save_end(self):
+        pg = self.page(); a, b = self._saved_n, self._save_bad; self._saved_n = self._save_bad = 0
+        if pg.status.text() == self._save_text: pg.show_status("")
+        self._save_text = ""
+        if a + b and not self._open:
+            t = T("Videos saved: %d") % a + (" - " + T("%d not possible, see log") % b if b else ""); pg.show_status(t); self._save_text = t; QTimer.singleShot(8000, lambda: pg.show_status("") if pg.status.text() == t else None)
+
     def _saved(self, code, name, file, work):
         self._remove(work)
+        if code == -1: self._log(T("%s: saving stopped") % name); return
+        if code == 0 and file: self._saved_n += 1
+        else: self._save_bad += 1
         self._log(T("Saved: %s") % file if code == 0 and file else T("%s: no clip (code %s) - see log") % (name, code))
 
     @staticmethod
@@ -519,7 +567,7 @@ class WatchWindow(QGraphicsView):
         for f in self._figures.values():
             f.stop()
         self._stop()      # scenes prepared but not played
-        self.save_run.cancel(); super().closeEvent(e)
+        self.save_run.cancel(); super().closeEvent(e); temp_folder.remove(temp_folder.file_cache(), 5.0)
 
 
 def wp_cache():

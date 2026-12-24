@@ -263,7 +263,8 @@ class RealtimeDialog(QDialog):
     box_setting = Signal(bool, float)      # text box shown, opacity (to be remembered)
     volume_setting = Signal(int)      # 0 to 100 (to be remembered)
     step = Signal(int)      # button previous / next part: -1, +1
-    HIDE_AFTER = 2500      # ms without mouse movement until the controls disappear in full screen
+    HIDE_AFTER = 2500      # ms without mouse movement until the mouse pointer disappears in full screen
+    EDGE = 30      # full screen: the controls appear when the mouse is this close above them (points)
 
     def __init__(self, name, cfg, wav, parent=None):
         super().__init__(parent)
@@ -302,9 +303,9 @@ class RealtimeDialog(QDialog):
         self.choice_box = QFrame(self.picture); self.choice_box.setStyleSheet("QFrame{background:rgba(0,0,0,150);border-radius:8px;} QPushButton{font-size:17px;padding:10px 28px;}")
         self.choice_layout = QVBoxLayout(self.choice_box); self.choice_box.hide()
         self.surface = self.view = self.z = None; self._pm = None
-        self._pm = None; self._in_picture = False; self._mouse_at = None; self._over = False; self.picture.setMouseTracking(True); self.picture.installEventFilter(self); self.bar.installEventFilter(self)
+        self._pm = None; self._in_picture = False; self._mouse_at = None; self._over = False; self._stopped = 0; self.picture.setMouseTracking(True); self.picture.installEventFilter(self); self.bar.installEventFilter(self)
         self.hide_timer = QTimer(self); self.hide_timer.setSingleShot(True); self.hide_timer.setInterval(self.HIDE_AFTER); self.hide_timer.timeout.connect(self._hide_bar)
-        self.mouse_timer = QTimer(self); self.mouse_timer.setInterval(100); self.mouse_timer.timeout.connect(lambda: self._mouse(QCursor.pos()))      # full screen: also notice the mouse when the window system reports no movement
+        self.mouse_timer = QTimer(self); self.mouse_timer.setInterval(100); self.mouse_timer.timeout.connect(self._look)      # full screen: also notice the mouse when the window system reports no movement
         self._begin(name, cfg, wav)
 
     # ---- one scene after the other in the same window ----
@@ -367,7 +368,7 @@ class RealtimeDialog(QDialog):
         self.z.set_box(self.cbsub.isChecked(), self.op.value() / 100.0); self.box_setting.emit(self.cbsub.isChecked(), self.op.value() / 100.0)
         if not self._in_picture: self.sub.setVisible(bool(self.subs) and self.cbsub.isChecked())
 
-    # ---- full screen: only the picture, controls over it while the mouse moves ----
+    # ---- full screen: only the picture; controls over it while paused or with the mouse at the lower edge ----
     def toggle_full(self):
         if self.isFullScreen(): self.showNormal()
         else: self.showFullScreen()
@@ -390,17 +391,31 @@ class RealtimeDialog(QDialog):
             else: w.setCursor(Qt.BlankCursor)
 
     def _mouse(self, pos):
-        """Mouse moved (screen position; None = show in any case): controls on, off again after a while."""
+        """Mouse moved (screen position; None = look again in any case): the pointer appears and goes again after a while; the controls only appear at the lower edge."""
         if pos is None: pos = QCursor.pos(); self._mouse_at = None
         if not self._over or pos == self._mouse_at: return      # Windows also reports movements without a change
-        self._mouse_at = pos
-        if not self.bar.isVisible(): self._place_bar(); self.bar.show(); self.bar.raise_(); self._cursor(True)
-        self.hide_timer.start()
+        self._mouse_at = pos; self._cursor(True); self.hide_timer.start(); self._show_bar()
+
+    def _look(self):
+        """Ten times a second in full screen. A stop shorter than 0.3 s is the change to the next part and not a pause."""
+        from PySide6.QtMultimedia import QMediaPlayer
+        self._stopped = 0 if self.player.playbackState() == QMediaPlayer.PlayingState else self._stopped + 1; self._mouse(QCursor.pos()); self._show_bar()
+
+    def _bar_wanted(self):
+        if self._stopped >= 3 or self.seek.isSliderDown() or self.op.isSliderDown() or self.vol.isSliderDown(): return True
+        p = self.mapFromGlobal(QCursor.pos()); return 0 <= p.x() < self.width() and self.height() - self.bar.sizeHint().height() - self.EDGE <= p.y() <= self.height()
+
+    def _show_bar(self):
+        if not self._over: return
+        on = self._bar_wanted()
+        if on and not self.bar.isVisible(): self._place_bar(); self.bar.show(); self.bar.raise_(); self._cursor(True); self.hide_timer.start()
+        elif not on and self.bar.isVisible(): self.bar.hide()
 
     def _hide_bar(self):
+        """The mouse has not moved for a while: only the pointer goes, and only where no controls are."""
         if not self._over: return
-        if self.bar.underMouse() or self.seek.isSliderDown() or self._menu_t is not None: self.hide_timer.start(); return
-        self.bar.hide(); self._cursor(False)
+        if self.bar.isVisible(): self.hide_timer.start(); return
+        self._cursor(False)
 
     def eventFilter(self, o, e):
         if e.type() == QEvent.MouseMove: self._mouse(e.globalPosition().toPoint())
@@ -502,6 +517,7 @@ class RealtimeDialog(QDialog):
         else:
             if self.clock.now() >= self.total - 0.05: self.go_to(0.0)
             self.player.play(); self.clock.set(self.clock.now(), True); self.btn.setText(T("Pause"))
+        self._stopped = 0 if self.player.playbackState() == QMediaPlayer.PlayingState else 3; self._show_bar()      # full screen: at once, without waiting for the next look
 
     def go_to(self, t):
         from PySide6.QtMultimedia import QMediaPlayer

@@ -16,7 +16,7 @@ def activate():
 
 
 # Work folders of Watch: legeclo_<kind>_<process id>_<random>, so that a later start recognises what an ended Watch has left behind
-_KINDS = ("legeclo_realtime_", "legeclo_watch_work_", "legeclo_watch_")
+_KINDS = ("legeclo_files_", "legeclo_translate_", "legeclo_realtime_", "legeclo_watch_work_", "legeclo_watch_")
 
 
 def work_dir(kind):
@@ -34,6 +34,27 @@ def remove(folder, wait=30.0):
         while os.path.exists(folder) and time.monotonic() < end:
             time.sleep(0.5); shutil.rmtree(folder, ignore_errors=True)
     threading.Thread(target=again, daemon=True).start()
+
+
+_FILES = []; _LOCK = threading.Lock()
+
+
+def file_cache():
+    """Folder for converted game files of this Watch (figures, sounds, backgrounds), so that the next scene does not convert them again. Deleted when Watch is closed or started the next time."""
+    with _LOCK:
+        if not _FILES: _FILES.append(work_dir("legeclo_files_"))
+        return _FILES[0]
+
+
+def trim(folder, limit=1500 * 1024 * 1024):
+    """Keep the converted files below the limit (bytes): the ones not used for the longest time go first. A scene that still uses them has its own links."""
+    try:
+        l = [(d.stat().st_mtime, d) for d in Path(folder).iterdir() if d.is_dir() and not d.name.startswith("new_")]; l.sort(reverse=True, key=lambda x: x[0]); size = n = 0
+        for _, d in l:
+            size += sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+            if size > limit: shutil.rmtree(d, ignore_errors=True); n += 1
+        return n
+    except OSError: return 0
 
 
 def _running(pid):
