@@ -10,7 +10,7 @@ import html, json, os, re, subprocess, sys, threading, time, wave
 from pathlib import Path
 
 import temp_folder; temp_folder.activate()
-from PySide6.QtCore import QEvent, QIODevice, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QKeySequence, QPainter, QPen, QPixmap, QShortcut, QTextBlockFormat, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
@@ -28,29 +28,58 @@ QProgressBar{border:0;background:#e6d8bd;border-radius:3px;max-height:6px} QProg
 
 
 # ------------------------------------------------------------------ voice
-class Feed(QIODevice):
-    """What the sound output reads: the voice line, otherwise silence. So the output stays open between the lines: Windows and many headphones need up to a second to wake up, and that second would be missing in every line."""
-    over = Signal(int)
-
-    def __init__(self, parent): super().__init__(parent); self.data = b""; self.pos = 0; self.n = 0; self.paused = False; self.tail = 0; self.open(QIODevice.ReadOnly)
+class Silence(QIODevice):
+    """Keeps the sound output of the computer awake while the scene window is open: Windows and many headphones need up to a second to wake up, and that second would be missing in every line."""
+    def __init__(self, parent): super().__init__(parent); self.open(QIODevice.ReadOnly)
     def isSequential(self): return True
     def bytesAvailable(self): return 1 << 20
     def writeData(self, _): return 0
+    def readData(self, n): return bytes(n)
 
-    def readData(self, n):
-        if self.paused or self.pos >= len(self.data): return bytes(n)
-        b = self.data[self.pos:self.pos + n]; self.pos += len(b)
-        if self.pos >= len(self.data): self.over.emit(self.n)
-        return b + bytes(n - len(b))
+
+class Speaker(QObject):
+    """Plays one voice line in a thread of its own. While a line plays, no Python runs here: Qt reads the finished samples itself, with a second in advance. So the sound does not stop when the window or the pictures
+    are busy (before, 0.25 seconds of work anywhere in the program were enough for a gap)."""
+    _play = Signal(object, object, object, float); _stop = Signal(); _pause = Signal(bool); _loud = Signal(float); _end = Signal(); trouble = Signal(int, str); AHEAD = 1.0      # seconds
+
+    def __init__(self):
+        super().__init__(); self.sink = self.buf = None; self.thread_ = QThread(); self.thread_.setObjectName("legeclo-voice"); self.moveToThread(self.thread_)
+        for a, b in ((self._play, self._do_play), (self._stop, self._do_stop), (self._pause, self._do_pause), (self._loud, self._do_loud), (self._end, self._do_end)): a.connect(b, Qt.QueuedConnection)
+        self.thread_.start(QThread.HighPriority)
+
+    @Slot(object, object, object, float)
+    def _do_play(self, device, form, job, volume):
+        from PySide6.QtMultimedia import QAudioSink
+        self._do_stop(); n, data = job; self.data = QByteArray(data); self.buf = QBuffer(self); self.buf.setData(self.data); self.buf.open(QIODevice.ReadOnly)
+        self.sink = QAudioSink(device, form, self); self.sink.setBufferSize(form.bytesForDuration(int(self.AHEAD * 1e6))); self.sink.setVolume(volume); self.sink.start(self.buf)
+        if self.sink.error().name not in ("NoError", "UnderrunError"): e = self.sink.error().name; self._do_stop(); self.trouble.emit(n, "sound output %s: %s" % (device.description(), e))
+
+    @Slot()
+    def _do_stop(self):
+        s, b, self.sink, self.buf = self.sink, self.buf, None, None
+        if s is not None: s.stop(); s.deleteLater()
+        if b is not None: b.close(); b.deleteLater()
+
+    @Slot(bool)
+    def _do_pause(self, on):
+        if self.sink is not None: self.sink.suspend() if on else self.sink.resume()
+
+    @Slot(float)
+    def _do_loud(self, v):
+        if self.sink is not None: self.sink.setVolume(v)
+
+    @Slot()
+    def _do_end(self): self._do_stop(); self.thread_.quit()
+
+    def close(self):
+        if self.thread_.isRunning(): self._end.emit(); self.thread_.wait(3000)
 
 
 class Volume:
-    """Loudness 0 to 1, passed on to the open sound output."""
-    def __init__(self): self.v = 1.0; self.sink = None
+    """Loudness 0 to 1, passed on to the line that is playing."""
+    def __init__(self, speaker): self.v = 1.0; self.speaker = speaker
     def volume(self): return self.v
-    def setVolume(self, v):
-        self.v = v
-        if self.sink is not None: self.sink.setVolume(v)
+    def setVolume(self, v): self.v = v; self.speaker._loud.emit(v)
 
 
 def pcm(path, rate, channels, floats):
@@ -66,14 +95,14 @@ def pcm(path, rate, channels, floats):
 
 class Voice(QObject):
     """One voice line: play / pause, speed with the pitch kept. A changed speed is made by ffmpeg (atempo) from the decoded file, so it sounds the same on every computer."""
-    state = Signal(bool); failed = Signal(str); note = Signal(str); _ready = Signal(int, object); _broken = Signal(int, str); BUFFER = 0.25      # seconds the output reads ahead
+    state = Signal(bool); failed = Signal(str); note = Signal(str); _ready = Signal(int, object); _broken = Signal(int, str)
 
     def __init__(self, resource, parent=None):
         super().__init__(parent)
         from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QMediaDevices
         self.F = QAudioFormat; self.S = QAudioSink; self.D = QMediaDevices
-        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.out = Volume(); self.sink = None; self.format = None; self.on = False
-        self.feed = Feed(self); self.feed.over.connect(self._over, Qt.QueuedConnection); self.devices = QMediaDevices(self); self.devices.audioOutputsChanged.connect(self._new_devices); self._ready.connect(self._start); self._broken.connect(self._error)
+        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.speaker = Speaker(); self.speaker.trouble.connect(self._error); self.out = Volume(self.speaker); self.sink = None; self.format = None; self.on = self.paused = False
+        self.length = self.past = self.since = 0.0; self.clock = QTimer(self); self.clock.setInterval(40); self.clock.timeout.connect(self._look); self.silence = Silence(self); self.devices = QMediaDevices(self); self.devices.audioOutputsChanged.connect(self._new_devices); self._ready.connect(self._start); self._broken.connect(self._error)
 
     # ---- the sound output ----
     def _open(self):
@@ -84,12 +113,12 @@ class Voice(QObject):
         f = d.preferredFormat(); g = self.F(f); g.setSampleFormat(self.F.Int16)
         if d.isFormatSupported(g): f = g
         if f.sampleFormat() not in (self.F.Int16, self.F.Float): raise RuntimeError("sound output %s: format %s" % (d.description(), f.sampleFormat().name))
-        self.sink = self.S(d, f, self); self.sink.setBufferSize(f.bytesForDuration(int(self.BUFFER * 1e6))); self.out.sink = self.sink; self.sink.setVolume(self.out.v); self.sink.start(self.feed)
+        self.sink = self.S(d, f, self); self.sink.setVolume(0.0); self.sink.start(self.silence); self.device, self.qformat = d, f
         if self.sink.error().name != "NoError": e = self.sink.error().name; self._shut(); raise RuntimeError("sound output %s: %s" % (d.description(), e))
         self.format = (f.sampleRate(), f.channelCount(), f.sampleFormat() == self.F.Float); self.made = {}; self.note.emit("Sound output: %s, %d Hz, %d channels" % ((d.description(),) + self.format[:2])); return self.format
 
     def _shut(self):
-        s, self.sink, self.out.sink = self.sink, None, None
+        s, self.sink = self.sink, None; self.speaker._stop.emit()
         if s is not None: s.stop(); s.deleteLater()
 
     def _new_devices(self):
@@ -97,7 +126,7 @@ class Voice(QObject):
         if self.sink is not None: self.stop(); self._shut()
 
     # ---- lines ----
-    def playing(self): return self.waiting or self.on and not self.feed.paused
+    def playing(self): return self.waiting or self.on and not self.paused
 
     def set_parts(self, parts):
         """parts = [(sheet, cue)], played one after the other."""
@@ -115,10 +144,14 @@ class Voice(QObject):
     def toggle(self):
         if self.waiting: return
         if not self.on: self.play()
-        else: self.feed.paused = not self.feed.paused; self.state.emit(self.playing())
+        else:
+            now = time.monotonic()
+            if self.paused: self.since = now
+            else: self.past += now - self.since
+            self.paused = not self.paused; self.speaker._pause.emit(self.paused); self.state.emit(self.playing())
 
     def stop(self):
-        self.n += 1; self.waiting = self.on = False; self.left = []; self.feed.data = b""; self.feed.pos = 0; self.feed.paused = False; self.state.emit(False)
+        self.n += 1; self.waiting = self.on = False; self.paused = False; self.left = []; self.clock.stop(); self.speaker._stop.emit(); self.state.emit(False)
 
     def _next(self):
         p = self.left.pop(0); self.waiting = True; self.state.emit(True)
@@ -146,9 +179,12 @@ class Voice(QObject):
 
     def _start(self, n, b):
         if n != self.n: return
-        self.feed.pos = 0; self.feed.paused = False; self.feed.n = n; self.feed.data = b; self.on = True; self.waiting = False; self.state.emit(True)
+        rate, channels, floats = self.format; self.length = len(b) / float(rate * channels * (4 if floats else 2)); self.past = 0.0; self.since = time.monotonic(); self.paused = False
+        self.speaker._play.emit(self.device, self.qformat, (n, b + bytes(rate // 5 * channels * (4 if floats else 2))), self.out.v); self.on = True; self.waiting = False; self.clock.start(); self.state.emit(True)      # a little silence behind it, so that the end is not cut off
 
-    def _over(self, n): QTimer.singleShot(int(self.BUFFER * 1000), lambda: self._end(n))      # the last part is still in the output
+    def _look(self):
+        """Has the line played to its end? By the clock: the sound itself needs nothing from here."""
+        if self.on and not self.paused and self.past + time.monotonic() - self.since >= self.length + 0.2: self.clock.stop(); self._end(self.n)
 
     def _end(self, n):
         if n != self.n or not self.on: return
@@ -159,7 +195,7 @@ class Voice(QObject):
         if n == self.n: self.stop(); self.failed.emit(s)
 
     def close(self):
-        self.stop(); self._shut()
+        self.stop(); self._shut(); self.speaker.close()
         if self.dir: temp_folder.remove(self.dir)
 
 

@@ -7,6 +7,7 @@ A cue that the ACB does not contain is not played (message instead, no substitut
 __version__ = "0.1.0"
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
@@ -31,8 +32,15 @@ def acb_path(resource, sheet):
     return None
 
 
+_ONE = threading.RLock()
+
+
 def wav(resource, sheet, cue):
-    """WAV file of one cue (decoded once, then cached). Raises RuntimeError with the reason."""
+    """WAV file of one cue (decoded once, then cached). Raises RuntimeError with the reason. One at a time: two requests for the same file at once (quick clicks) got into each other's way, and one of them failed."""
+    with _ONE: return _wav(resource, sheet, cue)
+
+
+def _wav(resource, sheet, cue):
     out = VOICE_CACHE / sheet / (cue + ".wav")
     if out.is_file() and out.stat().st_size > 44:
         return out
@@ -43,7 +51,7 @@ def wav(resource, sheet, cue):
     m = acbcues.name_map(str(acb))
     if m and cue not in m:      # as in story_render._VoiceLen: upper and lower case do not matter, and an ending may be missing if only one cue begins like this
         near = [k for k in m if k.lower() == cue.lower()] or [k for k in m if k.lower().startswith(cue.lower() + "_")]
-        if len(near) == 1: return wav(resource, sheet, near[0])
+        if len(near) == 1: return _wav(resource, sheet, near[0])
     if not m or cue not in m:
         raise RuntimeError("cue %s is not in %s" % (cue, acb.name))
     vg = _vgm()
