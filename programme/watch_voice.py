@@ -19,10 +19,15 @@ def _vgm():
 
 
 def acb_path(resource, sheet):
-    for rel in ("sound/native/chs/%s.acb.bytes" % sheet, "sound/native/chs/%s.acb" % sheet):
-        p = Path(resource) / rel
-        if p.is_file():
-            return p
+    for folder in ("chs", "adv", "chc"):      # voice list, voices of a scene, short voices of a character in a scene
+        d = Path(resource) / "sound" / "native" / folder
+        for name in (sheet + ".acb.bytes", sheet + ".acb"):
+            if (d / name).is_file():
+                return d / name
+        if d.is_dir():      # scripts do not always spell the name like the file
+            for p in d.iterdir():
+                if p.name.lower() in (sheet.lower() + ".acb.bytes", sheet.lower() + ".acb"):
+                    return p
     return None
 
 
@@ -33,9 +38,12 @@ def wav(resource, sheet, cue):
         return out
     acb = acb_path(resource, sheet)
     if not acb:
-        raise RuntimeError("cue sheet %s missing in resource\\sound\\native\\chs" % sheet)
+        raise RuntimeError("cue sheet %s missing in resource\\sound\\native" % sheet)
     import acbcues
     m = acbcues.name_map(str(acb))
+    if m and cue not in m:      # as in story_render._VoiceLen: upper and lower case do not matter, and an ending may be missing if only one cue begins like this
+        near = [k for k in m if k.lower() == cue.lower()] or [k for k in m if k.lower().startswith(cue.lower() + "_")]
+        if len(near) == 1: return wav(resource, sheet, near[0])
     if not m or cue not in m:
         raise RuntimeError("cue %s is not in %s" % (cue, acb.name))
     vg = _vgm()

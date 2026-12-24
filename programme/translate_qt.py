@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+"""LegeClo Translate - translate the Japanese texts of the game, line by line. The pages are those of LegeClo Watch (Char Story, Story Theater, Reprint Events), but a scene opens in the translation window instead of
+the player: one still picture per line, the voice line with play/pause and speed, the English text to edit, back / next and Save for every line. Texts of the pages (titles, summaries, profiles, voice lines) are
+edited by a click on them. Data, save file and output: translate_store.py; pictures: translate_pictures.py. The game folder is only read."""
+__version__ = "0.1.0"
+import sys as _s0, pathlib as _p0
+_s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
+import utf8fix  # noqa
+import html, os, re, subprocess, sys, threading
+from pathlib import Path
+
+import temp_folder; temp_folder.activate()
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor, QTextDocument
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
+
+import paths, version
+import translate_store as store
+import watch_qt
+import watch_voice
+from ui_lang import T, set_lang
+
+SPEEDS = (50, 150)      # percent
+STYLE = """QWidget{background:#f6efe2;color:#4a3222;font-size:14px} QLabel{background:transparent} QPlainTextEdit,QLineEdit{background:#fffdf8;border:2px solid #dcc7a3;border-radius:8px;padding:6px;font-size:18px}
+QPlainTextEdit:focus,QLineEdit:focus{border-color:#ff8a2a} QPushButton{background:#fffdf8;border:2px solid #dcc7a3;border-radius:10px;padding:7px 14px;font-weight:700} QPushButton:hover{border-color:#ff8a2a}
+QPushButton:checked{background:#ffe0b8;border-color:#ff8a2a} QPushButton:disabled{color:#b9a88f} QPushButton#save{background:#ff9a3c;color:#fff;border-color:#e67a16} QPushButton#save[done="true"]{background:#5fae5a;border-color:#468a42}
+QProgressBar{border:0;background:#e6d8bd;border-radius:3px;max-height:6px} QProgressBar::chunk{background:#5fae5a;border-radius:3px}"""
+
+
+# ------------------------------------------------------------------ voice
+class Voice(QObject):
+    """One voice line: play / pause, speed with the pitch kept. A changed speed is made by ffmpeg (atempo) from the decoded file, so it sounds the same on every computer."""
+    state = Signal(bool); failed = Signal(str); _ready = Signal(int, str); _broken = Signal(int, str)
+
+    def __init__(self, resource, parent=None):
+        super().__init__(parent)
+        from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.QP = QMediaPlayer
+        self.out = QAudioOutput(self); self.player = QMediaPlayer(self); self.player.setAudioOutput(self.out); self.player.mediaStatusChanged.connect(self._status); self.player.playbackStateChanged.connect(lambda _: self.state.emit(self.playing()))
+        self._ready.connect(self._start); self._broken.connect(self._error)
+
+    def playing(self): return self.waiting or self.player.playbackState() == self.QP.PlayingState
+
+    def set_parts(self, parts):
+        """parts = [(sheet, cue)], played one after the other."""
+        self.stop(); self.parts = [p for p in parts if p[1]]
+
+    def set_speed(self, percent):
+        if percent == self.speed: return
+        again = self.playing(); self.stop(); self.speed = percent
+        if again: self.play()
+
+    def play(self):
+        self.stop()
+        if self.parts: self.left = list(self.parts); self._next()
+
+    def toggle(self):
+        if self.player.playbackState() == self.QP.PlayingState: self.player.pause()
+        elif self.player.playbackState() == self.QP.PausedState: self.player.play()
+        elif not self.waiting: self.play()
+
+    def stop(self):
+        self.n += 1; self.waiting = False; self.left = []; self.player.stop(); self.player.setSource(QUrl()); self.state.emit(False)
+
+    def _next(self):
+        p = self.left.pop(0); self.waiting = True; self.state.emit(True); threading.Thread(target=self._make, args=(self.n, p, self.speed), daemon=True).start()
+
+    def _make(self, n, part, speed):
+        try:
+            key = (part, speed); f = self.made.get(key)
+            if f is None:
+                f = str(watch_voice.wav(self.resource, *part))
+                if speed != 100:
+                    if self.dir is None: self.dir = temp_folder.work_dir("legeclo_voice_")
+                    ff = paths.tool("ffmpeg")
+                    if not ff: raise RuntimeError("ffmpeg missing in Tools")
+                    o = str(Path(self.dir) / ("%s_%d.wav" % (part[1], speed)))
+                    r = subprocess.run([ff, "-y", "-v", "error", "-i", f, "-filter:a", "atempo=%.2f" % (speed / 100.0), o], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    if r.returncode: raise RuntimeError("ffmpeg: " + r.stderr.strip()[:200])
+                    f = o
+                self.made[key] = f
+            self._ready.emit(n, f)
+        except Exception as ex:      # noqa: BLE001
+            self._broken.emit(n, str(ex))
+
+    def _start(self, n, f):
+        if n != self.n: return
+        self.player.setSource(QUrl.fromLocalFile(f)); self.player.play(); self.waiting = False
+
+    def _error(self, n, s):
+        if n == self.n: self.stop(); self.failed.emit(s)
+
+    def _status(self, st):
+        if st == self.QP.EndOfMedia:
+            if self.left: self._next()
+            else: self.state.emit(False)
+
+    def close(self):
+        self.stop()
+        if self.dir: temp_folder.remove(self.dir)
+
+
+class VoiceBar(QWidget):
+    """Play / pause button, speed, volume."""
+    def __init__(self, voice, cfg):
+        super().__init__(); self.v = voice; self.cfg = cfg; l = QHBoxLayout(self); l.setContentsMargins(0, 0, 0, 0); self.b = QPushButton(); self.b.setFixedWidth(120); self.b.clicked.connect(voice.toggle); l.addWidget(self.b)
+        self.speed = QSlider(Qt.Horizontal); self.speed.setRange(SPEEDS[0] // 5, SPEEDS[1] // 5); self.speed.setFixedWidth(170); self.speed.setToolTip(T("Speed of the voice (the pitch stays)")); self.sl = QLabel(); self.sl.setFixedWidth(52)
+        l.addWidget(QLabel(T("Speed"))); l.addWidget(self.speed); l.addWidget(self.sl); self.speed.valueChanged.connect(self._speed); self.speed.setValue(int(cfg.value("speed", 100)) // 5); self._speed(self.speed.value())
+        self.vol = QSlider(Qt.Horizontal); self.vol.setRange(0, 100); self.vol.setFixedWidth(100); self.vol.valueChanged.connect(self._volume); self.vol.setValue(int(cfg.value("volume", 80))); self._volume(self.vol.value()); l.addWidget(QLabel(T("Volume"))); l.addWidget(self.vol); l.addStretch()
+        self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(250); self.timer.timeout.connect(lambda: voice.set_speed(self.speed.value() * 5)); voice.state.connect(self._state); self.none = False; self._state(False)
+        for w in (self.b, self.speed, self.vol): w.setFocusPolicy(Qt.NoFocus)
+
+    def has_voice(self, on): self.none = not on; self.b.setEnabled(on); self._state(False)
+    def _state(self, on): self.b.setText(T("No voice") if self.none else "❚❚  " + T("Pause") if on else "▶  " + T("Play"))
+    def _speed(self, v): self.sl.setText("%.2fx" % (v / 20.0)); self.cfg.setValue("speed", v * 5); self.timer.start() if hasattr(self, "timer") else self.v.set_speed(v * 5)
+    def _volume(self, v): self.v.out.setVolume((v / 100.0) ** 2); self.cfg.setValue("volume", v)
+
+
+# ------------------------------------------------------------------ one scene
+class Picture(QWidget):
+    """The still picture. Drag to the left = next line, to the right = line before, a click = play / pause."""
+    swipe = Signal(int); clicked = Signal()
+
+    def __init__(self):
+        super().__init__(); self.pm = None; self.text = ""; self.dx = 0.0; self.at = None; self.setMinimumSize(480, 270); self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding); self.setCursor(Qt.PointingHandCursor)
+
+    def sizeHint(self): return QSize(1120, 630)
+    def show_picture(self, im): self.pm = QPixmap.fromImage(im) if im is not None and not im.isNull() else None; self.update()
+    def show_text(self, s): self.text = s; self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self); p.fillRect(self.rect(), QColor("#1c1814")); p.setRenderHint(QPainter.SmoothPixmapTransform); r = QRectF(self.rect())
+        if self.pm:
+            k = min(r.width() / self.pm.width(), r.height() / self.pm.height()); w, h = self.pm.width() * k, self.pm.height() * k; p.drawPixmap(QRectF((r.width() - w) / 2 + self.dx, (r.height() - h) / 2, w, h), self.pm, QRectF(self.pm.rect()))
+        if self.text: p.setPen(QColor("#e8dcc4")); p.drawText(r.adjusted(40, 20, -40, -20), Qt.AlignCenter | Qt.TextWordWrap, self.text)
+
+    def mousePressEvent(self, e): self.at = e.position() if e.button() == Qt.LeftButton else None
+    def mouseMoveEvent(self, e):
+        if self.at is not None: self.dx = e.position().x() - self.at.x(); self.update()
+    def mouseReleaseEvent(self, _e):
+        if self.at is None: return
+        d, self.dx, self.at = self.dx, 0.0, None; self.update()
+        if abs(d) > max(60, self.width() * 0.08): self.swipe.emit(1 if d < 0 else -1)
+        elif abs(d) < 5: self.clicked.emit()
+
+
+_WORDS = []
+
+
+def words():
+    """The dictionary, loaded when it is needed for the first time; None if the file is missing."""
+    if not _WORDS:
+        import jp_words
+        try: _WORDS.append(jp_words.Words())
+        except (OSError, ValueError, KeyError): _WORDS.append(None)
+    return _WORDS[0]
+
+
+class JapaneseText(QPlainTextEdit):
+    """The Japanese text. The mouse over a word shows its reading and meaning, below it the kanji under the mouse (JMdict, KANJIDIC2)."""
+    def __init__(self, text=""):
+        super().__init__(); self.setReadOnly(True); self.setMouseTracking(True); self.viewport().setMouseTracking(True); self.setFrameShape(QPlainTextEdit.NoFrame); self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setStyleSheet("QPlainTextEdit{background:#efe3cc;border:0;border-radius:8px;padding:4px;font-size:20px}"); self.setFocusPolicy(Qt.ClickFocus); self.last = None; self.tip = None; self.setText(text)
+
+    def setText(self, s): self.setPlainText(re.sub(r"</?(?:ruby|size|color)[^>]*>", "", s)); self.last = None; self.setExtraSelections([]); self._hide_tip(); self._fit()
+
+    def _fit(self):
+        self.document().setTextWidth(self.viewport().width()); rows = 0; b = self.document().begin()
+        while b.isValid(): self.blockBoundingRect(b); rows += max(1, b.layout().lineCount()); b = b.next()
+        self.setFixedHeight(min(260, int(rows * self.fontMetrics().lineSpacing() + 26)))
+
+    def resizeEvent(self, e): super().resizeEvent(e); QTimer.singleShot(0, self._fit)
+    def showEvent(self, e): super().showEvent(e); QTimer.singleShot(0, self._fit)
+    def leaveEvent(self, e): self.last = None; self.setExtraSelections([]); self._hide_tip(); super().leaveEvent(e)
+
+    def place(self, p):
+        """(row of the text, number of the letter) under the point p, or None."""
+        c = self.cursorForPosition(p)
+        for d in (0, -1):      # the cursor stands between two letters
+            i = c.positionInBlock() + d; t = c.block().text()
+            if not 0 <= i < len(t): continue
+            a = QTextCursor(c.block()); a.setPosition(c.block().position() + i); r = self.cursorRect(a); a.setPosition(a.position() + 1); q = self.cursorRect(a)
+            if r.top() <= p.y() <= r.bottom() and r.left() <= p.x() < (q.left() if q.top() == r.top() else self.viewport().width()): return c.block(), i
+        return None
+
+    def mouseMoveEvent(self, e):
+        super().mouseMoveEvent(e); q = self.place(e.position().toPoint()); key = (q[0].blockNumber(), q[1]) if q else None
+        if key == self.last: return
+        self.last = key; w = words(); n = 0; h = ""
+        if q and w: n, h = explain(w, q[0].text(), q[1])
+        if not h: self.setExtraSelections([]); self._hide_tip(); return
+        x = QTextEdit.ExtraSelection(); x.format.setBackground(QColor("#ffc98a")); x.cursor = QTextCursor(q[0]); x.cursor.setPosition(q[0].position() + q[1]); x.cursor.setPosition(q[0].position() + q[1] + max(1, n), QTextCursor.KeepAnchor); self.setExtraSelections([x])
+        a = QTextCursor(q[0]); a.setPosition(q[0].position() + q[1]); self._show_tip(h, self.cursorRect(a))
+
+    def _show_tip(self, h, word):
+        """Above the word, so that the text stays readable; below it only without room above."""
+        w = self.window()
+        if self.tip is None or self.tip.parent() is not w: self.tip = QLabel(w); self.tip.setWordWrap(True); self.tip.setAttribute(Qt.WA_TransparentForMouseEvents); self.tip.setStyleSheet("background:#fffdf8;color:#4a3222;border:2px solid #ff8a2a;border-radius:8px;padding:8px;font-size:14px")
+        self.tip.setText(h); self.tip.setFixedWidth(min(460, w.width() - 20)); self.tip.ensurePolished(); d = QTextDocument(); d.setDefaultFont(self.tip.font()); d.setHtml(h); d.setTextWidth(self.tip.width() - 24); self.tip.setFixedHeight(int(d.size().height()) + 18); p = self.viewport().mapTo(w, word.topLeft()); y = p.y() - self.tip.height() - 6
+        self.tip.move(max(6, min(p.x() - 12, w.width() - self.tip.width() - 6)), y if y >= 4 else p.y() + word.height() + 6); self.tip.show(); self.tip.raise_()
+
+    def _hide_tip(self):
+        if self.tip is not None: self.tip.hide()
+
+
+def explain(w, text, i):
+    """(length of the word, HTML) for the place i of a Japanese text."""
+    x = html.escape; n, found, shorter = w.at(text, i); out = []
+    for e, forms in found[:3]:
+        out.append("<p style='margin:0 0 6px 0'><span style='font-size:19px;font-weight:700'>%s</span>%s%s<br>%s</p>" % (x("、".join(e[0][:2] or e[1][:1])), "&nbsp; <span style='color:#b4481e'>%s</span>" % x("、".join(e[1])) if e[0] else "", "&nbsp; <i>(%s)</i>" % x(", ".join(forms)) if forms else "",
+                   "<br>".join(x(m) if len(e[3]) == 1 else "%d. %s" % (k + 1, x(m)) for k, m in enumerate(e[3][:3]))))
+    for s, e in shorter[:1]: out.append("<p style='margin:0 0 6px 0;color:#7a5a3a'>%s&nbsp; %s&nbsp; %s</p>" % (x((e[0] or e[1])[0]), x(e[1][0]) if e[0] else "", x(e[3][0] if e[3] else "")))
+    k = w.kanji.get(text[i])
+    if k: out.append("<p style='margin:4px 0 0 0;color:#4a3222'><b style='font-size:19px'>%s</b>&nbsp; %s<br>%s</p>" % (text[i], x("、".join(k[0] + k[1])), x(", ".join(k[2]))))
+    return n, "<div style='white-space:normal'>%s</div>" % "".join(out) if out else ""
+
+
+class SceneWindow(QDialog):
+    """The scenes of one entry, line after line."""
+    changed = Signal()
+
+    def __init__(self, scenes, start, st, cfg, root, resource, player, log, parent=None):
+        super().__init__(parent)
+        import translate_pictures
+        self.scenes = scenes; self.st = st; self.cfg = cfg; self.resource = resource; self.log = log; self.player_name = player; self.i = -1; self.lines = []; self.data = b""; self.wish = 0; self.loading = False; self.fit = translate_pictures.fit
+        self.setStyleSheet(STYLE); self.resize(1120, 940); self.setWindowFlag(Qt.WindowMaximizeButtonHint, True); v = QVBoxLayout(self); v.setContentsMargins(12, 10, 12, 12); v.setSpacing(8)
+        self.head = QLabel(); self.bar = QProgressBar(); self.bar.setTextVisible(False); self.state = QLabel(); self.state.setAlignment(Qt.AlignRight | Qt.AlignVCenter); h = QHBoxLayout(); h.addWidget(self.head); h.addStretch(); h.addWidget(self.state); v.addLayout(h); v.addWidget(self.bar)
+        self.pic = Picture(); v.addWidget(self.pic, 1); self.voice = Voice(resource, self); self.vbar = VoiceBar(self.voice, cfg); h = QHBoxLayout(); h.addWidget(self.vbar, 1)
+        self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setToolTip(T("Show the Japanese text below the English text") + " (F2)"); h.addWidget(self.orig); self.sug = QPushButton(T("Suggestion")); self.sug.setToolTip(T("Take the suggested text again")); h.addWidget(self.sug); v.addLayout(h)
+        self.name = QLineEdit(); self.name.setPlaceholderText(T("Name of the speaker")); self.name.setMaximumWidth(420); self.edit = QPlainTextEdit(); self.edit.setPlaceholderText(T("English text")); self.edit.setFixedHeight(112); self.edit.setTabChangesFocus(True)
+        h = QHBoxLayout(); h.addWidget(self.name); self.note = QLabel(); self.note.setWordWrap(True); self.note.setStyleSheet("color:#b4481e"); h.addWidget(self.note, 1); v.addLayout(h); self.jp = JapaneseText(); self.jp.hide(); v.addWidget(self.edit); v.addWidget(self.jp)
+        self.back = QPushButton("◀  " + T("Back")); self.next = QPushButton(T("Next") + "  ▶"); self.save = QPushButton(); self.save.setObjectName("save"); self.save.setToolTip("Ctrl+S  /  " + T("Save and go on") + ": Ctrl+Enter"); h = QHBoxLayout(); h.addWidget(self.back); h.addStretch(); self.by = QLabel(); self.by.setStyleSheet("color:#8a6a4a;font-size:12px"); h.addWidget(self.save); h.addWidget(self.by); h.addStretch(); h.addWidget(self.next); v.addLayout(h)
+        for b in (self.back, self.next, self.save): b.setMinimumWidth(200)
+        for b in self.findChildren(QPushButton): b.setAutoDefault(False); b.setFocusPolicy(Qt.NoFocus)
+        self.back.clicked.connect(lambda: self.move_line(-1)); self.next.clicked.connect(lambda: self.move_line(1)); self.save.clicked.connect(self.save_line); self.orig.toggled.connect(self.jp.setVisible); self.orig.toggled.connect(self.show_line_picture); self.sug.clicked.connect(self.take_suggestion)
+        self.pic.swipe.connect(self.move_line); self.pic.clicked.connect(self.voice.toggle); self.voice.failed.connect(self._voice_failed); self.edit.textChanged.connect(self._typed); self.name.textChanged.connect(self._typed)
+        for keys, f in (("Ctrl+S", self.save_line), ("Ctrl+Return", self.save_and_next), ("Ctrl+Enter", self.save_and_next), ("Alt+Right", lambda: self.move_line(1)), ("Alt+Left", lambda: self.move_line(-1)), ("PgDown", lambda: self.move_line(1)), ("PgUp", lambda: self.move_line(-1)),
+                        ("Ctrl+Space", self.voice.toggle), ("F2", self.orig.toggle)): QShortcut(QKeySequence(keys), self, activated=f)
+        self.typing = QTimer(self); self.typing.setSingleShot(True); self.typing.setInterval(180); self.typing.timeout.connect(self._after_typing)
+        self.pics = translate_pictures.Pictures(root, resource, player); self.pics.picture.connect(self._picture); self.pics.prepared.connect(self.show_line_picture); self.pics.failed.connect(self._no_picture); self.pics.line.connect(log); self.open_scene(start)
+
+    # ---- moving ----
+    def open_scene(self, k, last=False):
+        self.keep(); self.k = k; self.why_not = ""; name = self.scenes[k]
+        try: self.data = script(self.resource, name); self.lines = [l for l in store.lines_of(self.data)]
+        except Exception as ex: self.log("%s: %s" % (name, ex)); self.data = b""; self.lines = []      # noqa: BLE001
+        self.pic.show_picture(None); self.pic.show_text(T("Preparing the pictures ... the text can already be edited.") if self.lines else T("%s has no texts") % name)
+        if self.lines: self.pics.open(name, self.data, self.lines)
+        todo = next((i for i, l in enumerate(self.lines) if not self.st.line(name, l)[1]), 0); self.i = -1; self.show_line(len(self.lines) - 1 if last else todo)
+
+    def move_line(self, d):
+        self.keep(); i = self.i + d
+        if 0 <= i < len(self.lines): self.show_line(i)
+        elif 0 <= self.k + d < len(self.scenes): self.open_scene(self.k + d, d < 0)
+
+    def line(self): return self.lines[self.i] if 0 <= self.i < len(self.lines) else None
+
+    def show_line(self, i):
+        self.i = i; l = self.line(); self.loading = True; self.name.setVisible(bool(l and l["kind"] == "line" and l["name"])); self.edit.setEnabled(bool(l)); self.back.setEnabled(self.i > 0 or self.k > 0); self.next.setEnabled(self.i + 1 < len(self.lines) or self.k + 1 < len(self.scenes))
+        self.jp.setText(store.shown(l["text"]) if l else "")
+        if l:
+            self.name.setText(self.st.text(l["name"])[0].replace(store.PLAYER, self.player_name)); self.name.setEnabled(store.japanese(l["name"])); self.edit.setPlainText(store.shown(self.st.line(self.scenes[self.k], l)[0])); self.edit.moveCursor(self.edit.textCursor().MoveOperation.End)
+            self.voice.set_parts([(l["sheet"], l["cue"])]); self.vbar.has_voice(bool(l["cue"]))
+        self.loading = False; self._labels(); self._check(); self.show_line_picture()
+        if l and l["cue"] and str(self.cfg.value("auto_voice", "true")) == "true": self.voice.play()
+
+    # ---- text ----
+    def now(self): return store.stored(self.edit.toPlainText())
+
+    def _typed(self, *_):
+        if not self.loading: self.typing.start()
+
+    def _after_typing(self): self.keep(); self._labels(); self._check(); self.show_line_picture()
+
+    def keep(self, ok=None):
+        """What was typed goes into the save file at once; without Save the line stays open. A saved line that is changed is open again."""
+        self.typing.stop(); l = self.line()
+        if not l: return
+        s = self.scenes[self.k]; en = self.now(); old, was, where = self.st.line(s, l); did = False
+        if l["kind"] == "line" and store.japanese(l["name"]): did = self.st.set_text(l["name"], self.name.text().strip(), bool(self.name.text().strip()) and (ok or self.st.text(l["name"])[1]), T("Name")) or did
+        if ok is not None: did = self.st.set_line(s, l, en, ok) or did
+        elif en != old: did = self.st.set_line(s, l, en, False) or did
+        if did: self.changed.emit(); self._finish()
+
+    def _finish(self):
+        p, why = self.st.finish(self.scenes[self.k], self.data, self.lines); self.why = why; self.log("%s: %s" % (self.scenes[self.k], p or why))
+
+    def save_line(self):
+        l = self.line()
+        if not l: return False
+        if not self.now(): self.note.setText(T("An empty line cannot be saved")); return False
+        self.keep(True); self._labels(); return True
+
+    def save_and_next(self):
+        if self.save_line(): self.move_line(1)
+
+    def take_suggestion(self):
+        l = self.line(); t = self.st.sug.line(self.scenes[self.k], l) if l else ""
+        if t: self.edit.setPlainText(store.shown(t))
+
+    def _labels(self):
+        s = self.scenes[self.k]; l = self.line(); a, b = self.st.progress(s, self.lines); self.bar.setMaximum(max(1, b)); self.bar.setValue(a); self.setWindowTitle("LegeClo Translate - %s" % s)
+        self.head.setText("<b>%s</b>  -  %s" % (s, T("line %d of %d") % (self.i + 1, len(self.lines)))); done = bool(l) and self.st.line(s, l)[1]; full = b and a == b and self.st.target(s).is_file()
+        self.state.setText(T("Scene finished and written to the output folder") if full else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
+        by, when = self.st.who(s, l) if l else ("", ""); self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else ""); self.sug.setEnabled(bool(l) and self.st.sug.line(s, l) not in ("", self.now()))
+
+    def _check(self):
+        """What the translator should know before saving. Nothing is forbidden, except an empty line."""
+        l = self.line(); out = []; t = self.now()
+        if l and t:
+            if l["text"].count(store.PLAYER) and not t.count(store.PLAYER): out.append(T("The name of the player (%s) is missing") % store.PLAYER)
+            if store.japanese(t): out.append(T("There are still Japanese letters in the text"))
+            try:
+                if l["kind"] == "line":
+                    ok, size, _, miss = self.fit(t, self.player_name)
+                    if not ok: out.append(T("Too long for the text box"))
+                    elif size < 90: out.append(T("Long text: the game makes the letters smaller (%d %%)") % size)
+                    if miss: out.append(T("Letters the game's font does not have: %s") % miss)
+            except Exception as ex: self.log("fit: %s" % ex)      # noqa: BLE001
+        self.note.setText("   ".join(out))
+
+    # ---- picture and voice ----
+    def _job(self, i):
+        l = self.lines[i]; s = self.scenes[self.k]
+        en = self.now() if i == self.i else self.st.line(s, l)[0]
+        return l["key"], self.st.text(l["name"])[0] or l["name"], (together(l["text"], en) if self.orig.isChecked() else en) or " "
+
+    def show_line_picture(self, *_):
+        if self.line(): self.wish = self.pics.want(*self._job(self.i), ahead=[self._job(j) for j in (self.i + 1, self.i + 2, self.i - 1) if 0 <= j < len(self.lines)])
+
+    def _picture(self, n, im):
+        if n == self.wish and not im.isNull(): self.why_not = ""; self.pic.show_text(""); self.pic.show_picture(im)
+
+    def _no_picture(self, why):
+        if self.why_not: return      # the first reason is the cause of the others
+        self.why_not = why; self.pic.show_picture(None); self.pic.show_text(T("No picture for this scene - the text can still be edited.") + "\n\n" + why)
+    def _voice_failed(self, s): self.vbar.has_voice(False); self.note.setText(T("Voice: %s") % s); self.log("Voice: %s" % s)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape: self.close(); return
+        super().keyPressEvent(e)
+
+    def closeEvent(self, e): self.done(0); super().closeEvent(e)
+    def done(self, r):
+        self.keep(); self.pics.close(); self.voice.close(); self.st.save(); super().done(r)
+
+
+def together(jp, en):
+    """The Japanese text as a second subtitle: every row of it directly below its English row, a little smaller (the normal letters are 22 high); with different numbers of rows below the whole English text."""
+    a, b = en.split("$n") if en.strip() else [], ["<size=18>%s</size>" % x if x else "" for x in re.sub(r"</?size[^>]*>", "", jp).split("$n")]
+    return "$n".join(x for q in zip(a, b) for x in q) if len(a) == len(b) else "$n".join(a + b)
+
+
+def script(resource, name):
+    """The script of the game folder (bytes), never a finished translation."""
+    from adv_text_english import text_von_buendel
+    _, o, _, data = text_von_buendel(Path(resource) / "adv" / "scenario" / (name + ".evsc.bytes"))
+    if o is None: raise RuntimeError("no script in the bundle")
+    return data
+
+
+# ------------------------------------------------------------------ texts of the pages
+class TextWindow(QDialog):
+    """Edit one text of a page, or a voice line of the voice list. fields = [(label, Japanese text)]."""
+    def __init__(self, title, fields, st, cfg, resource, parts=(), parent=None):
+        super().__init__(parent); self.st = st; self.where = title; self.fields = []; self.setWindowTitle("LegeClo Translate - %s" % title); self.setStyleSheet(STYLE); self.resize(720, 200); v = QVBoxLayout(self); self.voice = None
+        if parts: self.voice = Voice(resource, self); bar = VoiceBar(self.voice, cfg); v.addWidget(bar); self.voice.set_parts(parts); self.voice.failed.connect(lambda s: self.note.setText(s))
+        self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setAutoDefault(False); h = QHBoxLayout(); h.addWidget(QLabel("<b>%s</b>" % title)); h.addStretch(); h.addWidget(self.orig); v.addLayout(h)
+        for label, jp in fields:
+            v.addWidget(QLabel(label)); o = JapaneseText(jp); o.hide(); self.orig.toggled.connect(o.setVisible)
+            e = QPlainTextEdit(st.text(jp)[0]); e.setTabChangesFocus(True); e.setFixedHeight(64 if len(jp) < 60 else 190); v.addWidget(e); v.addWidget(o); self.fields.append((jp, e))
+        self.note = QLabel(); self.note.setStyleSheet("color:#b4481e"); v.addWidget(self.note); b = QPushButton("✓  " + T("Save")); b.setObjectName("save"); b.setAutoDefault(False); b.clicked.connect(self.save); v.addWidget(b, 0, Qt.AlignHCenter)
+        for k in ("Ctrl+S", "Ctrl+Return", "Ctrl+Enter"): QShortcut(QKeySequence(k), self, activated=self.save)
+        QShortcut(QKeySequence("F2"), self, activated=self.orig.toggle)
+
+    def save(self):
+        for jp, e in self.fields:
+            if e.toPlainText().strip(): self.st.set_text(jp, e.toPlainText().strip(), True, self.where)
+        self.accept()
+
+    def done(self, r):
+        if self.voice: self.voice.close()
+        super().done(r)
+
+
+class TranslateWindow(watch_qt.WatchWindow):
+    """The pages of Watch: a scene opens in SceneWindow, a click on a text opens TextWindow (buttons: right click)."""
+    changed = Signal(); LOG = "Translate_log.txt"
+
+    def __init__(self, images, data, st, tcfg):
+        self.st = st; self.tcfg = tcfg; self.labels = store.Labels(lambda jp: st.text(jp)[0]); self.labels.add(list(data)); self.window = None
+        super().__init__(images, data); QApplication.instance().installEventFilter(self)
+
+    # a still picture is enough here: every figure stops after its first picture
+    def _show(self, worker, key, what, view):
+        super()._show(worker, key, what, view); f = self._figures.get(id(view))
+        if f is not None and not getattr(f, "_still", False): f._still = True; f.frame_ready.connect(lambda *_a, f=f: f.pause(True))
+
+    def _play(self, names, follow, part=0):
+        if self.window is not None: return
+        if not self.opt_res(): self.page().show_status(T("Set the import folder (resource) in the options")); return
+        have = [self.scene_file(n) for n in names if self.scene_file(n)]
+        if not have: self.page().show_status(T("No scene of this entry is in the game data")); return
+        start = sum(1 for n in names[:part] if self.scene_file(n)); g = self.settings()
+        self.window = w = SceneWindow(have, start if start < len(have) else 0, self.st, self.tcfg, watch_qt.PROJECT, g["resource"], g["player"], self._log, self); w.changed.connect(self.changed); w.setAttribute(Qt.WA_DeleteOnClose); w.finished.connect(self._scene_closed); w.show()
+
+    def _scene_closed(self, _=0): self.window = None; self.refresh()
+
+    # ---- texts of the pages ----
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.MouseButtonPress and isinstance(o, QWidget) and self.window is None and self._page:
+            pg = self.page()
+            if o is pg or pg.isAncestorOf(o):
+                hit = self.text_at(pg, o, o.mapTo(pg, e.position().toPoint()), e.position().toPoint()); button = isinstance(o, QAbstractButton) or bool(hit and hit[0] == "row")
+                if hit and (e.button() == Qt.RightButton or e.button() == Qt.LeftButton and not button): QTimer.singleShot(0, lambda h=hit[1:]: self.edit(*h)); return True
+        return super().eventFilter(o, e)
+
+    def text_at(self, pg, o, q, inside):
+        """What Japanese text lies at the point q of the page: (kind, title, [(label, dict or list, key)], voice parts) or None. kind row = right click only, because a click selects or plays."""
+        kind = type(pg).__name__; f = None; parts = []
+        if kind == "CharStoryPage" and pg.data:
+            c = pg.data[pg.sel]
+            if o is pg.names.viewport():
+                it = pg.names.itemAt(inside)
+                if it is None: return None
+                f = ("row", T("Name of the character"), [(T("Name"), pg.data[pg.names.row(it)], "name")])
+            elif isinstance(o, QAbstractButton) and pg.content.widget() is not None and pg.content.widget().isAncestorOf(o):
+                i = pg.content.widget().layout().indexOf(o)
+                if pg.tab == "episode" and 0 <= i < len(c["episodes"]): f = ("row", T("Title of the episode"), [(T("Title"), c["episodes"][i], "title")])
+                elif pg.tab == "voice" and 0 <= i < len(c["voices"]): f, parts = self._voice(c["voices"][i])
+            elif pg.legend_scroll.isAncestorOf(o) and c.get("records"): f = ("text", "%s - Legend Record %d" % (c["name"], pg.record + 1), [("Legend Record %d" % (pg.record + 1), c["records"], pg.record)])
+            elif o is pg and QRectF(340, 636, 520, 48).contains(QPointF(q)): f = ("text", T("Name of the character"), [(T("Name"), c, "name")])
+            elif o is pg and pg.figure.voice_text and QRectF(350, 512, 500, 108).contains(QPointF(q)):
+                v = next((v for v in c["voices"] if any(p["text"] == pg.figure.voice_text for p in v["parts"])), None)
+                if v: f, parts = self._voice(v)
+        elif kind == "TheaterPage" and o is pg and pg.entry():
+            e = pg.entry()
+            if QRectF(115, 256, 480, 70).contains(QPointF(q)): f = ("text", e["no"], [(T("Title"), e, "title")])
+            elif QRectF(225, 464, 385, 220).contains(QPointF(q)): f = ("text", e["no"], [(T("Summary"), e, "summary")])
+        elif kind == "ReprintPage":
+            if type(o).__name__ == "_EventRow": f = ("row", T("Event"), [(T("Name"), o.e, "name"), (T("Summary"), o.e, "summary")])
+            elif o is pg and pg.entry():
+                e = pg.entry()
+                if QRectF(170, 556, 500, 104).contains(QPointF(q)): f = ("text", e["name"], [(T("Summary"), e, "summary")])
+                elif QRectF(24, 78, 640, 165).contains(QPointF(q)): f = ("text", e["name"], [(T("Name"), e, "name")])
+        if not f: return None
+        fields = [(l, self.labels.source(d, k)) for l, d, k in f[2]]; fields = [x for x in fields if x[1]]
+        return (f[0], f[1], fields, parts) if fields else None
+
+    @staticmethod
+    def _voice(v):
+        return ("row", T("Voice line"), [(T("Name"), v, "name")] + [(T("Text"), p, "text") for p in v["parts"]]), [(v["sheet"], p["cue"]) for p in v["parts"]]
+
+    def edit(self, title, fields, parts):
+        if TextWindow(title, fields, self.st, self.tcfg, self.opt_res(), parts, self).exec(): self.refresh(); self.changed.emit()
+
+    def refresh(self):
+        """The new texts in all pages."""
+        self.labels.refresh(); c = self.pages["char"]
+        for i, x in enumerate(c.data):
+            it = c.names.item(i); s = ("%s (%s)" % (x["name"], x["version"]) if x["version"] != "base" else x["name"]) + (" - JP" if x.get("jp") else "")
+            if it is not None and it.text() != s: it.setText(s)
+        c.set_record(c.record) if c.data else None; c.figure.voice_text = ""; c._build_content()
+        for pg in self.pages.values():
+            pg.__dict__.pop("_layers", None); pg.update()
+            for w in pg.findChildren(QWidget):
+                if hasattr(w, "_pic"): w._pic = (None,)
+                w.update()
+
+    def closeEvent(self, e):
+        QApplication.instance().removeEventFilter(self); super().closeEvent(e)
+
+
+class Main(QWidget):
+    """Pages of the game above, save file and folders below."""
+    def __init__(self, images, data, cfg):
+        super().__init__(); self.cfg = cfg; base = paths.INSTALL / "Translate"; self.setWindowTitle("LegeClo Translate %s" % version.STUDIO_VERSION); self.resize(1400, 850); self.setStyleSheet("Main{background:#f6efe2}")
+        save = Path(cfg.value("save", "") or base / "Progress" / "Translation.save.json"); notes = []
+        try: self.st = store.Store(save, cfg.value("output", "") or base / "Output", cfg.value("suggestions", "") or base / "Suggestions", notes.append)
+        except (OSError, ValueError) as ex:      # never write over a save file that cannot be read
+            QMessageBox.warning(self, "LegeClo Translate", T("The save file cannot be read:\n%s\n\nA new one is started next to it.") % ex); k = 1
+            while save.with_name("%s_%d.json" % (save.name.split(".")[0], k)).exists(): k += 1
+            self.st = store.Store(save.with_name("%s_%d.json" % (save.name.split(".")[0], k)), cfg.value("output", "") or base / "Output", cfg.value("suggestions", "") or base / "Suggestions", notes.append); cfg.setValue("save", str(self.st.path))
+        v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0); self.w = TranslateWindow(images, data, self.st, cfg); self.w.setMinimumSize(640, 360); v.addWidget(self.w, 1); self.bar = QWidget(); self.bar.setStyleSheet(STYLE); h = QHBoxLayout(self.bar); h.setContentsMargins(10, 6, 10, 6); v.addWidget(self.bar)
+        self.info = QLabel(); h.addWidget(self.info); h.addStretch(); self.st.log = self.w._log; [self.w._log(n) for n in notes]
+        for t, f, tip in ((T("Open save file"), self.open_save, ""), (T("Save as"), self.save_as, ""), (T("Add another save file"), self.merge, T("Take over the lines of another translator")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts"))):
+            b = QPushButton(t); b.setToolTip(tip); b.clicked.connect(f); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b)
+        self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
+        self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(1000); self.timer.timeout.connect(self.save); self.w.changed.connect(lambda: self.timer.start()); self.labels()
+
+    def ask_user(self):
+        s, ok = QInputDialog.getText(self, "LegeClo Translate", T("Your name or nickname. It is stored with every line you translate, so that everybody can see later who translated what:"), text=self.st.user)
+        if ok: self.st.user = s.strip(); self.cfg.setValue("user", self.st.user); self.labels()
+
+    def labels(self):
+        self.user.setText(T("Translator: %s") % (self.st.user or T("no name"))); d = self.st.d; n = sum(bool(e.get("ok")) for l in d["scenes"].values() for e in l.values()); t = sum(bool(e.get("ok")) for e in d["texts"].values())
+        self.info.setText("%s  |  %s" % (T("%d lines and %d names or page texts saved") % (n, t), T("Click a text to edit it (buttons and lists: right click)"))); self.info.setToolTip(str(self.st.path))
+
+    def save(self):
+        try: self.st.save()
+        except OSError as ex: QMessageBox.warning(self, "LegeClo Translate", T("The save file could not be written:\n%s") % ex)
+        self.labels()
+
+    def open_save(self):
+        f, _ = QFileDialog.getOpenFileName(self, T("Open save file"), str(self.st.path.parent), "*.json")
+        if not f: return
+        self.save()
+        try: self.st.d = store.Store.read(f)
+        except (OSError, ValueError) as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
+        self.st.path = Path(f); self.st.changed = False; self.cfg.setValue("save", f); self.st.write_texts(); self.w.refresh(); self.labels()
+
+    def save_as(self):
+        f, _ = QFileDialog.getSaveFileName(self, T("Save as"), str(self.st.path), "*.json")
+        if f: self.st.path = Path(f); self.st.changed = True; self.cfg.setValue("save", f); self.save()
+
+    def merge(self):
+        f, _ = QFileDialog.getOpenFileName(self, T("Add another save file"), str(self.st.path.parent), "*.json")
+        if not f: return
+        try: n = self.st.merge(f)
+        except (OSError, ValueError) as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
+        written = self.w_all(); self.save(); self.w.refresh(); QMessageBox.information(self, "LegeClo Translate", T("%d entries taken over, %d finished scenes in the output folder") % (n, written))
+
+    def w_all(self):
+        """Write every finished scene again (after joining save files or a new output folder)."""
+        n = 0
+        for s in list(self.st.d["scenes"]):
+            name = self.w.scene_file(s)
+            if not name: continue
+            try: d = script(self.w.opt_res(), name); n += self.st.finish(name, d, store.lines_of(d))[0] is not None
+            except Exception as ex: self.w._log("%s: %s" % (s, ex))      # noqa: BLE001
+        return n
+
+    def folder(self, k):
+        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else self.st.sug.folder))
+        if not d: return
+        self.cfg.setValue(k, d)
+        if k == "output": self.st.output = Path(d); self.st.write_texts(); self.w_all()
+        else: self.st.sug = store.Suggestions(d, self.w._log); self.w.refresh()
+
+    def closeEvent(self, e):
+        if self.w.window is not None: self.w.window.close()
+        self.save(); self.w.close(); super().closeEvent(e)
+
+
+def main():
+    app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))
+    import setup_tools
+    if setup_tools.missing() and not setup_tools.gui(): sys.exit("LegeClo Translate: required programs missing (setup cancelled)")
+    os.environ["PATH"] = os.pathsep.join(paths.tool_dirs() + [os.environ.get("PATH", "")])
+    msg = QLabel(T("Preparing game graphics and texts ...")); msg.setAlignment(Qt.AlignCenter); msg.resize(420, 120); msg.setWindowTitle("LegeClo Translate"); msg.show(); app.processEvents(); notes = []; res = {}
+    def job():
+        try: res["v"] = watch_qt._prepare_data(notes.append, translated=False)
+        except Exception as ex: res["why"] = "%s: %s" % (type(ex).__name__, ex)      # noqa: BLE001
+    th = threading.Thread(target=job, daemon=True); th.start()
+    while th.is_alive(): app.processEvents(); th.join(0.05)
+    msg.close()
+    if "v" not in res: sys.exit("LegeClo Translate: game data could not be prepared (%s)" % res.get("why", ""))
+    w = Main(*res["v"], QSettings("LegeClo", "Translate")); [w.w._log(n) for n in notes]; w.show()
+    if not w.st.user: w.ask_user()
+    if not w.w.opt_res(): QMessageBox.information(w, "LegeClo Translate", T("No game data found.\n\nCopy your folder com.dmm.johren.ntk.legeclo (with files\\resource inside) into\n%s\nand start again (or choose the resource folder in the options).") % paths.GAME_DATA)
+    threading.Thread(target=temp_folder.clean_old, daemon=True).start(); sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

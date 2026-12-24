@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""LegeClo Translate - the data behind the window, without any interface.
+
+Inputs : 1. the game folder (resource: scripts, pictures, voices; is only read), 2. a folder with suggestions (Translate/Suggestions, texts made in advance).
+Output : a separate folder. A scene is written as <output>/adv/scenario/<scene>.evsc as soon as all its lines are ticked, titles and profiles go to <output>/texts.json, every change to <output>/Changelog.txt.
+Save   : one JSON file with every edited line, its tick, its time, the name of the translator and the list of changes. It can be opened again, and the save files of several translators can be put together.
+
+A line is named by the number of its command in the script; next to it stands a short check value of the Japanese text. If the script of the game folder has another text there, the entry is not used (never the
+wrong text in the wrong place). The save file and the suggestions contain no Japanese text. Only the commands READ_MESSAGE (name, text) and BRANCH_DISP (choices) are translated: other Japanese words in a script are
+names of files and effects."""
+__version__ = "0.1.0"
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+import time
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent
+if str(APP / "story") not in sys.path: sys.path.insert(0, str(APP / "story"))
+import evsc      # noqa: E402
+
+BRANCH_DISP = 55
+CJK = re.compile(r"[\u3001-\u3011\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff9f]")      # letters and Japanese punctuation
+PLAYER = "<name></name>"
+FORMAT = 1
+
+
+def check(s): return hashlib.sha1(s.encode("utf-8")).hexdigest()[:12]
+def japanese(s): return bool(CJK.search(s or ""))
+def shown(s): return s.replace("$n", "\n")
+def stored(s): return re.sub(r"[ \t]*\r?\n[ \t]*", "$n", s.strip())
+
+
+def lines_of(data):
+    """All texts of a script in the order of the file: dicts with key, kind (line/choice), name, text, sheet, cue."""
+    _, _, recs = evsc._records(data); op_ = evsc._rm_op(recs); out = []
+    for i, (op, a) in enumerate(recs):
+        if op == op_ and len(a) >= 2 and a[0][0] == 3 and a[1][0] == 3:
+            sheet, cue = (a[4][1], a[5][1]) if len(a) > 5 and a[4][0] == 3 and a[5][0] == 3 else ("", "")
+            out.append(dict(key=str(i), rec=i, arg=1, kind="line", name=a[0][1], text=a[1][1], sheet=sheet, cue=cue))
+        elif op == BRANCH_DISP:
+            for k, (t, v) in enumerate(a):
+                if t == 3 and v: out.append(dict(key="%d.%d" % (i, k), rec=i, arg=k, kind="choice", name="", text=v, sheet="", cue=""))
+    return out
+
+
+def with_texts(data, new):
+    """The script with other texts: new = {(number of the command, number of the argument): text}. Commands, times and names of files stay as they are."""
+    head, pool0, recs = evsc._records(data); out = bytearray(data[:pool0]); pool = bytearray(); q = 44; left = dict(new)
+    for i, (_, a) in enumerate(recs):
+        q += 8
+        for k, (t, v) in enumerate(a):
+            if t == 3:
+                b = left.pop((i, k), v).encode("utf-8") + b"\0"; b += b"\0" * (-len(b) % 4); struct.pack_into("<i", out, q + 4, len(pool)); pool += b
+            q += 8
+    if left: raise ValueError("no text in the script at %s" % sorted(left))
+    if q != pool0: raise ValueError("the script has commands that cannot be read (%d of %d bytes)" % (q, pool0))
+    head = list(head); head[2] = len(pool); head[3] = head[5] = pool0 + len(pool); struct.pack_into("<8I", out, 12, *head)
+    return bytes(out + pool)
+
+
+def write(path, data):
+    """Complete or not at all."""
+    path = Path(path); path.parent.mkdir(parents=True, exist_ok=True); tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8")); os.replace(tmp, path)
+
+
+class Suggestions:
+    """Folder with one <scene>.json per scene ({"lines": {key: [check value, English text]}}) and texts.json ({check value: English text} for names, titles, summaries, profiles)."""
+    def __init__(self, folder, log=print):
+        self.folder = Path(folder); self.log = log; self.scenes = {}; self.texts = self._read("texts.json")
+
+    def _read(self, name):
+        p = self.folder / name
+        if not p.is_file(): return {}
+        try: return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as ex: self.log("%s cannot be read: %s" % (p, ex)); return {}
+
+    def line(self, scene, l):
+        s = scene.lower()
+        if s not in self.scenes: self.scenes[s] = self._read(s + ".json").get("lines", {})
+        e = self.scenes[s].get(l["key"])
+        return e[1] if e and e[0] == check(l["text"]) else ""
+
+    def text(self, jp): return self.texts.get(check(jp), "")
+
+
+class Store:
+    def __init__(self, save, output, suggestions, log=print, user=""):
+        self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log); self.changed = False; self.d = self._empty(); self.written = {}
+        if self.path.is_file(): self.d = self.read(self.path)
+
+    @staticmethod
+    def _empty(): return dict(format=FORMAT, scenes={}, texts={}, log=[])
+
+    @classmethod
+    def read(cls, path):
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(d, dict) or d.get("format") != FORMAT: raise ValueError("%s is not a save file of LegeClo Translate" % path)
+        return dict(cls._empty(), **d)
+
+    def save(self):
+        if not self.changed: return
+        write(self.path, json.dumps(self.d, ensure_ascii=False, indent=1)); self.write_credits(); self.changed = False
+
+    # ---- lines of the scenes ----
+    def _entry(self, scene, l):
+        e = self.d["scenes"].get(scene.lower(), {}).get(l["key"]); return e if e and e["src"] == check(l["text"]) else None
+
+    def line(self, scene, l):
+        """-> (English text, ticked, where it comes from: 'own', 'suggestion', 'game' (the script is already English) or '')."""
+        e = self._entry(scene, l)
+        if e: return e["en"], bool(e.get("ok")), "own"
+        if not japanese(l["text"]): return l["text"], True, "game"
+        t = self.sug.line(scene, l); return t, False, "suggestion" if t else ""
+
+    def set_line(self, scene, l, en, ok):
+        old, was, _ = self.line(scene, l)
+        if en == old and ok == was: return False
+        if ok and not en.strip(): return False
+        now = time.strftime("%Y-%m-%d %H:%M:%S"); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
+        if en != old: self._note(now, "%s, line %s" % (scene, l["key"]), old, en)
+        return True
+
+    def who(self, scene, l):
+        """(translator, time) of a line, ('', '') if nobody has worked on it."""
+        e = self._entry(scene, l); return (e.get("by", ""), e["t"]) if e else ("", "")
+
+    def credits(self):
+        """{translator: (saved lines, saved names and page texts, scenes)}"""
+        r = {}
+        for s, l in self.d["scenes"].items():
+            for e in l.values():
+                if e.get("ok"): x = r.setdefault(e.get("by") or "unknown", [0, 0, set()]); x[0] += 1; x[2].add(s)
+        for e in self.d["texts"].values():
+            if e.get("ok"): r.setdefault(e.get("by") or "unknown", [0, 0, set()])[1] += 1
+        return r
+
+    def write_credits(self):
+        r = self.credits(); o = []
+        for n, (a, b, s) in sorted(r.items(), key=lambda x: (-x[1][0], x[0])): o.append("%s: %d lines, %d names and page texts\n    %s\n" % (n, a, b, ", ".join(sorted(s)) or "-"))
+        write(self.output / "Credits.txt", "".join(o))
+
+    # ---- names, titles, summaries, profiles: the same Japanese text has the same translation everywhere ----
+    def text(self, jp):
+        e = self.d["texts"].get(check(jp))
+        if e: return e["en"], bool(e.get("ok")), "own"
+        if not japanese(jp): return jp, True, "game"
+        t = self.sug.text(jp); return t, False, "suggestion" if t else ""
+
+    def set_text(self, jp, en, ok, where):
+        old, was, _ = self.text(jp)
+        if (en == old and ok == was) or (ok and not en.strip()): return False
+        now = time.strftime("%Y-%m-%d %H:%M:%S"); self.d["texts"][check(jp)] = dict(en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
+        if en != old: self._note(now, where, old, en)
+        self.write_texts(); return True
+
+    def _note(self, now, where, old, new):
+        self.d["log"].append([now, where, old, new, self.user])
+        try:
+            self.output.mkdir(parents=True, exist_ok=True)
+            with open(self.output / "Changelog.txt", "a", encoding="utf-8") as f: f.write("%s  %s  %s\n  before: %s\n  now:    %s\n" % (now, self.user or "-", where, old or "-", new))
+        except OSError as ex: self.log("Changelog.txt: %s" % ex)
+
+    # ---- result ----
+    def progress(self, scene, lines):
+        """(ticked, all) of the lines that have to be translated; English lines of the game count as soon as somebody has changed them."""
+        todo = [l for l in lines if japanese(l["text"]) or self._entry(scene, l)]; return sum(self.line(scene, l)[1] for l in todo), len(todo)
+
+    def names_missing(self, lines):
+        return sorted({l["name"] for l in lines if japanese(l["name"]) and not self.text(l["name"])[0]})
+
+    def translated(self, scene, data, lines):
+        new = {}
+        for l in lines:
+            en = self.line(scene, l)[0]
+            if en and en != l["text"]: new[l["rec"], l["arg"]] = en
+            if l["kind"] == "line" and japanese(l["name"]): new[l["rec"], 0] = self.text(l["name"])[0]
+        return with_texts(data, new)
+
+    def target(self, scene): return self.output / "adv" / "scenario" / (scene + ".evsc")
+
+    def finish(self, scene, data, lines):
+        """Write the scene when every line is ticked. Returns the path, or the reason why not. A scene that was finished before and has an open line again is taken out of the output."""
+        a, b = self.progress(scene, lines); p = self.target(scene)
+        if not b: return None, "nothing changed"
+        reason = "%d of %d lines ticked" % (a, b) if a < b else "no translation for the names: " + ", ".join(self.names_missing(lines)) if self.names_missing(lines) else ""
+        if reason:
+            if p.is_file(): p.unlink()
+            return None, reason
+        new = self.translated(scene, data, lines)
+        if not p.is_file() or p.read_bytes() != new: write(p, new)
+        return p, ""
+
+    def write_texts(self):
+        """texts.json of the output: everything that is ticked."""
+        write(self.output / "texts.json", json.dumps({k: e["en"] for k, e in sorted(self.d["texts"].items()) if e.get("ok")}, ensure_ascii=False, indent=1))
+
+    # ---- several translators ----
+    def merge(self, path):
+        """Take over the entries of another save file: a ticked line wins against an open one, otherwise the newer one. Returns the number of entries taken over."""
+        o = self.read(path); n = 0; better = lambda new, old: old is None or (bool(new.get("ok")), new["t"]) > (bool(old.get("ok")), old["t"])
+        for s, l in o["scenes"].items():
+            for k, e in l.items():
+                if better(e, self.d["scenes"].get(s, {}).get(k)): self.d["scenes"].setdefault(s, {})[k] = e; n += 1
+        for k, e in o["texts"].items():
+            if better(e, self.d["texts"].get(k)): self.d["texts"][k] = e; n += 1
+        have = {tuple(x) for x in self.d["log"]}; self.d["log"] = sorted(self.d["log"] + [x for x in o["log"] if tuple(x) not in have], key=lambda x: x[0]); self.changed = self.changed or n > 0
+        if n: self.write_texts()
+        return n
+
+
+# ---- the lists of Watch (characters, chapters, events) ----
+FIELDS = ("name", "title", "summary", "text")
+
+
+class Labels:
+    """Japanese texts of the pages. The lists of Watch are changed in place; source() still knows the Japanese text of every place."""
+    def __init__(self, lookup): self.lookup = lookup; self.places = {}; self.keep = []
+
+    def add(self, o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if isinstance(v, str):
+                    if k in FIELDS and japanese(v): self._place(o, k, v)
+                elif k == "records":
+                    for i, x in enumerate(v or []):
+                        if isinstance(x, str) and japanese(x): self._place(v, i, x)
+                else: self.add(v)
+        elif isinstance(o, (list, tuple)):
+            for x in o: self.add(x)
+
+    def _place(self, o, k, jp):
+        if (id(o), k) in self.places: return
+        self.places[id(o), k] = jp; self.keep.append(o); o[k] = self.lookup(jp) or jp
+
+    def source(self, o, k): return self.places.get((id(o), k), "")
+
+    def refresh(self):
+        for o in {id(x): x for x in self.keep}.values():
+            for k in (list(o) if isinstance(o, dict) else range(len(o))):
+                jp = self.places.get((id(o), k))
+                if jp: o[k] = self.lookup(jp) or jp
+
+
+def output_folder():
+    """Output folder chosen in LegeClo Translate (Watch plays the finished scenes from there)."""
+    import paths
+    try:
+        from PySide6.QtCore import QSettings
+        v = QSettings("LegeClo", "Translate").value("output", "")
+        if v: return Path(v)
+    except ImportError: pass
+    return paths.INSTALL / "Translate" / "Output"
+
+
+def finished_texts(folder=None):
+    """texts.json of the output folder as a function Japanese text -> English text ('' = none)."""
+    try: d = json.loads((Path(folder or output_folder()) / "texts.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): d = {}
+    return lambda jp: d.get(check(jp), "")
+
+
+def finished_scene(name, original, folder=None):
+    """Finished translation of a scene for Watch, or None. It only counts when it has the same commands as the script of the game folder."""
+    p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc")
+    if not p.is_file(): return None
+    d = p.read_bytes(); same = lambda x: [(op, [(t, v if t != 3 else None) for t, v in a]) for op, a in evsc._records(x)[2]]
+    return d if same(d) == same(original) else None

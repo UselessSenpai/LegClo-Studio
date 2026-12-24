@@ -131,7 +131,7 @@ class Line:
                 if fits(m)[0]: lo = m
                 else: hi = m
             size = math.floor(lo * 20 + 1e-6) / 20.0; ok, rows = fits(size)
-        em = size; up = max(f.asc / f.pt, (f.asc / f.pt * rs + rv) if body else 0.0) * em
+        self.fits = ok; em = size; up = max(f.asc / f.pt, (f.asc / f.pt * rs + rv) if body else 0.0) * em
         if body: base = y0 + h - up      # top
         else: base = y0 + h / 2.0 - (f.asc + f.desc) / 2.0 / f.pt * em      # middle
         step = (f.lh / f.pt + L['line_spacing'] / 100.0) * em; quads = []; pos = {}

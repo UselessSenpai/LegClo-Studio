@@ -54,13 +54,13 @@ def full_movie(resource, export, name, log=print):
         return None
 
 
-def ensure(scene_path, export, resource, log=print):
+def ensure(scene_path, export, resource, log=print, sound=True):
     """scene_path: .evsc; export: Export-Ordner; resource: Spiel-Ordner 'resource' (kann fehlen)."""
     import story_render as s
     export = Path(export); resource = Path(resource) if resource else None
     if Path(s.ROOT).resolve() != export.resolve():      # Aufruf mit anderem Export: wie bisher Projekt = dessen Elternordner; story_build uebergibt s.ROOT (auch einen temporaeren Export, Projektordner bleibt)
         s.set_root(export.parent)
-    miss = []
+    miss = []; _extract = globals()['_extract'] if sound else (lambda files, *a: globals()['_extract']([f for f in files if '.acb' not in Path(f).name], *a))      # sound=False: only the pictures (LegeClo Translate)
     vgm = shutil.which("vgmstream-cli") or shutil.which("vgmstream-cli.exe")
     stem = Path(scene_path).stem
     have_res = bool(resource and resource.exists())
@@ -134,7 +134,7 @@ def ensure(scene_path, export, resource, log=print):
                 if not any(sed.glob("se_jingle_*.wav")):
                     miss.append("Card sound se_jingle")
         # Battle card: sounds of the effects (se/se_bui.acb) and of the movements of the small characters (chb/<sheet>.acb), only the waves that are needed
-        if getattr(sc, 'kg', None) is not None and have_res:
+        if getattr(sc, 'kg', None) is not None and have_res and sound:
             sc.kg.end = sc.total; todo = {s.battle_sound(c)[0] for _, c in sc.kg.sounds()} | {q[0] for _, c, sh in sc.kg.unit_sounds() for q in [s.unit_sound(c, sh)] if q}
             for f in sorted(todo):
                 if f.exists(): continue
