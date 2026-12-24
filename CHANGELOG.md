@@ -6,6 +6,8 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Fixed
 - **LegeClo Watch, very few pictures per second during camera zooms** (reported in Ch.6 "Rush 2", when Hohenheim defeats the Abyss): before a scene the program checks whether the graphics card draws a camera zoom exactly. One slightly different point was enough to fail, and then the processor drew all zoomed pictures, which is about ten times slower. The check now tells harmless rounding of the graphics card from a real error.
+- The same check slowed down saving videos of such scenes.
+- **Playing while "Save video" is on:** saving now runs with lower priority, so that it takes less time away from the player.
 
 ### Changed
 - `Logs/Performance_log.txt` says how this check ended.

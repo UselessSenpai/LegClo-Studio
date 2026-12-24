@@ -113,7 +113,7 @@ class SaveRun(QObject):
             env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")])      # external programs only from Tools
             self.line.emit("== %s (%d/%d) ==" % (n, i + 1, len(names)))      # no live parts (no --live): the main run itself is fast
             self.proc = subprocess.Popen(build_command(cfg, evsc, out, work), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
-                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))      # saving a video runs next to the player: the player comes first (all processes started from here take over the class); without anything else to do the computer saves as fast as before
             for l in self.proc.stdout:
                 m = PROG.match(l); ml = LIVE.match(l.strip())
                 if m:
