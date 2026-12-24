@@ -12,6 +12,7 @@ names of files and effects.
 Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
 the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
 __version__ = "0.2.0"
+import calendar
 import hashlib
 import json
 import os
@@ -38,6 +39,17 @@ def check(s): return hashlib.sha1(s.encode("utf-8")).hexdigest()[:12]
 def japanese(s): return bool(CJK.search(s or ""))
 def shown(s): return s.replace("$n", "\n")
 def stored(s): return re.sub(r"[ \t]*\r?\n[ \t]*", "$n", s.strip())
+
+
+def stamp():
+    """Time of a change in UTC ("... Z"): translators live in different time zones, and the newer line has to win everywhere."""
+    return time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime())
+
+
+def local(t):
+    """The same time as shown on the clock of this computer. Times of older save files have no Z and are shown as they are."""
+    if not t.endswith("Z"): return t
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(calendar.timegm(time.strptime(t, "%Y-%m-%d %H:%M:%SZ"))))
 
 
 def lines_of(data):
@@ -148,7 +160,7 @@ class Store:
             except (OSError, ValueError): continue
             t = max([e["t"] for l in d["scenes"].values() for e in l.values()] + [e["t"] for e in d["texts"].values()], default="")
             if t and (best is None or t > best[2]): best = (p, d, t)
-        return best
+        return best and (best[0], best[1], local(best[2]))
 
     def restore(self, path):
         """The state of another save file becomes the state of this one. The save file here gets a new id, so the copies of the former state and of the other file stay as they are. Returns the number of entries."""
@@ -158,7 +170,7 @@ class Store:
         write(self.output / "Changelog.txt", "".join(self._change(*x) for x in self.d["log"]))
 
     @staticmethod
-    def _change(now, where, old, new, user="", *_): return "%s  %s  %s\n  before: %s\n  now:    %s\n" % (now, user or "-", where, old or "-", new)
+    def _change(now, where, old, new, user="", *_): return "%s  %s  %s\n  before: %s\n  now:    %s\n" % (local(now), user or "-", where, old or "-", new)
 
     # ---- lines of the scenes ----
     def _entry(self, scene, l):
@@ -175,13 +187,13 @@ class Store:
         old, was, _ = self.line(scene, l)
         if en == old and ok == was: return False
         if ok and not en.strip(): return False
-        now = time.strftime("%Y-%m-%d %H:%M:%S"); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
+        now = stamp(); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
         if en != old: self._note(now, "%s, line %s" % (scene, l["key"]), old, en)
         return True
 
     def who(self, scene, l):
         """(translator, time) of a line, ('', '') if nobody has worked on it."""
-        e = self._entry(scene, l); return (e.get("by", ""), e["t"]) if e else ("", "")
+        e = self._entry(scene, l); return (e.get("by", ""), local(e["t"])) if e else ("", "")
 
     def credits(self):
         """{translator: (saved lines, saved names and page texts, scenes)}"""
@@ -208,7 +220,7 @@ class Store:
     def set_text(self, jp, en, ok, where):
         old, was, _ = self.text(jp)
         if (en == old and ok == was) or (ok and not en.strip()): return False
-        now = time.strftime("%Y-%m-%d %H:%M:%S"); self.d["texts"][check(jp)] = dict(en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
+        now = stamp(); self.d["texts"][check(jp)] = dict(en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
         if en != old: self._note(now, where, old, en)
         self.write_texts(); return True
 
@@ -263,7 +275,7 @@ class Store:
         for k, e in o["texts"].items():
             if better(e, self.d["texts"].get(k)): self.d["texts"][k] = e; n += 1
         have = {tuple(x) for x in self.d["log"]}; self.d["log"] = sorted(self.d["log"] + [x for x in o["log"] if tuple(x) not in have], key=lambda x: x[0]); self.changed = self.changed or n > 0
-        if n: self.write_texts()
+        if n: self.write_texts(); self.write_changelog()
         return n
 
 
