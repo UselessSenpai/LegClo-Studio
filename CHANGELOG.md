@@ -2,6 +2,13 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.37-beta (24 December 2026)
+
+### Fixed
+- **Text box missing in pictures of LegeClo Translate:** in scenes with a camera zoom the box disappeared from the first zoomed line on. It is now always drawn, also for the lines that the program has to draw in its slower way (for example a camera zoom over a movie). LegeClo Watch had the same gap in that slower way.
+- Camera zooms in LegeClo Translate use the fast way again. The internal check compared a picture with text box against one without and therefore always failed.
+- On computers without a usable graphics card, a few characters (for example Yato) could be drawn with misplaced parts of the face and clothes in that slower way.
+
 ## 0.1.36-beta (24 December 2026)
 
 ### Added

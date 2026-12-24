@@ -123,6 +123,7 @@ class Pictures(QObject):
                 except Exception as ex: made["why"] = ex; self.line.emit(traceback.format_exc()); raise      # noqa: BLE001
                 if q is None: raise ValueError("line %s is not reached in the script" % key)
                 sc, box, t = q; box.name = name.replace("<name></name>", "the captain"); box.text = text.replace("<name></name>", "the captain"); box.on = kinds.get(key) != "choice"; sc._ruhe = (None, None); sc._direct = soft; b = s.Scene.frame8(sc, t)
+                if b is None and s._gl_ok[0]: b = s.Scene.cpu_picture(sc, RG.get_comp(W, H), t); b = b if soft else b.finish()
                 if b is None: b = np.clip(s.Scene.frame(sc, t)[0] * 255, 0, 255).astype(np.uint8).tobytes()
                 elif soft: full = np.empty((H, W, 4), np.uint8); RG.get_comp(W, H).picture(full, True); return QImage(full.data, W, H, W * 4, QImage.Format_RGB32).copy()
                 elif hasattr(b, "holen"): b = b.holen()

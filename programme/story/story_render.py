@@ -35,7 +35,8 @@ def _uv_auf_atlasseite(a):
     if (pw, ph, tw, th) not in _UVW:
         _UVW.add((pw, ph, tw, th)); print('Note: texture %dx%d differs from the atlas page %dx%d - UVs are normalised to the atlas page' % (tw, th, pw, ph), flush=True)
     fx, fy = tw / float(pw), th / float(ph)
-    d2 = dict(data); d2['draw'] = [dict(e, uvs=[u * (fx if i % 2 == 0 else fy) for i, u in enumerate(e['uvs'])]) for e in data['draw']]
+    d2 = {k: v for k, v in data.items() if k not in ('pw', 'ph', '_g', '_s')}      # the positions fit the real texture now: without the page size and the packed pose the processor way does not convert them a second time
+    d2['draw'] = [dict(e, uvs=[u * (fx if i % 2 == 0 else fy) for i, u in enumerate(e['uvs'])]) for e in data['draw']]
     return (d2,) + tuple(a[1:])
 def DRAW(*a, **k):
     """GPU (OpenGL) wenn moeglich, sonst CPU-Rasterizer"""
@@ -2330,6 +2331,12 @@ class Scene:
         """Diagnose: Zeit einzelner Schritte im GPU-Weg (CPU-Hybrid-Schritte, Film lesen, GPU fertig + auslesen), je Art summiert; story_build gibt sie je Abschnitt aus"""
         d = self.__dict__.setdefault('_hyb', {}); r = d.setdefault(kind, [0, 0.0]); r[0] += 1; r[1] += time.perf_counter() - a0
 
+    def cpu_picture(self, comp, t):
+        """The picture of Scene.frame (way for the cases in which frame8 returns None) in the compositor, with the text box of Watch and Translate, which Scene.frame does not know."""
+        comp.begin_f(np.ascontiguousarray(self.frame(t)[0], np.float32)); w = getattr(self, '_text_window', None); st = w.at(t) if w is not None else None
+        if st is not None: w.draw(comp, st)
+        return comp
+
     def frame8(self, t, dim_all=False):
         """GPU-Weg: fertiges Bild als 8-Bit-RGB-bytes (oberste Zeile zuerst), Reihenfolge und Formeln wie Scene.frame (raster_gl.Compositor).
         Auf der Grafikkarte: Hintergrund, Standbild/Film, Graustufe/Sepia (Hintergrund, Standbild, Figur), Abdunklung, Figuren (auch mit Maske), Schuetteln, Kamera-Zoom, BLACK_FRAME, Blenden (auch Wisch-Blende), Kapitelkarte.
@@ -2480,6 +2487,11 @@ class Scene:
         if kam:      # Probe: die ersten Kamerabilder (und jedes mit deutlich anderem Zoom, hoechstens 4) werden gegen den CPU-Weg (Scene.frame) verglichen; weicht der GPU-Zoom ab, bleibt diese Szene beim CPU-Weg
             pr_ = getattr(self, '_kam_probe', [])
             if len(pr_) < 4 and all(abs(zk - q) > 0.05 for q in pr_):
+                if tw_ is not None:      # the trial compares the stage only: Scene.frame knows no text box, with the box every trial failed and the scene lost its box
+                    box_, self._text_window, self._ruhe = self._text_window, None, (None, None)
+                    try: r_ = self.frame8(t, dim_all)
+                    finally: self._text_window, self._ruhe = box_, (None, None)
+                    return r_ if r_ is None else self.frame8(t, dim_all)
                 _h0 = time.perf_counter(); f_ = self.frame(t, dim_all)[0]; self._hy('Camera trial (CPU picture)', _h0); c8 = np.clip(f_ * 255.0 + 0.5, 0, 255).astype(np.uint8); g8 = np.frombuffer(out.holen() if hasattr(out, 'holen') else out, np.uint8).reshape(H, W, 3)
                 d_ = np.abs(g8.astype(np.int16) - c8.astype(np.int16)); mx_ = int(d_.max()); mn_ = float(d_.mean())
                 self._kam_probe = pr_ + [zk]

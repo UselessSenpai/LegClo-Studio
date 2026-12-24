@@ -221,8 +221,7 @@ class Renderer(QObject):
                         timed.append(qu)
                     else: b = s.Scene.frame8(sc, tq)
                     if b is None:
-                        import numpy as np
-                        comp.begin_f(np.ascontiguousarray(s.Scene.frame(sc, tq)[0], np.float32)); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
+                        s.Scene.cpu_picture(sc, comp, tq); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
                     cpu = (time.perf_counter() - a0) * 1000
                     if before is None or sc._ruhe[0] != before or self.surface.dirty:      # an unchanged picture is already in the window
                         d_ = self.surface.show_picture(comp); self.stats.window(d_); failed = failed + 1 if d_ is None and self.surface.shown else 0      # not part of the work: here the driver waits for the screen (60 pictures per second)
@@ -237,7 +236,7 @@ class Renderer(QObject):
                     if self.n % 4 == 0 or tq >= sc.total - 0.05: self.tick.emit(tq)
                 elif self.is_soft:
                     before = sc._ruhe[0]; b = s.Scene.frame8(sc, tq)
-                    if b is None: comp.begin_f(np.ascontiguousarray(s.Scene.frame(sc, tq)[0], np.float32)); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
+                    if b is None: s.Scene.cpu_picture(sc, comp, tq); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
                     if self.view is not None and (before is None or sc._ruhe[0] != before or self.view.dirty): self.view.show_picture(comp, full)
                     cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu
                     if not same: self.stats.add(tq, cpu, 0.0)
@@ -246,7 +245,7 @@ class Renderer(QObject):
                     b = s.Scene.frame8(sc, tq)
                     if b is None:
                         import numpy as np
-                        b = np.clip(s.Scene.frame(sc, tq)[0] * 255, 0, 255).astype(np.uint8).tobytes(); self.stats.cpu_way(getattr(sc, "_gl_nein", None))
+                        b = s.Scene.cpu_picture(sc, comp, tq).finish() if comp is not None else np.clip(s.Scene.frame(sc, tq)[0] * 255, 0, 255).astype(np.uint8).tobytes(); self.stats.cpu_way(getattr(sc, "_gl_nein", None))
                     elif hasattr(b, "holen"): b = b.holen()
                     cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu; self.stats.add(tq, cpu, 0.0)
                     self.picture.emit(QImage(b, W, H, W * 3, QImage.Format_RGB888).copy(), tq)
