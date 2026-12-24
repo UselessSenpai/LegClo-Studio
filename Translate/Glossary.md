@@ -12,6 +12,13 @@ Words of the official English scripts, for suggestions and translators. The numb
 | 地上 (seen from the moon) | the surface | 49 lines |
 | レジェンド | Legend, Legends | 87 lines with "the Legends" |
 | アビス | the Abyss | 4,665 lines |
+| 魔神 | Abyss Lord | "Abyss Lord Beelzebub", "former Abyss Lord" (Main Quest); not "Demon God" |
+| 魔王 | Abyss King | 57 lines |
+| 術式 | spell formula | 11 lines |
+| ジン | jinn | 125 lines |
+| 主 | the Lord | |
+| ヘラ様 | Lady Hera | |
+| トハラス / ヌビナ / リフェイル / バロア | Tlahas / Nubina / Refail / Valois | |
 | 天使兵 | Angel Soldier | 631 lines |
 | あちらのユノ | the other Juno | 58 lines |
 | お兄ちゃん (Gabriel) | big brother | |
