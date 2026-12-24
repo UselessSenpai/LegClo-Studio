@@ -11,7 +11,7 @@ from pathlib import Path
 
 import temp_folder; temp_folder.activate()
 from PySide6.QtCore import QEvent, QIODevice, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor, QTextDocument
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QKeySequence, QPainter, QPen, QPixmap, QShortcut, QTextBlockFormat, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
 import paths, version
@@ -219,18 +219,79 @@ def words():
     return _WORDS[0]
 
 
-class JapaneseText(QPlainTextEdit):
-    """The Japanese text. The mouse over a word shows its reading and meaning, below it the kanji under the mouse (JMdict, KANJIDIC2)."""
+_STARTED = []
+
+
+def start_reader():
+    """Makes the reader for the furigana (Janome's dictionary takes a moment) without stopping the window."""
+    if _STARTED: return
+    import jp_reading
+    w = words(); _STARTED.append(threading.Thread(target=lambda: jp_reading.load(w), daemon=True)); _STARTED[0].start()
+
+
+def furigana_button(cfg, orig, texts):
+    """Button that shows the readings above the kanji; works together with the Original text button, and the program remembers it."""
+    b = QPushButton(T("Furigana")); b.setCheckable(True); b.setAutoDefault(False); b.setToolTip(T("Show the reading above the kanji. Dotted line: the reading is uncertain") + " (F3)"); b.setChecked(str(cfg.value("furigana", "false")) == "true"); b.setVisible(orig.isChecked())
+    def switch(on):
+        cfg.setValue("furigana", "true" if on else "false")
+        for x in texts(): x.set_furigana(on)
+    b.toggled.connect(switch); orig.toggled.connect(b.setVisible)
+    for x in texts(): x.set_furigana(b.isChecked())
+    return b
+
+
+class JapaneseText(QTextEdit):
+    """The Japanese text. The mouse over a word shows its reading and meaning, below it the kanji under the mouse (JMdict, KANJIDIC2). With furigana the readings stand small and pale above the kanji;
+    uncertain ones (jp_reading) are paler and have a dotted line. The rows always keep the room for them, so nothing moves when they are switched on or off."""
+    ROW = 36; SMALL = 11; SURE = "#8f6c45"; UNSURE = "#b59c7a"
+
     def __init__(self, text=""):
-        super().__init__(); self.setReadOnly(True); self.setMouseTracking(True); self.viewport().setMouseTracking(True); self.setFrameShape(QPlainTextEdit.NoFrame); self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setStyleSheet("QPlainTextEdit{background:#efe3cc;border:0;border-radius:8px;padding:4px;font-size:20px}"); self.setFocusPolicy(Qt.ClickFocus); self.last = None; self.tip = None; self.setText(text)
+        super().__init__(); self.setReadOnly(True); self.setMouseTracking(True); self.viewport().setMouseTracking(True); self.setFrameShape(QTextEdit.NoFrame); self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded); self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setStyleSheet("QTextEdit{background:#efe3cc;border:0;border-radius:8px;padding:4px;font-size:20px}"); self.setFocusPolicy(Qt.ClickFocus); self.last = None; self.tip = None; self.furigana = False; self.given = []; self.above = []; self.setText(text)
 
-    def setText(self, s): self.setPlainText(re.sub(r"</?(?:ruby|size|color)[^>]*>", "", s)); self.last = None; self.setExtraSelections([]); self._hide_tip(); self._fit()
+    def setText(self, s):
+        import jp_reading
+        rows = [jp_reading.split_ruby(x) for x in s.split("\n")]; self.given = [f for _, f in rows]; self.above = []; self.setPlainText("\n".join(t for t, _ in rows))
+        c = QTextCursor(self.document()); c.select(QTextCursor.Document); f = c.blockFormat(); f.setLineHeight(self.ROW, QTextBlockFormat.FixedHeight.value); c.mergeBlockFormat(f)
+        self.last = None; self.setExtraSelections([]); self._hide_tip(); self._read(); self._fit()
 
-    def _fit(self):
-        self.document().setTextWidth(self.viewport().width()); rows = 0; b = self.document().begin()
-        while b.isValid(): self.blockBoundingRect(b); rows += max(1, b.layout().lineCount()); b = b.next()
-        self.setFixedHeight(min(260, int(rows * self.fontMetrics().lineSpacing() + 26)))
+    def set_furigana(self, on): self.furigana = bool(on); self._read()
+
+    def _read(self):
+        """The readings of all rows. The reader is made in the background once; until then the text stands without them."""
+        self.above = []; self.viewport().update()
+        if not self.furigana or not self.toPlainText(): return
+        import jp_reading
+        r = jp_reading.ready()
+        if r is None: start_reader(); QTimer.singleShot(150, self._read_again); return
+        b = self.document().begin()
+        for f in self.given:
+            if not b.isValid(): break
+            self.above.append((b.blockNumber(), r.read(b.text(), f))); b = b.next()
+
+    def _read_again(self):
+        if not self.above: self._read()
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if not self.above: return
+        p = QPainter(self.viewport()); p.setRenderHint(QPainter.TextAntialiasing); f = QFont(self.font()); f.setPixelSize(self.SMALL); p.setFont(f); m = QFontMetricsF(f)
+        for nr, found in self.above:
+            b = self.document().findBlockByNumber(nr); top = self.document().documentLayout().blockBoundingRect(b).topLeft(); free = -1e9; row = None
+            for a, n, reading, sure in found:
+                l = b.layout().lineForTextPosition(a)
+                if not l.isValid(): continue
+                if row != l.lineNumber(): row = l.lineNumber(); free = -1e9
+                x0 = l.cursorToX(a); x1 = l.cursorToX(min(a + n, l.textStart() + l.textLength())); x0 = x0[0] if isinstance(x0, tuple) else x0; x1 = x1[0] if isinstance(x1, tuple) else x1
+                w = m.horizontalAdvance(reading); room = x1 - x0 + self.SMALL * 0.9; k = min(1.0, room / w); left = max((x0 + x1 - w * k) / 2, free + 2, 0.0); free = left + w * k      # wider than its kanji: a little over the edge, then narrower letters
+                y = top.y() + l.y() + l.ascent() - self.verticalScrollBar().value() - QFontMetricsF(self.font()).capHeight() - self.RISE; p.save(); p.translate(top.x() + left, y); p.scale(k, 1.0); p.setPen(QColor(self.SURE if sure else self.UNSURE)); p.drawText(QPointF(0, 0), reading)
+                if not sure: q = QPen(QColor(self.UNSURE), 1, Qt.DotLine); p.setPen(q); p.drawLine(QPointF(0, 2.5), QPointF(w, 2.5))
+                p.restore()
+        p.end()
+
+    RISE = 6
+
+    def _fit(self): self.document().setTextWidth(self.viewport().width()); self.setFixedHeight(min(260, int(self.document().size().height()) + 14))
 
     def resizeEvent(self, e): super().resizeEvent(e); QTimer.singleShot(0, self._fit)
     def showEvent(self, e): super().showEvent(e); QTimer.singleShot(0, self._fit)
@@ -289,16 +350,16 @@ class SceneWindow(QDialog):
         self.setStyleSheet(STYLE); self.resize(1120, 940); self.setWindowFlag(Qt.WindowMaximizeButtonHint, True); v = QVBoxLayout(self); v.setContentsMargins(12, 10, 12, 12); v.setSpacing(8)
         self.head = QLabel(); self.bar = QProgressBar(); self.bar.setTextVisible(False); self.state = QLabel(); self.state.setAlignment(Qt.AlignRight | Qt.AlignVCenter); h = QHBoxLayout(); h.addWidget(self.head); h.addStretch(); h.addWidget(self.state); v.addLayout(h); v.addWidget(self.bar)
         self.pic = Picture(); v.addWidget(self.pic, 1); self.voice = Voice(resource, self); self.vbar = VoiceBar(self.voice, cfg); h = QHBoxLayout(); h.addWidget(self.vbar, 1)
-        self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setToolTip(T("Show the Japanese text below the English text") + " (F2)"); h.addWidget(self.orig); self.sug = QPushButton(T("Suggestion")); self.sug.setToolTip(T("Take the suggested text again")); h.addWidget(self.sug); v.addLayout(h)
+        self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setToolTip(T("Show the Japanese text below the English text") + " (F2)"); h.addWidget(self.orig); self.jp = JapaneseText(); self.jp.hide(); self.furi = furigana_button(cfg, self.orig, lambda: [self.jp]); h.insertWidget(h.indexOf(self.orig), self.furi); self.sug = QPushButton(T("Suggestion")); self.sug.setToolTip(T("Take the suggested text again")); h.addWidget(self.sug); v.addLayout(h)
         self.name = QLineEdit(); self.name.setPlaceholderText(T("Name of the speaker")); self.name.setMaximumWidth(420); self.edit = QPlainTextEdit(); self.edit.setPlaceholderText(T("English text")); self.edit.setFixedHeight(112); self.edit.setTabChangesFocus(True)
-        h = QHBoxLayout(); h.addWidget(self.name); self.note = QLabel(); self.note.setWordWrap(True); self.note.setStyleSheet("color:#b4481e"); h.addWidget(self.note, 1); v.addLayout(h); self.jp = JapaneseText(); self.jp.hide(); v.addWidget(self.edit); v.addWidget(self.jp)
+        h = QHBoxLayout(); h.addWidget(self.name); self.note = QLabel(); self.note.setWordWrap(True); self.note.setStyleSheet("color:#b4481e"); h.addWidget(self.note, 1); v.addLayout(h); v.addWidget(self.edit); v.addWidget(self.jp)
         self.back = QPushButton("◀  " + T("Back")); self.next = QPushButton(T("Next") + "  ▶"); self.save = QPushButton(); self.save.setObjectName("save"); self.save.setToolTip("Ctrl+S  /  " + T("Save and go on") + ": Ctrl+Enter"); h = QHBoxLayout(); h.addWidget(self.back); h.addStretch(); self.by = QLabel(); self.by.setStyleSheet("color:#8a6a4a;font-size:12px"); h.addWidget(self.save); h.addWidget(self.by); h.addStretch(); h.addWidget(self.next); v.addLayout(h)
         for b in (self.back, self.next, self.save): b.setMinimumWidth(200)
         for b in self.findChildren(QPushButton): b.setAutoDefault(False); b.setFocusPolicy(Qt.NoFocus)
         self.back.clicked.connect(lambda: self.move_line(-1)); self.next.clicked.connect(lambda: self.move_line(1)); self.save.clicked.connect(self.save_line); self.orig.toggled.connect(self.jp.setVisible); self.orig.toggled.connect(self.show_line_picture); self.sug.clicked.connect(self.take_suggestion)
         self.pic.swipe.connect(self.move_line); self.pic.clicked.connect(self.voice.toggle); self.voice.failed.connect(self._voice_failed); self.voice.note.connect(log); self.edit.textChanged.connect(self._typed); self.name.textChanged.connect(self._typed)
         for keys, f in (("Ctrl+S", self.save_line), ("Ctrl+Return", self.save_and_next), ("Ctrl+Enter", self.save_and_next), ("Alt+Right", lambda: self.move_line(1)), ("Alt+Left", lambda: self.move_line(-1)), ("PgDown", lambda: self.move_line(1)), ("PgUp", lambda: self.move_line(-1)),
-                        ("Ctrl+Space", self.voice.toggle), ("F2", self.orig.toggle)): QShortcut(QKeySequence(keys), self, activated=f)
+                        ("Ctrl+Space", self.voice.toggle), ("F2", self.orig.toggle), ("F3", lambda: self.furi.toggle() if self.orig.isChecked() else None)): QShortcut(QKeySequence(keys), self, activated=f)
         self.typing = QTimer(self); self.typing.setSingleShot(True); self.typing.setInterval(180); self.typing.timeout.connect(self._after_typing)
         self.pics = translate_pictures.Pictures(root, resource, player); self.pics.picture.connect(self._picture); self.pics.prepared.connect(self.show_line_picture); self.pics.failed.connect(self._no_picture); self.pics.line.connect(log); self.open_scene(start)
 
@@ -430,13 +491,14 @@ class TextWindow(QDialog):
     def __init__(self, title, fields, st, cfg, resource, parts=(), parent=None):
         super().__init__(parent); self.st = st; self.where = title; self.fields = []; self.setWindowTitle("LegeClo Translate - %s" % title); self.setStyleSheet(STYLE); self.resize(720, 200); v = QVBoxLayout(self); self.voice = None
         if parts: self.voice = Voice(resource, self); bar = VoiceBar(self.voice, cfg); v.addWidget(bar); self.voice.set_parts(parts); self.voice.failed.connect(lambda s: self.note.setText(s))
-        self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setAutoDefault(False); h = QHBoxLayout(); h.addWidget(QLabel("<b>%s</b>" % title)); h.addStretch(); h.addWidget(self.orig); v.addLayout(h)
+        self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setAutoDefault(False); h = QHBoxLayout(); h.addWidget(QLabel("<b>%s</b>" % title)); h.addStretch(); h.addWidget(self.orig); v.addLayout(h); jps = []
         for label, jp in fields:
-            v.addWidget(QLabel(label)); o = JapaneseText(jp); o.hide(); self.orig.toggled.connect(o.setVisible)
+            v.addWidget(QLabel(label)); o = JapaneseText(jp); o.hide(); jps.append(o); self.orig.toggled.connect(o.setVisible)
             e = QPlainTextEdit(st.text(jp)[0]); e.setTabChangesFocus(True); e.setFixedHeight(64 if len(jp) < 60 else 190); v.addWidget(e); v.addWidget(o); self.fields.append((jp, e))
+        self.furi = furigana_button(cfg, self.orig, lambda: jps); h.insertWidget(h.indexOf(self.orig), self.furi)
         self.note = QLabel(); self.note.setStyleSheet("color:#b4481e"); v.addWidget(self.note); b = QPushButton("✓  " + T("Save")); b.setObjectName("save"); b.setAutoDefault(False); b.clicked.connect(self.save); v.addWidget(b, 0, Qt.AlignHCenter)
         for k in ("Ctrl+S", "Ctrl+Return", "Ctrl+Enter"): QShortcut(QKeySequence(k), self, activated=self.save)
-        QShortcut(QKeySequence("F2"), self, activated=self.orig.toggle)
+        QShortcut(QKeySequence("F2"), self, activated=self.orig.toggle); QShortcut(QKeySequence("F3"), self, activated=lambda: self.furi.toggle() if self.orig.isChecked() else None)
 
     def save(self):
         for jp, e in self.fields:

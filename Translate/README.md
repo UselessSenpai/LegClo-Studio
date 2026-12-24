@@ -24,6 +24,7 @@ Choose a scene as in Watch. It opens at the first line that is not saved yet.
 | Save and go on | | Ctrl+Enter |
 | Voice | Play / Pause, or click the picture | Ctrl+Space |
 | Japanese text below the English one | Original text | F2 |
+| Readings above the kanji (while the Japanese text is shown) | Furigana | F3 |
 
 - What you type is kept at once. A line only counts as finished with **Save line**; if you change it later, save it again.
 - When every line of a scene is saved, the script is written to the output folder.
@@ -47,3 +48,5 @@ Button **Local model**: a language model on your own computer (Ollama or LM Stud
 ## Dictionary
 
 `programme/jp_words.json.gz` is an extract of JMdict and KANJIDIC2, (c) Electronic Dictionary Research and Development Group (www.edrdg.org), licence CC BY-SA 4.0.
+
+The furigana are chosen with [Janome](https://github.com/mocobeta/janome) (Apache License 2.0), which is loaded at the first start and not part of this repository.
