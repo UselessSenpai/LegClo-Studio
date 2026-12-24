@@ -2,6 +2,12 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.40-beta (24 December 2026)
+
+### Fixed
+- **Camera zoom check in LegeClo Watch:** its limits now have more room, so that the picture from the report about Ch.6 "Rush 2" passes for certain. The same check also slowed down saving videos of such scenes.
+- **Playing while "Save video" is on:** saving now runs with lower priority, so that it takes less time away from the player.
+
 ## 0.1.39-beta (24 December 2026)
 
 ### Fixed
