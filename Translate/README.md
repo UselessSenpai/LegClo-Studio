@@ -9,6 +9,8 @@ Translate the Japanese texts of the game, line by line. Start: `Start_Translate.
 | Output | `Translate/Output` | finished scenes (`adv/scenario/*.evsc`), `texts.json`, `Changelog.txt`, `Credits.txt` |
 | Save file | `Translate/Progress/Translation.save.json` | everything you have done, loaded again at the next start |
 
+After an update: Translate finds the safety copy of your work in `Documents/LegeClo Translate` and offers to restore it. **Save file → Restore** does the same by hand, also with the save file of an older version.
+
 Suggestions, output and save file can be changed in the bar at the bottom of the window. LegeClo Watch plays the finished scenes from the output folder.
 
 ## A scene
@@ -35,7 +37,7 @@ Click the text on the page. On buttons and lists, use the right mouse button.
 
 ## Several translators
 
-Everybody enters a name (button at the bottom left). It is stored with every line. **Add another save file** takes over the work of somebody else: a saved line wins against an open one, otherwise the newer one.
+Everybody enters a name (button at the bottom left). It is stored with every line. **Save file → Add another save file** takes over the work of somebody else: a saved line wins against an open one, otherwise the newer one.
 
 ## Dictionary
 

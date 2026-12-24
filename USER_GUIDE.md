@@ -1,12 +1,13 @@
 # LegeClo – User Guide
 
 LegeClo plays and saves the story scenes of the discontinued game *legend clover X* from **your own copy** of the game files.
-It has two programs:
+It has three programs:
 
 - **LegeClo Watch** (`Start_Watch_Render.bat`) – watch scenes in real time in an interface that looks like the game. Recommended for most users.
+- **LegeClo Translate** (`Start_Translate.bat`) – translate the Japanese scenes and texts into English, line by line.
 - **LegeClo Studio** (`Legacy\Start_Studio.bat`) – the full tool: library of all scenes, batch video production, phone sync and story bot.
 
-Both run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or anything else yourself.
+All of them run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or anything else yourself.
 
 ---
 
@@ -47,7 +48,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | Folder / file | Contents |
 |---|---|
 | `Start_Watch_Render.bat` | starts LegeClo Watch |
-| `Start_Translate.bat` | starts LegeClo Translate (guide: `Translate/README.md`) |
+| `Start_Translate.bat` | starts LegeClo Translate (see section 3) |
 | `Legacy\Start_Studio.bat` | starts LegeClo Studio |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
@@ -110,7 +111,66 @@ the next scene is already prepared while the current one plays.
 
 ---
 
-## 3. LegeClo Studio
+## 3. LegeClo Translate
+
+With `Start_Translate.bat` you translate the Japanese scenes and page texts into English. You need the game data with the Japanese scripts in `GameData`; they are only read, never changed.
+At the first start, enter your name or nickname. It is stored with every line you translate, so everybody can see later who translated what.
+
+### Translate a scene
+
+The pages look like in Watch. Choose an episode, chapter or event the same way. It opens at the first line that is not saved yet.
+
+1. You see a still picture of the scene with the text box of the game. Below it is the English text, which you can edit. Many scenes already have a **suggestion**, made in advance by an AI. Check it and make it better.
+2. Listen to the line with **Play / Pause**. The slider next to it sets the speed.
+3. **Original text** shows the Japanese text below the English one. Move the mouse over a word to see its reading and meaning.
+4. **Save line** marks the line as finished. **Next** and **Back** go to the other lines; you can also drag the picture to the left or right.
+
+| What | Key |
+|---|---|
+| Save the line | Ctrl+S |
+| Save the line and go on | Ctrl+Enter |
+| Line before / next line | Alt+Left / Alt+Right, Page up / Page down |
+| Voice | Ctrl+Space, or click the picture |
+| Japanese text on / off | F2 |
+
+- What you type is kept at once, but a line only counts as finished with **Save line**. If you change it later, save it again.
+- Keep `<name></name>` in the text. It stands for the name of the player.
+- The name of a speaker is translated once and then used in all scenes.
+- Names and terms of the official English texts are listed in `Translate\Glossary.md`.
+
+### Titles, summaries, profiles and voice lines
+
+Click the text on the page. On buttons and in lists, use the right mouse button.
+
+### Watch your translation
+
+When every line of a scene is saved, the finished scene is written to `Translate\Output`. Watch then plays it in English instead of Japanese. Restart Watch if it was already open.
+
+### Your work after an update
+
+Your work is saved in `Translate\Progress\Translation.save.json`. Every time, a safety copy is also written to your documents, into the folder `LegeClo Translate`. It also keeps the state of the last days.
+
+1. Unpack the new version into a new folder and start `Start_Translate.bat` there.
+2. Translate finds the safety copy and asks whether it should be restored. Click **Yes**. Your lines, titles, names of translators and the list of changes are back, and the finished scenes are written again for Watch.
+
+You can also do it yourself with the button **Save file** at the bottom of the window:
+
+| Entry | Meaning |
+|---|---|
+| Restore ... | Bring back your work from a safety copy or from the save file of an old version (0.1.24 and 0.1.25 wrote no safety copies: choose `Translate\Progress\Translation.save.json` in the old folder) |
+| Back up ... | Write a copy to a place of your choice, for example a USB stick |
+| Add another save file ... | Take over the work of another translator. A saved line wins against an open one, otherwise the newer one |
+| Open ... / Save as ... | Go on working in another save file |
+
+New suggestions of an update never replace a line that you have edited.
+
+### Work together
+
+Send your save file (**Back up ...**) to the others; they take it over with **Add another save file ...**. `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.
+
+---
+
+## 4. LegeClo Studio
 
 Start `Legacy\Start_Studio.bat`. The game data in `GameData` is found automatically (otherwise set it under **Settings → resource**).
 
@@ -126,7 +186,7 @@ Studio writes its own data into `Data\` (scene state, names) and `config.json` (
 
 ---
 
-## 4. Rules of the engine (why a scene may not play)
+## 5. Rules of the engine (why a scene may not play)
 
 - **Game data only.** Every picture, sound, timing and text comes from the game files. Nothing comes from the internet or a game server.
 - **Abort instead of guessing.** If a file or a piece of evidence is missing, the scene is not produced at all – the log names what is missing.
@@ -134,7 +194,7 @@ Studio writes its own data into `Data\` (scene state, names) and `config.json` (
 
 ---
 
-## 5. Troubleshooting
+## 6. Troubleshooting
 
 | Problem | Solution |
 |---|---|
@@ -150,7 +210,7 @@ Studio writes its own data into `Data\` (scene state, names) and `config.json` (
 
 ---
 
-## 6. Third-party programs
+## 7. Third-party programs
 
 The setup downloads these programs from their official sources. They keep their own licences:
 

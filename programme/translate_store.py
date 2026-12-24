@@ -7,8 +7,11 @@ Save   : one JSON file with every edited line, its tick, its time, the name of t
 
 A line is named by the number of its command in the script; next to it stands a short check value of the Japanese text. If the script of the game folder has another text there, the entry is not used (never the
 wrong text in the wrong place). The save file and the suggestions contain no Japanese text. Only the commands READ_MESSAGE (name, text) and BRANCH_DISP (choices) are translated: other Japanese words in a script are
-names of files and effects."""
-__version__ = "0.1.0"
+names of files and effects.
+
+Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
+the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
+__version__ = "0.2.0"
 import hashlib
 import json
 import os
@@ -16,6 +19,7 @@ import re
 import struct
 import sys
 import time
+import uuid
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
@@ -25,6 +29,7 @@ import evsc      # noqa: E402
 BRANCH_DISP = 55
 CJK = re.compile(r"[\u3001-\u3011\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff9f]")      # letters and Japanese punctuation
 PLAYER = "<name></name>"
+KEEP_DAYS = 7      # number of former days kept as safety copies of one save file
 FORMAT = 1
 
 
@@ -89,8 +94,8 @@ class Suggestions:
 
 
 class Store:
-    def __init__(self, save, output, suggestions, log=print, user=""):
-        self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log); self.changed = False; self.d = self._empty(); self.written = {}
+    def __init__(self, save, output, suggestions, log=print, user="", copies=None):
+        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log); self.changed = False; self.d = self._empty(); self.written = {}
         if self.path.is_file(): self.d = self.read(self.path)
 
     @staticmethod
@@ -104,7 +109,44 @@ class Store:
 
     def save(self):
         if not self.changed: return
-        write(self.path, json.dumps(self.d, ensure_ascii=False, indent=1)); self.write_credits(); self.changed = False
+        self.d.setdefault("id", uuid.uuid4().hex[:8]); s = json.dumps(self.d, ensure_ascii=False, indent=1); write(self.path, s); self.changed = False; self._copy(s); self.write_credits()
+
+    # ---- safety copies ----
+    @staticmethod
+    def entries(d): return sum(len(l) for l in d["scenes"].values()) + len(d["texts"])
+
+    def _copy(self, s):
+        """Copy of the save file in the folder of the copies. A copy that cannot be written is only noted: the save file itself is already written."""
+        if not self.copies or not self.entries(self.d): return
+        try:
+            p = self.copies / ("Translation_%s.json" % self.d["id"])
+            if p.is_file():
+                day = time.strftime("%Y-%m-%d", time.localtime(p.stat().st_mtime))
+                if day != time.strftime("%Y-%m-%d"): os.replace(p, p.with_name("%s_%s.json" % (p.stem, day)))
+            write(p, s)
+            for old in sorted(self.copies.glob("Translation_%s_*.json" % self.d["id"]))[:-KEEP_DAYS]: old.unlink()
+        except OSError as ex: self.log("Safety copy: %s" % ex)
+
+    @classmethod
+    def newest_copy(cls, folder):
+        """(path, data, time of the last change) of the copy with the latest change, or None."""
+        best = None
+        for p in Path(folder).glob("Translation_*.json"):
+            try: d = cls.read(p)
+            except (OSError, ValueError): continue
+            t = max([e["t"] for l in d["scenes"].values() for e in l.values()] + [e["t"] for e in d["texts"].values()], default="")
+            if t and (best is None or t > best[2]): best = (p, d, t)
+        return best
+
+    def restore(self, path):
+        """The state of another save file becomes the state of this one. The save file here gets a new id, so the copies of the former state and of the other file stay as they are. Returns the number of entries."""
+        d = self.read(path); self.save(); d["id"] = uuid.uuid4().hex[:8]; self.d = d; self.changed = True; self.write_texts(); self.write_changelog(); return self.entries(d)
+
+    def write_changelog(self):
+        write(self.output / "Changelog.txt", "".join(self._change(*x) for x in self.d["log"]))
+
+    @staticmethod
+    def _change(now, where, old, new, user="", *_): return "%s  %s  %s\n  before: %s\n  now:    %s\n" % (now, user or "-", where, old or "-", new)
 
     # ---- lines of the scenes ----
     def _entry(self, scene, l):
@@ -162,7 +204,7 @@ class Store:
         self.d["log"].append([now, where, old, new, self.user])
         try:
             self.output.mkdir(parents=True, exist_ok=True)
-            with open(self.output / "Changelog.txt", "a", encoding="utf-8") as f: f.write("%s  %s  %s\n  before: %s\n  now:    %s\n" % (now, self.user or "-", where, old or "-", new))
+            with open(self.output / "Changelog.txt", "a", encoding="utf-8") as f: f.write(self._change(now, where, old, new, self.user))
         except OSError as ex: self.log("Changelog.txt: %s" % ex)
 
     # ---- result ----
@@ -246,15 +288,22 @@ class Labels:
                 if jp: o[k] = self.lookup(jp) or jp
 
 
-def output_folder():
-    """Output folder chosen in LegeClo Translate (Watch plays the finished scenes from there)."""
+DEFAULTS = {"output": "Output", "suggestions": "Suggestions"}
+
+
+def chosen_folder(cfg, key):
+    """Folder chosen in LegeClo Translate. A folder that is gone, or the standard folder of another (older) LegeClo, does not count: then it is the one of this LegeClo."""
     import paths
-    try:
-        from PySide6.QtCore import QSettings
-        v = QSettings("LegeClo", "Translate").value("output", "")
-        if v: return Path(v)
-    except ImportError: pass
-    return paths.INSTALL / "Translate" / "Output"
+    own = paths.INSTALL / "Translate" / DEFAULTS[key]; v = cfg.value(key, "") if cfg is not None else ""
+    if not v: return own
+    p = Path(v); return own if not p.is_dir() or (p.name == DEFAULTS[key] and p.parent.name == "Translate") else p
+
+
+def output_folder():
+    """Output folder of LegeClo Translate (Watch plays the finished scenes from there)."""
+    try: from PySide6.QtCore import QSettings
+    except ImportError: return chosen_folder(None, "output")
+    return chosen_folder(QSettings("LegeClo", "Translate"), "output")
 
 
 def finished_texts(folder=None):
