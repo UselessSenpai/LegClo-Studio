@@ -139,7 +139,7 @@ The pages look like in Watch. Choose an episode, chapter or event the same way. 
 
 1. You see a still picture of the scene with the text box of the game. Below it is the English text, which you can edit. Many scenes already have a **suggestion**, made in advance by an AI. Check it and make it better.
 2. Listen to the line with **Play / Pause**. The slider next to it sets the speed.
-3. **Original text** shows the Japanese text below the English one. Move the mouse over a word to see its reading and meaning.
+3. **Original text** shows the Japanese text below the English one. Move the mouse over a word to see its reading and meaning. The button **Furigana** (F3) shows the readings in small hiragana above the kanji. Paler readings with a dotted line are uncertain; move the mouse over the word to see the alternatives.
 4. **Save line** marks the line as finished. **Next** and **Back** go to the other lines; you can also drag the picture to the left or right.
 
 | What | Key |

@@ -2,6 +2,13 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.38-beta (24 December 2026)
+
+### Added
+- **Furigana in LegeClo Translate:** the button **Furigana** (F3) next to **Original text** shows the reading in small hiragana above the kanji of the Japanese text. It is off at first, and the program remembers it. The picture of the game stays as it is.
+- Where the game's script gives a reading itself, that one is shown. All others are chosen from the whole sentence and compared with the dictionary. Paler readings with a dotted line are uncertain: the mouse over the word shows the alternatives.
+- The start of LegeClo Translate loads one more package once (Janome, about 20 MB). Without internet the program starts as before and takes the readings from its dictionary only.
+
 ## 0.1.37-beta (24 December 2026)
 
 ### Fixed
