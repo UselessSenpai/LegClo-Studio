@@ -2493,9 +2493,11 @@ class Scene:
                     finally: self._text_window, self._ruhe = box_, (None, None)
                     return r_ if r_ is None else self.frame8(t, dim_all)
                 _h0 = time.perf_counter(); f_ = self.frame(t, dim_all)[0]; self._hy('Camera trial (CPU picture)', _h0); c8 = np.clip(f_ * 255.0 + 0.5, 0, 255).astype(np.uint8); g8 = np.frombuffer(out.holen() if hasattr(out, 'holen') else out, np.uint8).reshape(H, W, 3)
-                d_ = np.abs(g8.astype(np.int16) - c8.astype(np.int16)); mx_ = int(d_.max()); mn_ = float(d_.mean())
-                self._kam_probe = pr_ + [zk]
-                print('[Camera trial] t=%.2f s zoom %.3f: GPU against CPU max %d levels, mean %.3f -> %s' % (t, zk, mx_, mn_, 'GPU zoom is used' if (mx_ <= 3 and mn_ <= 0.6) else 'DEVIATION, CPU way'), flush=True)
-                if mx_ > 3 or mn_ > 0.6: self._kam_ok = False; return self._nein('Camera (GPU trial not passed)')
+                d_ = np.abs(g8.astype(np.int16) - c8.astype(np.int16)); mx_ = int(d_.max()); mn_ = float(d_.mean()); px_ = d_.max(2); few_ = float((px_ > 3).mean()); far_ = float((px_ > 24).mean())
+                # Graphics cards round texture positions differently: single points at edges may differ. A wrong zoom or place shows in many points (measured: 0.2 % wrong zoom = 16 % of the points above 3 levels and 0.35 % above 24; rounding by 1/16 point = 0.6 % and none).
+                good_ = mn_ <= 0.6 and few_ <= 0.02 and far_ <= 0.0005; self._kam_probe = pr_ + [zk]
+                self._kam_note = getattr(self, '_kam_note', []) + ['camera zoom %.3f at %.2f s: %s (largest difference %d levels, mean %.3f, points above 3 levels %.3f %%, above 24 levels %.3f %%)' % (zk, t, 'graphics card' if good_ else 'DEVIATION, processor draws the zoomed pictures', mx_, mn_, few_ * 100, far_ * 100)]
+                print('[Camera trial] t=%.2f s zoom %.3f: GPU against CPU max %d levels, mean %.3f -> %s' % (t, zk, mx_, mn_, 'GPU zoom is used' if good_ else 'DEVIATION, CPU way'), flush=True)
+                if not good_: self._kam_ok = False; return self._nein('Camera (GPU trial not passed)')
         self._ruhe = (rk_, out) if rk_ is not None else (None, None)
         return out
