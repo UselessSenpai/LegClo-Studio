@@ -1,0 +1,293 @@
+{
+"scene": "sc_event102_1_3",
+"lines": {
+"19": [
+"8d4f132addf9",
+"We drove off the Abyss in our way without any trouble. But Galahad's and Tristan's weapons went back to being broken."
+],
+"24": [
+"65686d39f005",
+"I'm sorry. I broke it again..."
+],
+"32": [
+"c34f35a9958a",
+"I didn't mean to overdo it, but..."
+],
+"39": [
+"bc33101e38f0",
+"No, it can't be helped. I only fixed their shape with magic. They can't withstand a real battle."
+],
+"46": [
+"dda82029e17b",
+"How is yours, <name></name>?"
+],
+"50": [
+"2eb3590edd8e",
+"My sword could break at any moment, too, so I was using a substitute for now."
+],
+"51": [
+"188630033cf5",
+"...It really doesn't feel right. It has to be my usual sword."
+],
+"56": [
+"7a349174ab91",
+"Then we'd better get it fixed soon."
+],
+"62": [
+"541c1a1fac43",
+"Speaking of fixing... didn't Arthur say it before? That Excalibur is a broken sword that Nimueh repaired for her."
+],
+"67": [
+"8c51171a6119",
+"Then can't you give Galahad's and Tristan's weapons a huge power-up, too?"
+],
+"74": [
+"10585fdbf5e5",
+"If I could, I'd like to do that for them. But that was only possible thanks to the special power of the lake where I lived."
+],
+"79": [
+"6f21f5db2512",
+"So if only there were a place with the same kind of power as that lake..."
+],
+"86": [
+"9f26d16d8e55",
+"I can't help but hope. In any case, everything depends on meeting that blacksmith."
+],
+"95": [
+"3f4f4872e05d",
+"We went on along the mountain path and found a hut. Next to it was a building that looked like a workshop."
+],
+"100": [
+"aa72d2845b5a",
+"I think that's probably the forge, but... doesn't it look kind of run-down? There's a hole in the wall, too."
+],
+"108": [
+"ed752e5f63b0",
+"With legendary skill, he must be very busy. Maybe he doesn't even have the time to clean and repair it."
+],
+"115": [
+"d916f72a94ad",
+"Well, we'll know when we get there! Hellooo!"
+],
+"132": [
+"d2cb2802df9e",
+"When we called at the hut, an old man came to meet us. He cast a listless glance over us."
+],
+"137": [
+"d3907a89fecc",
+"...Who are you?"
+],
+"143": [
+"ab3c7a63af03",
+"We're the Knights of the Round Table and the Crusaders♪"
+],
+"149": [
+"b017216f66ff",
+"We've come to meet the legendary blacksmith who can reforge any weapon. Are you that blacksmith?"
+],
+"156": [
+"863a36a020d5",
+"...I know of no such legend."
+],
+"163": [
+"d4c9fb696e9a",
+"No way!? We came all this way, and it's the wrong person!?"
+],
+"167": [
+"263ef082d51d",
+"I don't think that anyone else would live this deep in the mountains, but... was the legend just a rumor?"
+],
+"172": [
+"8b8527045801",
+"Don't you work as a blacksmith?"
+],
+"178": [
+"f7a49b84f86b",
+"You saw the workshop out front, didn't you? I haven't used it for a while."
+],
+"186": [
+"b47e7ec75a56",
+"Hmm... Does that mean that you were a blacksmith, at least...?"
+],
+"193": [
+"98ab6a6db9f3",
+"Then there's still hope, right? Hey, gramps. Could you take a little look at this?"
+],
+"199": [
+"3b266f53b8e8",
+"Perhaps because the old man's answers were so vague, Galahad and Tristan showed him their weapons to get to the point."
+],
+"204": [
+"2bba28588f10",
+"This is...!"
+],
+"210": [
+"b238fc14ef7d",
+"Well? Can you fix it?"
+],
+"216": [
+"7b04f6ab3269",
+"...It'd be faster to make a new one from scratch than to fix this."
+],
+"222": [
+"7d84b108827e",
+"So you can't fix it...?"
+],
+"228": [
+"e1256383ed40",
+"If you need a weapon right away, buy one that's ready-made."
+],
+"236": [
+"10a76fda7fa6",
+"No way... So it really is impossible...?"
+],
+"242": [
+"3d2e880549de",
+"It's too hard when it's broken this badly..."
+],
+"249": [
+"17cb10815e3b",
+"What are you talking about, you two? I have no idea why you're so downcast."
+],
+"255": [
+"5a1579309bf7",
+"No, but Arthur! We came all this way, and then he says something like that...!"
+],
+"262": [
+"73c17b2c6716",
+"But he hasn't answered any of your questions so far."
+],
+"268": [
+"661c25b9c30a",
+"There's only one thing we want to know. Old man, can you fix these weapons or not?"
+],
+"275": [
+"0f5cd10d85e5",
+"......"
+],
+"280": [
+"0751bd5cdbb6",
+"I can."
+],
+"286": [
+"792af177ed35",
+"I knew it... You can fix them... Huh...! Y-You can? You can fix them!?"
+],
+"293": [
+"9c03f600b29a",
+"Then why didn't you say so from the start!?"
+],
+"303": [
+"355959c4ee5a",
+"I'd be far too embarrassed to call myself a legend."
+],
+"311": [
+"5dc1fdf11f54",
+"So he was just a modest old man?"
+],
+"317": [
+"93e683109271",
+"Besides, I was thinking of retiring soon."
+],
+"324": [
+"da449dd27edd",
+"Retiring? Why?"
+],
+"330": [
+"ec2f91691260",
+"The Abyss wrecked my workshop. They took almost all of my materials, too."
+],
+"337": [
+"a010b5bb3e37",
+"Abyss that go for materials..."
+],
+"343": [
+"36946605325a",
+"It's our mission to beat guys like that! So please, gramps! Lend us your strength!"
+],
+"349": [
+"d10a3f27ecf3",
+"...If you'll defeat the Abyss for me, I couldn't ask for more."
+],
+"354": [
+"6419a1ef6a16",
+"But apart from that, I have a condition. To repair these, I need a special iron of high purity."
+],
+"359": [
+"8b3fe866b489",
+"Only the ones who want their weapons reforged may go and get that iron."
+],
+"365": [
+"e4ea94917daa",
+"Only us?"
+],
+"371": [
+"061c813b84ad",
+"That mine is dangerous. Anyone who isn't strong enough to go and get it themselves couldn't handle the weapon even if I fixed it."
+],
+"376": [
+"8fcf833edae1",
+"All the more so if you're heroes who fight the Abyss."
+],
+"382": [
+"c685fc2fb499",
+"Then there's no reason to be afraid. I'll bring back that iron without fail."
+],
+"389": [
+"410adacfe285",
+"I'm totally not giving up, either."
+],
+"393": [
+"0ff53c3a701e",
+"I'll go, too. I'd like you to reforge this sword."
+],
+"400": [
+"2a99286173cc",
+"Mm. I'll take the boy's sword as well."
+],
+"406": [
+"462a32559e01",
+"It's these three who want their weapons fixed, but can't I go along with them?"
+],
+"412": [
+"f1732b2834fc",
+"You...?"
+],
+"418": [
+"5bc26df540d3",
+"You know, I'm a kindhearted fairy, so I don't count."
+],
+"424": [
+"0f5cd10d85e5",
+"......"
+],
+"429": [
+"50ec9e818e37",
+"...Well, I suppose it's fine if it's a fairy."
+],
+"438": [
+"0da5e376d1b9",
+"You really took your time to say that."
+],
+"448": [
+"61842805980b",
+"All riiight! I'll help <name></name> and the others, too!"
+],
+"460": [
+"ef79c9a38942",
+"Then we'll keep looking for the Abyss with the scales."
+],
+"473": [
+"8fd0fa44dd92",
+"We'll help to fix up the workshop so that it can be used again."
+],
+"480": [
+"5d26067635f1",
+"Yes, thank you!"
+],
+"484": [
+"87e4b4eee1af",
+"We were told where the mine was, and we set out right away."
+]
+}
+}

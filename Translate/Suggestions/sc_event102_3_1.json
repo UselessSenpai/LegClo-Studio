@@ -1,0 +1,245 @@
+{
+"scene": "sc_event102_3_1",
+"lines": {
+"12": [
+"375365786c23",
+"My turn?"
+],
+"19": [
+"71356df1ef2c",
+"We wanna hear the story of your sword, Captain~."
+],
+"25": [
+"e5e4d56acc56",
+"You aren't thinking of using a new one, either, are you?"
+],
+"30": [
+"7f9040eb30bd",
+"You even searched for a legendary blacksmith to have it reforged, so you must be very attached to it."
+],
+"34": [
+"66f68baf9cdd",
+"They both looked at me expectantly. I naturally remembered the time when I got that sword."
+],
+"39": [
+"0b3ffb806878",
+"Of course I'm attached to it. I've been using it all this time."
+],
+"44": [
+"b818b63c54d5",
+"All this time? Since when?"
+],
+"48": [
+"f7fb8347ef44",
+"Since before I set out on the journey to fight the Abyss."
+],
+"54": [
+"9389b541cd97",
+"You had that sword when you met me, too, didn't you?"
+],
+"60": [
+"74a85aadecd0",
+"You never forgot to take care of it, and you often asked blacksmiths to adjust it, so you really treasured it."
+],
+"66": [
+"d8d864b1a15a",
+"So you care about it that much. It must be a fine sword."
+],
+"72": [
+"25d9437fabed",
+"Is it a memento of Valen, maybe?"
+],
+"77": [
+"0dbb3f943062",
+"No, my father has nothing to do with it. The only memento I have of him is the summoning bracelet."
+],
+"78": [
+"23412c6c38ce",
+"And it's not a fine sword, either. I think that it's probably an ordinary one that you could find anywhere."
+],
+"83": [
+"df150cb86a61",
+"Is that so?"
+],
+"87": [
+"2946b3940d9d",
+"Yeah, I don't think that there's any special story behind it."
+],
+"91": [
+"784a0f722203",
+"When I was little, I used a practice sword that we had at home. But I grew, and it didn't suit my body anymore. It was a good opportunity, and I thought that I needed a sword I could really fight with."
+],
+"92": [
+"b678963d6686",
+"So I saved up some money and bought it from a peddler. I don't think that it was very expensive compared to the others."
+],
+"97": [
+"2ef59906aad0",
+"So it really is a sword with nothing remarkable about it? But if you look at it that way..."
+],
+"105": [
+"2dfb7147f427",
+"isn't it all the more amazing that you've made it through every battle so far with that sword?"
+],
+"109": [
+"18ac45376ebc",
+"If you put it like that, isn't it the same for you, Tristan? It wasn't a weapon to begin with, after all."
+],
+"115": [
+"22021a9c528c",
+"Well, that's true, but it's kinda different by now..."
+],
+"120": [
+"1eeda076c8f9",
+"You're an ordinary human, Captain, but you kept up with all the Legends, right? It's a bit late to say it, but isn't that crazy?"
+],
+"124": [
+"9e0f0408dde1",
+"According to Hohenheim, my body isn't completely ordinary..."
+],
+"128": [
+"53d42c574c08",
+"She had said that the physical difference between a Legend and a human is whether they have the factor that activates mana."
+],
+"129": [
+"7777d7bc68dc",
+"Since I have Roland's blood in me, I have that factor, too, although less of it than a Legend."
+],
+"134": [
+"74452229ec57",
+"But that's only something you learned afterward, isn't it? You weren't aware of it from the start, were you?"
+],
+"139": [
+"12901d16e6dd",
+"And yet, you took Arthur's Heart Spell head-on... That's insane."
+],
+"148": [
+"ad0a8724fe42",
+"Even if you didn't know how powerful it is... right?"
+],
+"152": [
+"e00532dc5c4f",
+"They were talking about what had happened in Nubina. Back then, the Crusaders and the Knights of the Round Table were enemies."
+],
+"159": [
+"4f2582cb1cfb",
+"Jeanne and the others were often worried about you, <name></name>."
+],
+"163": [
+"c6e6f47cc716",
+"Even so, all I could do was to stand up to it."
+],
+"169": [
+"133963d5c150",
+"You're right. It's because you're like that, <name></name>, that everyone followed you."
+],
+"174": [
+"d576a00698d1",
+"But really, take good care of yourself, okay?"
+],
+"178": [
+"cf03804be764",
+"Thank you for worrying about me. I'll be careful."
+],
+"184": [
+"1677faaf1616",
+"So, back to the sword. Did you never think of getting a better, more expensive one?"
+],
+"188": [
+"dc594e92f370",
+"I did think about it, but I guess it's the way it feels. Even when I try another sword, I end up liking my usual one best."
+],
+"193": [
+"249c5862a96a",
+"But with a stronger weapon, you could achieve even more in battle, couldn't you?"
+],
+"197": [
+"7c9204388577",
+"That's true. But I thought that I should train myself rather than rely on the strength of a weapon."
+],
+"204": [
+"85a7d7b67f9f",
+"I see. I'd expect nothing less of you, Captain!"
+],
+"209": [
+"0f5cd10d85e5",
+"......"
+],
+"215": [
+"975d22a63e45",
+"Captain?"
+],
+"220": [
+"2e409737e1cc",
+"Galahad praised me sincerely, but suddenly, I began to ask myself whether that had really been all."
+],
+"221": [
+"9dca4cc4fba4",
+"...No, sorry. I may have tried to sound a little cool."
+],
+"226": [
+"5619e2edd0cb",
+"What do you mean?"
+],
+"230": [
+"b6c6d0a7cf19",
+"I think that I was a little envious of all of you."
+],
+"234": [
+"aa46639bf498",
+"Given by a god, or never missing its mark... The weapons you all have come with special legends, don't they?"
+],
+"235": [
+"9a704533d4dd",
+"There's no use in wanting what others have, but I can't say that I never felt that way at all."
+],
+"240": [
+"50e7f52653a2",
+"Huh, I never would've thought that about you, Captain, so it's kinda surprising."
+],
+"244": [
+"bfa6efe54be5",
+"It's true, I don't really say it out loud. I think that it was especially like that when I met the Knights of the Round Table."
+],
+"245": [
+"cd04d0f9a6c4",
+"I was only thinking about getting stronger... That's also why I ended up at odds with Arthur and the rest of you."
+],
+"250": [
+"b1bcd792442c",
+"Oh, was that it?"
+],
+"254": [
+"ee5b0c430d91",
+"Arthur told me that I wasn't fit to be a hero and should hand over the bracelet, but I wouldn't accept it."
+],
+"261": [
+"0f06a3bc7438",
+"Oh... Back then, we..."
+],
+"265": [
+"d1483786a198",
+"No, it's fine. It's true that I was inexperienced."
+],
+"271": [
+"accbaecb942d",
+"Thanks to that, I felt like I wanted to work harder. That hasn't changed to this day. I don't want to be an embarrassment to all of you."
+],
+"276": [
+"a21a2faa3fb1",
+"I see... I'm glad that we got to hear your story today, Captain."
+],
+"280": [
+"cc46b6e45f71",
+"I'm glad that I got to hear yours, too. Let's make sure that your weapons get repaired."
+],
+"285": [
+"0a98e74d83e7",
+"And your sword, too, Captain. Let's get it fixed without fail!"
+],
+"289": [
+"9a5fbb4fc1f6",
+"And so, having confirmed each other's determination, we rested our bodies for the next day."
+]
+}
+}
