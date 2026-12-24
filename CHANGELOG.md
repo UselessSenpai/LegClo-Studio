@@ -2,6 +2,12 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.36-beta (24 December 2026)
+
+### Added
+- Prepared suggestions for the first episode of 17 more character stories, 40 in total, among them Solomon, Hades and Michael. They were missing in 0.1.31-beta, although its list called the suggestions complete.
+- Names of the speakers in these stories.
+
 ## 0.1.35-beta (24 December 2026)
 
 ### Added
