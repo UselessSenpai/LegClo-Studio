@@ -1,6 +1,6 @@
 """Drawing by the processor alone (soft/soft.c): same interface and same picture as raster_gl.Compositor, for computers without a usable graphics card.
 The orders of a picture are collected and carried out at the end, in strips shared between all processor cores."""
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 import ctypes as C
 import os
 import platform
@@ -37,8 +37,8 @@ def lib():
     """The drawing library, or None (reason in why())"""
     global _L, _why
     if _L is not None or _why: return _L
-    if os.name == 'nt' and platform.machine().lower() in ('amd64', 'x86_64') and not C.windll.kernel32.IsProcessorFeaturePresent(36):      # PF_SSSE3_INSTRUCTIONS_AVAILABLE
-        _why = 'processor without SSSE3'; return None
+    if os.name == 'nt' and platform.machine().lower() in ('amd64', 'x86_64') and not C.windll.kernel32.IsProcessorFeaturePresent(38):      # PF_SSE4_2_INSTRUCTIONS_AVAILABLE
+        _why = 'processor without SSE4.2'; return None
     for n in names():
         try:
             l = C.CDLL(str(D / n)); P = C.c_void_p; I = C.c_int; F = C.c_double
@@ -46,8 +46,8 @@ def lib():
             l.soft_texture.argtypes = [P, I, I, P]; l.soft_sprite.argtypes = [P, P, I, P, P, I, P, P, I, I, F, F, I, F, F, P, P, I]
             l.soft_dots.argtypes = [P, I, P, P, I]; l.soft_noise.restype = None; l.soft_noise.argtypes = [I, P, P, F, F, I, F, F, P, P]
             l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
-            l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]
-            if l.soft_version() != 4: raise OSError('wrong version')
+            l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = l.soft_embers16.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]; l.soft_embers16.restype = l.soft_sparks.restype = l.soft_between.restype = None; l.soft_sparks.argtypes = [I, P, P, P, P, I, I, C.c_float, C.c_float, P, P, P, C.c_float, P, P]; l.soft_between.argtypes = [P, I, I, P, P, P, P]
+            if l.soft_version() != 5: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
@@ -145,7 +145,15 @@ class SoftCompositor:
         if (a > 0).any(): self._op(COLS if axis == 0 else ROWS, a, *(float(x) for x in np.broadcast_to(np.asarray(col, np.float32), (3,))))
 
     def cover_cols(self, col, a_row): self.cover_lines(col, a_row, 0)
-    def overlay_pm(self, arr4, key=None): self._op(OVER, np.ascontiguousarray(arr4, np.float32))
+    def overlay_pm(self, arr4, key=None):
+        """key: name of a picture that never changes; it is kept as 16 bit numbers."""
+        if key is None: self._op(OVER, np.ascontiguousarray(arr4, np.float32)); return
+        k = (key, self.W, self.H); a = _KEPT.get(k)
+        if a is None:
+            if arr4.min() < 0 or arr4.max() > 1.001: self._op(OVER, np.ascontiguousarray(arr4, np.float32)); return
+            if len(_KEPT) >= 12: _KEPT.pop(next(iter(_KEPT)))
+            a = _KEPT[k] = np.ascontiguousarray(np.rint(np.asarray(arr4, np.float32) * np.float32(ONE)).astype(np.int16))
+        self.patch(a, 0, 0)
     def gray(self, strength, fill): self._op(GRAY, None, float(strength), float(fill))
     def patch(self, a, x, y, f=1.0, rows=None):
         """Finished piece (premultiplied, int16, 1.0 = ONE) at picture point x, y with opacity f; rows = opaque_rows(a): figures below are not drawn where nobody can see them."""
@@ -161,7 +169,7 @@ class SoftCompositor:
     def quads(self, todo, sheet=0):
         """Particles (list of event_particles.visible) in their order, as raster_gl.Compositor.quads."""
         if not todo: return
-        par = np.array([[q[0], q[1], q[2], q[3], q[4].shape[1], q[4].shape[0], *q[5].reshape(-1), *q[6].reshape(-1), *q[7], q[8], float(q[9])] for q in todo], np.float64); tx = (C.c_void_p * len(todo))(*[q[4].ctypes.data for q in todo]); self.refs.append([q[4] for q in todo])
+        par = np.array([[q[0], q[1], q[2], q[3], q[4].shape[1], q[4].shape[0], *q[5].reshape(-1), *q[6].reshape(-1), *q[7], q[8], float(q[9])] for q in todo], np.float64); ts = [_dot(q[4]) for q in todo]; tx = (C.c_void_p * len(todo))(*[t.ctypes.data for t in ts]); self.refs.append(ts)
         if _L.soft_dots(self.j, len(todo), _p(par), tx, sheet): raise RuntimeError('particles could not be drawn')
 
     def clamp01(self): self._op(CLAMP)
@@ -191,6 +199,14 @@ def draw(data, tex, H, W, scale, ox, oy, ss=2):
     """One figure alone like raster_gl.draw: premultiplied RGBA float32 (H, W, 4)."""
     c = get_comp(W, H); c._start(); c._op(BG, _clear(W, H)); c.sprite(data, tex, scale, ox, oy, 1.0, 1.0, ('alone',)); c._flush()
     return np.ctypeslib.as_array(C.cast(_L.soft_full(c.j), C.POINTER(C.c_int16)), (H, W, 4)).astype(np.float32) / np.float32(ONE)
+
+
+_DOTS = {}; _KEPT = {}
+def _dot(t):
+    """Texture of a particle for soft_dots: 16 bit numbers (1.0 = ONE) with a border of one repeated point."""
+    k = _DOTS.get(id(t))
+    if k is None: k = _DOTS[id(t)] = (t, np.ascontiguousarray(np.pad(t, ((1, 1), (1, 1), (0, 0)), mode='edge').astype(np.int16) * 64))      # t is kept, so its id stays its own
+    return k[1]
 
 
 def opaque_rows(a):

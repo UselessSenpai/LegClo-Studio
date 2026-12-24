@@ -1247,7 +1247,7 @@ class MaskField:
     def array(self):
         k = (self.kind, self.rate, self.ox, self.oy, self.pxu, self.H, self.W); m = _CM_RATE.get(k)
         if m is None:
-            m = ((1.0 - cmask_field(self.kind, self.ox, self.oy, self.H, self.W, self.pxu)) * self.rate)[..., 0]
+            m = 1.0 - cmask_field(self.kind, self.ox, self.oy, self.H, self.W, self.pxu)[..., 0]; m *= self.rate
             if len(_CM_RATE) >= 8: _CM_RATE.pop(next(iter(_CM_RATE)), None)
             _CM_RATE[k] = m
         return m
@@ -1287,8 +1287,12 @@ def cmask_field(kind, ox, oy, H, W, pxu, rt=(1920.0, 1080.0)):
     inx = (xs >= 0) & (xs <= tw); iny = (ys >= 0) & (ys <= th)
     x0 = np.clip(np.floor(xs - 0.5).astype(np.int64), 0, tw - 1); x1 = np.clip(x0 + 1, 0, tw - 1); fx = np.clip(xs - 0.5 - x0, 0.0, 1.0)
     y0 = np.clip(np.floor(ys - 0.5).astype(np.int64), 0, th - 1); y1 = np.clip(y0 + 1, 0, th - 1); fy = np.clip(ys - 0.5 - y0, 0.0, 1.0)
-    fx = fx.astype(np.float32); fy = fy.astype(np.float32); row = tex[:, x0] * (1 - fx) + tex[:, x1] * fx; row[:, ~inx] = 1.0      # first along the rows of the mask (640 rows), then between them
-    m = row[y0]; m *= (1 - fy)[:, None]; b_ = row[y1]; b_ *= fy[:, None]; m += b_; m[~iny] = 1.0
+    fx = fx.astype(np.float32); fy = fy.astype(np.float32); t_ = tex if kind == 99 else tex[:1]; row = t_[:, x0] * (1 - fx) + t_[:, x1] * fx; row[:, ~inx] = 1.0      # first along the rows of the mask (640 rows), then between them
+    import raster_soft; l_ = raster_soft.lib()
+    if kind != 99: m = np.empty((H, W), np.float32); m[:] = row[0]      # every row of this mask is the same
+    elif l_ is None: m = row[y0]; m *= (1 - fy)[:, None]; b_ = row[y1]; b_ *= fy[:, None]; m += b_
+    else: g_ = [np.ascontiguousarray(row, np.float32), y0.astype(np.int32), y1.astype(np.int32), fy]; m = np.empty((H, W), np.float32); l_.soft_between(g_[0].ctypes.data, W, H, *(z.ctypes.data for z in g_[1:]), m.ctypes.data)
+    m[~iny] = 1.0
     m = m[..., None]; m.flags.writeable = False
     if len(_CM_DONE) >= 8: _CM_DONE.pop(next(iter(_CM_DONE)), None)
     _CM_DONE[kx] = m      # a character that stands still needs the same field in every picture

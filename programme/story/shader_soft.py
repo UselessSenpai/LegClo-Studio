@@ -94,7 +94,7 @@ class Program:
             elif n == 'mov': put(ops[0], lambda c: get(ops[1], c), sat)
             elif n in OPS: put(ops[0], lambda c: N(n, tuple(get(o, c) for o in ops[1:])), sat)
             else: raise NichtUmgesetzt('DXBC: instruction %s not implemented' % n)
-        self.out = list(O); self._plan()
+        self.out = list(O); self.kept = {}; self.moving = self.last = None; self._plan()
 
     def node(self, op, a):
         """Number of a calculation; the same one is only made once, simple ones are left out."""
@@ -189,11 +189,19 @@ class Program:
             if q[0] in (SAMPLE, SAMPLE_XY): q[1] = self.texs.index(q[1])
         if self.regs > 60 or len(self.uni) > 100 or len(self.row) > 60: raise NichtUmgesetzt('pixel program too long')
 
-    def order(self, tt, u, v):
-        """Everything soft.c needs for the time tt: u = share of the texture position of every column (across, upwards), v = of every row."""
-        val = {}; T = [_f(tt / 20.0), _f(tt), _f(tt * 2.0), _f(tt * 3.0)]; u = [np.asarray(q, _f) for q in u]; v = [np.asarray(q, _f) for q in v]; nu, nv = len(u[0]), len(v[1])
+    def order(self, tt, u, v, key=None):
+        """Everything soft.c needs for the time tt: u = share of the texture position of every column (across, upwards), v = of every row. key: name of these positions; what does not depend on the time is kept for it."""
+        T = [_f(tt / 20.0), _f(tt), _f(tt * 2.0), _f(tt * 3.0)]; kept = self.kept.get(key) if key is not None else None
+        if self.moving is None:
+            self.moving = set()
+            for i in self.need:
+                op, a = self.nodes[i]
+                if op == 't' or op in OPS and any(q in self.moving for q in a): self.moving.add(i)
+        if kept is None:
+            u = [np.ascontiguousarray(q, _f) for q in u]; v = [np.ascontiguousarray(q, _f) for q in v]; nu, nv = len(u[0]), len(v[1]); val = {}; first = True
+        else: val, nu, nv, still, col, row = kept; val = dict(val); first = False
         for i in self.need:
-            if self.kind[i] == 4: continue
+            if self.kind[i] == 4 or i in val: continue
             op, a = self.nodes[i]
             if op == 'c': val[i] = _f(a[0])
             elif op == 'b': val[i] = np.uint32(a[0]).view(_f)
@@ -210,10 +218,23 @@ class Program:
             i = np.floor(p); f = (p - i).astype(_f); i = i.astype(np.int64)
             a, b = (i % size, (i + 1) % size) if wrap == 0 else (np.clip(i, 0, size - 1), np.clip(i + 1, 0, size - 1))
             return a.astype(np.int32), b.astype(np.int32), f
+        if first: still = {}
         sep = []
         for r, uu, vv in self.seps:
-            t = self.tex[r]; h, w = t.u8.shape[:2]; sep.append(line(uu, nu, w, t.wrapu, False) + line(vv, nv, h, t.wrapv, True))
-        return const, full(self.col, nu), full(self.row, nv), sep
+            t = self.tex[r]; h, w = t.u8.shape[:2]; one = ()
+            for q, n, size, wrap, flip in ((uu, nu, w, t.wrapu, False), (vv, nv, h, t.wrapv, True)):
+                z = still.get((q, size, wrap, flip))
+                if z is None:
+                    z = line(q, n, size, wrap, flip)
+                    if q not in self.moving: still[q, size, wrap, flip] = z
+                one += z
+            sep.append(one)
+        if first or any(i in self.moving for i in self.col): col = full(self.col, nu)
+        if first or any(i in self.moving for i in self.row): row = full(self.row, nv)
+        if first and key is not None:
+            if len(self.kept) >= 4: self.kept.pop(next(iter(self.kept)))
+            self.kept[key] = ({i: x for i, x in val.items() if i not in self.moving}, nu, nv, still, col, row)
+        return const, col, row, sep
 
 
 class _Order(C.Structure):
@@ -230,16 +251,18 @@ def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0
     if angle:
         c, s = math.cos(angle), math.sin(angle); mx, my = x0 + w / 2.0, y0 + h / 2.0
         if any(abs(dx * c - dy * s) > w / 2.0 or abs(dx * s + dy * c) > h / 2.0 for dx in (-mx, W - mx) for dy in (-my, H - my)): raise NichtUmgesetzt('turned picture that does not cover the screen')
-        xa, xb, ya, yb = 0, W, 0, H; gx = np.arange(max(W, 64)) + 0.5 - mx; gy = np.arange(H) + 0.5 - my; u = [gx * c / w + 0.5, -gx * s / h + 0.5]; v = [-gy * s / w, -gy * c / h]
+        xa, xb, ya, yb = 0, W, 0, H; fx = fy = 0; gx = np.arange(max(W, 64)) + 0.5 - mx; gy = np.arange(H) + 0.5 - my; u = [gx * c / w + 0.5, -gx * s / h + 0.5]; v = [-gy * s / w, -gy * c / h]
     else:
         xa, xb = max(0, int(math.ceil(x0 - 0.5))), min(W, int(math.floor(x0 + w - 0.5)) + 1); ya, yb = max(0, int(math.ceil(y0 - 0.5))), min(H, int(math.floor(y0 + h - 0.5)) + 1)
+        fx, fy = xa, ya; u = [(np.arange(xa, max(xb, xa) + 64) + 0.5 - x0) / w] * 2; v = [1.0 - (np.arange(ya, max(yb, ya + 1)) + 0.5 - y0) / h] * 2      # 64 more: soft.c always takes whole blocks
         if clip: xa, xb, ya, yb = max(xa, clip[0]), min(xb, clip[1]), max(ya, clip[2]), min(yb, clip[3])      # only this part of the screen
         if xb <= xa or yb <= ya: return
-        u = [(np.arange(xa, max(xb, xa + 64)) + 0.5 - x0) / w] * 2; v = [1.0 - (np.arange(ya, yb) + 0.5 - y0) / h] * 2
     if blend[0] not in BLEND or blend[1] not in BLEND: raise NichtUmgesetzt('Blend factor %d/%d not implemented' % tuple(blend))
     if len(prog.seps) > 16 or len(prog.texs) > 8: raise NichtUmgesetzt('pixel program with too many textures')
     if tuple(st) != (1.0, 1.0, 0.0, 0.0): u = [u[0] * st[0] + st[2], u[1] * st[1] + (st[3] if angle else 0.0)]; v = [v[0] * st[0], v[1] * st[1] + (0.0 if angle else st[3])]
-    const, col, row, sep = prog.order(tt, u, v); p = lambda a: a.ctypes.data
+    key = (W, H, tuple(rect), angle, tuple(st)); last = prog.last      # several parts of the same picture: calculated once, every part takes its columns and rows
+    if last is None or last[0] != (key, tt): last = prog.last = ((key, tt), prog.order(tt, u, v, key))
+    const, col, row, sep = last[1]; p = lambda a: a.ctypes.data; dx, dy = xa - fx, ya - fy; n = max(xb - xa, 64); col = np.ascontiguousarray(col[:, dx:dx + n]); row = np.ascontiguousarray(row[:, dy:dy + yb - ya]); sep = [tuple(q[dx:] for q in z[:3]) + tuple(q[dy:] for q in z[3:]) for z in sep]
     o = _Order(code=p(prog.code), n=len(prog.code), regs=prog.regs, nconst=len(prog.uni), ncol=len(prog.col), nrow=len(prog.row), nsep=len(sep), x0=xa, x1=xb, y0=ya, y1=yb, sf=blend[0], df=blend[1], based=int(base is not None), consts=p(const), col=p(col), row=p(row))
     o.out[:] = prog.oat; o.base[:] = base or (0.0, 0.0, 0.0)
     for i, r in enumerate(prog.texs): t = prog.tex[r].u8; o.tex[i] = p(t); o.tw[i] = t.shape[1]; o.th[i] = t.shape[0]; o.wrap[i] = prog.tex[r].wrapu

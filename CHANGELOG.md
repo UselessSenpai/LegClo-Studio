@@ -2,6 +2,19 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.23-beta (24 December 2026)
+
+### Changed
+All of this is about computers without a graphics card:
+- **Snow, blizzards and sandstorms** are drawn about twice as fast.
+- **Volcano weather** takes less than half the time.
+- **Fire, force fields and rain** are drawn 10 to 30 % faster, on processors without AVX2 rain about twice as fast.
+- **Battle scenes with moving backgrounds** and characters with soft edges need less preparation for every picture.
+- Processors without AVX2 now need SSE4.2 (every processor since 2011) for the fast way of drawing.
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.22-beta (24 December 2026)
 
 ### Fixed

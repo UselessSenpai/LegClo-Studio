@@ -324,17 +324,50 @@ static void sprite_band(Job *J, Order *o, Local *l, int16_t *fr, int b) {
   }
   for (int i = 0; i < y1 - y0; i++) if (l->hi[i] >= 0) memset(l->ss + (size_t)i * pt + l->lo[i] * 4, 0, (size_t)(l->hi[i] - l->lo[i]) * 8); }
 
-API void soft_quads(float *out, int W, int b0, int b1, int mode, float clear, int n, const double *par, const uint8_t *const *tex);
-/* particles (soft_dots): the rows of this strip as numbers 0..1, the particles into them, back. sheet 0: directly into the picture; otherwise on black with alpha 1, then 1: added to the picture, 2: picture * alpha + colour */
-static void dots_band(const Order *o, int16_t *fr, int W, int y0, int y1) { const double *p = (const double *)o->tri; int n = o->i[0], sheet = o->i[1], hit = 0, N = (y1 - y0) * W * 4; for (int i = 0; i < n && !hit; i++) hit = p[i * 23] < y1 && p[i * 23 + 1] > y0;
-  if (!hit) return; float *b = (float *)malloc(sizeof(float) * N); if (!b) return;
-  if (sheet) for (int i = 0; i < N; i++) b[i] = (i & 3) == 3; else for (int i = 0; i < N; i++) b[i] = fr[i] * (1.f / ONE);
-  soft_quads(b - (size_t)y0 * W * 4, W, y0, y1, 1, 0, n, p, (const uint8_t *const *)o->run);
-  if (sheet == 2) for (int x = 0; x < N; x += 4) { const float a = b[x + 3]; for (int c = 0; c < 4; c++) b[x + c] += fr[x + c] * (1.f / ONE) * a; }
-  else if (sheet) for (int i = 0; i < N; i++) b[i] += fr[i] * (1.f / ONE);
-  for (int i = 0; i < N; i++) { float v = b[i]; v = v < 0 ? 0 : v; v = v > 1 ? 1 : v; fr[i] = (int16_t)(int32_t)(v * ONE + 0.5f); }
-  for (int i = 3; i < N; i += 4) fr[i] = ONE;
-  free(b); }
+/* 15 bit fractions of 16.16 positions, four times per sample */
+#if defined(__AVX2__)
+INL V frac(Pos p) { const V sp = _mm256_setr_epi8(0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9, 0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9); return _mm256_shuffle_epi8(_mm256_cvtepu32_epi64(_mm_srli_epi32(_mm_and_si128(p, _mm_set1_epi32(0xFFFF)), 1)), sp); }
+INL void places(Pos u, Pos v, int w, int32_t *i) { _mm_storeu_si128((__m128i *)i, _mm_add_epi32(_mm_mullo_epi32(_mm_srai_epi32(v, 16), _mm_set1_epi32(w)), _mm_srai_epi32(u, 16))); }
+#else
+INL V frac(Pos p) { int16_t w[8]; for (int k = 0; k < 2; k++) for (int c = 0; c < 4; c++) w[k * 4 + c] = (int16_t)((p.p[k] & 0xFFFF) >> 1); return ld(w); }
+INL void places(Pos u, Pos v, int w, int32_t *i) { for (int k = 0; k < 2; k++) i[k] = (v.p[k] >> 16) * w + (u.p[k] >> 16); }
+#endif
+static void inside(double a, double b, double *lo, double *hi);
+/* particles (soft_dots) in 16 bit numbers. Textures: 1.0 = ONE, not premultiplied, with a border of one repeated point. Parameters of a particle as in soft_quads.
+   sheet 0: directly into the picture; otherwise on black with alpha 1, then 1: added to the picture, 2: picture * alpha + colour */
+INL void dot_blend(int16_t *D, V c, int addb, V lim, V solid, int m) { int16_t tmp[NP * 4], *to = D; const V f = unit(alpha(c)); if (m < NP) { memset(tmp, 0, sizeof tmp); memcpy(tmp, D, (size_t)m * 8); D = tmp; }
+  const V d = ld(D); st(D, vmax(addb ? vmin(add(d, mul(c, f)), lim) : add(d, mul(sub(c, d), f)), solid)); if (m < NP) memcpy(to, tmp, (size_t)m * 8); }
+#define EXACT 64      /* a new exact start of the texture positions every 64 points */
+static void dots_band(const Order *o, Local *l, int16_t *fr, int W, int y0, int y1) {
+  const double *q = (const double *)o->tri; const int16_t *const *tex = (const int16_t *const *)o->run; const int n = o->i[0], sheet = o->i[1], pt = (W * 2 + 16) * 4; const V lim = set(ONE), solid = sheet ? set(0) : set4(0, 0, 0, ONE); int hit = 0, kept = 0;
+  int16_t *buf = sheet ? l->ss : fr, *R[2] = {l->ss + (size_t)pt * BAND, l->ss + (size_t)pt * (BAND + 1)};
+  for (int i = 0; i < n; i++, q += 23) { const int ya = q[0] > y0 ? (int)q[0] : y0, yb = q[1] < y1 ? (int)q[1] : y1; if (ya >= yb) continue;
+    if (sheet && !hit) { const V e = set4(0, 0, 0, ONE); for (int x = 0; x < W * (y1 - y0); x += NP) st(buf + (size_t)x * 4, e); } hit = 1;
+    const double *M = q + 6, *U = q + 12, ux = M[0], vx = M[3]; const int w = (int)q[4] + 2, addb = q[22] != 0, upright_ = M[1] == 0 && vx == 0; const int16_t *t = tex[i]; const int32_t mu = ((int)q[4] + 1) * 65536 - 1, mv = ((int)q[5] + 1) * 65536 - 1, du = (int32_t)lrint(ux * 65536), dv = (int32_t)lrint(vx * 65536);
+    const V col = set4(k15(q[18] * 255), k15(q[19] * 255), k15(q[20] * 255), k15(q[21] * 255)); const Pos su = pos(0, du), sv = pos(0, dv); int have[2] = {-1, -1}, xa0 = -1, xb0 = -1, from[2] = {0, 0}, to[2] = {0, 0};
+    for (int y = ya; y < yb; y++) { double lo = q[2], hi = q[3]; inside(U[0], U[1] * y + U[2], &lo, &hi); inside(U[3], U[4] * y + U[5], &lo, &hi); const int xa = (int)ceil(lo), xb = (int)ceil(hi); if (xa >= xb) continue;
+      const double u0 = M[1] * y + M[2] + 1, v0 = M[4] * y + M[5] + 1; int16_t *row = buf + (size_t)(y - y0) * W * 4;
+      if (upright_) {      /* texture rows parallel to the picture rows: the two rows a picture row lies between are stretched to its width once and kept */
+        if (xa != xa0 || xb != xb0) { have[0] = have[1] = -1; xa0 = xa; xb0 = xb; }
+        double v = v0 < 0 ? 0 : v0 > mv / 65536.0 ? mv / 65536.0 : v0; const int r0 = (int)v; const V fy = set(k15(v - r0));
+        if (have[1] == r0 || have[0] == r0 + 1) { int16_t *z = R[0]; R[0] = R[1]; R[1] = z; int k = have[0]; have[0] = have[1]; have[1] = k; k = from[0]; from[0] = from[1]; from[1] = k; k = to[0]; to[0] = to[1]; to[1] = k; }
+        const int len = xb - xa;
+        for (int k = 0; k < 2; k++) { if (have[k] == r0 + k) continue; have[k] = r0 + k; kept = 1; int16_t *r = R[k]; const int16_t *src = t + (size_t)(r0 + k) * w * 4; const Pos none = pos(0, 0); int f = len, e = 0;
+          for (int s0 = 0; s0 < len; s0 += EXACT) { Pos uu = at((int32_t)floor((u0 + ux * (xa + s0)) * 65536), su);
+            for (int x = s0; x < s0 + EXACT && x < len; x += NP, uu = next(uu, du)) { const Pos a = within(uu, mu); int32_t ix[NP]; V L, H; places(a, none, 0, ix); pairs(src, ix, &L, &H); const V c = mul(add(L, mul(sub(H, L), frac(a))), col); st(r + (size_t)x * 4, c); if (!zero(alpha(c))) { if (x < f) f = x; e = x + NP; } } }
+          from[k] = f; to[k] = e; }
+        const int f = from[0] < from[1] ? from[0] : from[1], e0 = to[0] > to[1] ? to[0] : to[1], e = e0 < len ? e0 : len; const int16_t *A = R[0], *B = R[1]; int16_t *D = row + (size_t)xa * 4; int x = f;      /* what is transparent on the left and right is left out */
+        for (; x + NP <= e; x += NP) { const V a = ld(A + (size_t)x * 4); dot_blend(D + (size_t)x * 4, add(a, mul(sub(ld(B + (size_t)x * 4), a), fy)), addb, lim, solid, NP); }
+        if (x < e) { const V a = ld(A + (size_t)x * 4); dot_blend(D + (size_t)x * 4, add(a, mul(sub(ld(B + (size_t)x * 4), a), fy)), addb, lim, solid, e - x); }
+        continue; }
+      for (int s0 = xa; s0 < xb; s0 += EXACT) { const int e = s0 + EXACT < xb ? s0 + EXACT : xb; Pos uu = at((int32_t)floor((u0 + ux * s0) * 65536), su), vv = at((int32_t)floor((v0 + vx * s0) * 65536), sv);
+        for (int x = s0; x < e; x += NP, uu = next(uu, du), vv = next(vv, dv)) { const Pos a = within(uu, mu), b = within(vv, mv); int32_t ix[NP]; V L, H, L2, H2; places(a, b, w, ix); pairs(t, ix, &L, &H); pairs(t + w * 4, ix, &L2, &H2);
+          const V fx = frac(a), p = add(L, mul(sub(H, L), fx)), p2 = add(L2, mul(sub(H2, L2), fx)); dot_blend(row + (size_t)x * 4, mul(add(p, mul(sub(p2, p), frac(b))), col), addb, lim, solid, e - x); } } } }
+  if (kept) memset(l->ss + (size_t)pt * BAND, 0, (size_t)pt * 2 * 2);
+  if (!hit || !sheet) return; const int N = W * (y1 - y0);
+  for (int x = 0; x < N; x += NP) { int16_t tmp[NP * 4], *D = fr + (size_t)x * 4; const int m = N - x; if (m < NP) { memset(tmp, 0, sizeof tmp); memcpy(tmp, D, (size_t)m * 8); D = tmp; }
+    const V s = ld(buf + (size_t)x * 4), d = ld(D); st(D, vmax(vmin(add(sheet == 2 ? mul(d, unit(alpha(s))) : d, s), lim), set4(0, 0, 0, ONE))); if (m < NP) memcpy(fr + (size_t)x * 4, tmp, (size_t)m * 8); }
+  memset(buf, 0, (size_t)(N + NP) * 8); }
 
 /* ---- one strip of the picture ---- */
 /* Pixel program of the game (shader_soft.py): registers of 64 points; an input below 0 is a constant (-1 ...), a value per column (-1025 ...) or per row (-2049 ...).
@@ -357,6 +390,12 @@ static void sines(const float *a, float *d, double add) { const double K = 67553
     double p = -7.6471637318198164759e-13 + q * 2.8114572543455207632e-15; p = 1.6059043836821614599e-10 + q * p; p = -2.5052108385441718775e-08 + q * p; p = 2.7557319223985890653e-06 + q * p; p = -1.9841269841269841270e-04 + q * p; p = 8.3333333333333333333e-03 + q * p; p = -1.6666666666666666667e-01 + q * p;
     d[i] = (float)(sg * (r + r * q * p)); } }
 #if defined(__AVX2__)
+/* d = m[a] + (m[b] - m[a]) * f. Enlarged textures: the 8 points lie between at most 8 neighbouring texels, one load is enough for all of them (m has 8 more numbers at its end) */
+static inline void stretch8(const float *m, const int32_t *a, const int32_t *b, const float *f, float *d) {
+  for (int i = 0; i < NB; i += 8) { const __m256i A = _mm256_loadu_si256((const __m256i *)(a + i)), B = _mm256_loadu_si256((const __m256i *)(b + i)); const int from = a[i] < a[i + 7] ? a[i] : a[i + 7]; const __m256i o = _mm256_set1_epi32(from), p = _mm256_sub_epi32(A, o), q = _mm256_sub_epi32(B, o); __m256 l, r;
+    if (_mm256_testz_si256(_mm256_or_si256(p, q), _mm256_set1_epi32(~7))) { const __m256 v = _mm256_loadu_ps(m + from); l = _mm256_permutevar8x32_ps(v, p); r = _mm256_permutevar8x32_ps(v, q); }
+    else { const int32_t *x = a + i, *y = b + i; l = _mm256_setr_ps(m[x[0]], m[x[1]], m[x[2]], m[x[3]], m[x[4]], m[x[5]], m[x[6]], m[x[7]]); r = _mm256_setr_ps(m[y[0]], m[y[1]], m[y[2]], m[y[3]], m[y[4]], m[y[5]], m[y[6]], m[y[7]]); }
+    _mm256_storeu_ps(d + i, _mm256_add_ps(l, _mm256_mul_ps(_mm256_sub_ps(r, l), _mm256_loadu_ps(f + i)))); } }
 /* texture at any position, 8 points at once, only the colours that are needed */
 static void texture8(const uint8_t *t, int w, int h, int rep, const float *a, const float *b, float *const *out) {
   const __m256 W = _mm256_set1_ps((float)w), H = _mm256_set1_ps((float)h), half = _mm256_set1_ps(.5f), one = _mm256_set1_ps(1.f), k = _mm256_set1_ps(1 / 255.f); const __m256i w1 = _mm256_set1_epi32(w - 1), h1 = _mm256_set1_epi32(h - 1), z = _mm256_setzero_si256(), i1 = _mm256_set1_epi32(1), ff = _mm256_set1_epi32(255), wi = _mm256_set1_epi32(w);
@@ -365,14 +404,30 @@ static void texture8(const uint8_t *t, int w, int h, int rep, const float *a, co
     if (rep) { x0 = _mm256_and_si256(x0, w1); x1 = _mm256_and_si256(x1, w1); y0 = _mm256_and_si256(y0, h1); y1 = _mm256_and_si256(y1, h1); }      /* sizes are powers of two */
     else { x0 = _mm256_min_epi32(_mm256_max_epi32(x0, z), w1); x1 = _mm256_min_epi32(_mm256_max_epi32(x1, z), w1); y0 = _mm256_min_epi32(_mm256_max_epi32(y0, z), h1); y1 = _mm256_min_epi32(_mm256_max_epi32(y1, z), h1); }
     y0 = _mm256_mullo_epi32(y0, wi); y1 = _mm256_mullo_epi32(y1, wi); int32_t o[4][8]; _mm256_storeu_si256((__m256i *)o[0], _mm256_add_epi32(y0, x0)); _mm256_storeu_si256((__m256i *)o[1], _mm256_add_epi32(y0, x1)); _mm256_storeu_si256((__m256i *)o[2], _mm256_add_epi32(y1, x0)); _mm256_storeu_si256((__m256i *)o[3], _mm256_add_epi32(y1, x1));
-    const int32_t *T = (const int32_t *)t; __m256i p[4]; for (int c = 0; c < 4; c++) { const int32_t *q = o[c]; p[c] = _mm256_setr_epi32(T[q[0]], T[q[1]], T[q[2]], T[q[3]], T[q[4]], T[q[5]], T[q[6]], T[q[7]]); }
+    const int32_t *T = (const int32_t *)t; __m256i p[4];
+    if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(_mm256_sub_epi32(x1, x0), i1)) == -1) for (int c = 0; c < 4; c += 2) { const int32_t *q = o[c];      /* two neighbours with one load */
+#define TWO(i, j) _mm_castsi128_ps(_mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i *)(T + q[i])), _mm_loadl_epi64((const __m128i *)(T + q[j]))))
+      const __m256 l = _mm256_insertf128_ps(_mm256_castps128_ps256(TWO(0, 1)), TWO(4, 5), 1), r = _mm256_insertf128_ps(_mm256_castps128_ps256(TWO(2, 3)), TWO(6, 7), 1); p[c] = _mm256_castps_si256(_mm256_shuffle_ps(l, r, 0x88)); p[c + 1] = _mm256_castps_si256(_mm256_shuffle_ps(l, r, 0xDD)); }
+#undef TWO
+    else for (int c = 0; c < 4; c++) { const int32_t *q = o[c]; p[c] = _mm256_setr_epi32(T[q[0]], T[q[1]], T[q[2]], T[q[3]], T[q[4]], T[q[5]], T[q[6]], T[q[7]]); }
     for (int c = 0; c < 4; c++) if (out[c]) { const __m128i sh = _mm_cvtsi32_si128(c * 8);
 #define C8(j) _mm256_cvtepi32_ps(_mm256_and_si256(_mm256_srl_epi32(p[j], sh), ff))
       __m256 A = C8(0), B = C8(1), C = C8(2), D = C8(3); A = _mm256_add_ps(A, _mm256_mul_ps(_mm256_sub_ps(B, A), fu)); C = _mm256_add_ps(C, _mm256_mul_ps(_mm256_sub_ps(D, C), fu)); _mm256_storeu_ps(out[c] + i, _mm256_mul_ps(_mm256_add_ps(A, _mm256_mul_ps(_mm256_sub_ps(C, A), fv)), k)); } } }
 #undef C8
 #endif
 /* blending with the picture: f, h = factors of source and picture (Unity numbers), one loop per factor instead of one decision per point */
-static void blend_block(const Prog *g, const float *const *o, int16_t *D, int m) { float s[4][NB], z[NB], f[NB], h[NB];
+static void blend_block(const Prog *g, const float *const *o, int16_t *D, int m) {
+#if defined(__AVX2__)
+  if (!g->based && (g->sf == 1 || g->sf == 5) && (g->df == 1 || g->df == 10)) {      /* the usual factors: colour (times opacity) onto the picture, or onto picture * (1 - opacity), in 16 bit numbers */
+    const __m256 one = _mm256_set1_ps(1), zf = _mm256_setzero_ps(), k = _mm256_set1_ps(ONE); const V lim = set(ONE), rgb = set4(-1, -1, -1, 0); const __m256i st8 = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
+    for (int i = 0; i < m; i += 8) { const int n = m - i; const __m256i use = n >= 8 ? _mm256_set1_epi32(-1) : _mm256_cmpgt_epi32(_mm256_set1_epi32(n), st8); __m256i e[4]; const __m256 al = _mm256_min_ps(_mm256_max_ps(_mm256_maskload_ps(o[3] + i, use), zf), one), w = g->sf == 5 ? _mm256_mul_ps(al, k) : k;
+      for (int c = 0; c < 3; c++) e[c] = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_min_ps(_mm256_max_ps(_mm256_maskload_ps(o[c] + i, use), zf), one), w)); e[3] = _mm256_cvtps_epi32(_mm256_mul_ps(al, k));
+      const __m256i rg = _mm256_or_si256(e[0], _mm256_slli_epi32(e[1], 16)), ba = _mm256_or_si256(e[2], _mm256_slli_epi32(e[3], 16)), l = _mm256_unpacklo_epi32(rg, ba), h = _mm256_unpackhi_epi32(rg, ba); V S[2] = {_mm256_permute2x128_si256(l, h, 0x20), _mm256_permute2x128_si256(l, h, 0x31)};
+      for (int j = 0; j < 2 && n > j * 4; j++) { int16_t tmp[NP * 4], *to = D + (size_t)(i + j * 4) * 4, *p = to; const int left = n - j * 4; if (left < 4) { memset(tmp, 0, sizeof tmp); memcpy(tmp, to, (size_t)left * 8); p = tmp; }
+        const V d = ld(p), c = and_(S[j], rgb); st(p, vmin(add(c, g->df == 1 ? d : sub(d, and_(mul(d, unit(alpha(S[j]))), rgb))), lim)); if (left < 4) memcpy(to, tmp, (size_t)left * 8); } }
+    return; }
+#endif
+  float s[4][NB], z[NB], f[NB], h[NB];
   for (int c = 0; c < 4; c++) { const float *q = o[c]; float *d = s[c]; IVDEP for (int i = 0; i < m; i++) { float v = q[i]; v = v < 0 ? 0 : v; d[i] = v > 1 ? 1 : v; } }
   for (int c = 0; c < 3; c++) { if (g->based) for (int i = 0; i < m; i++) z[i] = g->base[c]; else for (int i = 0; i < m; i++) z[i] = D[i * 4 + c] * (1.f / ONE);
     for (int w = 0; w < 2; w++) { float *d = w ? h : f; const float *q = s[c], *a = s[3];
@@ -384,7 +439,13 @@ static void blend_block(const Prog *g, const float *const *o, int16_t *D, int m)
 static void prog_block(const Prog *g, const float *const *in, float (*R)[NB], float *const *mix, const int *lo, int x) {
   for (int k = 0; k < g->n; k++) { const int32_t *q = g->code + k * 9; int op = q[0];
     if (op == 41) { const int32_t *a = (const int32_t *)g->sep[q[2]][0] + x, *b = (const int32_t *)g->sep[q[2]][1] + x; const float *f = (const float *)g->sep[q[2]][2] + x; int l = lo[q[2]], w = g->tw[q[1]];
-      for (int c = 0; c < 4; c++) if (q[5 + c] >= 0) { const float *m = mix[q[2]] + (size_t)c * w - l; float *d = R[q[5 + c]]; EACH { float p = m[a[i]]; d[i] = p + (m[b[i]] - p) * f[i]; } }
+      for (int c = 0; c < 4; c++) if (q[5 + c] >= 0) { const float *m = mix[q[2]] + (size_t)c * w - l; float *d = R[q[5 + c]];
+#if defined(__AVX2__)
+        stretch8(m, a, b, f, d);
+#else
+        EACH { float p = m[a[i]]; d[i] = p + (m[b[i]] - p) * f[i]; }
+#endif
+      }
       continue; }
 #define IN(j) (q[j] >= 0 ? R[q[j]] : in[-1 - q[j]] + (q[j] < -1024 && q[j] >= -2048 ? x : 0))
     const float *a = IN(2), *b = IN(3), *c = IN(4);
@@ -416,7 +477,7 @@ static void prog_band(const Prog *g, int16_t *fr, int W, int y0, int y1) {
   int need[16] = {0}; int ti[16] = {0};
   for (int k = 0; k < g->n; k++) { const int32_t *q = g->code + k * 9; if (q[0] == 41) { int s = q[2]; ti[s] = q[1]; for (int c = 0; c < 4; c++) if (q[5 + c] >= 0) need[s] |= 1 << c; } }
   for (int s = 0; s < g->nsep; s++) { const int32_t *p = (const int32_t *)g->sep[s][0], *r = (const int32_t *)g->sep[s][1]; int l = p[0], h = p[0]; for (int i = 0; i < N; i++) { if (p[i] < l) l = p[i]; if (r[i] < l) l = r[i]; if (p[i] > h) h = p[i]; if (r[i] > h) h = r[i]; }
-    lo[s] = l; hi[s] = h; st[s] = g->tex[ti[s]]; mix[s] = (float *)malloc(sizeof(float) * 4 * g->tw[ti[s]]); if (!mix[s]) goto end; }
+    lo[s] = l; hi[s] = h; st[s] = g->tex[ti[s]]; mix[s] = (float *)calloc(4 * (size_t)g->tw[ti[s]] + 16, sizeof(float)); if (!mix[s]) goto end; }
   for (int y = a; y < e; y++) { int j = y - g->y0; int16_t *d = fr + ((size_t)(y - y0) * W + g->x0) * 4;
     for (int k = 0; k < g->nrow; k++) { float z = g->row[(size_t)k * (g->y1 - g->y0) + j]; for (int i = 0; i < NB; i++) F[g->nconst + k][i] = z; }
     for (int s = 0; s < g->nsep; s++) { int w = g->tw[ti[s]], m = hi[s] - lo[s] + 1; const uint8_t *A = st[s] + ((size_t)((const int32_t *)g->sep[s][3])[j] * w + lo[s]) * 4, *B = st[s] + ((size_t)((const int32_t *)g->sep[s][4])[j] * w + lo[s]) * 4; float f = ((const float *)g->sep[s][5])[j] / 255.f, e1 = 1 / 255.f - f;
@@ -435,7 +496,7 @@ static void band(Job *J, int b, Local *l) {
     switch (o->op) {
     case O_BG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, from8(s + x * 4)); for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] = s[x * 4 + c] * 64; break; }
     case O_PROG: prog_band((const Prog *)o->p, fr, W, y0, y1); break;
-    case O_DOTS: dots_band(o, fr, W, y0, y1); break;
+    case O_DOTS: dots_band(o, l, fr, W, y0, y1); break;
     case O_MIXBG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; V f = set(k15(o->f[0])); int kk = k15(o->f[0]), x = 0;
       for (; x + NP <= n; x += NP) { V a = ld(fr + x * 4); st(fr + x * 4, add(a, mul(sub(from8(s + x * 4), a), f))); }
       for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] += (int16_t)(((s[x * 4 + c] * 64 - fr[x * 4 + c]) * (kk >> 1) + 8192) >> 14); break; }
@@ -633,8 +694,41 @@ API void soft_embers(const float *su, const float *sv, float dx, float dy, int W
         float l = p[0] + (p[1] - p[0]) * a, r = p[st] + (p[st + 1] - p[st]) * a; Q[x] += (l + (r - l) * b) * g; } }
     for (int x = 0; x < W; x++) { float al = Q[x] * aura[3]; al = (al > 1 ? 1 : al) * gain; for (int c = 0; c < 3; c++) { float e = Q[x] * aura[c]; O[x * 3 + c] = (e < 0 ? 0 : e > 1 ? 1 : e) * al; } } } }
 
+/* the same for soft_patch: out = 16 bit numbers (1.0 = ONE), 4 per point, opacity 0 (it only adds light) */
+API void soft_embers16(const float *su, const float *sv, float dx, float dy, int W, int y0, int y1, int n, const double *par, const float *const *lat, const float *aura, float gain, float *q, int16_t *out) {
+  for (int y = y0; y < y1; y++) { const float *u = su + (size_t)y * W, *v = sv + (size_t)y * W; float *Q = q + (size_t)y * W; int16_t *O = out + (size_t)y * W * 4; int x = 0;
+#if defined(__AVX2__)
+    const __m256 X = _mm256_set1_ps(dx), Y = _mm256_set1_ps(dy), three = _mm256_set1_ps(3), one = _mm256_set1_ps(1), zf = _mm256_setzero_ps(), big = _mm256_set1_ps(ONE);
+    for (; x + 8 <= W; x += 8) { const __m256 uu = _mm256_add_ps(_mm256_loadu_ps(u + x), X), vv = _mm256_add_ps(_mm256_loadu_ps(v + x), Y); __m256 S = zf;
+      for (int k = 0; k < n; k++) { const double *p = par + k * 5; const __m256 s = _mm256_set1_ps((float)p[0]); const float *T = lat[k]; __m256 a = _mm256_mul_ps(uu, s), b = _mm256_mul_ps(vv, s); const __m256 fa = _mm256_floor_ps(a), fb = _mm256_floor_ps(b);
+        const __m256i at_ = _mm256_add_epi32(_mm256_mullo_epi32(_mm256_sub_epi32(_mm256_cvttps_epi32(fb), _mm256_set1_epi32((int)p[3])), _mm256_set1_epi32((int)p[4])), _mm256_sub_epi32(_mm256_cvttps_epi32(fa), _mm256_set1_epi32((int)p[2]))); int32_t o[8]; _mm256_storeu_si256((__m256i *)o, at_);
+        a = _mm256_sub_ps(a, fa); b = _mm256_sub_ps(b, fb); a = _mm256_mul_ps(_mm256_mul_ps(a, a), _mm256_sub_ps(three, _mm256_add_ps(a, a))); b = _mm256_mul_ps(_mm256_mul_ps(b, b), _mm256_sub_ps(three, _mm256_add_ps(b, b)));
+        __m256 c[4]; for (int r = 0; r < 2; r++) { const float *t = T + (r ? (int)p[4] : 0);      /* two neighbours with one load */
+#define TWO(i, j) _mm_loadh_pi(_mm_loadl_pi(_mm_setzero_ps(), (const __m64 *)(t + o[i])), (const __m64 *)(t + o[j]))
+          const __m256 l = _mm256_insertf128_ps(_mm256_castps128_ps256(TWO(0, 1)), TWO(4, 5), 1), h = _mm256_insertf128_ps(_mm256_castps128_ps256(TWO(2, 3)), TWO(6, 7), 1); c[r * 2] = _mm256_shuffle_ps(l, h, 0x88); c[r * 2 + 1] = _mm256_shuffle_ps(l, h, 0xDD); }
+#undef TWO
+        const __m256 l = _mm256_add_ps(c[0], _mm256_mul_ps(_mm256_sub_ps(c[1], c[0]), a)), r = _mm256_add_ps(c[2], _mm256_mul_ps(_mm256_sub_ps(c[3], c[2]), a)); S = _mm256_add_ps(S, _mm256_mul_ps(_mm256_add_ps(l, _mm256_mul_ps(_mm256_sub_ps(r, l), b)), _mm256_set1_ps((float)p[1]))); }
+      _mm256_storeu_ps(Q + x, S); const __m256 al = _mm256_mul_ps(_mm256_mul_ps(_mm256_min_ps(_mm256_mul_ps(S, _mm256_set1_ps(aura[3])), one), _mm256_set1_ps(gain)), big); __m256i e[3];
+      for (int c = 0; c < 3; c++) e[c] = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_max_ps(_mm256_min_ps(_mm256_mul_ps(S, _mm256_set1_ps(aura[c])), one), zf), al));
+      const __m256i rg = _mm256_or_si256(e[0], _mm256_slli_epi32(e[1], 16)), l = _mm256_unpacklo_epi32(rg, e[2]), h = _mm256_unpackhi_epi32(rg, e[2]); _mm256_storeu_si256((__m256i *)(O + x * 4), _mm256_permute2x128_si256(l, h, 0x20)); _mm256_storeu_si256((__m256i *)(O + x * 4 + 16), _mm256_permute2x128_si256(l, h, 0x31)); }
+#endif
+    for (; x < W; x++) { float z = 0; for (int k = 0; k < n; k++) { const double *p = par + k * 5; const float s = (float)p[0]; float a = (u[x] + dx) * s, b = (v[x] + dy) * s, fa = floorf(a), fb = floorf(b); const int st = (int)p[4]; const float *t = lat[k] + (ptrdiff_t)((int)fb - (int)p[3]) * st + ((int)fa - (int)p[2]); a -= fa; b -= fb; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+        const float l = t[0] + (t[1] - t[0]) * a, r = t[st] + (t[st + 1] - t[st]) * a; z += (l + (r - l) * b) * (float)p[1]; }
+      Q[x] = z; float al = z * aura[3]; al = (al > 1 ? 1 : al) * gain * ONE; for (int c = 0; c < 3; c++) { const float e = z * aura[c]; O[x * 4 + c] = (int16_t)lrintf((e < 0 ? 0 : e > 1 ? 1 : e) * al); } O[x * 4 + 3] = 0; } } }
+
+/* sparks of the volcano into the picture of soft_embers16: n points (px, py) in fields, U and V = fields of the columns and rows; lo, hi = brightness limits, tx = texture (4 numbers per point) */
+API void soft_sparks(int n, const float *px, const float *py, const float *U, const float *V, int W, int H, float lo, float hi, const float *tx, const float *aura, const float *colour, float gain, const float *q, int16_t *out) {
+  const double r = 1.0 - lo, du = (U[W - 1] - U[0]) / (W - 1), dv = (V[0] - V[H - 1]) / (H - 1);
+  for (int i = 0; i < n; i++) { int xa = (int)ceil((px[i] - r - U[0]) / du), xb = (int)floor((px[i] + r - U[0]) / du) + 1, ya = (int)ceil((V[0] - py[i] - r) / dv), yb = (int)floor((V[0] - py[i] + r) / dv) + 1; xa = xa < 0 ? 0 : xa; xb = xb > W ? W : xb; ya = ya < 0 ? 0 : ya; yb = yb > H ? H : yb;
+    for (int y = ya; y < yb; y++) for (int x = xa; x < xb; x++) { const float a = U[x] - px[i], b = V[y] - py[i]; float s = (1.f - sqrtf(a * a + b * b) - lo) / (hi - lo); s = s < 0 ? 0 : s > 1 ? 1 : s; s = s * s * (3 - 2 * s);
+      const size_t p = (size_t)y * W + x; float z[4]; for (int c = 0; c < 4; c++) { z[c] = q[p] * aura[c] + s * tx[p * 4 + c] * colour[c]; if (z[c] < 0) z[c] = 0; } float al = z[3] * gain; al = (al > 1 ? 1 : al) * ONE;
+      for (int c = 0; c < 3; c++) { const int16_t e = (int16_t)lrintf((z[c] > 1 ? 1 : z[c]) * al); if (e > out[p * 4 + c]) out[p * 4 + c] = e; } } } }
+/* every row of the result lies between two rows of the source (W numbers each) */
+API void soft_between(const float *rows, int W, int H, const int32_t *y0, const int32_t *y1, const float *f, float *out) {
+  for (int y = 0; y < H; y++) { const float *a = rows + (size_t)y0[y] * W, *b = rows + (size_t)y1[y] * W; float *o = out + (size_t)y * W; const float g = f[y], h = 1 - g; IVDEP for (int x = 0; x < W; x++) o[x] = a[x] * h + b[x] * g; } }
+
 /* n particles for the picture of J, 23 numbers each as in soft_quads (both lists are copied, the textures are not) */
-API int soft_dots(Job *J, int n, const double *par, const uint8_t *const *tex, int sheet) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n]; memset(o, 0, sizeof *o); o->tri = (Tri *)malloc(sizeof(double) * 23 * n + 8); o->run = (Run *)malloc(sizeof(void *) * n + 8); if (!o->tri || !o->run) { free(o->tri); free(o->run); memset(o, 0, sizeof *o); return 2; }
+API int soft_dots(Job *J, int n, const double *par, const int16_t *const *tex, int sheet) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n]; memset(o, 0, sizeof *o); o->tri = (Tri *)malloc(sizeof(double) * 23 * n + 8); o->run = (Run *)malloc(sizeof(void *) * n + 8); if (!o->tri || !o->run) { free(o->tri); free(o->run); memset(o, 0, sizeof *o); return 2; }
   memcpy(o->tri, par, sizeof(double) * 23 * n); memcpy(o->run, tex, sizeof(void *) * n); o->op = O_DOTS; o->i[0] = n; o->i[1] = sheet; J->n++; return 0; }
 /* noise that moves particles (particles_shuriken.noise_velocity without its strength): p = n places (3 numbers each), r = random start (3), s = scroll, table = 512 numbers, out = n x 3 */
 static void wave(const uint8_t *T, double x, double y, double z, double f, double *a, double *b) { static const signed char G[16][3] = {{1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, {1, 0, 1}, {-1, 0, 1}, {1, 0, -1}, {-1, 0, -1}, {0, 1, 1}, {0, -1, 1}, {0, 1, -1}, {0, -1, -1}, {1, 1, 0}, {-1, 1, 0}, {0, -1, 1}, {0, -1, -1}};
@@ -645,4 +739,4 @@ API void soft_noise(int n, const double *p, const double *r, double s, double f,
   for (int i = 0; i < n; i++, p += 3, out += 3) { double X = p[0] + 100 * r[0], Y = p[1] + 100 * r[1], Z = p[2] + 100 * r[2], a[6] = {0}, sum = 0, fk = f, w = 1;
     for (int k = 0; k < (oct < 1 ? 1 : oct); k++, fk *= os, w *= om) { double q[6]; wave(T, Z, Y, X + s, fk, q, q + 1); wave(T, X + 100, Z, Y + s, fk, q + 2, q + 3); wave(T, Y, X + 100, Z + s, fk, q + 4, q + 5); sum += w; for (int c = 0; c < 6; c++) a[c] += w * q[c]; }
     out[0] = (a[4] - a[3]) / sum; out[1] = (a[0] - a[5]) / sum; out[2] = (a[2] - a[1]) / sum; } }
-API int soft_version(void) { return 4; }
+API int soft_version(void) { return 5; }
