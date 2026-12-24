@@ -356,7 +356,7 @@ class Komageki:
     def unit_sounds(self):
         """[(time, cue, cue sheets loaded so far)] of the movements of the small characters: AnimationAvatar.UpdateIgnitionAnimationTask 0x26912c8 plays a cue when the running animation reaches its frame, also in every loop.
         All characters of the scripts are in the master table of characters, so all have sounds (InitializeAvatarSound 0x2690358). Panning only exists in a battle that has been set up (BattleSoundPanManager.Initialize), not when a story is played: middle."""
-        out = []; sheets = sorted((u['t_in'], self._sd_prefab(u['chara'])[0]) for u in self.units.values())
+        out = []; sheets = sorted((u['t_in'], n) for u in self.units.values() for n in [self._sd_prefab(u['chara'])[0]] if n)      # a figure without sounds names no sheet (902000100)
         for u in self.units.values():
             snd = self._sd_prefab(u['chara'])[1]
             if not snd: continue
