@@ -109,6 +109,23 @@ A choice menu is answered in the player, like in the game.
 The player draws the scene live (about 60 fps at 1080p). Before a scene starts, its sound and subtitles are prepared – this takes a few seconds;
 the next scene is already prepared while the current one plays.
 
+### Play translations made by others
+
+Some scenes exist only in Japanese. The download contains **suggestions** for many of them (`Translate\Suggestions`), but nobody has checked these texts, so Watch does not show them. Watch shows a translation when a translator has finished it and you have the **save file** (`.json`).
+
+1. Copy the save file into the folder `Translate\Approved`. Several files next to each other are fine.
+2. Restart Watch. Finished scenes, titles, profiles and voice lines are now in English.
+
+You do not need LegeClo Translate for this. Save files that are already in `Translate\Approved` of the download work without any step.
+
+| Folder or file | What it is | Shown in Watch |
+|---|---|---|
+| `Translate\Suggestions` | texts made in advance by an AI, not checked | no |
+| Save file in `Translate\Approved` | texts finished by translators | yes |
+| `Translate\Output` | scenes you finished yourself | yes, before all others |
+
+A scene that is still Japanese is not finished yet: every Japanese line and every speaker name must be saved. Some character stories are never taken from this folder, see `Translate\Approved\README.md`.
+
 ---
 
 ## 3. LegeClo Translate
@@ -180,7 +197,12 @@ Some scenes have no suggestion. A language model on your computer can fill them 
 
 ### Work together
 
-Send your save file (**Back up ...**) to the others; they take it over with **Add another save file ...**. `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.
+1. Send your save file to the others: **Save file → Back up ...**
+2. They take it over with **Save file → Add another save file ...** and go on with the open lines. For the same line, a saved one wins against an open one, otherwise the newer one.
+
+- A suggestion only counts after **Save line**, even if you change nothing. **Ctrl+Enter** saves the line and goes on to the next one.
+- `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.
+- To give finished translations to everybody, put the checked save file into `Translate\Approved` of the repository. It is delivered with the next version, see section 2, *Play translations made by others*.
 
 ---
 

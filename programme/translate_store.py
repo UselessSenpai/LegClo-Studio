@@ -100,6 +100,11 @@ class Suggestions:
     def text(self, jp): return self.texts.get(check(jp), "")
 
 
+def better(new, old):
+    """Two entries for the same line: a ticked one wins against an open one, otherwise the newer one."""
+    return old is None or (bool(new.get("ok")), new["t"]) > (bool(old.get("ok")), old["t"])
+
+
 class Store:
     def __init__(self, save, output, suggestions, log=print, user="", copies=None):
         self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}
@@ -251,7 +256,7 @@ class Store:
     # ---- several translators ----
     def merge(self, path):
         """Take over the entries of another save file: a ticked line wins against an open one, otherwise the newer one. Returns the number of entries taken over."""
-        o = self.read(path); n = 0; better = lambda new, old: old is None or (bool(new.get("ok")), new["t"]) > (bool(old.get("ok")), old["t"])
+        o = self.read(path); n = 0
         for s, l in o["scenes"].items():
             for k, e in l.items():
                 if better(e, self.d["scenes"].get(s, {}).get(k)): self.d["scenes"].setdefault(s, {})[k] = e; n += 1
@@ -313,16 +318,62 @@ def output_folder():
     return chosen_folder(QSettings("LegeClo", "Translate"), "output")
 
 
-def finished_texts(folder=None):
-    """texts.json of the output folder as a function Japanese text -> English text ('' = none)."""
+# ---- approved translations, delivered with the program ----
+SCHOOL = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley)", re.I)      # character stories set at the school or with figures shown as school students or children: not delivered
+
+
+class Approved:
+    """All save files (*.json) of the folder Translate/Approved together. Only ticked entries count; for the same line the newest one. A file that cannot be read is noted and left out."""
+    def __init__(self, folder, log=print):
+        self.scenes = {}; self.texts = {}; self.files = []
+        for p in sorted(Path(folder).glob("*.json")):
+            try:
+                d = Store.read(p); new = [(self.scenes.setdefault(s.lower(), {}), l) for s, l in d["scenes"].items() if not SCHOOL.match(s)] + [(self.texts, d["texts"])]
+                for have, entries in new:
+                    for k, e in entries.items():
+                        if e.get("ok") and e["en"].strip() and better(e, have.get(k)): have[k] = e
+                self.files.append(p.name)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as ex: log("Approved translation %s cannot be used: %s" % (p.name, ex))
+
+    def text(self, jp): return self.texts.get(check(jp), {}).get("en", "")
+
+    def scene(self, name, original):
+        """The script with the approved text, or None: every Japanese line and every Japanese name needs an approved text that belongs to exactly this Japanese text."""
+        have = self.scenes.get(name.lower())
+        if not have: return None
+        new = {}
+        for l in lines_of(original):
+            e = have.get(l["key"])
+            if e and e["src"] == check(l["text"]): new[l["rec"], l["arg"]] = e["en"]
+            elif japanese(l["text"]): return None
+            if l["kind"] == "line" and japanese(l["name"]):
+                if not self.text(l["name"]): return None
+                new[l["rec"], 0] = self.text(l["name"])
+        return with_texts(original, new) if new else None
+
+
+_approved = {}
+
+
+def approved(folder=None):
+    """The approved translations; read again only when a file of the folder has changed."""
+    import paths
+    f = Path(folder or paths.INSTALL / "Translate" / "Approved"); state = sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in f.glob("*.json"))
+    if _approved.get("key") != (str(f), state): _approved.update(key=(str(f), state), value=Approved(f))
+    return _approved["value"]
+
+
+def finished_texts(folder=None, approved_folder=None):
+    """Japanese text -> English text ('' = none): texts.json of the output folder first, then the approved translations."""
     try: d = json.loads((Path(folder or output_folder()) / "texts.json").read_text(encoding="utf-8"))
     except (OSError, ValueError): d = {}
-    return lambda jp: d.get(check(jp), "")
+    a = approved(approved_folder); return lambda jp: d.get(check(jp), "") or a.text(jp)
 
 
-def finished_scene(name, original, folder=None):
-    """Finished translation of a scene for Watch, or None. It only counts when it has the same commands as the script of the game folder."""
-    p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc")
-    if not p.is_file(): return None
-    d = p.read_bytes(); same = lambda x: [(op, [(t, v if t != 3 else None) for t, v in a]) for op, a in evsc._records(x)[2]]
-    return d if same(d) == same(original) else None
+def finished_scene(name, original, folder=None, approved_folder=None):
+    """Finished translation of a scene for Watch, or None: the own output folder first, then the approved translations. The own one only counts when it has the same commands as the script of the game folder."""
+    p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc"); same = lambda x: [(op, [(t, v if t != 3 else None) for t, v in a]) for op, a in evsc._records(x)[2]]
+    if p.is_file():
+        d = p.read_bytes()
+        if same(d) == same(original): return d
+    return approved(approved_folder).scene(name, original)
