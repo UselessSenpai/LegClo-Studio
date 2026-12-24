@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.47-beta (25 December 2026)
+
+### Fixed
+- **Ten scenes could not be played or saved** ("loop points not readable" or "WAV shorter than the waveform"): main story chapters 91 and 92 (`sc_main91_1`, `sc_main91_2_koma`, `sc_main92_1`, `sc_main92_2_koma`) and the event scenes `sc_event16_0_1`, `sc_event27_1_2_koma`, `sc_event27_3_2_koma`, `sc_event27_4_1`, `sc_event40_3_2_koma` and `sc_event51_4_1`. Four pieces of music are stored in a slightly different way, and one sound effect has another sampling rate.
+
 ## 0.1.46-beta (24 December 2026)
 
 ### Fixed
