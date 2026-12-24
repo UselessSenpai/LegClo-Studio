@@ -8,7 +8,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - **LegeClo Translate keeps your work after an update:** every time it saves, it also writes a safety copy to `Documents\LegeClo Translate` and keeps the state of the last seven days there. A new version finds the copy and offers to restore it.
 - Button **Save file** with **Restore**, **Back up**, **Add another save file**, **Open** and **Save as**. **Restore** also takes the save file of an older version.
 - The user guide explains LegeClo Translate.
-- Prepared suggestions for more of the Main Quest. Main Quest Ch.151 to 181 are complete.
+- Prepared suggestions: The Main Quest is complete now (Ch.151 to 205), the events follow.
 
 ### Fixed
 - **LegeClo Translate:** after opening another save file, its finished scenes are written to the output folder too. Before, only titles and names were.
