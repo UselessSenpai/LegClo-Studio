@@ -168,6 +168,8 @@ class Renderer(QObject):
                 self.scenes[tuple(v_["choice"])] = sc
             self.active = tuple(vars_[0]["choice"]); sc = self.scenes[self.active]; fps = float(c["fps"])
             self.stats = perf_log.Stats(Path(str(c["script"])).stem, W, H, fps, RG._ctx.info if RG._ctx is not None else {}, self.way, window_gl.reason())
+            for x_ in self.scenes.values():
+                for n_ in getattr(x_, "_kam_note", []): self.stats.note(n_)
             comp = RG.get_comp(W, H) if self.way != "processor" or self.is_soft else None
             for x_ in self.scenes.values(): x_._hyb = {}; x_._direct = self.is_direct or self.is_soft
             if comp is not None:

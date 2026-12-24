@@ -2,6 +2,14 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.39-beta (24 December 2026)
+
+### Fixed
+- **LegeClo Watch, very few pictures per second during camera zooms** (reported in Ch.6 "Rush 2", when Hohenheim defeats the Abyss): before a scene the program checks whether the graphics card draws a camera zoom exactly. One slightly different point was enough to fail, and then the processor drew all zoomed pictures, which is about ten times slower. The check now tells harmless rounding of the graphics card from a real error.
+
+### Changed
+- `Logs/Performance_log.txt` says how this check ended.
+
 ## 0.1.38-beta (24 December 2026)
 
 ### Added
