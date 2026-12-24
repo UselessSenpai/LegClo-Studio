@@ -19,6 +19,7 @@ Words of the official English scripts, for suggestions and translators. The numb
 | 主 | the Lord | |
 | ヘラ様 | Lady Hera | |
 | トハラス / ヌビナ / リフェイル / バロア | Tlahas / Nubina / Refail / Valois | |
+| シシキア | Shisshika | |
 | 天使兵 | Angel Soldier | 631 lines |
 | あちらのユノ | the other Juno | 58 lines |
 | お兄ちゃん (Gabriel) | big brother | |
