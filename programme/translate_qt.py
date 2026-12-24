@@ -122,8 +122,10 @@ class Voice(QObject):
         if s is not None: s.stop(); s.deleteLater()
 
     def _new_devices(self):
-        """Headphones plugged in or out: the next line opens the new standard output."""
-        if self.sink is not None: self.stop(); self._shut()
+        """Windows reports every change of any sound device (a screen with sound wakes up, a headset connects). Only if the standard output is another one now, the line starts again there; otherwise it simply goes on."""
+        if self.sink is None or self.D.defaultAudioOutput().id() == self.device.id(): return
+        again = self.playing(); self.note.emit("Sound output changed"); self.stop(); self._shut()
+        if again and not self.D.defaultAudioOutput().isNull(): self.play()
 
     # ---- lines ----
     def playing(self): return self.waiting or self.on and not self.paused

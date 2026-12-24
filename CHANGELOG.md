@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.45-beta (24 December 2026)
+
+### Fixed
+- **Voices in LegeClo Translate broke off right after they had started** when Windows reported a change of any sound device, for example when a screen with sound or a headset woke up. The line now goes on. If the standard output itself changes, the line starts again on the new one.
+
 ## 0.1.44-beta (24 December 2026)
 
 ### Fixed
