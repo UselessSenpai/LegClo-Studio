@@ -289,6 +289,9 @@ def loop_sequence(b, info, skip, need, what):
     Ohne Schleife (LoopFlag != 2): einmal, danach Stille (Rueckgabe kuerzer als need). Ohne lesbare Schleifendaten kein Schaetzen -> Abbruch."""
     import numpy as np
     if info is None: raise RuntimeError("%s: loop points not readable (ACB/HCA header missing) - no clip is created" % what)
+    if info.get("rate", 44100) != 44100:      # a few sounds have 48000 Hz (se_scene_0131_01): b is already converted to 44100 Hz, the points of the file are not
+        k = 44100.0 / info["rate"]; info = {a: v if a in ("loop", "rate") else int(round(v * k)) for a, v in info.items()}; n = info["end"] if info.get("loop") else info["total"]
+        if 0 < n - len(b) <= 64: info["end" if info.get("loop") else "total"] = len(b)      # the converter of ffmpeg leaves out the last few samples
     n_end = int(info["end"]) if info.get("loop") else int(info["total"])
     if len(b) < n_end: raise RuntimeError("%s: WAV shorter than the waveform in the ACB (%d < %d samples) - no clip is created" % (what, len(b), n_end))
     head = b[:n_end]

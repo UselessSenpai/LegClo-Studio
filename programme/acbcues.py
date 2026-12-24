@@ -389,17 +389,17 @@ def hca_loop(path):
         if not d: return None
         top = utf(d)[0]; wf = utf(top["WaveformTable"])
         if not wf or int(wf[0]["EncodeType"]) not in (2, 6): return None
-        nsmp = int(wf[0]["NumSamples"]); ins = 0; app = 0; frm = 0; loop = None
+        nsmp = int(wf[0]["NumSamples"]); rate = int(wf[0]["SamplingRate"]); ins = 0; app = 0; frm = 0; loop = None
         try:       # HCA-Kopf der Wellenform (Chunk fmt/loop); er ist die Quelle der Decoder-Laenge - NumSamples der ACB-Tabelle kann davon abweichen (z.B. se_scene_0070_01: ACB 181928, HCA 88 Frames = 89524 Samples = exportierte WAV)
-            aw = bytes(top["AwbFile"]); n = struct.unpack_from("<I", aw, 8)[0]; al = struct.unpack_from("<I", aw, 12)[0]; osz = aw[5]
-            wid = int(wf[0]["MemoryAwbId"]); ids = [struct.unpack_from("<H", aw, 16 + 2 * i)[0] for i in range(n)]
-            k = ids.index(wid); o0 = struct.unpack_from("<I" if osz == 4 else "<H", aw, 16 + 2 * n + osz * k)[0]
+            aw = bytes(top["AwbFile"]); n = struct.unpack_from("<I", aw, 8)[0]; al = struct.unpack_from("<I", aw, 12)[0]; osz = aw[5]; isz = aw[6]; u = {2: "<H", 4: "<I"}      # size of a place and of a number: some banks (bgm_scene_0030) have numbers with 4 bytes
+            wid = int(wf[0]["MemoryAwbId"]); ids = [struct.unpack_from(u[isz], aw, 16 + isz * i)[0] for i in range(n)]
+            k = ids.index(wid); o0 = struct.unpack_from(u[osz], aw, 16 + isz * n + osz * k)[0]
             a = (o0 + al - 1) // al * al
             if struct.unpack_from(">I", aw, a)[0] & 0x7f7f7f7f != 0x48434100: raise ValueError("not HCA")
             hs = struct.unpack_from(">H", aw, a + 6)[0]; hh = aw[a:a + hs]; pos = 8
             while pos + 4 <= hs:
                 nm = (struct.unpack_from(">I", hh, pos)[0] & 0x7f7f7f7f).to_bytes(4, "big")
-                if nm == b"fmt\0": frm = struct.unpack_from(">I", hh, pos + 8)[0]; ins = struct.unpack_from(">H", hh, pos + 12)[0]; app = struct.unpack_from(">H", hh, pos + 14)[0]; pos += 16
+                if nm == b"fmt\0": rate = struct.unpack_from(">I", hh, pos + 4)[0] & 0xFFFFFF; frm = struct.unpack_from(">I", hh, pos + 8)[0]; ins = struct.unpack_from(">H", hh, pos + 12)[0]; app = struct.unpack_from(">H", hh, pos + 14)[0]; pos += 16
                 elif nm == b"comp": pos += 16
                 elif nm == b"loop": loop = struct.unpack_from(">IIHH", hh, pos + 4); pos += 16
                 elif nm == b"ciph": pos += 6
@@ -411,9 +411,9 @@ def hca_loop(path):
             if int(wf[0]["LoopFlag"]) == 2: return None      # wie bisher: ohne lesbaren HCA-Kopf keine Schleifendaten
             frm = 0
         total = frm * 1024 - ins - app if frm > 0 and frm * 1024 - ins - app > 0 else nsmp
-        if int(wf[0]["LoopFlag"]) != 2: return dict(loop=False, total=total)
-        if loop is None: return dict(loop=True, start=0, end=total, total=total)
+        if int(wf[0]["LoopFlag"]) != 2: return dict(loop=False, total=total, rate=rate)
+        if loop is None: return dict(loop=True, start=0, end=total, total=total, rate=rate)
         ls, le, pre, post = loop
-        return dict(loop=True, start=ls * 1024 + pre - ins, end=(le + 1) * 1024 - post - ins, total=total)
+        return dict(loop=True, start=ls * 1024 + pre - ins, end=(le + 1) * 1024 - post - ins, total=total, rate=rate)
     except Exception:
         return None
