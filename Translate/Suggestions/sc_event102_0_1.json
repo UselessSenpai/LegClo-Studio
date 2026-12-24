@@ -1,0 +1,237 @@
+{
+"scene": "sc_event102_0_1",
+"lines": {
+"19": [
+"b81215f2b9c9",
+"We were visiting a certain town. It lay at the foot of a big mountain, and we were going to climb that mountain the next day."
+],
+"20": [
+"717120e65dd4",
+"Everyone, I got us rooms."
+],
+"26": [
+"69eead78e643",
+"We just barely got out of having to camp!"
+],
+"32": [
+"2b06046ba21d",
+"Thank goodness. It looks like we'll be walking even more tomorrow, so we need to rest properly."
+],
+"40": [
+"29a66531909f",
+"And for that, let's eat plenty, too. I'm starving already."
+],
+"44": [
+"34b8459ec309",
+"Me too. If there's a place to eat nearby—"
+],
+"54": [
+"6da22d01d75f",
+"Oh, <name></name>? What a coincidence to meet you in a place like this."
+],
+"58": [
+"3c18eadad5a8",
+"We were about to look for somewhere to eat when the Knights of the Round Table came out of one of the rooms."
+],
+"59": [
+"763c13551277",
+"Are you staying at this inn, too?"
+],
+"65": [
+"ccc4c39ad5e6",
+"Yes. We heard that Abyss have been appearing near this town, so we came to defeat them."
+],
+"69": [
+"0d1e2c00bf68",
+"I see. Is there anything we can do? If you don't mind, tell us more about..."
+],
+"77": [
+"76a3dee57b42",
+"I was about to ask for the details when the growl of a stomach rang out. Jeanne and the others all looked at me, and that reminded me. I was hungry."
+],
+"82": [
+"a4ee9e37e31f",
+"First, we eat. Hey, is there a restaurant around here? I'd be happy if it's cheap and tasty and the portions are big."
+],
+"88": [
+"ac5639237b41",
+"There is. We were just going out to eat, too, so why don't you join us?"
+],
+"96": [
+"5d26067635f1",
+"Yes, please!"
+],
+"110": [
+"ed3dc5576935",
+"We all went to the restaurant, took our seats and ordered. Before I could ask about the Abyss, Arthur spoke up first with a serious look on her face."
+],
+"115": [
+"9feab0bb2446",
+"By the way, <name></name>, how is the search for the rings going?"
+],
+"119": [
+"2fc4c68dc84a",
+"The rings...? No, we haven't found any lately."
+],
+"125": [
+"cfe80a7ae3bd",
+"Not even a rumor?"
+],
+"129": [
+"5973b5986298",
+"We're gathering information, but it's not that easy."
+],
+"135": [
+"0a7d980386f4",
+"Maybe we've already collected all the ones on the surface?"
+],
+"142": [
+"3291d065a4f0",
+"I really don't think so. There must be any number of places that we've never been to."
+],
+"149": [
+"783bd8d87129",
+"The rings that you're looking for have a special power, don't they?"
+],
+"154": [
+"c78c3a6da25d",
+"If possible, I'd like to use one, too. With that, I could contribute to all kinds of things as a knight."
+],
+"160": [
+"1a743a1ebde7",
+"You're already doing your best, Percival, but... why did you suddenly bring up the rings, Arthur?"
+],
+"168": [
+"78700d4aae41",
+"It just happened to cross my mind. We can't let a great power fall into the hands of the enemy, so we should secure as many as we can, shouldn't we?"
+],
+"175": [
+"8561a4f98f5b",
+"Well, that's true. It never hurts to have more."
+],
+"183": [
+"f5af900f6064",
+"Excuse me. Here are the mega pasta and the mega sausages that you ordered."
+],
+"190": [
+"62b1a03c0cc4",
+"Yaaay! It's a lot, and it looks delicious, just like Arthur said!"
+],
+"194": [
+"9ef68b3a53a5",
+"When the food was brought, everyone gulped at once. We put the topic of the rings aside and decided to enjoy the meal for now."
+],
+"204": [
+"483a7769520f",
+"We savored the delicious food and told each other how we liked it. The time passed very peacefully."
+],
+"205": [
+"0f5cd10d85e5",
+"......"
+],
+"206": [
+"c792f7e83717",
+"And yet, I felt that something was strangely off, or rather, that something was missing."
+],
+"207": [
+"8bd5b75f0593",
+"There was nothing wrong with the food. But somehow, the mood wasn't the same as always."
+],
+"212": [
+"a5f9bfa63a65",
+"<name></name>, you've got a grave look on your face. Is something on your mind?"
+],
+"216": [
+"513a16bf581c",
+"Oh, it's nothing much, but..."
+],
+"220": [
+"9b72396065d0",
+"I told Littley what was puzzling me. She seemed to have felt the same thing and pointed her finger, as if to say that it might be because of that."
+],
+"233": [
+"0f5cd10d85e5",
+"......"
+],
+"245": [
+"2e5a8b5a9a86",
+"Galahad and Tristan have both been looking down this whole time..."
+],
+"249": [
+"fd4c7db85bcd",
+"The two were sitting with us, but they hadn't said a single word yet. They'd hardly touched their food, either."
+],
+"250": [
+"3da76a132a1b",
+"They don't seem very cheerful..."
+],
+"255": [
+"162c444f64f0",
+"That really is strange. Isn't Tristan usually the first one to liven things up?"
+],
+"263": [
+"0dca922c76dd",
+"And it's unthinkable that Galahad isn't singing Arthur's praises."
+],
+"271": [
+"5c8275734fa4",
+"That's right. The usual Galahad would be bragging about Arthur, so it's weird that she's been silent all this time."
+],
+"283": [
+"715b7f55c23a",
+"\"As for the Abyss, my Excalibur will slice them right up! This will be an easy victory, too!\""
+],
+"289": [
+"11ba0a35eb88",
+"\"That's our Arthur! You're so cool!\" ...What happened to that!?"
+],
+"295": [
+"557643ef4a78",
+"So that's what we look like to you..."
+],
+"301": [
+"a3bdab578f0b",
+"If this goes on, it'll throw me off! Heeey! Galahaaad! Tristaaan!"
+],
+"314": [
+"197b05e72dc3",
+"I want to hear about Arthur's great deeds. Hey, what did you do today?"
+],
+"320": [
+"579f4ebdbacb",
+"Oh, um... Yes. Arthur was amazing today, too."
+],
+"327": [
+"d0c013d0341f",
+"There's no spirit in it at all..."
+],
+"333": [
+"fc929c6a89ac",
+"The food's so delicious, it's a waste if you don't get fired up! Come on, you have to enjoy everything!"
+],
+"341": [
+"3d42db4146c5",
+"Yeah... Yay, awesome..."
+],
+"347": [
+"d13b5e56d957",
+"This is serious..."
+],
+"351": [
+"f1a327805d8c",
+"Arthur, what really happened?"
+],
+"356": [
+"32a5c97ba47a",
+"You seemed to be thinking about the rings. Does it have to do with that?"
+],
+"362": [
+"6081f23e8a4e",
+"...I see. Of course it would make you worry."
+],
+"367": [
+"d7dfedc5b06b",
+"All right. I'll tell you. Though I can't say it very loudly..."
+]
+}
+}

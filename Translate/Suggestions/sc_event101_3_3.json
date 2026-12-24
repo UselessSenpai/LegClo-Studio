@@ -1,0 +1,297 @@
+{
+"scene": "sc_event101_3_3",
+"lines": {
+"18": [
+"2af171cca1af",
+"Welcome. What can I get you?"
+],
+"24": [
+"57983613df2b",
+"Then this one... The c-cou... Ugh..."
+],
+"28": [
+"f4f0c8d0c985",
+"Excuse me. This... Lovey-Dovey Deluxe Parfait for Couples Only, please."
+],
+"34": [
+"7a3baa1d393c",
+"The Lovey-Dovey Deluxe Parfait for Couples Only! Coming right up!"
+],
+"42": [
+"0f5cd10d85e5",
+"......"
+],
+"56": [
+"31271163ffde",
+"Here you are! Take your time!"
+],
+"64": [
+"33543cce0bfe",
+"It looks like it's meant for two. It's a little big, but it looks fairly normal."
+],
+"69": [
+"0d1d19e73328",
+"It looks delicious. Where would you like to start, <name></name>?"
+],
+"73": [
+"abdaec74c06f",
+"I get to choose? Then I'd like the part here with the orange on it."
+],
+"81": [
+"ed9c7f2e7dca",
+"Then here you are. Please open your mouth."
+],
+"85": [
+"74d0ab61d28d",
+"No, I can eat it by myself..."
+],
+"91": [
+"2840ebe19d81",
+"With something like this, it is good manners to feed each other, is it not? It was the same with the shaved ice that we ate before."
+],
+"95": [
+"49c6552f0fbb",
+"...Maybe you're right. Thanks for the food."
+],
+"100": [
+"6fafdbbc286f",
+"Yeah, it's delicious. Then here's some from me..."
+],
+"106": [
+"a49647f52cd3",
+"Thank you... Hehe, it is delicious."
+],
+"118": [
+"ab2f4b4fb12a",
+"Phew... That was good."
+],
+"123": [
+"4f7c00822d97",
+"Yes, it was a treat."
+],
+"128": [
+"90549d62d53d",
+"...<name></name>, thank you very much."
+],
+"132": [
+"5281306a1164",
+"Hm? Oh, it was nothing. Though the name of that parfait really was embarrassing."
+],
+"140": [
+"785952b81574",
+"I do not mean the order... No, I do want to thank you for that, too."
+],
+"145": [
+"9ecc8273c41b",
+"At the bookstore, you said that you are grateful to me, did you not? For giving you the chance to read books and have valuable experiences."
+],
+"150": [
+"0acbe402a54e",
+"It is much the same for me. You gave me the great chance to accept myself, not as a queen but simply as Claudette."
+],
+"162": [
+"f75a2f74c957",
+"So... once again, this is a token of my gratitude for every day. Please take it."
+],
+"166": [
+"01fa581c43fb",
+"Thank you. Is this...?"
+],
+"172": [
+"5a0b239addd0",
+"Chocolate cookies for Valentine's Day. As for the shape... well, please interpret it as you like."
+],
+"177": [
+"cffff11c2f4c",
+"That said, I feel that it would not be very good to go on a date with another woman with that in your hand."
+],
+"188": [
+"0b2a242106de",
+"Please hide it in your inside pocket or somewhere. ...There, that will do."
+],
+"195": [
+"de385708b18e",
+"Now, Anastasia is waiting. Shall we go?"
+],
+"208": [
+"e37e8354f8da",
+"Sorry to keep you waiting, Anastasia."
+],
+"213": [
+"ce0b82e16f4a",
+"Captain, Claudette. Um... How was the date?"
+],
+"219": [
+"b5606eedc9e2",
+"Let me see. If I may put it in a way that could be misunderstood..."
+],
+"224": [
+"caccfcfcc2a5",
+"It was a normally good date."
+],
+"232": [
+"d86a8c057ffa",
+"Wow, isn't that the best!"
+],
+"237": [
+"dc55bb2ae7f0",
+"I'll do my best so that mine will be like that, too. Captain, I'm looking forward to it."
+],
+"241": [
+"e6c47fb690d3",
+"Yeah, me too."
+],
+"247": [
+"fef9c76ced02",
+"Then have a good time."
+],
+"263": [
+"85f16d401297",
+"...Haah, it is over."
+],
+"269": [
+"b750ce50b1e7",
+"I have had a normal date and given him the chocolate. With this, I have achieved the goal that I— Oh?"
+],
+"281": [
+"dd22efaf6520",
+"Her Majesty's date is over, so why are you still following the captain?"
+],
+"289": [
+"622a590d31e0",
+"That is my line. Watching over Anastasia is my true calling, after all."
+],
+"296": [
+"26da00526c7b",
+"My true calling is whatever I happen to feel like."
+],
+"314": [
+"d00605125c38",
+"Brunhild and Rasputin? What are they doing, sneaking around like that...?"
+],
+"327": [
+"50f8f0ec1b88",
+"The captain and I went to one of the sights of the town, a park where you can pet animals."
+],
+"328": [
+"e87aaaf87671",
+"The stand at the entrance sold feed, and they said that you may give it freely to the animals in the park."
+],
+"329": [
+"a02ab6987a0b",
+"There seem to be all kinds of animals. Can we feed any of them?"
+],
+"334": [
+"1ca5c39306ba",
+"It looks like it. Let's just buy some and try."
+],
+"342": [
+"5e8fb53ffcbf",
+"As soon as we bought the feed, all the animals came running."
+],
+"347": [
+"12df487505ee",
+"That's how much they expect from us. You don't often get to have a bird land on your shoulder."
+],
+"353": [
+"0f75559c3564",
+"Haha, I've got a squirrel on my head."
+],
+"359": [
+"c1f778789a0d",
+"Oh, that's nice. Captain, squirrel, please stay just like that... This is a chance for a memory."
+],
+"366": [
+"7c2000c7cff6",
+"With a tool that I'd borrowed from Da Vinci, I took a picture of the captain surrounded by the friendly animals."
+],
+"367": [
+"863d80b2c9e2",
+"You brought the Memory Capturer?"
+],
+"368": [
+"509d944c7108",
+"It may be strange for the one in the picture to say this, but you're very good at it. Could it be that you're used to taking pictures?"
+],
+"373": [
+"7349c9ab3cca",
+"Yes. It's an old hobby of mine. There was a time when I took my equipment with me wherever I went."
+],
+"377": [
+"667a7c67da17",
+"An old hobby? You don't mean two thousand years ago, do you? But isn't that something that Da Vinci invented...?"
+],
+"383": [
+"e1f5b2382484",
+"Actually, there was a similar tool for taking pictures in the world where I lived before I was reborn, too."
+],
+"388": [
+"264e1d48249d",
+"I took pictures of whatever caught my eye, or selfies, and did all sorts of things."
+],
+"392": [
+"1f3fdf299596",
+"By \"selfies,\" do you mean taking a picture of yourself? It doesn't sound impossible, but isn't it difficult?"
+],
+"398": [
+"686905e71d0a",
+"Back then, I used a large mirror. But it's much easier with Da Vinci's tool."
+],
+"403": [
+"7f4d8ef63111",
+"It has a timer, so I put the Capturer down around here..."
+],
+"408": [
+"bf17b2f9c006",
+"Captain, let's take a selfie together. Come, over here."
+],
+"412": [
+"62e5e67ff261",
+"I just have to stand next to you, right, Anastasia?"
+],
+"418": [
+"45b0102a547d",
+"Yes, please. Oh, and if you like, you too, deer, bird and squirrel."
+],
+"423": [
+"4b9eca51d1d1",
+"When I called out to them, the animals gathered in just the right places, too."
+],
+"429": [
+"9f27d5ea2527",
+"Here it comes... Captain, say cheese!"
+],
+"433": [
+"ab2ca06a35b1",
+"Cheese."
+],
+"443": [
+"5c4ad25b836d",
+"The timing was perfect. It worked!"
+],
+"447": [
+"f000f865d1b7",
+"You're right. It came out well."
+],
+"453": [
+"f5a73be69d39",
+"Hehe, I must say, it's a nice picture. The animals are in it just right, too, and— Huh?"
+],
+"470": [
+"381e6f610929",
+"(If I look closely, there's someone in the distance who looks like Rasputin...?)"
+],
+"475": [
+"920ed591c6ff",
+"(Could it be that he's secretly following and watching us...? With Rasputin, it's possible!)"
+],
+"479": [
+"687a3b634841",
+"Now that I was aware of Rasputin, I somehow felt as if someone's eyes were on us."
+],
+"480": [
+"861d33570b34",
+"What was even stranger, I felt as if there were others watching us besides Rasputin, and I couldn't concentrate on the date anymore."
+]
+}
+}
