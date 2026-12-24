@@ -9,6 +9,8 @@ It has three programs:
 
 All of them run on **Windows 10/11 (64-bit)**. You do **not** need to install Python or anything else yourself.
 
+Older computers work, too, with graphics from AMD, Intel or NVIDIA. On the first start, Watch and Translate test whether the graphics card draws correctly and fast enough. If not, the processor draws the same picture. Delete `Logs\drawing_check.json` to repeat the test.
+
 ---
 
 ## 1. Installation

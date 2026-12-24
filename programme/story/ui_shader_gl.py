@@ -11,17 +11,17 @@ _VS = """#version 330
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }"""
 
 _HELP = """
-int wrapi(int i, int n, int wrap){ if (wrap == 0) { int m = i % n; return m < 0 ? m + n : m; } return clamp(i, 0, n - 1); }
+// Bilinear reading with 1/32 steps like the processor's way (cv2.remap), the same numbers. No whole-number divisions or bit operations: older and built-in graphics chips are very slow in them.
+// After the first mod() the place lies between -0.5 and the size - 0.5, so a neighbour is at most one texel outside: one comparison is enough.
 vec4 smp(sampler2D t, ivec2 sz, ivec2 mode, vec2 uv){
-  float w = float(sz.x), h = float(sz.y);
-  float mx = uv.x * w - 0.5; float my = (1.0 - uv.y) * h - 0.5;
-  if (mode.x == 0) { mx = mod(mx + 0.5, w) - 0.5; my = mod(my + 0.5, h) - 0.5; }
-  if (mode.y == 0) { ivec2 q = ivec2(int(roundEven(mx)), int(roundEven(my))); return texelFetch(t, ivec2(wrapi(q.x, sz.x, mode.x), wrapi(q.y, sz.y, mode.x)), 0); }
-  int X = int(roundEven(mx * 32.0)); int Y = int(roundEven(my * 32.0));
-  int ix = X >> 5; int iy = Y >> 5; float fx = float(X & 31) / 32.0; float fy = float(Y & 31) / 32.0;
-  int x0 = wrapi(ix, sz.x, mode.x), x1 = wrapi(ix + 1, sz.x, mode.x), y0 = wrapi(iy, sz.y, mode.x), y1 = wrapi(iy + 1, sz.y, mode.x);
-  vec4 a = texelFetch(t, ivec2(x0, y0), 0), b = texelFetch(t, ivec2(x1, y0), 0), c = texelFetch(t, ivec2(x0, y1), 0), d = texelFetch(t, ivec2(x1, y1), 0);
-  return a * ((1.0 - fy) * (1.0 - fx)) + b * ((1.0 - fy) * fx) + c * (fy * (1.0 - fx)) + d * (fy * fx);
+  vec2 s = vec2(sz); vec2 m = vec2(uv.x, 1.0 - uv.y) * s - 0.5;
+  if (mode.x == 0) m = mod(m + 0.5, s) - 0.5;
+  if (mode.y == 0) { vec2 q = roundEven(m); q = mode.x == 0 ? q + s * (vec2(lessThan(q, vec2(0.0))) - vec2(greaterThanEqual(q, s))) : clamp(q, vec2(0.0), s - 1.0); return texelFetch(t, ivec2(q), 0); }
+  vec2 k = roundEven(m * 32.0) * 0.03125; vec2 p = floor(k); vec2 f = k - p; vec2 n = p + 1.0;
+  if (mode.x == 0) { p += s * (vec2(lessThan(p, vec2(0.0))) - vec2(greaterThanEqual(p, s))); n -= s * vec2(greaterThanEqual(n, s)); } else { p = clamp(p, vec2(0.0), s - 1.0); n = clamp(n, vec2(0.0), s - 1.0); }
+  ivec2 i = ivec2(p), j = ivec2(n);
+  vec4 a = texelFetch(t, i, 0), b = texelFetch(t, ivec2(j.x, i.y), 0), c = texelFetch(t, ivec2(i.x, j.y), 0), d = texelFetch(t, j, 0);
+  return a * ((1.0 - f.y) * (1.0 - f.x)) + b * ((1.0 - f.y) * f.x) + c * (f.y * (1.0 - f.x)) + d * (f.y * f.x);
 }
 vec4 movc4(vec4 c, vec4 a, vec4 b){ uvec4 m = floatBitsToUint(c); return vec4(m.x != 0u ? a.x : b.x, m.y != 0u ? a.y : b.y, m.z != 0u ? a.z : b.z, m.w != 0u ? a.w : b.w); }
 vec4 mask4(bvec4 b){ return uintBitsToFloat(uvec4(b) * 0xffffffffu); }

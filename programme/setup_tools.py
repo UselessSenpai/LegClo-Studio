@@ -18,6 +18,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -29,7 +30,7 @@ import paths      # noqa: E402
 NODE_VER = "v22.11.0"
 # name -> (sub folder in Tools, exes it provides, Windows download, approx. size MB, licence / source, required for)
 TOOLS = {
-    "ffmpeg": ("ffmpeg", ["ffmpeg", "ffprobe"], "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+    "ffmpeg": ("ffmpeg", ["ffmpeg", "ffprobe"], "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip",      # 8.1: works with NVIDIA drivers from 570 on; the newest builds need 610, which GTX 900 and 1000 cards never get
                200, "FFmpeg (GPL), build by BtbN on GitHub", "Watch + Studio"),
     "vgmstream": ("vgmstream", ["vgmstream-cli"], "https://github.com/vgmstream/vgmstream/releases/latest/download/vgmstream-win64.zip",
                   10, "vgmstream (ISC licence), GitHub", "Watch + Studio"),
@@ -39,6 +40,7 @@ TOOLS = {
             10, "Android SDK Platform-Tools (Google licence), dl.google.com", "Studio phone sync only"),
 }
 REQUIRED = ["ffmpeg", "vgmstream", "node"]
+OTHER = {"ffmpeg": ["https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"]}      # taken if the first address no longer exists
 
 
 def missing(names=None):
@@ -61,6 +63,11 @@ def _fetch(url, dst, progress):
 def download(name, progress=lambda d, t: None, url=None):
     """Download and unpack one tool into Tools/<sub>. Raises on failure; Tools/<sub> is only replaced when unpacking worked."""
     sub, exes, url_win, _mb, _lic, _for = TOOLS[name]
+    if url is None and OTHER.get(name):
+        for u in [url_win] + OTHER[name]:
+            try: return download(name, progress, u)
+            except urllib.error.HTTPError as ex:
+                if ex.code != 404 or u == OTHER[name][-1]: raise
     url = url or url_win
     paths.TOOLS.mkdir(parents=True, exist_ok=True)
     tmpd = Path(tempfile.mkdtemp(prefix="dl_", dir=str(paths.TOOLS)))
