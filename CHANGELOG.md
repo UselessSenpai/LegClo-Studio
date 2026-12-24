@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.21-beta (24 December 2026)
+
+### Changed
+- **Snow, blizzards, sandstorms and speed lines in dialogues** are drawn by the graphics card. Before, the processor drew every flake on its own: a blizzard took more than a second per picture on a slow computer.
+- **Without a graphics card:** rain, fog, fire and the force fields are drawn about twice as fast, snow and sandstorms up to 10 times.
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.20-beta (24 December 2026)
 
 ### Fixed

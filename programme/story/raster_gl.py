@@ -399,8 +399,9 @@ class Compositor:
         self.p_shift['sh'].value = (float(shx), float(shy)); self.p_shift['W'].value = self.W; self.p_shift['H'].value = self.H
         self._pass('shift', self.p_shift)
 
-    def quads(self, todo):
-        """Particles (list of event_particles.visible) in their order into the working picture; neighbours with the same texture and blending in one go."""
+    def quads(self, todo, sheet=0):
+        """Particles (list of event_particles.visible) in their order into the working picture; neighbours with the same texture and blending in one go.
+        sheet: they are put together on a picture of their own first (black, alpha 1; colour and alpha blended alike), 1 = it is added, 2 = below * alpha + sheet (stage_particles)."""
         if not todo: return
         T = self.__dict__.setdefault('_qt', {}); W, H = self.W, self.H; runs = []; v = np.empty((len(todo), 6, 10), np.float32)
         P = np.array([[q[0], q[1], q[2], q[3]] for q in todo], np.float64); M = np.array([q[5] for q in todo], np.float64); U = np.array([q[6] for q in todo], np.float64); C = np.array([[*q[7], q[8]] for q in todo], np.float64) * 255.0
@@ -418,13 +419,16 @@ class Compositor:
         if self._qb is None or self._qb[0].size < v.nbytes:
             if self._qb is not None: self._qb[1].release(); self._qb[0].release()
             b = _ctx.buffer(reserve=max(v.nbytes * 3 // 2, 65536), dynamic=True); self._qb = (b, _ctx.vertex_array(self.p_quads, [(b, '2f 2f 2f 4f', 'p', 'tc', 'uv', 'col')]))
-        self._qb[0].orphan(); self._qb[0].write(v.tobytes()); last = None
+        self._qb[0].orphan(); self._qb[0].write(v.tobytes()); last = None; o_ = moderngl.ONE; ia_ = moderngl.ONE_MINUS_SRC_ALPHA; into = self.out
+        if sheet: into = self.ssf; into.use(); into.viewport = (0, 0, W, H); into.clear(0.0, 0.0, 0.0, 1.0, viewport=(0, 0, W, H))
         for (tid, add), first, n in runs:
-            if last and not add: self.clamp01()      # light that was added is cut at 1 before something lies over it
-            self.out.use(); self.out.viewport = (0, 0, W, H); _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+            if last and not add and not sheet: self.clamp01()      # light that was added is cut at 1 before something lies over it
+            into = into if sheet else self.out; into.use(); into.viewport = (0, 0, W, H); _ctx.enable(moderngl.BLEND); _ctx.blend_func = (o_, ia_, moderngl.SRC_ALPHA, ia_) if sheet else (o_, ia_, o_, ia_)
             a, tx = T[tid]; tx.use(0); self.p_quads['tx'].value = 0; self.p_quads['sz'].value = (a.shape[1], a.shape[0]); self.p_quads['add'].value = 1.0 if add else 0.0
             self._qb[1].render(moderngl.TRIANGLES, vertices=6 * n, first=6 * first); last = add
-        if last: self.clamp01()
+        if sheet:
+            self.out.use(); self.out.viewport = (0, 0, W, H); _ctx.blend_func = (o_, o_ if sheet == 1 else moderngl.SRC_ALPHA, moderngl.ZERO, o_); self.ss_t.use(0); self.p_spre['tx'].value = 0; self._quad('spre', -1, 1, 1, -1, 0, 1.0 / self.ss, 1.0 / self.ss, 0)
+        if last or sheet: self.clamp01()
 
     def clamp01(self):
         """Arbeitsbild auf [0, 1] begrenzen (die CPU-Effekte rechnen mit np.clip nach jedem Effekt)"""
