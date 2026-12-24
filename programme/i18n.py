@@ -260,7 +260,7 @@ D = {
     "UnityPy (read game files)": ("UnityPy (Spieldateien lesen)", "UnityPy (lire les fichiers du jeu)", "UnityPy（ゲームファイル読込）"),
     "Pillow (images)": ("Pillow (Bilder)", "Pillow (images)", "Pillow（画像）"),
     "OpenCV (bot image recognition)": ("OpenCV (Bot-Bilderkennung)", "OpenCV (reconnaissance d'image du bot)", "OpenCV（ボット画像認識）"),
-    "Starting via Start_Studio.bat installs everything automatically": ("Start über Start_Studio.bat installiert alles automatisch", "Le démarrage via Start_Studio.bat installe tout automatiquement", "Start_Studio.bat から起動すると自動でインストールされます"),
+    "Starting via Legacy/Start_Studio.bat installs everything automatically": ("Start über Legacy/Start_Studio.bat installiert alles automatisch", "Le démarrage via Legacy/Start_Studio.bat installe tout automatiquement", "Legacy/Start_Studio.bat から起動すると自動でインストールされます"),
     "Source folder resource": ("Quellordner resource", "Dossier source resource", "ソースフォルダ resource"),
     "Target for finished videos": ("Ziel für fertige Videos", "Cible des vidéos terminées", "完成動画の保存先"),
     "change under Settings": ("unter Einstellungen ändern", "modifier dans Paramètres", "設定で変更"),

@@ -68,7 +68,7 @@ def ensure_node():
     global NODE
     NODE = find_node()
     if not Path(NODE).exists():
-        raise RuntimeError("Node.js missing in Tools\\node - start Start_Watch_Render.bat or Start_Studio.bat once (setup downloads it).")
+        raise RuntimeError("Node.js missing in Tools\\node - start Start_Watch_Render.bat or Legacy/Start_Studio.bat once (setup downloads it).")
     return NODE
 SPINE = str(HERE / 'spine_pose.bundle.js')
 

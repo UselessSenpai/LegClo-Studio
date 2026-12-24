@@ -129,7 +129,7 @@ def main(argv=None):
     s.ensure_node()
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import paths as _paths      # 17.12.: external programs only from Tools
     os.environ['PATH'] = os.pathsep.join(_paths.tool_dirs() + [os.environ.get('PATH', '')])
-    if not _paths.tool('ffmpeg'): sys.exit('ffmpeg missing in Tools\\ffmpeg - start Start_Watch_Render.bat or Start_Studio.bat once (setup downloads it)')
+    if not _paths.tool('ffmpeg'): sys.exit('ffmpeg missing in Tools\\ffmpeg - start Start_Watch_Render.bat or Legacy/Start_Studio.bat once (setup downloads it)')
     if not a.no_extract:
         import story_assets
         for m in story_assets.ensure(a.scene, s.ROOT, a.resource or '', lambda x: print(x, flush=True)): print('Missing:', m, flush=True)

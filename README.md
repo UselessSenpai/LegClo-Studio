@@ -1,4 +1,4 @@
-# LegeClo Studio 0.1.24-beta
+# LegeClo Studio 0.1.25-beta
 
 > **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
@@ -21,14 +21,14 @@ See **[USER_GUIDE.md](USER_GUIDE.md)** for the full installation and user guide.
 
 1. Download this repository (*Code → Download ZIP*) and unpack it to a short path you can write to, e.g. `D:\LegeClo\` (not *Program Files*, not a OneDrive folder).
 2. Copy your game folder (e.g. `com.dmm.johren.ntk.legeclo` with `files\resource` inside) into `GameData\`.
-3. Double-click `Start_Watch_Render.bat` (or `Start_Studio.bat`). The first start asks before it downloads Python, the Python packages,
+3. Double-click `Start_Watch_Render.bat` (or `Legacy\Start_Studio.bat`). The first start asks before it downloads Python, the Python packages,
    ffmpeg, vgmstream and Node.js into `Tools\`. LegeClo uses external programs only from that folder.
 
 | File | Purpose |
 |---|---|
 | `Start_Watch_Render.bat` | LegeClo Watch: watch scenes in real time in a game-style interface; optionally save them as videos |
 | `Start_Translate.bat` | LegeClo Translate: translate the Japanese scenes and texts line by line (see `Translate/README.md`) |
-| `Start_Studio.bat` | Full studio: library, batch production, phone sync, story bot |
+| `Legacy\Start_Studio.bat` | Full studio: library, batch production, phone sync, story bot |
 
 ### Where the game data comes from
 
@@ -70,7 +70,7 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 ## Notes
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
-- Version: `0.1.24-beta` for Studio and Watch. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
+- Version: `0.1.25-beta` for Studio and Watch. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
 - *legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.

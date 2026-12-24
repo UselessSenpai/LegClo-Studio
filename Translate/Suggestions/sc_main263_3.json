@@ -1,0 +1,241 @@
+{
+"scene": "sc_main263_3",
+"lines": {
+"27": [
+"b5a1dd44b06e",
+"Haaah!"
+],
+"48": [
+"14fe6c5357b5",
+"I can see that."
+],
+"53": [
+"8719d69dbcb5",
+"Then how about this?!"
+],
+"75": [
+"8f449a293225",
+"...I can see that as well."
+],
+"79": [
+"1495bcbdef2c",
+"You're kidding! She dodged that?!"
+],
+"87": [
+"3646e6720546",
+"Michael! Do not let your guard down!!"
+],
+"104": [
+"a92075853164",
+"Huh...? Kyaaah?!"
+],
+"126": [
+"046d27d8339c",
+"Do not mistake us for ordinary Angel Soldiers."
+],
+"135": [
+"27afb1354836",
+"Micha?! Are you all right?"
+],
+"142": [
+"1e9938588d7e",
+"I-I'm fine. But I guess that's Hera's personal unit for you..."
+],
+"145": [
+"c7fd72b3c51d",
+"As Michael said, the Angel Soldiers of the unit directly under Hera are nothing like the ones we've met so far. Every one of them is highly skilled."
+],
+"148": [
+"06b83ca962c8",
+"<name></name>, what will we do? Considering how worn out we are, it is only a matter of time at this rate."
+],
+"150": [
+"0f669a653a91",
+"It's as Yato says. We've had hardly any rest since the commotion on the surface."
+],
+"151": [
+"d8f295833098",
+"On top of that, we now have to fight such skilled opponents. It's only a matter of time before we fall. Little by little, the Angel Soldiers close in on us."
+],
+"173": [
+"3acfa377fe0d",
+"All of you, fall back. And I told you not to harm them. Be careful."
+],
+"189": [
+"37359c15c80e",
+"Yes, ma'am—"
+],
+"196": [
+"6d58cb57a8cf",
+"At a command from the Angel Soldier who seems to be their captain, the soldiers who had been closing in lower their weapons and step back."
+],
+"197": [
+"1b6e38057179",
+"What's going on? Weren't you trying to capture us?"
+],
+"200": [
+"5ba6a4ac49da",
+"<name></name>. We never had any intention of fighting you to begin with."
+],
+"203": [
+"45511f569127",
+"By order of Lady Hera, we have been told to bring you to her."
+],
+"205": [
+"e7e62cbaff9d",
+"From the way you put it, does Hera know that we're on the moon?"
+],
+"209": [
+"10b659f825c7",
+"No, that is not the case. Lady Hera gave us this order in consideration of the possibility that you might be on the moon."
+],
+"212": [
+"11ded94af291",
+"Our original objective is to seal the transfer device. That is why we came here."
+],
+"220": [
+"ba0cf83edb3c",
+"...So you came to seal it, happened to find us, and spoke to us."
+],
+"223": [
+"bfff3859ad20",
+"But we showed that we were ready to fight, so you had no choice but to take up arms as well. Is that right?"
+],
+"228": [
+"b69097385554",
+"That is correct. We knew how capable the Crusaders are, so we could not afford to hold back. Please accept our sincere apologies."
+],
+"230": [
+"fe021dccd3d4",
+"No... I don't mind that, but why does Hera want to talk to us?"
+],
+"235": [
+"2c8a573bfd86",
+"She says that she wishes to continue the talks that were held on the surface. Lady Hera has not changed her mind. She desires a pact with the Crusaders."
+],
+"238": [
+"b112c0319c54",
+"However, because Nicolas interfered, the talks on the surface came to nothing."
+],
+"241": [
+"f57aa11d655d",
+"Therefore, it seems that Lady Hera intended to speak with you in person once you had come up to the moon."
+],
+"243": [
+"d3a857f9cb67",
+"That offer is exactly what we could have wished for. If Nicolas hadn't attacked, we could have seen the negotiations through. Even if they had broken down, we could have taken some kind of action."
+],
+"246": [
+"92c3ecb811b3",
+"Then why does she not come to us? It makes no sense for us to go out of our way to visit her."
+],
+"249": [
+"736a338d9a2a",
+"This is that woman we are talking about. She may well have set some kind of trap to force us to join hands with her, don't you think?"
+],
+"253": [
+"8f874cb7e7e7",
+"Yeah, that's true. If it's about continuing the negotiations, couldn't we do it right here? Also, there's one thing I'd like to ask."
+],
+"259": [
+"9ca9395dc3af",
+"What might that be?"
+],
+"264": [
+"d9834fcff628",
+"Why are you trying to seal the device? Was it really necessary to go that far?"
+],
+"269": [
+"452c7c2ede3c",
+"I was wondering about that, too. I get that it's to stop Nicolas and her friends from going back and forth between the surface and the moon, but wouldn't it be enough to just shut the device down?"
+],
+"272": [
+"e470cb4aeebd",
+"If you seal it, that means the angels can't go back and forth, either. Seems like it'd get pretty inconvenient, no?"
+],
+"276": [
+"7b3972e992eb",
+"First, as for continuing the negotiations, that is not for me to decide. I must report your request and await Lady Hera's judgment."
+],
+"279": [
+"37c519a2a62f",
+"And I cannot answer your question about sealing the device. No... It would be more accurate to say that we do not know, either. We were only instructed to seal it."
+],
+"283": [
+"52d5941ee33b",
+"...A safe, textbook answer. You've been thoroughly trained not to say more than you need to."
+],
+"286": [
+"16d0757f1959",
+"But if you really do seal it, won't that be inconvenient for angels like you, who go to the front lines?"
+],
+"290": [
+"ee9c79f24f57",
+"It is as you say, Hohenheim. However, our means of contacting the Angel Soldiers sent to the surface have not been cut off, so it is not all that inconvenient."
+],
+"300": [
+"920b512bf7b0",
+"Then what does the moon intend to do if something happens that the Angel Soldiers on the surface cannot handle?"
+],
+"304": [
+"69f4ba2b5244",
+"Even if you were to undo the seal, it should take a fair amount of time. I would think that the situation would grow worse in the meantime."
+],
+"309": [
+"14871cc241ae",
+"There is no need to worry. We have a means of descending to the surface without undoing the seal."
+],
+"314": [
+"d9c2a1c41ce7",
+"So you have a means of doing it. Hmm... I see..."
+],
+"318": [
+"1faaec188d7d",
+"Is that all you wish to talk about? ...If so, I will ask you once again. Please come with us."
+],
+"322": [
+"750c70a5d0ed",
+"If... we were to say that we will not go, what would happen?"
+],
+"326": [
+"20de97622477",
+"Nothing at all. We would report it to Lady Hera and await her instructions."
+],
+"329": [
+"a7cd1c5494fe",
+"However, I can tell you this much. If you do not come with us, the negotiations will be considered to have broken down, and I believe you will be hunted by us."
+],
+"332": [
+"232af584551e",
+"Now, what will you do? <name></name>, please give me your answer."
+],
+"334": [
+"2431f75274cb",
+"......"
+],
+"338": [
+"95b401fd3f99",
+"It could be a trap, and it would probably be wiser to refuse. But if it's your decision, I'll follow you anywhere. Everyone here should feel the same."
+],
+"340": [
+"406b1c7cbff7",
+"Everyone nods at Hohenheim's words. Seeing that, I'm about to say aloud what I have already decided in my heart, when—"
+],
+"348": [
+"a8348121c5ae",
+"The smell... changed... <name></name>, watch out. Something's coming..."
+],
+"350": [
+"b2c20f961bcf",
+"Huh...? Skoll, what do you mean—"
+],
+"362": [
+"1bb67a80e1fd",
+"Wh-what's this shaking...? Kyaaaaah!!"
+],
+"375": [
+"556e001ab7dc",
+"A flash of light races across everything around us, and I shut my eyes on reflex. At the same moment, an ear-splitting roar rings out."
+]
+}
+}

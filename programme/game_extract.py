@@ -285,7 +285,7 @@ def process(path: str, in_root: str, out_root: str, loop: float, vgm, manifest=N
 
 def main():
     if sys.version_info < (3, 9):
-        sys.exit("Python 3.9 or newer required (current %d.%d). Please use Start_Studio.bat." % sys.version_info[:2])
+        sys.exit("Python 3.9 or newer required (current %d.%d). Please use Legacy/Start_Studio.bat." % sys.version_info[:2])
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("input", type=Path)
     ap.add_argument("output", type=Path)
