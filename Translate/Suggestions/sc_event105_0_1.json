@@ -1,0 +1,293 @@
+{
+"scene": "sc_event105_0_1",
+"lines": {
+"26": [
+"77f92ba3437c",
+"Back on the moon, we were still searching for the rings with the battles to come in mind."
+],
+"27": [
+"b281bcdac75d",
+"We were now discussing where to go next, based on the information that our friends had gathered."
+],
+"28": [
+"27f61eeee962",
+"...The rings of the guardian deity?"
+],
+"31": [
+"f7ab0ef1147e",
+"They say that two towns in this colony have rings like that."
+],
+"35": [
+"b589902485c0",
+"So there are two rings?"
+],
+"40": [
+"f8447cdf38a6",
+"Yes. There seems to be the same legend in each of their domains."
+],
+"43": [
+"c968d2f1d3c2",
+"The towns are called \"West Floran\" and \"East Floran,\" and they are said to stand side by side as prosperous regions."
+],
+"46": [
+"d8bdd0e69fcc",
+"It is said that they refuse to have anything to do with the Angel Soldiers and live without any trouble even without their protection."
+],
+"49": [
+"cba35d48c2ff",
+"And the lords who rule each town have passed down a certain ring for generations. Those are said to be called the \"rings of the guardian deity.\""
+],
+"53": [
+"89d8def8092b",
+"I wonder if it's thanks to those rings that everyone in the towns can live so well."
+],
+"57": [
+"3983b209d616",
+"I dunno~. They seem to treasure the rings, but I didn't hear any rumors that they've got some mysterious power."
+],
+"62": [
+"da7361112499",
+"So they may not be the rings that we seek... But you will go nonetheless, <name></name>, will you not?"
+],
+"64": [
+"c8c48c3bb529",
+"Yeah. I want to make sure whether they're the rings that we're looking for."
+],
+"65": [
+"90dc7d20a77e",
+"And if they are, I'd like to ask if they'd hand them over to us..."
+],
+"74": [
+"5d10e0dbd2b4",
+"There's a certain person who's suited to each ring, right? If they could use its power on the spot, wouldn't it be easier to ask for it?"
+],
+"78": [
+"ac7cd520c0e1",
+"But it would leave a bad impression if we came in great numbers. We should keep enough strength to fight and yet limit the number of those who go."
+],
+"80": [
+"6b2a764c5b0b",
+"You're right. Then let's go and investigate with as few people as possible, mainly those who don't have a ring yet."
+],
+"87": [
+"4c3c860d04a8",
+"Me, me! Then I guess I'll recommend Romy and Izzy♪"
+],
+"95": [
+"50a14b5ed61f",
+"Us?"
+],
+"100": [
+"e6d50db8aa0b",
+"I found my ring the other day, right? Let's keep it going and have all of us gals power up."
+],
+"104": [
+"6a6132d82d4f",
+"Hmm... But I don't really feel like I want to get stronger or anything."
+],
+"109": [
+"b383fe51db5a",
+"Romy, rock, paper..."
+],
+"113": [
+"e1fa5416dd5a",
+"Scissors. ...Huh, I won, but what was that for?"
+],
+"117": [
+"16a12f0aeb4b",
+"When a ring suits you, it's kinda like fate, right? So isn't it more like it if you get picked out by something?"
+],
+"120": [
+"56bde5f9ddad",
+"And that's why you should go, Romy~."
+],
+"124": [
+"8b01481abffb",
+"It doesn't have to be one of us. You could come along, too, Izzy."
+],
+"128": [
+"1442da90403c",
+"Well, you know, there are others who super want to go, right?"
+],
+"139": [
+"6f221bdddf67",
+"Ngh... Mine is a losing lot. I would have liked to take this opportunity to get a ring, too..."
+],
+"146": [
+"d508a8e40ac7",
+"Mine is... Yesss! I've won! Now the ring is mine~!"
+],
+"152": [
+"bdcfe33d146b",
+"It has only been decided that you'll go and investigate the ring. That doesn't mean that it's yours, Lady Nuwa."
+],
+"157": [
+"4a6ea51707b8",
+"Don't be such a killjoy. Whether you go in hoping that the ring might suit you or not makes a huge difference in how fired up you are."
+],
+"164": [
+"e16ae3581b85",
+"Besides, it's not fair that only Lu Bu can use a ring! I don't want to miss my chance at a power-up, either!"
+],
+"167": [
+"0bf3e32b3718",
+"Those who wanted to go drew lots right away, and it was decided that Andromeda and Nuwa would come along."
+],
+"168": [
+"b6b3892e91fc",
+"To support the two of them, Cassiopeia and Lu Bu were to come with us as well."
+],
+"180": [
+"6c2dd8c944e9",
+"On our way to the two towns, we came to a fork in the road."
+],
+"183": [
+"70c18630c21a",
+"Captain, are we going to the west or the east first?"
+],
+"185": [
+"35d126241266",
+"The west seems to be closer from here, so I'm thinking of going there first."
+],
+"189": [
+"db155db469f6",
+"Then I have a suggestion. I'll go to the town in the east and start investigating there."
+],
+"194": [
+"8c14e24e6f53",
+"Nuwa will leave my lord's side?"
+],
+"198": [
+"3d05987bd30e",
+"It's more efficient if we split up, isn't it? If the Angel Soldiers have nothing to do with that town, there won't be any fighting, either."
+],
+"203": [
+"f11ca3cffbbd",
+"You're strong enough for it, but is it okay to leave an investigation to you, Nuwa?"
+],
+"207": [
+"61e91d75bc5b",
+"There's nothing to worry about. You know what I was doing on the surface, don't you, <name></name>?"
+],
+"210": [
+"417a74d64251",
+"If I remember right... you built Branch Temples and managed them, didn't you?"
+],
+"213": [
+"8ce9fe8e35ab",
+"That's right. And to have the Branch Temples protected, I gave the title of king to the powerful clans."
+],
+"216": [
+"abbba9889444",
+"In other words, I'm used to negotiating with influential humans. You could even say that it's my greatest strength."
+],
+"218": [
+"cf1e2a38e6ba",
+"Okay. Then can I leave the town in the east to you? Let me know if anything happens."
+],
+"222": [
+"b281b87b19fd",
+"Leave it to me. You can rest easy, you're in the best of hands."
+],
+"228": [
+"94c7b6707c4c",
+"And when I've succeeded in getting the ring, there's no doubt that you'll love me sky-high as your clever and reliable partner, <name></name>~!"
+],
+"232": [
+"f5f1b0060783",
+"Ahaha, if it weren't for that, she'd really be a cool goddess."
+],
+"237": [
+"e5ea54b10f98",
+"I know. Nuwa is amazing. But I can't let her go alone."
+],
+"240": [
+"10da8d75a99c",
+"Lu Bu decided to go with the supremely confident Nuwa. We parted from them and headed for the town in the west."
+],
+"254": [
+"264f16174652",
+"Um... This is West Floran... right?"
+],
+"256": [
+"2acc29a3f752",
+"It should be, but... it's so quiet that it's kind of eerie."
+],
+"258": [
+"c7544d6dc553",
+"It was just after sunset when we arrived in West Floran."
+],
+"259": [
+"1b861c1cbfb1",
+"Even so, there was no light in any of the houses, and there was nobody at all in the streets."
+],
+"262": [
+"804ee421ff4c",
+"Do the people in this town all go to bed early?"
+],
+"268": [
+"5d7614c82fe8",
+"Is the inn closed, too, by any chance? That'd be a problem..."
+],
+"271": [
+"083ed9d7c409",
+"Andromeda looked displeased, put her hand on the door of a shop and tried to peer inside. Then—"
+],
+"272": [
+"1d59ca5bc80f",
+"We are terribly sorry. Our shop is..."
+],
+"278": [
+"eb2fa3f9de4c",
+"Whoa, that startled me."
+],
+"282": [
+"d2e6b4d917c3",
+"There's nobody here, but I hear a voice?"
+],
+"286": [
+"cbc1021075ec",
+"It's coming from the notice at the entrance."
+],
+"288": [
+"8c3bc8f443bf",
+"A paper that speaks when you touch it... It probably worked the same way as the one we'd once used for New Year's cards. The shopkeeper seemed to have left a message."
+],
+"289": [
+"7c6eb5c28d18",
+"We are terribly sorry. As a precaution against Jack the Ripper, our shop refrains from opening at night..."
+],
+"292": [
+"3f8a1a637f46",
+"Jack the... Ripper?"
+],
+"294": [
+"dfdaacf3b1bc",
+"Is that someone's name? So all of the shops are closed because of that person..."
+],
+"298": [
+"ace7d8be996d",
+"Could it be that there's someone really scary here?"
+],
+"306": [
+"776207b4df2e",
+"...Wait, <name></name>! Behind you, behind youuu!!"
+],
+"323": [
+"8853903117d0",
+"...!?"
+],
+"325": [
+"981ac8f7f3b7",
+"Before I could react to Littley's warning, I felt a sharp pain in my back."
+],
+"332": [
+"0f5cd10d85e5",
+"......"
+],
+"334": [
+"a690cdfa50fe",
+"I turned around, and there stood a woman in a mask, making no secret of her intent to kill."
+]
+}
+}
