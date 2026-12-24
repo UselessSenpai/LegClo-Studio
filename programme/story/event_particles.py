@@ -120,8 +120,8 @@ def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=(), root=None, 
 def ordered(sy): return sorted(sy, key=lambda s: (s.order, -s.depth()))
 
 
-def visible(y, view_width, cam, k, cx, cy, W, H, far=None):
-    """Visible particles of a system, ready for draw(): (y0, y1, x0, x1, texture, matrix point -> texture point, matrix point -> (u, v), colour, alpha, additive). k = points per unit, (cx, cy) = point of the origin."""
+def visible(y, view_width, cam, k, cx, cy, W, H, far=None, smaller=1.0):
+    """Visible particles of a system, ready for draw(): (y0, y1, x0, x1, texture, matrix point -> texture point, matrix point -> (u, v), colour, alpha, additive). k = points per unit, (cx, cy) = point of the origin; smaller = how many of these points the game has for one of its own (chooses the mip level)."""
     if not y.n: return []
     q, col, row = y.quads(view_width, cam); mip = y.mat['tex']; out = []
     px = np.stack([cx + q[:, :, 0] * k, cy - q[:, :, 1] * k], 2); lo = np.floor(px.min(1)).astype(int); hi = np.ceil(px.max(1)).astype(int) + 1; near = q[:, :, 2] <= cam[2] + 0.01
@@ -131,7 +131,7 @@ def visible(y, view_width, cam, k, cx, cy, W, H, far=None):
         A = np.stack([px[i, 1] - px[i, 0], px[i, 3] - px[i, 0]], 1)      # texture (u, v downwards) -> point
         if abs(np.linalg.det(A)) < 1e-6: continue
         B = np.linalg.inv(A); H0, W0 = mip[0].shape[:2]; d = max(math.hypot(B[0, 0] * W0, B[1, 0] * H0 / y.rows), math.hypot(B[0, 1] * W0, B[1, 1] * H0 / y.rows))
-        tex = mip[min(max(int(math.floor(math.log2(max(d, 1e-9)) + 0.5)), 0), len(mip) - 1)]; th, tw = tex.shape[0] / y.rows, tex.shape[1]      # bilinear filter: the nearest mip level
+        tex = mip[min(max(int(math.floor(math.log2(max(d * smaller, 1e-9)) + 0.5)), 0), len(mip) - 1)]; th, tw = tex.shape[0] / y.rows, tex.shape[1]      # bilinear filter: the nearest mip level
         o = B @ (0.5 - px[i, 0]); uv = np.concatenate([B, o[:, None]], 1); sc = np.diag([tw, th]).astype(float); M = sc @ uv; M[:, 2] += [-0.5, row[i] * th - 0.5]
         out.append((max(lo[i, 1], 0), min(hi[i, 1], H), max(lo[i, 0], 0), min(hi[i, 0], W), tex, M, uv, np.minimum(col[i, :3], 1.0) / 255.0, min(col[i, 3], 1.0) / 255.0, y.mat['add']))
     return out

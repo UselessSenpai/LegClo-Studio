@@ -530,27 +530,16 @@ def event_prefab(name):
     if isinstance(_EPF[k], Exception): raise LayoutNichtBelegt('Event picture %s: %s - no clip is created' % (name, _EPF[k]))
     return _EPF[k]
 
-_LINIEN = ('ae_shuutyuusen_white_all', 'ae_shuutyuusen_black_all')      # Shuriken-Effekte (Konzentrationslinien), Beleg PARTIKEL_LINIEN s. particles_lines.py / evidence.py
-_LIN = {}
-def linien_effekt(name):
-    import particles_lines as PL
-    if name not in _LIN:
-        p = _res() / 'particleeffect/prefabs/adv' / (name + '.prefab')
-        if not p.exists(): raise LayoutNichtBelegt('Effect %s: prefab missing (%s) - no clip is created' % (name, p))
-        try: _LIN[name] = PL.Linien(p, _res())
-        except PL.NichtUmgesetzt as ex: raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
-    return _LIN[name]
-
-_SHURIKEN = ('ae_sunaarashi_all', 'ae_yuki_all', 'ae_fubuki_all')      # Shuriken-Hintergrundeffekte (Sandsturm, Schnee, Blizzard), Beleg PARTIKEL_SHURIKEN s. particles_shuriken.py / evidence.py
-_SHU = {}
-def shuriken_effekt(name):
-    import particles_shuriken as PSH
-    if name not in _SHU:
-        p = _res() / 'particleeffect/prefabs/adv' / (name + '.prefab')
-        if not p.exists(): raise LayoutNichtBelegt('Effect %s: prefab missing (%s) - no clip is created' % (name, p))
-        try: _SHU[name] = PSH.Shuriken(p, _res())
-        except PSH.NichtUmgesetzt as ex: raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
-    return _SHU[name]
+_LINIEN = ('ae_shuutyuusen_white_all', 'ae_shuutyuusen_black_all')      # speed lines, evidence PARTIKEL_LINIEN
+_SHURIKEN = ('ae_sunaarashi_all', 'ae_yuki_all', 'ae_fubuki_all')      # sandstorm, snow, blizzard, evidence PARTIKEL_SHURIKEN
+_STAGE_DOTS = {}
+def stage_particles(name):
+    """Particle effect of the stage (AdvEffectType.Kind 1), see stage_particles.py."""
+    import stage_particles as SP
+    if name not in _STAGE_DOTS:
+        try: _STAGE_DOTS[name] = SP.Effect(_res(), name, bool(effekt_typ(name).get('ui')))
+        except (SP.NichtUmgesetzt, SP.EP.NichtUmgesetzt) as ex: raise LayoutNichtBelegt('Effect %s: %s - no clip is created' % (name, ex))
+    return _STAGE_DOTS[name]
 
 def mahou_pruefen(nm_, ty_):
     """Zauber-Effekt (AdvEffectType._spineMahouEffectType): Spiel spielt das Skelett ae_mahou_hatsudou_blue mit Material-Farbe (Beleg MAHOU_FARBE, s. magic_colour.py); abweichende Daten = Abbruch."""
@@ -570,11 +559,10 @@ def effekt_skelett(nm_):
 
 def effekt_pruefen(nm_, ty_):
     """Alle Effektarten pruefen; nur Spine (0) und UI-Prefab (2), vorn und hinten, sind umgesetzt."""
-    if ty_['kind'] == 1 and nm_ not in _LINIEN and nm_ not in _SHURIKEN: raise LayoutNichtBelegt('Effect %s is a Shuriken effect (AdvEffectType.Kind 1) - not implemented, no clip is created' % nm_)
     if ty_['kind'] not in (0, 1, 2): raise LayoutNichtBelegt('Effect %s: kind %s not implemented' % (nm_, ty_['kind']))
     if ty_['mahou']: mahou_pruefen(nm_, ty_)
     if ty_['kind'] == 2: prefab_effekt(nm_)
-    if ty_['kind'] == 1: (shuriken_effekt if nm_ in _SHURIKEN else linien_effekt)(nm_)
+    if ty_['kind'] == 1: stage_particles(nm_)
 
 def _usm_bytes(src):
     """CRID-Daten eines Films aus resource (TextAsset im Unity-Buendel oder rohe Datei)."""
@@ -1415,6 +1403,14 @@ class Scene:
         if self.kg is not None:
             try: self.kg.prepare(self.total)
             except Exception: pass  # noqa: BLE001  (reported while drawing, as before)
+        for e in self.ev:      # snow and sand are already falling when they begin: calculate that now
+            if e['k'] == 'effect' and len(e['args']) > 3 and effekt_typ(str(e['args'][1])).get('kind') == 1:
+                try: a_ = self._stage_dots(e, e['t'], P['W'], P['H']); a_[0].prepare(a_[2])
+                except Exception: pass  # noqa: BLE001
+        try:
+            w_ = self.kg._weather(P['W'], P['H']) if self.kg is not None else None
+            for y in (w_.sys if w_ else ()): y.at(0.0, w_.seed)
+        except Exception: pass  # noqa: BLE001
         for e in self.ev:      # open the film files now, not when the film starts
             if e['k'] == 'movie': _eins((self._mv_meta, e))
         return len(jobs)
@@ -2071,6 +2067,7 @@ class Scene:
             r = self._effekt_gpu(e, t, W, H, hinten)
             if r[0] == 'skip': continue
             _h0 = time.perf_counter()
+            if r[0] == 'dots': r[1].draw(comp, *r[2:]); self._hy('Effect particles', _h0); continue
             if r[0] == 'prefab' and getattr(comp, 'soft', False):      # processor draws alone: the same program through soft.c (shader_soft)
                 import ui_shader, shader_soft
                 try: shader_soft.draw_prefab(prefab_effekt(r[1], True), t - e['t'], comp, P['BGZ'] * W / P['W'], r[2]); self._hy('Effect prefab (processor)', _h0); continue
@@ -2092,6 +2089,7 @@ class Scene:
         effekt_pruefen(nm_, typ_)
         if bool(typ_['back']) != hinten: return ('skip',)
         if typ_['kind'] == 2 and not isinstance(e['args'][3], tuple) and _UI_GL[0]: return ('prefab', nm_, _eo)
+        if typ_['kind'] == 1: return ('dots',) + self._stage_dots(e, t, W, H)
         if typ_['kind'] != 0 or (typ_['kind'] == 2 and isinstance(e['args'][3], tuple)): return ('cpu',)
         sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
         if e['loop']: tt_ = tt_ % d_eff
@@ -2104,6 +2102,11 @@ class Scene:
             d_ = dict(d_, _g=None, draw=[dict(q_, blend=0) for q_ in d_['draw']], farbe=MF.params(typ_['mat']))
         sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
         return (d_, c_['tex'], sc_, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1])
+    def _stage_dots(self, e, t, W, H):
+        """Particle effect of the stage at time t: (effect, time, start value, points per unit, x, y of its middle)"""
+        import stage_particles as SP
+        nm_ = str(e['args'][1]); eo = getattr(self, '_eo', (0.0, 0.0)); x, y = _effpos(e['args'][3], nm_); u = min(W / 1280.0, H / 720.0)
+        return stage_particles(nm_), t - e['t'], SP.seed_fuer(self.name, e['t'], nm_), SP.UNIT * u, W / 2 + x * u + eo[0], H / 2 - y * u + eo[1]
     def _effekt_eins(self, fr, e, t, W, H, hinten):
         if True:
             nm_ = str(e['args'][1]); typ_ = effekt_typ(nm_); _eo = getattr(self, '_eo', (0.0, 0.0))
@@ -2112,16 +2115,8 @@ class Scene:
             if typ_['kind'] == 2 and isinstance(e['args'][3], tuple): raise LayoutNichtBelegt('Effect %s: UI prefab with coordinate (EFFECT_ANIMATION_COORDINATE) - position of the prefab without evidence - no clip is created' % nm_)
             if typ_['kind'] == 2:      # UI-Prefab: ohne eigene Dauer, aktiv von CHARA_EFFECT_ANIMATION bis EFFECT_ANIMATION_STOP (AnimationEffect.Stop = SetActive(false)); Mitte der Effekt-Ebene (1500 x 845 Einheiten x BGZ)
                 fr = np.ascontiguousarray(fr, np.float32); prefab_effekt(nm_, True).draw(t - e['t'], fr, P['BGZ'] * W / P['W'], _eo); return fr      # 16.12.: stage offset like Spine effects (EffectTypeCasePrefab 0x2bbf23c -> PlayPrefabEffect under frontGo/backGo = the same effect nodes)
-            if typ_['kind'] == 1 and nm_ in _SHURIKEN:      # Shuriken-Hintergrundeffekt (Beleg PARTIKEL_SHURIKEN, s. particles_shuriken.py): das Spiel spielt Shuriken-Effekte immer als Schleife (PlayShurikenEffect: isLoop = true) bis EFFECT_ANIMATION_STOP
-                import particles_shuriken as PSH
-                sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
-                fr = np.ascontiguousarray(fr, np.float32); fr = shuriken_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PSH.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui'))); return fr
-            if typ_['kind'] == 1:      # Partikel-Linien (Beleg PARTIKEL_LINIEN, s. particles_lines.py): Welt-Einheit = RT-Pixel 108 (Kamera ortho. Groesse 5, RT 1080 hoch) x Canvas-Pixel (RT-Bild 1,5-fach auf 1280x720)
-                # Looping (16.12.): the game plays every Kind-1 effect via PlayShurikenEffect (0x2BBFC2C) with EffectController.Play(name, isLoop=true) -> ParticleSystem.main.loop = true,
-                # independent of the script's loop flag; it runs until EFFECT_ANIMATION_STOP (SetActive(false)) - see particles_lines.particles_looped
-                import particles_lines as PL
-                sx_, sy_ = _effpos(e['args'][3], nm_); PXU_e = min(W / 1280.0, H / 720.0)
-                fr = np.ascontiguousarray(fr, np.float32); fr = linien_effekt(nm_).draw(t - e['t'], fr, 108.0 * PXU_e, W / 2 + sx_ * PXU_e + _eo[0], H / 2 - sy_ * PXU_e + _eo[1], PL.seed_fuer(self.name, e['t'], nm_), ui=bool(typ_.get('ui')), loop=True); return fr
+            if typ_['kind'] == 1:      # snow, blizzard, sandstorm, speed lines: stage_particles.py
+                a_ = self._stage_dots(e, t, W, H); f_ = a_[0]; return f_.on_float(np.ascontiguousarray(fr, np.float32), f_.todo(*a_[1:], W, H))
             sk_ = effekt_skelett(nm_); d_eff = eff_dur(sk_); tt_ = t - e['t']
             if e['loop']: tt_ = tt_ % d_eff
             elif tt_ >= d_eff: return fr
