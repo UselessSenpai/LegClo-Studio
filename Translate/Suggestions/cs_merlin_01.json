@@ -1,0 +1,245 @@
+{
+"scene": "cs_merlin_01",
+"lines": {
+"18": [
+"83afc8642eaf",
+"Cough, cough... This is tougher than I imagined..."
+],
+"24": [
+"01eee6a200a8",
+"Yeah... Merlin ran off somewhere, too. Are we ever gonna get this tidied up...?"
+],
+"32": [
+"e141ec9db602",
+"Wow, you two are covered in dust...?"
+],
+"36": [
+"13b2d3804830",
+"...What happened?"
+],
+"42": [
+"d87e5363164e",
+"Captain, Littley! You've come at just the right time. I'm sorry, but would you lend us a hand?"
+],
+"48": [
+"8add60e2c840",
+"Arthur asked us to tidy up this room, but... I can't anymore! I'm beat!"
+],
+"52": [
+"30645f29b50e",
+"Tidy up the room... This is Merlin's room, isn't it?"
+],
+"58": [
+"cb23b52a0aae",
+"Yes, it is. It's such a mess that Arthur couldn't stand it anymore and sent us here, but..."
+],
+"65": [
+"ef4a53297c20",
+"It's way messier than we thought, and Merlin herself just said that she \"can't relax\" and vanished! Captain, help us~!"
+],
+"69": [
+"94049120c167",
+"All right. I have some time anyway, so I'll help."
+],
+"75": [
+"adea5efd04a8",
+"Thank you very much! We'll go and look for Merlin."
+],
+"81": [
+"40d5898aa637",
+"We'll be right back, so you guys go ahead and start. Thanks~!"
+],
+"94": [
+"d7f42ecca762",
+"...They're gone. It must be quite a mess, but... I wonder what it looks like in there."
+],
+"98": [
+"7fc7e20b5a58",
+"Hmm... Anyway, let's get as much cleaning done as we can."
+],
+"113": [
+"d8ddeec453ed",
+"Ooh... T-This is really something..."
+],
+"118": [
+"8b94a26bb18b",
+"Books, clothes, and, um... what's this? There are strange things everywhere... I'm so small, I might get lost in here."
+],
+"122": [
+"ab564051636c",
+"First, let's make sure that we can see the floor. We don't know what can be thrown out, so let's just put things in order."
+],
+"134": [
+"9968088adfbc",
+"Aaargh~! We tidy up and tidy up, and there's no end to it! What's with this room!?"
+],
+"138": [
+"a82a3bb20b6f",
+"This is... tough, I have to admit. No wonder that Galahad and Tristan were struggling..."
+],
+"144": [
+"29480fa35043",
+"There are just way too many things... Oh, I know! I can put everything here away with my storage magic!"
+],
+"148": [
+"466f5bb19505",
+"Huh... No, that's..."
+],
+"154": [
+"f6c269c1e518",
+"Hehehe, I just toss everything in at once, and it's all solved! Nice and tidy!"
+],
+"158": [
+"574d6be04c44",
+"No, no, spare me that. If you did that, nobody but you could ever get it out again."
+],
+"162": [
+"e930264b91a3",
+"...!? That voice... Merlin?"
+],
+"172": [
+"b9e7d8eccb91",
+"W-Where are you!? I heard your voice, but there's nobody here!"
+],
+"176": [
+"33a32edd284f",
+"Oh, I ended up talking to you. I wanted to ignore you because it's such a bother, but... I'd be in trouble if you put it all away with your magic~."
+],
+"177": [
+"5f33baffa033",
+"You're back, Merlin? But where are you...?"
+],
+"178": [
+"cfb71a8be9c9",
+"Where are you looking? Over here, over here."
+],
+"182": [
+"1e6fa8a10c5a",
+"Whoa!? W-When did you get behind me...?"
+],
+"187": [
+"871e6d0dc4ad",
+"Someone tapped my shoulder from behind, and when I turned around in a hurry, there was Merlin. A moment ago, nobody had been behind me."
+],
+"194": [
+"c94dd6146359",
+"S-She just appeared out of nowhere..."
+],
+"200": [
+"e7998dd65d25",
+"No, no, I was in the room the whole time. Galahad and Tristan started making a racket, and it was so annoying that I hid myself with magic."
+],
+"204": [
+"28c8ad1a29d5",
+"I didn't notice at all... And to fool even Galahad and Tristan completely..."
+],
+"211": [
+"d185143c1123",
+"That's nothing special. More importantly, it'll just get messy again, so you don't have to tidy up."
+],
+"215": [
+"953fcb3f0a76",
+"Hmm... I'd like to respect your wishes, Merlin, but Arthur asked them to do it, so I don't think that Galahad and Tristan will give up so easily."
+],
+"221": [
+"304bbd891f77",
+"Oh... Arthur... Once she's said something, she won't listen to anyone~... Haah, what a pain..."
+],
+"228": [
+"52b2c66be3ca",
+"So that's how it is. Give up and tidy up with us!"
+],
+"234": [
+"e5d7b1373e59",
+"Now, now, there's no need to jump to conclusions, is there? I've come up with a smarter way to solve this."
+],
+"238": [
+"add63f75c5c1",
+"A smarter way...?"
+],
+"253": [
+"2edbc664b19b",
+"Heh heh heh, just watch. All you two have to do is what I tell you."
+],
+"260": [
+"1929b323e51b",
+"Captain, we're back. Unfortunately, Merlin was nowhere to be found... Ooh!? T-This is...!"
+],
+"267": [
+"96900e61d79c",
+"No way! It's all neat and tidy already! And it was such a mess... You guys are amazing!"
+],
+"271": [
+"9008b895098d",
+"Yeah... well... I guess..."
+],
+"277": [
+"3384ab2a5f2d",
+"That's our captain. It must have been hard for you, too, Littley."
+],
+"285": [
+"f70ae0052bce",
+"Huh!? ...Ahaha, i-it was... nothing, really..."
+],
+"291": [
+"1162d813b64d",
+"Phew, you saved us~. Now we've got good news for Arthur~."
+],
+"295": [
+"924bb43f2eae",
+"Galahad and Tristan happily left the room. And at that moment..."
+],
+"300": [
+"af54b5ba6a0f",
+"Heh heh heh... How's that? This is magic that disturbs your perception. To those two, this room must have looked perfectly neat and tidy."
+],
+"304": [
+"24dc697041fd",
+"Even two Knights of the Round Table couldn't see through it... Amazing. But still..."
+],
+"311": [
+"3ceda2a19cd4",
+"Is it okay to use magic for something so personal? You're an amazing mage, Merlin, so I thought that you'd have some kind of... noble ideas about magic..."
+],
+"317": [
+"5261a271f701",
+"It's fine, it's fine. In the end, magic is nothing but desire given form. There's no good or bad about what you use it for... Yaaawn... Now I can finally take a nap in peace."
+],
+"323": [
+"1d83e27ca3b4",
+"Merlin gave a big yawn and lay down on the bed, which was overflowing with things."
+],
+"328": [
+"52397f0f98c4",
+"Hmm... Is this really okay...?"
+],
+"332": [
+"7f38c9d3e2aa",
+"W-Well, let's go on tidying up, even if it's just the two of us."
+],
+"338": [
+"1a6aa17f9b70",
+"Huh? Hey~, I went to the trouble of driving those two away, and you're going on? You said that you'd like to respect my wishes..."
+],
+"342": [
+"e21b58063c6e",
+"I did, but... I've already agreed to do it. I don't like to quit halfway... And in a mess like this, even you will get sick someday, Merlin."
+],
+"348": [
+"75da7a9e0256",
+"Hmm... You're wasting your time. But..."
+],
+"353": [
+"65fd316d532c",
+"You have a strong sense of duty, you're stubborn, and you don't know when to give up... You're kind of like Arthur. I don't dislike that."
+],
+"357": [
+"67757f7755bf",
+"Merlin watched with interest from her bed as we went on tidying up, and at last, she let out a big sigh, as if she had given up."
+],
+"364": [
+"6af249eeb23b",
+"Haah... Can't be helped. It's a pain, but it's no fun to nap while someone else does the bothersome work, so I'll do it. But only because it's you, Captain."
+]
+}
+}

@@ -27,6 +27,7 @@ Choose a scene as in Watch. It opens at the first line that is not saved yet.
 
 - What you type is kept at once. A line only counts as finished with **Save line**; if you change it later, save it again.
 - When every line of a scene is saved, the script is written to the output folder.
+- Below the text you see where it comes from: official English text, suggestion, or the name of the translator. Official English scenes can be edited, too.
 - With **Original text** on, move the mouse over a Japanese word to see its reading and meaning.
 - A name is translated once and then used in all scenes.
 - `<name></name>` stands for the name of the player. Keep it.

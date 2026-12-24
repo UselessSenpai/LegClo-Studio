@@ -298,11 +298,13 @@ class SceneWindow(QDialog):
         l = self.line(); t = self.st.sug.line(self.scenes[self.k], l) if l else ""
         if t: self.edit.setPlainText(store.shown(t))
 
+    ORIGIN = dict(game="Official English text of the game", suggestion="Suggestion, not checked by a person")
+
     def _labels(self):
         s = self.scenes[self.k]; l = self.line(); a, b = self.st.progress(s, self.lines); self.bar.setMaximum(max(1, b)); self.bar.setValue(a); self.setWindowTitle("LegeClo Translate - %s" % s)
         self.head.setText("<b>%s</b>  -  %s" % (s, T("line %d of %d") % (self.i + 1, len(self.lines)))); done = bool(l) and self.st.line(s, l)[1]; full = b and a == b and self.st.target(s).is_file()
-        self.state.setText(T("Scene finished and written to the output folder") if full else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
-        by, when = self.st.who(s, l) if l else ("", ""); self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else ""); self.sug.setEnabled(bool(l) and self.st.sug.line(s, l) not in ("", self.now()))
+        self.state.setText(T("Scene finished and written to the output folder") if full else T("Official English scene") if not b else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
+        by, when = self.st.who(s, l) if l else ("", ""); where = self.st.line(s, l)[2] if l else ""; self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else T(self.ORIGIN.get(where, "No English text yet")) if l else ""); self.sug.setEnabled(bool(l) and self.st.sug.line(s, l) not in ("", self.now()))
 
     def _check(self):
         """What the translator should know before saving. Nothing is forbidden, except an empty line."""
