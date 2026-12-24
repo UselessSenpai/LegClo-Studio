@@ -2,6 +2,17 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.35-beta (24 December 2026)
+
+### Added
+- **LegeClo Translate shows at a glance what is translated:** a green tick on finished episodes, chapters and events, and a number like 12/60 on those you have begun. In the list of characters, ✓ means all episodes are finished and ● means begun.
+
+### Changed
+- **Voices in LegeClo Translate** are played in a new way: the sound output stays open as long as the window is open, so the beginning of a line is not lost while Windows or the headphones wake up. If there is no sound output, the window says so, and the log names the output that is used.
+
+### Known issues
+- On one Windows computer a voice line stayed silent and stopped after about a second. The new playback is meant to fix this but is not yet tested on Windows.
+
 ## 0.1.34-beta (24 December 2026)
 
 ### Fixed

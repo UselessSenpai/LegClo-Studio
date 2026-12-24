@@ -303,6 +303,10 @@ class WatchWindow(QGraphicsView):
             self._scenes = {n.lower(): n for n in scenes_in(self.opt_res())} if self.opt_res() else {}
         return self._scenes.get(name.lower())      # master tables and files differ in upper/lower case (cs_brunhild_China, cs_Ishikawagoemon)
 
+    def scene_mark(self, names):
+        """How far an entry is translated: only LegeClo Translate shows this."""
+        return None
+
     def scene_available(self, name):
         return self.scene_file(name) is not None
 

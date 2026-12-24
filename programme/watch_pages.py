@@ -154,6 +154,16 @@ def plain_text(p, r, s, px, color=BROWN, flags=Qt.AlignLeft | Qt.AlignVCenter, b
     p.save(); p.setFont(font(px, bold)); p.setPen(color); p.drawText(QRectF(r), flags, s); p.restore()
 
 
+def scene_mark(p, m, right, y):
+    """Only in LegeClo Translate: how far an entry is translated. m = (saved lines, all lines, finished) or None; right, y = right edge and middle of the mark."""
+    if not m: return
+    a, b, done = m; w = 26 if done else 18 + 8.2 * len("%d/%d" % (a, b)); r = QRectF(right - w, y - 13, w, 26); path = QPainterPath(); path.addRoundedRect(r, 13, 13); p.save(); p.setRenderHint(QPainter.Antialiasing)
+    p.fillPath(path, QColor("#4f9e4a" if done else "#e8862a")); p.setPen(QPen(QColor("#ffffff"), 2)); p.drawPath(path)
+    if done: p.setPen(QPen(QColor("#ffffff"), 3.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); c = r.center(); p.drawPolyline([QPointF(c.x() - 6, c.y()), QPointF(c.x() - 1.5, c.y() + 4.8), QPointF(c.x() + 6.5, c.y() - 5)])
+    else: plain_text(p, r, "%d/%d" % (a, b), 14, WHITE, Qt.AlignCenter)
+    p.restore()
+
+
 class Button(QAbstractButton):
     """Button painted by a function (p, rect, hover, down) - the look comes from the game's sprites."""
     def __init__(self, parent, rect, painter, tip=""):
@@ -245,14 +255,13 @@ class PartsWindow(Popup):
         self.title = title; self._pic = None; w = QWidget(); w.setStyleSheet("background:transparent"); g = QGridLayout(w); g.setContentsMargins(2, 2, 8, 2); g.setHorizontalSpacing(12); g.setVerticalSpacing(9)
         rows = episodes(scenes, parts); cols, bw = (1, 588) if parts else (2, 288)
         for k, (no, label, l) in enumerate(rows):
-            b = Button(None, (0, 0, bw, 48), self._part_painter(no, label), label); b.setFixedSize(bw, 48); b.setEnabled(any(self.f.scene_available(n) for n in l)); b.clicked.connect(lambda _=False, i=scenes.index(l[0]): self._start(i)); g.addWidget(b, k // cols, k % cols)
+            b = Button(None, (0, 0, bw, 48), self._part_painter(no, label, l), label); b.setFixedSize(bw, 48); b.setEnabled(any(self.f.scene_available(n) for n in l)); b.clicked.connect(lambda _=False, i=scenes.index(l[0]): self._start(i)); g.addWidget(b, k // cols, k % cols)
         g.setRowStretch(len(rows) // cols + 1, 1); self.scroll.setWidget(w); self.show(); self.raise_()
 
-    @staticmethod
-    def _part_painter(no, label):
+    def _part_painter(self, no, label, scenes):
         def m(p, r, h, d):
             nine_slice(p, "NormalVoicePlate", r, scale=r.height() / max(1.0, float(G.pm("NormalVoicePlate").height() or 1)))
-            plain_text(p, QRectF(r.x() + 34, r.y(), 40, r.height()), str(no), 20, QColor("#c8702a")); plain_text(p, QRectF(r.x() + 74, r.y(), r.width() - 84, r.height()), label, 16)
+            plain_text(p, QRectF(r.x() + 34, r.y(), 40, r.height()), str(no), 20, QColor("#c8702a")); plain_text(p, QRectF(r.x() + 74, r.y(), r.width() - 84, r.height()), label, 16); scene_mark(p, self.f.scene_mark(scenes), r.right() - 14, r.center().y())
         return m
 
     def _paint(self, p):
@@ -598,7 +607,7 @@ class CharStoryPage(Page):
             k = r.height() / max(1.0, float(G.pm(name).height() or 1)); b = G.border(name)
             nine_slice(p, name, r, scale=k)
             x0 = r.x() + b["l"] * k + 6; w = r.width() - (b["l"] + b["r"]) * k + b["r"] * k * 0.55 - 12
-            plain_text(p, QRectF(x0, r.y(), w, r.height()), QFontMetricsF(font(17 * F)).elidedText(title, Qt.ElideRight, w), 17 * F)
+            plain_text(p, QRectF(x0, r.y(), w, r.height()), QFontMetricsF(font(17 * F)).elidedText(title, Qt.ElideRight, w), 17 * F); scene_mark(p, self.f.scene_mark([ep["adv"]]), r.right() - 8, r.center().y())
         return m
 
     def _voice_painter(self, vo):
@@ -728,7 +737,7 @@ class _FilmStrip(QWidget):
             cover(p, pm, QRectF(29, 9, 224, 109))
         nine_slice(p, "ui_Album_Film_01", QRectF(0, 0, 408, 128))
         outlined_text(p, QRectF(41, 63, 332, 20), self.e["no"] + (" - JP" if self.e.get("jp") else ""), 13, align=Qt.AlignLeft | Qt.AlignVCenter)
-        outlined_text(p, QRectF(41, 84, 332, 24), self.e["title"], 16, align=Qt.AlignLeft | Qt.AlignVCenter)
+        outlined_text(p, QRectF(41, 84, 332, 24), self.e["title"], 16, align=Qt.AlignLeft | Qt.AlignVCenter); scene_mark(p, self.s.f.scene_mark(self.e["scenes"]), 246, 30)
 
 
 # ------------------------------------------------------------------ Reprint Events
@@ -853,3 +862,4 @@ class _EventRow(QWidget):
         if e["release"]:
             d = QRectF(24, 0, 338, 32); draw_sprite(p, "CommonPlateLabelA", d); outlined_text(p, d, e["release"].replace(" held", "").replace(" (Japan)", ""), 15, width_=1.8)
         if e.get("jp"): c = QRectF(r.right() - 48, r.bottom() - 34, 38, 24); nine_slice(p, "CommonSubPlateC02", c, scale=0.8); plain_text(p, c, "JP", 13, BROWN, Qt.AlignCenter)
+        scene_mark(p, self.s.f.scene_mark(e["scenes"]), r.right() - 12, 52)
