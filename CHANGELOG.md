@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.49-beta (25 December 2026)
+
+### Added
+- LegeClo Translate: suggestions for six episode titles that were missing on the character pages of Asclepius (New Year), Sigurd (Wedding), Master Saffie (Hot Spring) and Michael (Thanksgiving).
+
 ## 0.1.48-beta (25 December 2026)
 
 ### Fixed
