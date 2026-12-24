@@ -1,0 +1,289 @@
+{
+"scene": "sc_event110_2_1",
+"lines": {
+"31": [
+"d526e3ef4de3",
+"What's this!? We're in a different place...!"
+],
+"35": [
+"4ff798538037",
+"So transfer devices have become common. That's the future for you."
+],
+"42": [
+"c5c33e39e4a3",
+"Heeey, Hohenheim! I've brought <name></name> and the others!"
+],
+"48": [
+"9a7e09aa410d",
+"...There's no answer. Is she out?"
+],
+"53": [
+"2079a3c1bdb4",
+"No, it's always like this. The door's open, so let's just go in."
+],
+"67": [
+"60360dfded65",
+"Hohenheim, you're here, aren't you?"
+],
+"73": [
+"bff3602fd08d",
+"That's strange. She should be in this laboratory, getting everything ready..."
+],
+"79": [
+"55396dea781c",
+"Isn't that her lying over there?"
+],
+"84": [
+"2be2341eae0d",
+"You're right. She was taking a nap."
+],
+"89": [
+"f99da88c3037",
+"But she knew that the captain and the others would come... Hohenheim, wake up."
+],
+"101": [
+"3d7e18db915d",
+"Mmm... Oh, it's you two."
+],
+"103": [
+"ee75d08272da",
+"Hohenheim, are you all right? You seem to be pretty tired."
+],
+"107": [
+"eb054f9d775c",
+"Don't worry. It's always like this..."
+],
+"114": [
+"ba8c1ce9f5b5",
+"Wait, <name></name>!?"
+],
+"122": [
+"211dfdc48803",
+"Whoa!?"
+],
+"128": [
+"328e2d71fdc8",
+"Am I dreaming? Why are you here, <name></name>...?"
+],
+"130": [
+"887e2dc48f1a",
+"C-Calm down, Hohenheim. When you hug me like that..."
+],
+"138": [
+"2157a0d25dc5",
+"You're not dreaming, you're just half asleep. Honestly, I wish that you'd spare me such things when you look the same as I do..."
+],
+"146": [
+"816d40967edf",
+"There's... another me?"
+],
+"149": [
+"2c0573278caa",
+"I see, you're the one from the past... That means that you've come to the future as planned..."
+],
+"155": [
+"68f1ebde561b",
+"Aaah!? I'm sorry, <name></name>. I didn't mean to hug you... I was half asleep, and..."
+],
+"157": [
+"a71782a06d00",
+"Don't worry about it."
+],
+"171": [
+"db2189531737",
+"Ahem, welcome."
+],
+"175": [
+"1b858c626ec7",
+"Do you think that you've covered it up with that?"
+],
+"180": [
+"4c790c5dd400",
+"Takeru, please don't tease her. She may be from the future, but she's still me... And it seems that we don't have much time, either."
+],
+"185": [
+"135d98a8a6f3",
+"That's right, you can only take solid form and stay safely in this future for one full day."
+],
+"188": [
+"e68a68aecd3f",
+"That said, where should I begin to explain...?"
+],
+"191": [
+"13c197695818",
+"I suppose it all started when my seal was broken."
+],
+"193": [
+"b469725b68d9",
+"Your seal?"
+],
+"196": [
+"6c3712a7823f",
+"Until recently, I'd been captured by the moon and sealed."
+],
+"199": [
+"9284648e4380",
+"But the seal was broken without any warning... Even the Angel Soldiers paid no attention to me. They just left me alone, as if to say that I could go wherever I like."
+],
+"202": [
+"07932731982f",
+"Honestly, I didn't understand it at all. So I looked into what was going on."
+],
+"205": [
+"b2d7719ab420",
+"And I found that the system of the moon wasn't working properly. No, that's putting it mildly. It had fallen completely silent, as if it didn't even exist."
+],
+"212": [
+"65e8b23c729b",
+"What...!? No, that's impossible. Not the people of the moon, never..."
+],
+"217": [
+"6d62ab741140",
+"But that impossible thing is happening."
+],
+"221": [
+"18f5ffb588d7",
+"Perhaps this is... an omen of something even more ominous to come."
+],
+"226": [
+"764066a1e269",
+"Something ominous...?"
+],
+"231": [
+"94c7a52dc5f0",
+"For example... that this world collapses, I suppose."
+],
+"239": [
+"17f8d1fc934d",
+"Whaaat!?"
+],
+"243": [
+"38378d5411f1",
+"I'm not saying it as a joke or to threaten you."
+],
+"246": [
+"1484579eddea",
+"I don't know how much you've heard from <name></name>, but to put it simply, this world of the future is a possibility."
+],
+"249": [
+"cb16c4de38c7",
+"It's only one of the worlds in which the various possibilities that spread out from your existence have taken shape. If that possibility is gone—"
+],
+"257": [
+"995ba1cf18ba",
+"You mean that it might collapse?"
+],
+"262": [
+"e97844c934ee",
+"Exactly."
+],
+"267": [
+"322a5acce34b",
+"But I don't want to think that. After all, we're living in this world."
+],
+"270": [
+"7d811cec400d",
+"And so, I had you called here. If something is happening to this world, it must have its starting point in you, its origin, mustn't it?"
+],
+"274": [
+"dcb05867b39b",
+"I don't understand this world as well as Hohenheim does, but I do sense that something bad is about to happen."
+],
+"280": [
+"c57ad87aab7e",
+"It's the same for me. That's why I'm helping Hohenheim."
+],
+"285": [
+"b5a62e26802e",
+"I see. I think I understand what you want to say."
+],
+"288": [
+"4aea2e820677",
+"But what does the problem of this world have to do with my worries and Takeru's?"
+],
+"292": [
+"b33c11aa23ea",
+"About that, I can only guess, but... first, there's something that I have to tell you."
+],
+"295": [
+"08543e0bcb48",
+"You may be pinning your last hopes on one to gain power, but in no world is there a ring that suits either of you."
+],
+"299": [
+"e4d50213305c",
+"A ring... in no world?"
+],
+"303": [
+"9fce5b24ca80",
+"Not only in the stream of time that leads to this future. I couldn't find any trace of such rings in any of the possible worlds that I was able to observe."
+],
+"310": [
+"f1f9d0c1355c",
+"Don't say something so hopeless~."
+],
+"315": [
+"03b77eb9b155",
+"...And what about it?"
+],
+"320": [
+"5e7c03f20891",
+"I only had to tell you that beforehand. The existence of the rings isn't that important in itself."
+],
+"323": [
+"07f4efaa83d3",
+"You in the past shouldn't know about it, so I'll keep the details to myself, but there shouldn't have been any problem even without the rings."
+],
+"326": [
+"112cb127cb47",
+"But the possibility of this future is being lost. I'm almost certain that it's because of what's happening in your world."
+],
+"329": [
+"00ce6a97797d",
+"So I decided to give Takeru and myself, who must be worried about our strength, a power to take the place of the rings."
+],
+"332": [
+"dbb173c2fc05",
+"I know that it isn't good to interfere with the past. But I can't just stand by and watch when the world may collapse, can I?"
+],
+"336": [
+"fc5b7abae511",
+"Hmm..."
+],
+"343": [
+"a4c026ba05cb",
+"But what is this power that takes the place of the rings?"
+],
+"346": [
+"437ab67102a1",
+"You could call it a vessel just for the two of you, into which I've put the best of the technology of the future and a share of Takeru's power and mine..."
+],
+"349": [
+"28b89f16189d",
+"Well, I mean to make them as rings, since they're easy to carry, and it's better if you match the others."
+],
+"353": [
+"2c40462f539c",
+"I don't really get it, but... if it gives me power, then hurry up and give it to me!"
+],
+"359": [
+"3add45dcbc0b",
+"I'm sorry. It'll take a little longer until they're finished. I'm also short of some of the materials..."
+],
+"363": [
+"d743a94e6ff1",
+"I would've liked to invite you after they were done, but there was no time to spare when we don't know when this world will be gone."
+],
+"370": [
+"2059786cb9a5",
+"Oh, don't worry. With the help of Takeru and Gilles from this world, they should be finished while you still have solid form, by my calculations."
+],
+"375": [
+"ddc82a96f25f",
+"Then let us help, too. I'd feel bad if we just waited and got them for nothing..."
+],
+"380": [
+"573c112d28cb",
+"That would be a help. All right, then let's leave at once."
+]
+}
+}
