@@ -1,0 +1,241 @@
+{
+"scene": "sc_main272_1",
+"lines": {
+"33": [
+"b87e337ba6c1",
+"The staff list is... There. This looks like it."
+],
+"51": [
+"bb1f456e499e",
+"Hmm... From what I can see, your name's not on here."
+],
+"55": [
+"edee713bc0e5",
+"Syldra, could you look at the entry on the far right?"
+],
+"59": [
+"c258e2d80eb0",
+"Ah, that's the list of suspended accounts. All right... Oh? Isn't this it?"
+],
+"63": [
+"d41e3b15dd91",
+"Then could you make it usable again?"
+],
+"78": [
+"fedeffa66c73",
+"You got it. Yep. That should do it."
+],
+"82": [
+"d15ae6a9067f",
+"Thank you. It seems that my authorization has been restored."
+],
+"86": [
+"1f05a5a4bcc8",
+"Does that mean that we won't set off the security system anymore?"
+],
+"90": [
+"b195125b40e3",
+"Yes. However, my authorization is not of a particularly high level."
+],
+"93": [
+"70411988e7fd",
+"Our time is limited as well, so it would be best to take the shortest route to the place where the records are kept."
+],
+"95": [
+"94d57fc8fc46",
+"After sneaking into the facility, we were about to follow the floor plan we had drawn up to the place where the records are kept."
+],
+"96": [
+"c2db9f62d4be",
+"Then Syldra saw a terminal on the wall. She wondered if she could silence the security system by hacking it, and tried to access it."
+],
+"97": [
+"99dea2ec07c1",
+"The security turned out to be so tight that she was about to give up. But then she suggested that if Adeline's data were still there, it would be easier to restore it."
+],
+"98": [
+"aa6ba8609162",
+"When Syldra opened the list of the staff, the data was indeed still there, and she succeeded in restoring Adeline's authorization."
+],
+"101": [
+"52b05f2e6d19",
+"Syldra, may I use the terminal?"
+],
+"105": [
+"90eb8f935f5b",
+"Sure. Go ahead."
+],
+"121": [
+"2704cc169951",
+"...My authorization has been restored. The areas I have access to are... This is..."
+],
+"131": [
+"6c1bd0c9ca43",
+"Is something the matter?"
+],
+"135": [
+"77b66b613f84",
+"I just checked how far my authorization goes, and there is something odd about it."
+],
+"140": [
+"a952b10843b1",
+"Something odd... you say?"
+],
+"144": [
+"2141b13fc414",
+"As I said earlier, my authorization is not of a high level. There are not that many areas I can enter. The most I can do is stop the security system for a while."
+],
+"148": [
+"55914ec53cd2",
+"But would even that not make things much easier? The Angel Soldiers would be all we had to worry about."
+],
+"152": [
+"33164503838e",
+"That's right. I thought so as well, which is why I had Syldra check my authorization and restore it like this..."
+],
+"155": [
+"01dbc78e313e",
+"But my authorization has been raised to a higher level. For some reason, it gives me access to a limited set of areas."
+],
+"159": [
+"314540e84a19",
+"A limited set? How far does it go?"
+],
+"163": [
+"d9064cef8218",
+"Disabling the security systems on the way to the archive. And permission to enter and leave the archive... that is all."
+],
+"167": [
+"b5f165b3c2c3",
+"I'm glad that we can shut down the security system, but... that's rather suspicious..."
+],
+"171": [
+"95b85ecad49a",
+"I can only say that we are clearly being led there. What will we do? It may be a trap."
+],
+"175": [
+"599f0e8c2c77",
+"Even if it is a trap, I think that we should be prepared to walk right into it."
+],
+"178": [
+"f704a50eae3b",
+"Hohenheim turns her eyes to me. At the same time, all the others look at me as well."
+],
+"179": [
+"430d01bdf601",
+"If we let this chance slip away, there was no point in coming up to the moon."
+],
+"180": [
+"9ab214efc607",
+"Let's go, everyone."
+],
+"196": [
+"1acbbffbbf66",
+"May I ask you something?"
+],
+"200": [
+"3d89f83b5671",
+"What is it?"
+],
+"204": [
+"eee3fe13d8bc",
+"This archive... What kind of records are kept there?"
+],
+"208": [
+"7fca52fefe60",
+"I was wondering about that, too. You said before that it's about the moon, but what exactly do they keep there?"
+],
+"212": [
+"16c3ab236862",
+"\"Everything about the moon.\""
+],
+"219": [
+"ff01ded24da4",
+"Wh-what do you mean?"
+],
+"223": [
+"2a3736c3e0fc",
+"I do not know all of it myself, but I was told that all information regarding the moon is gathered and kept here."
+],
+"226": [
+"53a5cea6e514",
+"About the Legends, about the Abyss, about the history of the moon... Even records on the Lord are said to be kept here."
+],
+"231": [
+"74a14f30788e",
+"Do you mean that this is where you looked into Juno and the Abyss?"
+],
+"235": [
+"b4519de13259",
+"That's right. I also heard about it from Hera, but it caught my eye when I was looking into the Legends. That is how I learned of it."
+],
+"240": [
+"2431f75274cb",
+"......"
+],
+"244": [
+"c697fd48f8d3",
+"Wait. Does that mean that information on the Homunculus was kept here as well?"
+],
+"248": [
+"941229ce547f",
+"You catch on quickly. That's right. Everything about you is on record, Hohenheim."
+],
+"255": [
+"62cf9e91d281",
+"I see... So even back then, the moon already knew everything I did."
+],
+"259": [
+"3643c98d5cc7",
+"That is what it comes down to."
+],
+"265": [
+"7d8ed576cd98",
+"Then if we go to this archive, we will be able to read all of the information, will we not?"
+],
+"269": [
+"af605776029d",
+"No, you cannot read all of it. Who is allowed to read what is set in great detail."
+],
+"272": [
+"71082da398b9",
+"A Legend can only read information on Legends. Someone of Archangel rank can read most of the information on the moon. What you can read differs from person to person."
+],
+"277": [
+"c86f617cddb4",
+"In other words, anyone who has something to do with the moon will find records that they can read."
+],
+"281": [
+"b66a9747cafe",
+"That's right. I don't know how much of the information on that woman and the Lord we will be able to read."
+],
+"284": [
+"55b93c02f4c8",
+"But there are people with all kinds of roles among us. Even if my authorization is not enough, someone else may be able to read it."
+],
+"288": [
+"d4e306fa725b",
+"You're right. And I'm here, too, so I have a feeling that it'll work out."
+],
+"293": [
+"cdf0674f94f5",
+"Once we get to the archive, let's focus on the records about Hera and the Lord. We don't know when more Angel Soldiers will come."
+],
+"299": [
+"39bdb15060dd",
+"All right. Let's split up and search."
+],
+"313": [
+"7df40ecd12bd",
+"That is the archive."
+],
+"315": [
+"1e67b9ab366c",
+"A massive door awaits us where Adeline is pointing. One look is enough to tell that something important is kept behind it."
+],
+"324": [
+"eeb49a95374c",
+"The lock on the door is... released. Now, everyone. Shall we go in?"
+]
+}
+}

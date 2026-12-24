@@ -1,0 +1,297 @@
+{
+"scene": "sc_main277_1",
+"lines": {
+"22": [
+"0fbf332c80f0",
+"...What I want? I believe that I have already told you."
+],
+"26": [
+"e13c57f24137",
+"A world of silence, without any fighting. Right? ...I might just be imagining it, but I wondered if those aren't the words of Hera in her position as the moon."
+],
+"29": [
+"18ea57cacc87",
+"There must be something that you yourself want. Unless you tell us, then as for how I feel personally, I... don't really want to conclude the pact."
+],
+"33": [
+"2431f75274cb",
+"......"
+],
+"37": [
+"2e44b7a39c2f",
+"I am of the same mind as Juno. Hera. We have come all the way to your domain. Unless you tell us your true feelings, we cannot trust you."
+],
+"42": [
+"81d9fb2d32a7",
+"That's right. You do not trust us. But the same goes for us."
+],
+"45": [
+"b6e247d96871",
+"If you wish to conclude a pact, shouldn't you show an attitude worthy of it? You think so as well, don't you, <name></name>?"
+],
+"47": [
+"14620c87a4a2",
+"With that, Adeline asks me to agree. It's as she says: we can't cooperate with Hera unless we know what she really thinks. I nod to show that I agree."
+],
+"52": [
+"653c3850ccc4",
+"Those are bold words from one who betrayed the moon. ...However, you are not wrong."
+],
+"55": [
+"3abd7c8adcd1",
+"Very well. I shall tell you what I want, not as Hera of the moon, but as myself. It will be a complicated story. All of you, leave us."
+],
+"64": [
+"a8de192aceae",
+"But we cannot leave you alone with them, Lady He—"
+],
+"69": [
+"65da3f907c71",
+"...Leave us."
+],
+"77": [
+"a1ff0bf8dcf5",
+"...!! Y-yes, my lady. All of you, let us go."
+],
+"89": [
+"333f0c47d346",
+"The Angel Soldier tried to object to leaving Hera alone, but when she saw those cold eyes, devoid of any emotion, she swallowed her words. The Angel Soldiers hurry out of the room."
+],
+"101": [
+"c38b5d0c11c4",
+"Then I shall tell you. What I truly want... is to break the silence of the Lord."
+],
+"105": [
+"66d066c3ef36",
+"Break the silence... hm? But the Lord doesn't exist. How do you intend to break the silence of something that doesn't exist?"
+],
+"109": [
+"65b45db82cdb",
+"And the Lord is just a system, right? If it's a system, can't you just fix it?"
+],
+"114": [
+"2a68ffc43d6d",
+"As you say, the Lord does not exist here. And normally, it would be enough to fix the system. However, it was not as simple as that."
+],
+"117": [
+"2935195a6b93",
+"No matter how often we try to access the Lord now, there is no answer. That is the present state."
+],
+"121": [
+"284699609ce8",
+"...I do not follow. From the way you speak, it sounds as if you use a system provided by the moon to make contact with the Lord."
+],
+"125": [
+"f83af72a2b54",
+"That is correct. The system is a means of connecting the moon and the Lord."
+],
+"128": [
+"f2c32fe8ece8",
+"By accessing the Lord through the system, we received revelations and acted in accordance with those commands."
+],
+"132": [
+"b317d8100cab",
+"You couldn't receive revelations from the Lord without using the system?"
+],
+"138": [
+"4cf78ffbd64e",
+"No, before we used the system, there was someone the Lord had provided to convey the revelations."
+],
+"143": [
+"0f73cd57c4a1",
+"If there was such a person, then why was there a need to go to the trouble of using a system?"
+],
+"147": [
+"40aac3573ba5",
+"...That person disappeared. One day, they suddenly vanished without a trace."
+],
+"151": [
+"b6200f451a64",
+"When did they vanish?"
+],
+"156": [
+"4ac235e9d5a1",
+"Before the great war with the Abyss."
+],
+"160": [
+"3d4d4a1e9f5d",
+"After that person was gone, we devised a system for making direct contact with the Lord, and we succeeded in receiving revelations as before."
+],
+"166": [
+"ddd2c48a0e0f",
+"When you say \"we,\" you mean the chief gods, right?"
+],
+"171": [
+"dcb51a322995",
+"That is right. I spoke with the other chief gods, and with the consent of them all, we went ahead and created the system."
+],
+"177": [
+"71deadf9cf61",
+"And so you were able to receive revelations just like before. Then when did you become unable to access the Lord?"
+],
+"182": [
+"443bf2785874",
+"...Right after the great war. At first, we believed that something was wrong with the system."
+],
+"186": [
+"e48cd3b823b2",
+"However, in the course of our investigation, it turned out that there was nothing wrong with it."
+],
+"191": [
+"99f43ad28a2f",
+"Does that mean that there was a problem with the Lord?"
+],
+"195": [
+"a475abee2b23",
+"Most likely... Accessing the Lord itself works without any problem. However, there was no longer any answer."
+],
+"198": [
+"896bd778f93b",
+"We tried one thing after another as well, but the situation never improved."
+],
+"202": [
+"a0b309091967",
+"Why did you keep quiet about it? The Angel Soldiers on the surface seemed to know, but if you had told us sooner, couldn't something have been done?"
+],
+"208": [
+"972cce4ab6bf",
+"That would have sown needless discord. Discord would have grown into opposition, and in time, into conflict. All the more so after the great war. We could not possibly speak of it then."
+],
+"213": [
+"5f4980afa02f",
+"That's true... The moon had suffered heavy damage, and everyone was desperate to rebuild. If you'd told us that, there would've been total chaos."
+],
+"218": [
+"09a04d572f1b",
+"Fortunately, we had already received revelations from the Lord for the time being. I have been giving orders in line with those revelations."
+],
+"223": [
+"e10256afd711",
+"Hmph... She only says whatever suits her..."
+],
+"232": [
+"4ab2d8d9edad",
+"Hm? Did you say something, Syldra?"
+],
+"240": [
+"0f1432258eae",
+"Nope. Nothing~."
+],
+"245": [
+"eab7d79c4586",
+"I understand now that the Lord isn't a system. And I can imagine that you'll ask us to cooperate so that you can receive revelations from the Lord again."
+],
+"248": [
+"39a88b78e96a",
+"I'll leave the decision to <name></name>. But before that, I'd like you to tell us one more thing. What kind of being is the Lord?"
+],
+"252": [
+"8482f9400a0e",
+"...The very foundation of the world. A being connected to the gods, the Legends, the moon, the surface and everything there is, one who governs it and sets it in motion. That is the Lord."
+],
+"263": [
+"6eb4a81792f8",
+"What Hera tells us about the Lord goes beyond anything we had expected. Everyone holds their breath."
+],
+"266": [
+"8ba0506039a2",
+"In other words... it was the Lord who created this world?"
+],
+"270": [
+"99d33a5273a9",
+"Yes. The Lord created this world. And the Lord gave revelations so that the world would run smoothly, and we acted in line with those revelations."
+],
+"273": [
+"2e25734e1d1e",
+"Everything as the Lord's revelations will it... That was all it took to make the world run as it should. However, that, too, fell apart two thousand years ago."
+],
+"277": [
+"a1b8e0437cb4",
+"Two thousand years ago... You don't mean..."
+],
+"283": [
+"033f4efd369a",
+"The rebellion that you started. It was foretold in the revelations that the Lord left behind. Of course, your actions are known from the moon's records as well."
+],
+"288": [
+"4ca8fa64a5ec",
+"If it was in the revelations, then you already knew about it three thousand years ago..."
+],
+"293": [
+"b7803c8eff90",
+"That is what it comes down to. In fact, the moon was fully prepared to thwart your scheme."
+],
+"298": [
+"97ab5c5962c8",
+"However, the Crusaders, led by <name></name>, put a stop to it. That was not in the revelations."
+],
+"301": [
+"ca91cc81808a",
+"Through that, another world was formed. Various other worlds took shape as well, and they were all joined into one."
+],
+"311": [
+"7a088931faa0",
+"Wait a moment... Then the world that we're in now is a different one from the world of two thousand years ago?"
+],
+"317": [
+"bda15dc478ac",
+"That is right. This world is already on a different path. Two thousand years ago, the Crusaders should have sided with Valois and won the battle against Lantz."
+],
+"321": [
+"ef0221de0607",
+"Then, Valois should have governed the surface world, and Claudette should have reigned as the princess who rules the world. Yes, just like Overlord, who stands there."
+],
+"326": [
+"2431f75274cb",
+"......"
+],
+"330": [
+"2dbb282e7ba9",
+"But this world is different. Valois fell, and Claudette died there. And yet, for some reason, she was reborn as a Legend."
+],
+"333": [
+"65798b6f6311",
+"The same goes for Katia and Adeline. They should not have been qualified to become Legends, and yet they were reborn. This world is already in an unstable state."
+],
+"337": [
+"12bc50c4c3df",
+"Then back then... it would have been right for me to be struck down by the moon."
+],
+"343": [
+"6ee97e77b18f",
+"I believe so. As I said before, the Lord's revelations remained. At the very least, the future would have been assured for some time to come."
+],
+"348": [
+"8a1028283932",
+"Because I steered <name></name> into thwarting the plan..."
+],
+"350": [
+"3d26ecb6e5a2",
+"Regret spreads in Hohenheim's eyes. She looks as if she might collapse at any moment. I want to tell her that it was a choice I made myself, but before I can, Adeline speaks up."
+],
+"356": [
+"cbb0f2cd376d",
+"What you did was not wrong. And I think that now, even the way it turned out was probably the right answer."
+],
+"360": [
+"6a0d39755a30",
+"Adeline..."
+],
+"367": [
+"e99fc7a0ec7a",
+"Hera... I cannot trust what you say after all. I will silence that insolent mouth of yours."
+],
+"372": [
+"3bed5ee980b4",
+"...You were the one who urged me to speak my true feelings, and now you point your sword at me. But by rights, you are not someone who should be present at these talks."
+],
+"375": [
+"2e9e3765668c",
+"My apologies, Crusaders. We are still in the middle of discussing the pact, but please wait a moment while I return Adeline to dust."
+],
+"389": [
+"0c4dd267eb88",
+"With these words, Hera raises the staff in her hand. At the same moment, everything around us is engulfed in a dazzling light."
+]
+}
+}
