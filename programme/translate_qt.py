@@ -56,16 +56,15 @@ class Speaker(QObject):
             try: self.wave.play(data, volume)
             except RuntimeError as ex: self.trouble.emit(n, "sound output: %s" % ex)
             return
-        self.data = QByteArray(data); self.buf = QBuffer(self); self.buf.setData(self.data); self.buf.open(QIODevice.ReadOnly)
-        self.sink = QAudioSink(device, form, self); self.sink.setBufferSize(form.bytesForDuration(int(self.AHEAD * 1e6))); self.sink.setVolume(volume); self.sink.start(self.buf)
+        self.data = QByteArray(data)
+        self.sink = QAudioSink(device, form, self); self.buf = QBuffer(self.sink); self.buf.setData(self.data); self.buf.open(QIODevice.ReadOnly); self.sink.setBufferSize(form.bytesForDuration(int(self.AHEAD * 1e6))); self.sink.setVolume(volume); self.sink.start(self.buf)
         if self.sink.error().name not in ("NoError", "UnderrunError"): e = self.sink.error().name; self._do_stop(); self.trouble.emit(n, "sound output %s: %s" % (device.description(), e))
 
     @Slot()
     def _do_stop(self):
-        s, b, self.sink, self.buf = self.sink, self.buf, None, None
+        s, self.sink, self.buf = self.sink, None, None
         if self.wave is not None: self.wave.stop()
-        if s is not None: s.stop(); s.deleteLater()
-        if b is not None: b.close(); b.deleteLater()
+        if s is not None: s.stop(); s.deleteLater()      # the samples belong to the sink and go with it: its thread may still read them for a moment
 
     @Slot(bool)
     def _do_pause(self, on):
@@ -147,7 +146,7 @@ class Voice(QObject):
         if d.isFormatSupported(self._as(p, self.F.Int16)): add(p.sampleRate(), p.channelCount(), self.F.Int16)
         for a in ((p.sampleRate(), p.channelCount()), (p.sampleRate(), 2), (48000, 2), (44100, 2)):
             for k in (self.F.Float, self.F.Int16): add(a[0], a[1], k)
-        return out
+        return [f for f in out if d.isFormatSupported(f)] or out      # Qt refuses the others anyway
 
     def _as(self, f, kind): g = self.F(f); g.setSampleFormat(kind); return g
 

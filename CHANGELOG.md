@@ -2,6 +2,14 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.48-beta (25 December 2026)
+
+### Fixed
+- **Battle scenes with a small figure that has no sounds of its own** (Syldra, figure 902000100) could stop with "No data evidence: sound ... (.acb: No such file)", for example `sc_main252_2_koma` and `sc_sub11_1_2_koma`. The figure appears in 33 battle scenes.
+
+### Changed
+- LegeClo Translate no longer fills the console with sound messages ("QAudioFormat not supported", "device not open"). They were harmless.
+
 ## 0.1.47-beta (25 December 2026)
 
 ### Fixed
