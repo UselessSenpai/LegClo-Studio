@@ -169,14 +169,16 @@ def find_char(i):
     return None
 
 @functools.lru_cache(None)
+def _anims(d, stem): return subprocess.run([NODE, SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()      # names and lengths come from one call of the program
+
+@functools.lru_cache(None)
 def anim_names(d, stem):
-    out = subprocess.run([NODE, SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()
-    return [a.split(':')[0] for a in out]
+    return [a.split(':')[0] for a in _anims(d, stem)]
 
 @functools.lru_cache(None)
 def anim_dauern(d, stem):
     """Name -> Dauer in s (Spine-Animation, aus dem Skeleton; 'anims' gibt sie mit 6 Stellen aus)."""
-    out = subprocess.run([NODE, SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()
+    out = _anims(d, stem)
     return {a.split(':')[0]: float(a.split(':')[1]) for a in out if ':' in a}
 
 def face_gruppen(names):

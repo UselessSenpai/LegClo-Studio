@@ -312,7 +312,9 @@ class OptionsWindow(Popup):
         for i, (k, t) in enumerate(LANGS):
             b = Button(self, (948 - (len(LANGS) - i) * 132, 277, 126, 46), self._choice(t, lambda k=k: f.opt_value("lang", lang()) == k), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("lang", k)); self.language[k] = b
         self.autoplay_box = Switch(self, (852, 334, 96, 36), f.opt_bool("autoplay"), T("Auto play (next video)")); self.autoplay_box.toggled.connect(lambda v: f.opt_set("autoplay", v))
-        self.save_box = Switch(self, (852, 440, 96, 36), f.opt_bool("save_clips"), T("Save video")); self.save_box.toggled.connect(lambda v: f.opt_set("save_clips", v))
+        self.saving = {}
+        for i, (k, t) in enumerate((("off", T("Off")), ("watch", T("While watching")), ("only", T("Only save")))):      # only: nothing is played, the video goes straight to the export folder
+            b = Button(self, (546 + i * 136, 436, 132, 44), self._choice(t, lambda k=k: f.save_mode() == k, 15), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("save_mode", k)); self.saving[k] = b
         self.quality = {}
         for i, q in enumerate(self.QUALITY):
             b = Button(self, (546 + i * 102, 488, 98, 44), self._choice(q, lambda q=q: f.opt_value("qual", "large") == q, 15), q); b.clicked.connect(lambda _=False, q=q: f.opt_set("qual", q)); self.quality[q] = b
@@ -330,9 +332,9 @@ class OptionsWindow(Popup):
         for w, v in ((self.import_edit, self.f.opt_res()), (self.export_edit, self.f.opt_value("export_folder", ""))):
             if w.text() != v:
                 w.setText(v)
-        for w, k in ((self.autoplay_box, "autoplay"), (self.save_box, "save_clips")):
+        for w, k in ((self.autoplay_box, "autoplay"),):
             w.blockSignals(True); w.setChecked(self.f.opt_bool(k)); w.blockSignals(False)
-        for b in list(self.language.values()) + list(self.quality.values()): b.update()
+        for b in list(self.language.values()) + list(self.quality.values()) + list(self.saving.values()): b.update()
 
     def toggle(self):
         self.setVisible(not self.isVisible()); self.raise_()
@@ -364,7 +366,9 @@ class Page(QWidget):
         self.status = QLabel(self); self.status.setGeometry(330, 690, 620, 26); self.status.setAlignment(Qt.AlignCenter)
         self.status.setStyleSheet("QLabel{color:#fff;background:rgba(40,25,15,0.62);border-radius:10px;font-weight:800;padding:0 10px}"); self.status.setFont(font(13)); self.status.hide()
 
-    def show_status(self, s):
+    def show_status(self, s, click=None):
+        """click = what a click on the line does (or None)."""
+        self.status.mousePressEvent = (lambda e: click()) if click else (lambda e: None); self.status.setCursor(Qt.PointingHandCursor if click else Qt.ArrowCursor)
         self.status.setText(s); self.status.setVisible(bool(s)); self.status.raise_()
 
     def header(self, p, title, width_=290):

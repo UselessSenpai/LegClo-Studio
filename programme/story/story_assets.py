@@ -1,9 +1,42 @@
 """Selbstextraktion: holt fehlende Dateien einer Story-Szene aus dem Spielordner (resource) in den Export-Ordner.
 Nutzt game_extract.process (gleiche Ablage wie die Umwandlung im Studio). Rueckgabe: Liste dessen, was trotzdem fehlt."""
-import re, shutil, sys
+import hashlib, json, os, re, shutil, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+
+
+def _converted(GE, f, resource, export, vgm):
+    """Convert one game file into the export folder. With LEGECLO_FILE_CACHE (Watch) a file is converted once and then linked into the folder of every further scene that needs it. Returns the messages."""
+    cache = os.environ.get("LEGECLO_FILE_CACHE")
+    if not cache: return GE.process(str(f), str(resource), str(export), 30.0, vgm)[1]
+    st = f.stat(); d = Path(cache) / hashlib.sha1(("%s|%d|%d|%s" % (f.resolve(), st.st_size, st.st_mtime_ns, bool(vgm))).encode("utf-8")).hexdigest()[:20]
+    if not (d / "messages.json").is_file():
+        Path(cache).mkdir(parents=True, exist_ok=True); t = Path(tempfile.mkdtemp(prefix="new_", dir=cache))      # finished folders only get their name at the end: nothing half converted is ever used
+        lg = GE.process(str(f), str(resource), str(t / "files"), 30.0, vgm)[1]
+        if any(l.startswith("ERROR") for l in lg): _link(t / "files", export); shutil.rmtree(t, ignore_errors=True); return lg      # try again next time
+        (t / "messages.json").write_text(json.dumps(lg), encoding="utf-8")
+        try: os.rename(t, d)
+        except OSError:      # another process was faster
+            if not (d / "messages.json").is_file(): _link(t / "files", export); shutil.rmtree(t, ignore_errors=True); return lg
+            shutil.rmtree(t, ignore_errors=True)
+    lg = json.loads((d / "messages.json").read_text(encoding="utf-8")); _link(d / "files", export)
+    try: os.utime(d)      # used last: temp_folder.trim removes the oldest first
+    except OSError: pass
+    return lg
+
+
+def _link(src, export):
+    """All files of src at the same place in the export folder, as a link (no copy, no time); a drive without links gets copies."""
+    if not src.is_dir(): return
+    for p in src.rglob("*"):
+        if not p.is_file(): continue
+        q = Path(export) / p.relative_to(src)
+        if q.exists(): continue
+        q.parent.mkdir(parents=True, exist_ok=True)
+        try: os.link(p, q)
+        except FileExistsError: pass
+        except OSError: shutil.copy2(p, q)
 
 
 def _extract(files, resource, export, log, vgm):
@@ -13,7 +46,7 @@ def _extract(files, resource, export, log, vgm):
         if not f.exists():
             continue
         try:
-            cnt, lg, _ = GE.process(str(f), str(resource), str(export), 30.0, vgm)
+            lg = _converted(GE, f, resource, export, vgm)
             for l in lg:
                 if l.startswith("ERROR"):
                     log("  " + l)

@@ -95,15 +95,19 @@ On every page, the gear at the top right opens the options.
 | Import folder | The game's `resource` folder. Leave empty: the folder in `GameData` is used automatically |
 | Language | Interface language (applies after a restart) |
 | Auto play | After the chosen episode, chapter or event, continue with the next one. The parts of one chapter or event always follow each other |
-| Save video | Also save each chosen scene as a video in the export folder |
+| Save video | **Off**: only watch. **While watching**: also save each chosen scene as a video in the export folder. **Only save**: the play button saves the episode, chapter or event without playing it |
 | Quality | small, medium, large or lossless |
 | Export folder | Where saved videos go (default `Export\` in the LegeClo folder). **Open export folder** opens it |
+
+### Save videos without watching
+
+Choose **Only save** in the options and click the play button of an episode, chapter or event. The line at the bottom of the page shows the progress; a click on it stops the saving. You can choose more entries meanwhile, they are saved one after the other.
 
 ### Real-time player
 
 Space = pause, Left/Right = 5 s back/forward, F or double click = fullscreen, S = text box on/off, Up/Down = volume, M = mute, P/N = previous/next part, Esc = leave fullscreen.
 The text appears in the text box of the game. The slider next to **Text box** sets its opacity, like the slider in the game.
-In fullscreen, the controls disappear after 2.5 seconds; move the mouse to get them back. Saved videos have subtitles (.ass) instead of the text box.
+In fullscreen, the controls appear when you pause or move the mouse to the lower edge of the screen. Saved videos have subtitles (.ass) instead of the text box.
 A choice menu is answered in the player, like in the game.
 
 The player draws the scene live (about 60 fps at 1080p). Before a scene starts, its sound and subtitles are prepared – this takes a few seconds;

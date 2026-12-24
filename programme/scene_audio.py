@@ -5,7 +5,7 @@ __version__ = "0.1.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
-import os, re, subprocess, textwrap
+import math, os, re, subprocess, textwrap
 from pathlib import Path
 
 PLAYER = os.environ.get("LEGECLO_PLAYER") or "the captain"     # ersetzt <name></name> (Spielername) in Text und Sprecherfeld
@@ -307,7 +307,24 @@ def mix_voices(ff, events, t_off, total, out_wav, bgm=None, bgm_db=-18.0, se=Non
     N = int(total * SR) + SR
     mix = np.zeros((N, 2), np.float32)
 
+    def _direct(p):
+        """A finished WAV of the converter (16 bit, 44100 Hz) read here instead of by a program of its own: the same numbers as from ffmpeg. None = other format, ffmpeg does it."""
+        try:
+            with wave.open(str(p), "rb") as w:
+                c = w.getnchannels()
+                if w.getsampwidth() != 2 or w.getframerate() != SR or c not in (1, 2) or w.getcomptype() != "NONE": return None
+                x = np.frombuffer(w.readframes(w.getnframes()), "<i2")
+        except (OSError, EOFError, wave.Error): return None
+        if c == 2: return (x[:len(x) // 2 * 2].astype(np.float32) / np.float32(32768.0)).reshape(-1, 2)
+        return _mono(x)
+
+    def _mono(x):
+        v = x.astype(np.float32) / np.float32(32768.0) * np.float32(math.sqrt(0.5)); return np.repeat(v[:, None], 2, 1)
+
     def _dekodieren(p, ch):
+        if ch == 2:
+            x = _direct(p)
+            if x is not None: return x
         r = subprocess.run([ff, "-v", "error", "-i", str(p), "-f", "f32le", "-ac", str(ch), "-ar", str(SR), "-"], capture_output=True)
         x = np.frombuffer(r.stdout, np.float32)
         return x.reshape(-1, ch) if ch > 1 else x

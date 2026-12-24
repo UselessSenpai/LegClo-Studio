@@ -41,6 +41,9 @@ DE = {
     "%s (real time)": "%s (Echtzeit)", "Preparing scene ...": "Szene wird vorbereitet ...", "Pause": "Pause", "Play": "Abspielen",
     "Fullscreen": "Vollbild", "Window": "Fenster", "Text box": "Textbox", "Opacity of the text box": "Deckkraft der Textbox", "Choice ...": "Auswahl ...", "No picture: ": "Kein Bild: ",
     "Real time - engine %.1f ms per frame": "Echtzeit - Engine %.1f ms je Bild", "Frame at %.2f s: %s: %s": "Bild bei %.2f s: %s: %s",
+    "Off": "Aus", "While watching": "Beim Ansehen", "Only save": "Nur speichern", "== %s: saving video ==": "== %s: Video wird gespeichert ==", "Saving %s: %d %%": "%s wird gespeichert: %d %%",
+    "%d waiting": "%d warten", "click to stop": "Klick zum Abbrechen", "Already being saved": "Wird schon gespeichert", "Videos saved: %d": "Gespeicherte Videos: %d",
+    "%d not possible, see log": "%d nicht moeglich, siehe Protokoll", "%s: saving stopped": "%s: Speichern abgebrochen",
 }
 TABLES = {"de": DE}
 

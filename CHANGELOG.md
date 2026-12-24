@@ -2,6 +2,20 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.41-beta (24 December 2026)
+
+### Added
+- **LegeClo Watch saves videos without playing them:** the option **Save video** now has three settings: **Off**, **While watching** and **Only save**. With **Only save**, the play button saves the episode, chapter or event. The line at the bottom of the page shows the progress, a click on it stops the saving, and more entries can be added meanwhile.
+
+### Changed
+- **Save video is off at first.** Before, it was on without anyone having chosen it, so every scene was also saved in the background, which slowed down the playback. If you have used the switch before, your choice stays.
+- **Scenes start sooner.** Figures, voices and music that were already needed for another scene are used again instead of being converted again, and the check of the scene and the mixing of the sound take less time. Measured with two scenes of chapters 6 and 7: about a quarter less waiting for the first scene and 40 to 55 % less for the following ones. Picture and sound are the same.
+- **Fullscreen:** the controls only appear while paused or when the mouse is at the lower edge of the screen. The mouse pointer disappears after 2.5 seconds as before.
+
+### Fixed
+- Two scenes chosen one after the other were saved at the same time and slowed each other down. They now wait for each other.
+- Folders that LegeClo Translate left behind in `_Temp` after a crash are now cleaned up.
+
 ## 0.1.40-beta (24 December 2026)
 
 ### Fixed

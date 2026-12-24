@@ -1,7 +1,7 @@
 """Liest aus einer .acb(.bytes) die Cue-Namen und ordnet jeder Cue-Nummer (z. B. voice_s3_idaten_0031_01 -> 31) die Nummer der WAV-Datei zu (vgmstream: Subsong-Reihenfolge).
 Wichtig bei Szenen, in denen eine Cue-Nummer ausgelassen wird: dann ist WAV-Nummer != Cue-Nummer."""
 __version__ = "0.1.0"
-import json, re, struct
+import json, os, re, struct, threading
 from pathlib import Path
 
 CUE = re.compile(r"_(\d{4})_\d\d$")
@@ -50,7 +50,22 @@ def utf(d,off=0):
     return rows
 
 
+_ACB = {}; _ACB_LOCK = threading.Lock()
+
+
 def acb_bytes(path):
+    """Content of an .acb(.bytes); the files used last are kept, a scene asks for the same file many times."""
+    st = os.stat(path); k = (str(path), st.st_mtime_ns, st.st_size)
+    with _ACB_LOCK:
+        if k in _ACB: d = _ACB[k] = _ACB.pop(k); return d
+    d = _acb_bytes(path)
+    with _ACB_LOCK:
+        _ACB[k] = d
+        while len(_ACB) > 40: _ACB.pop(next(iter(_ACB)))
+    return d
+
+
+def _acb_bytes(path):
     d = Path(path).read_bytes()
     if d[:4] == b"@UTF":
         return d

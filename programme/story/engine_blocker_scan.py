@@ -37,19 +37,39 @@ def konflikte(sc, t, W, H, shake_ev):
     return out
 
 
+def quiet(sc, t, kinds):
+    """True = none of the rules in konflikte can apply at time t, so the state of the scene is not needed: every rule needs a battle card, a camera zoom, a moved stage or a movie together with a darkening, grey or black frame."""
+    if sc.kg is not None and sc.kg.active(t): return False
+    if 'movie' in kinds:
+        on = colour = False
+        for e in sc.ev:
+            if e['t'] > t: break
+            if e['k'] == 'movie': on = True
+            elif e['k'] == 'movie_stop': on = False
+            elif e['k'] in ('dark', 'gray', 'bframe'): colour = True
+        if on and colour: return False      # a movie alone is no conflict: it needs a darkening, a grey level or a black frame (camera and shake: below)
+    if 'czoom' in kinds:
+        zk, zx, zy = sc.camera(t)
+        if abs(zk - 1.0) > 1e-6 or zx or zy: return False
+    if 'czoom' in kinds or 'shake' in kinds:
+        dx, dy = sc.buehne_d(t)
+        if dx or dy: return False
+    return True
+
+
 def scan_scene(sc, genau, t0=0.0, t1=None):
     """Konflikt-Laeufe der Szene (nur im Zeitfenster t0..t1, Standard ganze Szene); wird auch von story_build VOR dem Rendern benutzt."""
     W, H = s.P['W'], s.P['H']; step = 1 if genau else 2
     shake_ev = [e for e in sc.ev if e['k'] == 'shake' and e['place'] == 0]
-    frames = set(range(0, int(sc.total * 60) + 1, step))
+    frames = set(range(0, int(sc.total * 60) + 1, step)); full = set(); kinds = {e['k'] for e in sc.ev}      # full: pictures around every command, always checked completely (that also finds commands without evidence)
     for e in sc.ev:
         f0 = int(round(e['t'] * 60))
-        frames.update((f0 - 1, f0, f0 + 1, f0 + 2))
+        frames.update((f0 - 1, f0, f0 + 1, f0 + 2)); full.update((f0 - 1, f0, f0 + 1, f0 + 2))
         if e['k'] == 'czoom': frames.update(range(f0, f0 + len(e['track']) + 2, 1 if genau else 3))
     runs = {}; f0_ = int(math.floor(t0 * 60 + 1e-6)); f1_ = int(math.ceil((sc.total if t1 is None else t1) * 60 - 1e-6))
     for f in sorted(x for x in frames if x >= 0 and f0_ <= x <= f1_):
         t = f / 60.0
-        try: ks = konflikte(sc, t, W, H, shake_ev)
+        try: ks = [] if f not in full and quiet(sc, t, kinds) else konflikte(sc, t, W, H, shake_ev)
         except Exception as ex: ks = [('ERROR while checking: ' + type(ex).__name__ + ' ' + str(ex)[:70], '')]
         for name, det in ks:
             r = runs.setdefault(name, [])
