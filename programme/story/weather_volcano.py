@@ -50,7 +50,7 @@ class Embers:
         s = m['m_SavedProperties']; self.f = _pairs(s['m_Floats']); self.c = {n: [float(v[x]) for x in 'rgba'] for n, v in _pairs(s['m_Colors']).items()}; t = _pairs(s['m_TexEnvs'])['_NoiseTexture']['m_Texture']; x = O[t['m_PathID']].read(); ts = x.m_TextureSettings
         if t['m_FileID'] or (ts.m_WrapU, ts.m_WrapV, ts.m_FilterMode, x.m_MipCount) != (0, 0, 1, 1): raise NichtUmgesetzt('texture of the embers')
         self.tex = np.ascontiguousarray(np.array(x.image.convert('RGBA'))[::-1]); c = img['m_Color']; self.col = [round(float(c[n]) * 255.0) / 255.0 for n in 'rgba']      # row 0 = v 0; colours of an Image have 8 bits
-        self.W, self.H, self.w, self.h = W, H, w * k, h * k; self._st = None; self._gl = {}
+        self.W, self.H, self.w, self.h = W, H, w * k, h * k; self._st = None; self._gl = {}; self._mem = None
 
     def _still(self):
         """What does not depend on the time: uv of every point, texture there, shifted uv."""
@@ -59,9 +59,9 @@ class Embers:
             t = cv2.remap(self.tex.astype(f) / f(255.0), mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP); s = f(self.f['_ScrollNoisePower']); self._st = (u, v, t, np.ascontiguousarray(t[..., 0] * s + u[None], f), np.ascontiguousarray(t[..., 1] * s + v[:, None], f)); self._ends = [f(q(z)) for z in self._st[3:] for q in (np.min, np.max)]
         return self._st
 
-    def light(self, t):
-        """(H, W, 3): what the embers add to the picture. The fragment program step by step."""
-        f = np.float32; u, v, tx, su, sv = self._still(); umin, umax, vmin, vmax = self._ends; sx, sy = self.c['_ScrollSpeed'][:2]; dx, dy = f(t * sx), f(t * sy); out = np.zeros((self.H, self.W, 3), f); n = f(self.f['_NoisePower']); aura = np.array(self.c['_AuraColor'], f); gain = f(self.col[3])
+    def light(self, t, small=False):
+        """(H, W, 3): what the embers add to the picture. The fragment program step by step. small (only with soft.c): (H, W, 4) as 16 bit numbers for SoftCompositor.patch."""
+        f = np.float32; u, v, tx, su, sv = self._still(); umin, umax, vmin, vmax = self._ends; sx, sy = self.c['_ScrollSpeed'][:2]; dx, dy = f(t * sx), f(t * sy); n = f(self.f['_NoisePower']); aura = np.array(self.c['_AuraColor'], f); gain = f(self.col[3])
         if self.col[:3] != [1.0, 1.0, 1.0]: raise NichtUmgesetzt('colour of the embers')
         lat = []
         for scale, weight in ((n, 0.125), (n * f(0.5), 0.25), (n * f(0.25), 0.5)):      # noise in three sizes: a random number at every corner, smooth between them
@@ -75,20 +75,28 @@ class Embers:
                 q += cv2.remap(g, m[0], m[1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) * weight
             al = np.minimum(q * aura[3], 1.0) * gain; out[a:b] = np.clip(q[..., None] * aura[:3], 0.0, 1.0) * al[..., None]; self._q[a:b] = q
         import raster_soft
-        lib = raster_soft.lib(); self._q = np.empty((self.H, self.W), f)
+        lib = raster_soft.lib()
+        if not small: self._q = np.empty((self.H, self.W), f); out = np.zeros((self.H, self.W, 3), f)
+        else:      # the same memory for every picture
+            if self._mem is None: self._mem = (np.empty((self.H, self.W), f), np.empty((self.H, self.W, 4), np.int16))
+            self._q, out = self._mem
         if lib is None: EVP.bands(self.H, rows)
         else:      # the same in soft/soft.c
             par = np.array([[z, w, x0, y0, g.shape[1]] for z, w, x0, y0, g in lat], np.float64); tb = [np.ascontiguousarray(g) for *_, g in lat]; tp = (ctypes.c_void_p * 3)(*[g.ctypes.data for g in tb])
-            EVP.bands(self.H, lambda a, b: lib.soft_embers(su.ctypes.data, sv.ctypes.data, float(dx), float(dy), self.W, a, b, 3, par.ctypes.data, tp, aura.ctypes.data, float(gain), self._q.ctypes.data, out.ctypes.data), 34)
+            EVP.bands(self.H, lambda a, b: (lib.soft_embers16 if small else lib.soft_embers)(su.ctypes.data, sv.ctypes.data, float(dx), float(dy), self.W, a, b, 3, par.ctypes.data, tp, aura.ctypes.data, float(gain), self._q.ctypes.data, out.ctypes.data), 34)
         # sparks: one moving point per field of a 24 x 24 grid; only its close surroundings are bright
         lo, hi = self.f['_SparksMin'], self.f['_SparksMax']; r = 1.0 - lo; c = self.c['_SparksColor']; U, V = (u + dx) * f(24.0), (v + dy) * f(24.0); X, Y = np.meshgrid(np.arange(np.floor(U[0]) - 1, np.floor(U[-1]) + 2, dtype=f), np.arange(np.floor(V[-1]) - 1, np.floor(V[0]) + 2, dtype=f)); X, Y = X.ravel(), Y.ravel()
         def rnd(a, b): q = (X * f(a) + Y * f(b)) * f(0.159154937); p = np.abs(q); p -= np.floor(p); q = np.sin(np.where(q >= 0, p, -p) * f(6.28318548)); return q - np.floor(q)
         T = f(t * 4.0); PX = X + np.sin(T * rnd(47.6300011, 89.9800034)) * f(0.5) + f(0.5); PY = Y + np.cos(T * rnd(15.2700005, 99.4100037)) * f(0.5) + f(0.5); du, dv = (U[-1] - U[0]) / (self.W - 1), (V[0] - V[-1]) / (self.H - 1)
+        if small:
+            g = [np.ascontiguousarray(z, f) for z in (PX, PY, U, V, tx, aura, c)]; p = [z.ctypes.data for z in g]
+            lib.soft_sparks(len(g[0]), *p[:4], self.W, self.H, float(lo), float(hi), *p[4:], float(gain), self._q.ctypes.data, out.ctypes.data); return out
         for px, py in zip(PX, PY):
             xa, xb = int(np.ceil((px - r - U[0]) / du)), int(np.floor((px + r - U[0]) / du)) + 1; ya, yb = int(np.ceil((V[0] - py - r) / dv)), int(np.floor((V[0] - py + r) / dv)) + 1; xa, xb, ya, yb = max(xa, 0), min(xb, self.W), max(ya, 0), min(yb, self.H)
             if xb <= xa or yb <= ya: continue
             d = np.sqrt((U[None, xa:xb] - px) ** 2 + (V[ya:yb, None] - py) ** 2); s = np.clip((1.0 - d - lo) / (hi - lo), 0.0, 1.0); s = (s * s * (3.0 - 2.0 * s))[..., None]; p = tx[ya:yb, xa:xb]; q = self._q[ya:yb, xa:xb, None]
-            z = np.clip(q * aura + s * p * np.array(c, f), 0.0, None); out[ya:yb, xa:xb] = np.maximum(out[ya:yb, xa:xb], np.minimum(z[..., :3], 1.0) * np.minimum(z[..., 3:] * gain, 1.0))
+            z = np.clip(q * aura + s * p * np.array(c, f), 0.0, None); z = np.minimum(z[..., :3], 1.0) * np.minimum(z[..., 3:] * gain, 1.0); o = out[ya:yb, xa:xb, :3]
+            np.maximum(o, z, out=o)
         return out
 
     def draw(self, comp, t):
@@ -129,5 +137,5 @@ class Pictures:
 
     def draw(self, comp, t):
         if not getattr(comp, 'soft', False): self.embers.draw(comp, t)
-        else: q = cv2.cvtColor(self.embers.light(t), cv2.COLOR_RGB2RGBA); q[..., 3] = 0.0; comp.overlay_pm(q); comp.clamp01()      # opacity 0: only adds light
+        else: comp.patch(self.embers.light(t, True), 0, 0); comp.clamp01()      # opacity 0: only adds light
         comp.overlay_pm(self.over, key='volcano gradient')
