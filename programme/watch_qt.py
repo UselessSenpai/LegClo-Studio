@@ -8,7 +8,7 @@ __version__ = "0.1.1"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
-import os, re, shutil, subprocess, sys, threading
+import time, os, re, shutil, subprocess, sys, threading
 import paths as _paths; _paths.migrate()      # data folders of versions before 0.1.0
 import temp_folder; temp_folder.activate()      # temporary files in _Temp of the install folder, not in C:\\...\\Temp
 from pathlib import Path
