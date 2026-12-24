@@ -2,6 +2,13 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.44-beta (24 December 2026)
+
+### Fixed
+- **Voices in LegeClo Translate** (reported in the first episodes of Furfur and Quetzalcoatl):
+  - The sound stopped for a moment when the program was busy, for example while the pictures of a scene were being prepared. A voice line is now played on its own and no longer depends on the rest of the program.
+  - A line sometimes stayed silent with the message "vgmstream: decoding ..." if it was asked for twice in a short time, for example by quick clicks.
+
 ## 0.1.43-beta (24 December 2026)
 
 ### Fixed
