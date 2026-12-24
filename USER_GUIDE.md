@@ -156,6 +156,16 @@ The pages look like in Watch. Choose an episode, chapter or event the same way. 
 - The name of a speaker is translated once and then used in all scenes.
 - Names and terms of the official English texts are listed in `Translate\Glossary.md`.
 
+### See what is already translated
+
+| Mark | Meaning |
+|---|---|
+| Green tick | every line of the episode, chapter or event is saved |
+| Orange number, e.g. 12/60 | begun: 12 of 60 lines are saved |
+| No mark | not begun, or already English in the game |
+
+In the list of characters, ✓ stands for a character with all episodes finished and ● for one that is begun. If the number is full but there is no tick, the name of a speaker is still missing. The marks also count the lines you took over from the save files of others.
+
 ### Titles, summaries, profiles and voice lines
 
 Click the text on the page. On buttons and in lists, use the right mouse button.

@@ -6,11 +6,11 @@ __version__ = "0.2.0"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
-import html, json, os, re, subprocess, sys, threading, time
+import html, json, os, re, subprocess, sys, threading, time, wave
 from pathlib import Path
 
 import temp_folder; temp_folder.activate()
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QIODevice, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
@@ -28,18 +28,76 @@ QProgressBar{border:0;background:#e6d8bd;border-radius:3px;max-height:6px} QProg
 
 
 # ------------------------------------------------------------------ voice
+class Feed(QIODevice):
+    """What the sound output reads: the voice line, otherwise silence. So the output stays open between the lines: Windows and many headphones need up to a second to wake up, and that second would be missing in every line."""
+    over = Signal(int)
+
+    def __init__(self, parent): super().__init__(parent); self.data = b""; self.pos = 0; self.n = 0; self.paused = False; self.tail = 0; self.open(QIODevice.ReadOnly)
+    def isSequential(self): return True
+    def bytesAvailable(self): return 1 << 20
+    def writeData(self, _): return 0
+
+    def readData(self, n):
+        if self.paused or self.pos >= len(self.data): return bytes(n)
+        b = self.data[self.pos:self.pos + n]; self.pos += len(b)
+        if self.pos >= len(self.data): self.over.emit(self.n)
+        return b + bytes(n - len(b))
+
+
+class Volume:
+    """Loudness 0 to 1, passed on to the open sound output."""
+    def __init__(self): self.v = 1.0; self.sink = None
+    def volume(self): return self.v
+    def setVolume(self, v):
+        self.v = v
+        if self.sink is not None: self.sink.setVolume(v)
+
+
+def pcm(path, rate, channels, floats):
+    """Samples of a WAV file (16 bit) in the format of the sound output."""
+    import numpy as np
+    with wave.open(str(path)) as w:
+        if w.getsampwidth() != 2: raise RuntimeError("%s: not 16 bit" % Path(path).name)
+        x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()).astype(np.float64).mean(1) / 32768; r = w.getframerate()
+    if r != rate and len(x):      # exact change of the sampling rate in the frequency range; silence around it, so that end and beginning do not run into each other
+        pad = r // 10; n = len(x); x = np.concatenate([np.zeros(pad), x, np.zeros(pad + (-(len(x) + 2 * pad)) % r)]); m = len(x) * rate // r; f = np.fft.rfft(x); g = np.zeros(m // 2 + 1, complex); k = min(len(f), len(g)); g[:k] = f[:k]; x = np.fft.irfft(g, m) * (m / len(x)); x = x[pad * rate // r:][:n * rate // r + 1]
+    x = np.repeat(np.clip(x, -1, 1)[:, None], channels, 1); return (x.astype(np.float32) if floats else (x * 32767).round().astype(np.int16)).tobytes()
+
+
 class Voice(QObject):
     """One voice line: play / pause, speed with the pitch kept. A changed speed is made by ffmpeg (atempo) from the decoded file, so it sounds the same on every computer."""
-    state = Signal(bool); failed = Signal(str); _ready = Signal(int, str); _broken = Signal(int, str)
+    state = Signal(bool); failed = Signal(str); note = Signal(str); _ready = Signal(int, object); _broken = Signal(int, str); BUFFER = 0.25      # seconds the output reads ahead
 
     def __init__(self, resource, parent=None):
         super().__init__(parent)
-        from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
-        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.QP = QMediaPlayer
-        self.out = QAudioOutput(self); self.player = QMediaPlayer(self); self.player.setAudioOutput(self.out); self.player.mediaStatusChanged.connect(self._status); self.player.playbackStateChanged.connect(lambda _: self.state.emit(self.playing()))
-        self._ready.connect(self._start); self._broken.connect(self._error)
+        from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QMediaDevices
+        self.F = QAudioFormat; self.S = QAudioSink; self.D = QMediaDevices
+        self.resource = resource; self.speed = 100; self.parts = []; self.left = []; self.n = 0; self.made = {}; self.dir = None; self.waiting = False; self.out = Volume(); self.sink = None; self.format = None; self.on = False
+        self.feed = Feed(self); self.feed.over.connect(self._over, Qt.QueuedConnection); self.devices = QMediaDevices(self); self.devices.audioOutputsChanged.connect(self._new_devices); self._ready.connect(self._start); self._broken.connect(self._error)
 
-    def playing(self): return self.waiting or self.player.playbackState() == self.QP.PlayingState
+    # ---- the sound output ----
+    def _open(self):
+        """Open the output of the computer. Returns the format (rate, channels, floats)."""
+        if self.sink is not None and self.sink.state().name != "StoppedState": return self.format
+        self._shut(); d = self.D.defaultAudioOutput()
+        if d.isNull(): raise RuntimeError(T("no sound output found"))
+        f = d.preferredFormat(); g = self.F(f); g.setSampleFormat(self.F.Int16)
+        if d.isFormatSupported(g): f = g
+        if f.sampleFormat() not in (self.F.Int16, self.F.Float): raise RuntimeError("sound output %s: format %s" % (d.description(), f.sampleFormat().name))
+        self.sink = self.S(d, f, self); self.sink.setBufferSize(f.bytesForDuration(int(self.BUFFER * 1e6))); self.out.sink = self.sink; self.sink.setVolume(self.out.v); self.sink.start(self.feed)
+        if self.sink.error().name != "NoError": e = self.sink.error().name; self._shut(); raise RuntimeError("sound output %s: %s" % (d.description(), e))
+        self.format = (f.sampleRate(), f.channelCount(), f.sampleFormat() == self.F.Float); self.made = {}; self.note.emit("Sound output: %s, %d Hz, %d channels" % ((d.description(),) + self.format[:2])); return self.format
+
+    def _shut(self):
+        s, self.sink, self.out.sink = self.sink, None, None
+        if s is not None: s.stop(); s.deleteLater()
+
+    def _new_devices(self):
+        """Headphones plugged in or out: the next line opens the new standard output."""
+        if self.sink is not None: self.stop(); self._shut()
+
+    # ---- lines ----
+    def playing(self): return self.waiting or self.on and not self.feed.paused
 
     def set_parts(self, parts):
         """parts = [(sheet, cue)], played one after the other."""
@@ -55,20 +113,23 @@ class Voice(QObject):
         if self.parts: self.left = list(self.parts); self._next()
 
     def toggle(self):
-        if self.player.playbackState() == self.QP.PlayingState: self.player.pause()
-        elif self.player.playbackState() == self.QP.PausedState: self.player.play()
-        elif not self.waiting: self.play()
+        if self.waiting: return
+        if not self.on: self.play()
+        else: self.feed.paused = not self.feed.paused; self.state.emit(self.playing())
 
     def stop(self):
-        self.n += 1; self.waiting = False; self.left = []; self.player.stop(); self.player.setSource(QUrl()); self.state.emit(False)
+        self.n += 1; self.waiting = self.on = False; self.left = []; self.feed.data = b""; self.feed.pos = 0; self.feed.paused = False; self.state.emit(False)
 
     def _next(self):
-        p = self.left.pop(0); self.waiting = True; self.state.emit(True); threading.Thread(target=self._make, args=(self.n, p, self.speed), daemon=True).start()
+        p = self.left.pop(0); self.waiting = True; self.state.emit(True)
+        try: f = self._open()
+        except RuntimeError as ex: self._error(self.n, str(ex)); return
+        threading.Thread(target=self._make, args=(self.n, p, self.speed, f), daemon=True).start()
 
-    def _make(self, n, part, speed):
+    def _make(self, n, part, speed, form):
         try:
-            key = (part, speed); f = self.made.get(key)
-            if f is None:
+            key = (part, speed); b = self.made.get(key)
+            if b is None:
                 f = str(watch_voice.wav(self.resource, *part))
                 if speed != 100:
                     if self.dir is None: self.dir = temp_folder.work_dir("legeclo_voice_")
@@ -78,25 +139,27 @@ class Voice(QObject):
                     r = subprocess.run([ff, "-y", "-v", "error", "-i", f, "-filter:a", "atempo=%.2f" % (speed / 100.0), o], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                     if r.returncode: raise RuntimeError("ffmpeg: " + r.stderr.strip()[:200])
                     f = o
-                self.made[key] = f
-            self._ready.emit(n, f)
+                b = pcm(f, *form); self.made[key] = b
+            self._ready.emit(n, b)
         except Exception as ex:      # noqa: BLE001
             self._broken.emit(n, str(ex))
 
-    def _start(self, n, f):
+    def _start(self, n, b):
         if n != self.n: return
-        self.player.setSource(QUrl.fromLocalFile(f)); self.player.play(); self.waiting = False
+        self.feed.pos = 0; self.feed.paused = False; self.feed.n = n; self.feed.data = b; self.on = True; self.waiting = False; self.state.emit(True)
+
+    def _over(self, n): QTimer.singleShot(int(self.BUFFER * 1000), lambda: self._end(n))      # the last part is still in the output
+
+    def _end(self, n):
+        if n != self.n or not self.on: return
+        if self.left: self.on = False; self._next()
+        else: self.on = False; self.state.emit(False)
 
     def _error(self, n, s):
         if n == self.n: self.stop(); self.failed.emit(s)
 
-    def _status(self, st):
-        if st == self.QP.EndOfMedia:
-            if self.left: self._next()
-            else: self.state.emit(False)
-
     def close(self):
-        self.stop()
+        self.stop(); self._shut()
         if self.dir: temp_folder.remove(self.dir)
 
 
@@ -233,7 +296,7 @@ class SceneWindow(QDialog):
         for b in (self.back, self.next, self.save): b.setMinimumWidth(200)
         for b in self.findChildren(QPushButton): b.setAutoDefault(False); b.setFocusPolicy(Qt.NoFocus)
         self.back.clicked.connect(lambda: self.move_line(-1)); self.next.clicked.connect(lambda: self.move_line(1)); self.save.clicked.connect(self.save_line); self.orig.toggled.connect(self.jp.setVisible); self.orig.toggled.connect(self.show_line_picture); self.sug.clicked.connect(self.take_suggestion)
-        self.pic.swipe.connect(self.move_line); self.pic.clicked.connect(self.voice.toggle); self.voice.failed.connect(self._voice_failed); self.edit.textChanged.connect(self._typed); self.name.textChanged.connect(self._typed)
+        self.pic.swipe.connect(self.move_line); self.pic.clicked.connect(self.voice.toggle); self.voice.failed.connect(self._voice_failed); self.voice.note.connect(log); self.edit.textChanged.connect(self._typed); self.name.textChanged.connect(self._typed)
         for keys, f in (("Ctrl+S", self.save_line), ("Ctrl+Return", self.save_and_next), ("Ctrl+Enter", self.save_and_next), ("Alt+Right", lambda: self.move_line(1)), ("Alt+Left", lambda: self.move_line(-1)), ("PgDown", lambda: self.move_line(1)), ("PgUp", lambda: self.move_line(-1)),
                         ("Ctrl+Space", self.voice.toggle), ("F2", self.orig.toggle)): QShortcut(QKeySequence(keys), self, activated=f)
         self.typing = QTimer(self); self.typing.setSingleShot(True); self.typing.setInterval(180); self.typing.timeout.connect(self._after_typing)
@@ -390,8 +453,8 @@ class TranslateWindow(watch_qt.WatchWindow):
     changed = Signal(); LOG = "Translate_log.txt"
 
     def __init__(self, images, data, st, tcfg):
-        self.st = st; self.tcfg = tcfg; self.labels = store.Labels(lambda jp: st.text(jp)[0]); self.labels.add(list(data)); self.window = None
-        super().__init__(images, data); QApplication.instance().installEventFilter(self)
+        self.st = st; self.tcfg = tcfg; self.labels = store.Labels(lambda jp: st.text(jp)[0]); self.labels.add(list(data)); self.window = None; self._lines = {}
+        super().__init__(images, data); QApplication.instance().installEventFilter(self); self.refresh()
 
     # a still picture is enough here: every figure stops after its first picture
     def _show(self, worker, key, what, view):
@@ -407,6 +470,21 @@ class TranslateWindow(watch_qt.WatchWindow):
         self.window = w = SceneWindow(have, start if start < len(have) else 0, self.st, self.tcfg, watch_qt.PROJECT, g["resource"], g["player"], self._log, self); w.changed.connect(self.changed); w.setAttribute(Qt.WA_DeleteOnClose); w.finished.connect(self._scene_closed); w.show()
 
     def _scene_closed(self, _=0): self.window = None; self.refresh()
+
+    # ---- how far the scenes are ----
+    def scene_mark(self, names):
+        """(saved lines, all lines, finished) of the scenes of one entry, None if nobody has begun. Only then the scripts are read; the texts of a script stay in memory."""
+        if not any(self.st.d["scenes"].get(n.lower()) for n in names): return None
+        a = b = 0; done = True
+        for n in names:
+            f = self.scene_file(n)
+            if not f: continue
+            if n.lower() not in self._lines:
+                try: self._lines[n.lower()] = store.lines_of(script(self.opt_res(), f))
+                except Exception as ex: self._log("%s: %s" % (n, ex)); self._lines[n.lower()] = []      # noqa: BLE001
+            l = self._lines[n.lower()]; x, y = self.st.progress(n, l); a += x; b += y
+            if x < y or y and self.st.names_missing(l): done = False
+        return (a, b, done) if a else None
 
     # ---- texts of the pages ----
     def eventFilter(self, o, e):
@@ -460,7 +538,7 @@ class TranslateWindow(watch_qt.WatchWindow):
         """The new texts in all pages."""
         self.labels.refresh(); c = self.pages["char"]
         for i, x in enumerate(c.data):
-            it = c.names.item(i); s = ("%s (%s)" % (x["name"], x["version"]) if x["version"] != "base" else x["name"]) + (" - JP" if x.get("jp") else "")
+            it = c.names.item(i); s = ("%s (%s)" % (x["name"], x["version"]) if x["version"] != "base" else x["name"]) + (" - JP" if x.get("jp") else ""); m = self.scene_mark([e["adv"] for e in x["episodes"]]) if x["episodes"] else None; s = ("✓ " if m[2] else "● ") + s if m else s
             if it is not None and it.text() != s: it.setText(s)
         c.set_record(c.record) if c.data else None; c.figure.voice_text = ""; c._build_content()
         for pg in self.pages.values():
