@@ -5,7 +5,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ## 0.1.29-beta (24 December 2026)
 
 ### Added
-- Prepared suggestions for the events 104 and 105. More will follow.
+- Prepared suggestions for the events 104, 105 and 106. More will follow.
 
 ## 0.1.28-beta (24 December 2026)
 
