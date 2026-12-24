@@ -1,0 +1,245 @@
+{
+"scene": "cs_minamotono_yoshitsune_01",
+"lines": {
+"21": [
+"2be2ccec0832",
+"Hello, good morning, Captain. Won't you set out on a journey with me?"
+],
+"27": [
+"ae5ec9708a69",
+"A journey, just like that? That's so sudden!"
+],
+"31": [
+"d930cde7fcc3",
+"Where do you want to go?"
+],
+"36": [
+"9f3723f52354",
+"Oh, I don't mean a pilgrimage of ten thousand leagues. I heard that Abyss have appeared on a mountain nearby. I'm going there with Benkei and Shizuka to defeat them."
+],
+"42": [
+"5b447c9ff15b",
+"Oh, so that's it! You startled me when you said \"journey,\" but I'm relieved that it's closer than I thought!"
+],
+"48": [
+"7500e441c45d",
+"They say that a journey needs companions, so won't you come with us, too?"
+],
+"52": [
+"2133a9a419a2",
+"In that case, I'll come along."
+],
+"58": [
+"ffcc239c2bdb",
+"I'm coming, too, of course!"
+],
+"64": [
+"daa9bc36f0b3",
+"Hehe, good. Then let's set out at once, you two."
+],
+"78": [
+"8451dabac85b",
+"Hum, hum, huuum. Walking through the mountains with Yoshitsune and everyone like this, it's just like the old days!"
+],
+"84": [
+"d6419f7a550b",
+"It kinda gets you into the groove, doesn't it♪ But we're here to defeat the Abyss today, so we have to stay focused."
+],
+"90": [
+"9448fef59ceb",
+"Oh...?"
+],
+"96": [
+"de5ee8bece37",
+"Hmm, what is it? Is it enemies~!? If it's enemies, leave it to Benkei~!"
+],
+"103": [
+"ed8e48f3b0bf",
+"No, I felt a strange stirring in my chest. Dark clouds hanging low... A premonition might be the better word for it."
+],
+"110": [
+"a55a1e6e8415",
+"Never mind the fine nuances. Say it plainly, so that the captain and the others can understand you."
+],
+"116": [
+"93094c8593e8",
+"Hmm. You're right. To put it simply, I sense a presence at the bottom of that cliff."
+],
+"122": [
+"38d7056d5560",
+"Hmm? There's only a river down there, you know?"
+],
+"130": [
+"a56f4450b9b4",
+"No, if you look closely, over there... See, there's an Abyss!"
+],
+"136": [
+"3c19bd290e37",
+"You're right! Oh, there are several of them... Is that... a cave? They're going inside...?"
+],
+"142": [
+"06ee0df75825",
+"I sense a strong presence from that cave. That must be the demons' den, the depths... the nest of the Abyss, you could say."
+],
+"148": [
+"02dd7d147863",
+"Down this cliff, huh~? It's pretty steep and looks deep, you know~?"
+],
+"155": [
+"19e5afda3ab0",
+"It'd be bad if we climbed down and couldn't get back up. I don't see a place where we could get down, either... What should we do?"
+],
+"161": [
+"1285db05d36d",
+"Hmmmmm... Can't we just lure the enemies over here~?"
+],
+"168": [
+"99387f21fc6f",
+"All right, I'll be back in a moment."
+],
+"179": [
+"eb38027d77b7",
+"Whaaat!? Yoshitsune climbed down the cliff all by herself!"
+],
+"185": [
+"a2c20c4657bd",
+"Honestly! She's always been like that. She uses difficult words a lot and looks clever, but she just acts on intuition without thinking much."
+],
+"192": [
+"8dfb1314e5d7",
+"Yeah, yeah. That's right~. I think she did something like this at Dan-no-ura, too!"
+],
+"197": [
+"d2082bce8de0",
+"A-Anyway, we can't leave Yoshitsune alone, so let's go after her, everyone!"
+],
+"223": [
+"47de9ee283ec",
+"Whoa! There are enemies~! Uryaaa~!"
+],
+"242": [
+"682c0c4834ef",
+"■■■...!!!"
+],
+"251": [
+"12dedfdd6a0e",
+"Haaah!"
+],
+"281": [
+"84bdad7ede18",
+"What, they're gone already. Is that all of them? That was too easy~."
+],
+"285": [
+"fe76f83797d4",
+"I wonder where Yoshitsune is. I hope that she's all right..."
+],
+"292": [
+"c3d43edd27fe",
+"Hello, hello. So you came after me."
+],
+"298": [
+"cba8dcbd9712",
+"Oh, Yoshitsune! Are there lots of enemies in the back!?"
+],
+"305": [
+"3d305571e4d1",
+"About 20 of them, I'd say. But I've defeated them all. I don't sense anything anymore, so we should be fine."
+],
+"312": [
+"5fca0327b5f3",
+"20 of them in such a short time!? That's amazing!"
+],
+"321": [
+"05d2a6e0db70",
+"Haah... Yoshitsune, please don't make everyone worry so much. Don't trouble the captain."
+],
+"327": [
+"0d8baa37273c",
+"Hmm... I suppose so. It's just as Shizuka says. I'll be careful from now on."
+],
+"333": [
+"2da990e30ab3",
+"You say that, and then you'll do it again... No, right now, the question is how we get back. Do you have an idea, Yoshitsune?"
+],
+"339": [
+"cae672748408",
+"Yes, when I looked down from the cliff, I saw a small boat at the riverside. I don't know if someone lived in this cave before the Abyss nested here or if it drifted here from upstream."
+],
+"346": [
+"11d719c16549",
+"Huh, I didn't notice it at all! Where is it...?"
+],
+"352": [
+"bfc0c123acfb",
+"Hehehe, it was hidden by the bushes and hard to see. Thanks be to the gods. Now, let's go down the river by boat. That way, we should be back before the day is over."
+],
+"365": [
+"9ae48917e194",
+"At the riverside where she led us, bushes covered the water, but there was indeed a small boat, as if someone had hidden it. We all managed to get in somehow and left that place behind."
+],
+"381": [
+"7338b4ae3dfb",
+"Um... <name></name>... well... good work today. We're finally back."
+],
+"387": [
+"599d1f3c1cbe",
+"Yoshitsune, your face is red, you know~? Did you catch a cold~?"
+],
+"391": [
+"8b1cb3aeeee5",
+"Then you'd better get some rest soon..."
+],
+"397": [
+"5551fd525d11",
+"No, it's not a cold... It's just that, well... the boat was very small..."
+],
+"403": [
+"b086539182d5",
+"It was packed, wasn't it? You were pressed against the captain the whole time, Yoshitsune, so now you're too embarrassed to look at him, right?"
+],
+"410": [
+"691f5a8fd8b5",
+"Is that so? Yoshitsune is always so easygoing, so that's a surprise."
+],
+"417": [
+"f4a4a96c3b2c",
+"Yoshitsune is actually quite innocent. She's married to me, but she's never been close to a man."
+],
+"424": [
+"7f3755331b86",
+"...Shizuka, it'd be a problem if it got any harder for me to look <name></name> in the face."
+],
+"432": [
+"10908536b0d7",
+"Hehe... I hit the mark, didn't I?"
+],
+"437": [
+"df1da7dba9c4",
+"She has a cute side like this, too, so I'd like you to go on being friends with her. And help her out if anything happens, okay♪"
+],
+"445": [
+"39d66a5d8222",
+"Yeah~! Benkei's asking you, too! Yoshitsune's a good person, so let's help her together~!"
+],
+"452": [
+"d51cec7d432b",
+"You two... Honestly. As if you were my guardians."
+],
+"457": [
+"e216389d93fd",
+"<name></name>, thank you for today. It's lively and fun to be with us, isn't it?"
+],
+"462": [
+"b4d208ea5ec3",
+"I only want to live peacefully with Benkei and Shizuka. For that, I have to work together with you and end the fighting."
+],
+"467": [
+"94428b18166c",
+"That's why I invited you today. I wanted you to get to know me, as someone who will walk the same path with you from now on."
+],
+"472": [
+"639a5398917e",
+"We share one fate. I'll keep on fighting together with you. For now, why don't we share a cup of sake tonight to seal our vow?"
+]
+}
+}

@@ -6,7 +6,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Added
 - Prepared suggestions for the page texts: all chapter titles and summaries, all event names, and names, episode titles, profiles and voice lines of 38 Japan-only characters. The texts of ten characters and a few explicit lines have no suggestion.
-- Prepared suggestions for the first character stories: Kirin 1 and Sherlock Holmes 1.
+- Prepared suggestions for the first character stories: Kirin 1, Sherlock Holmes 1, Overlord 1 and Minamotono Yoshitsune 1.
 
 ## 0.1.29-beta (24 December 2026)
 
