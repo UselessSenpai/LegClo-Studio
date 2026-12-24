@@ -1,0 +1,249 @@
+{
+"scene": "cs_sherlock_holmes_01",
+"lines": {
+"16": [
+"9571abcee4ae",
+"Captain, just in time! I'm about to go on a patrol through the town. Won't you come with me?"
+],
+"18": [
+"30a5fca895cb",
+"I had no plans and nothing to do, and I was just about to go out to kill some time when Holmes spoke to me."
+],
+"19": [
+"220afedaa6ec",
+"Sure, but... why a patrol? I don't think that there are any angel soldiers left..."
+],
+"22": [
+"e9a669404ea4",
+"That's true, but now that they're gone, the town isn't running smoothly yet, is it? There may be people in trouble, so I thought I'd have a look around."
+],
+"24": [
+"33e24c52f412",
+"I see. All right, I may be able to help with something, so I'll come along."
+],
+"26": [
+"8d167dcdff7b",
+"And so I went on a patrol through the town with Holmes."
+],
+"36": [
+"e3940acd70ce",
+"As we walked, Holmes kept looking all around. Her eyes were so serious that it seemed like more than a mere patrol, and I couldn't help but ask."
+],
+"37": [
+"e246a9f4c818",
+"...Why do you care so much about the people in this town, Holmes?"
+],
+"40": [
+"e6f0360235bb",
+"Hm...? You can't leave people in trouble alone, either, can you, Captain?"
+],
+"42": [
+"706008ce43eb",
+"That's true, but... how should I put it, it looks to me like you're searching for people in trouble."
+],
+"46": [
+"deea11cecffa",
+"Oh... Maybe that's a detective's nature. You know, there are many people who don't ask for help by themselves, right?"
+],
+"49": [
+"9540c470be7f",
+"I try not to overlook them. A small worry that nobody noticed may turn into a big problem someday... or even into a case."
+],
+"51": [
+"b6a3c98b2534",
+"I see. It really sounds like a detective to think that way."
+],
+"56": [
+"fe4c274a6dd4",
+"Hehe, thanks for the praise. That's... the kind of cool detective that I want to be."
+],
+"61": [
+"6f65fb7b1ef2",
+"As we walked and talked like this, we noticed a woman who was looking around uneasily."
+],
+"64": [
+"109fbce2f112",
+"...She seems to be in some kind of trouble. Let's talk to her."
+],
+"66": [
+"8290aa2be6ec",
+"With these words, Holmes went up to the woman without hesitation."
+],
+"74": [
+"a38ffa8a33a1",
+"Excuse me. You seem to be in trouble. Are you all right?"
+],
+"78": [
+"abf8cfcb55ee",
+"Oh... No, well... I've lost my key..."
+],
+"80": [
+"3ca3f8a9aba6",
+"The key to your house...?"
+],
+"85": [
+"e81850faaa43",
+"Yes... I seem to have dropped it somewhere. I've searched every place I could think of, but I can't find it, and nobody has handed it in at the guardhouse, either..."
+],
+"87": [
+"a17dc5aeaea9",
+"The woman's shoulders sank. She must have searched everywhere for it. She looked as if she might burst into tears at any moment."
+],
+"88": [
+"06945d1e4d08",
+"That's terrible... If you like, shall we help you look for it?"
+],
+"92": [
+"513318fe7e2b",
+"Huh? But... I can't ask that of someone I've only just met..."
+],
+"96": [
+"2bc0a5d447c1",
+"Please don't worry about it. Besides, I... do this kind of thing for a living."
+],
+"103": [
+"68622bfbde95",
+"For a living...?"
+],
+"107": [
+"dfccbf064c1e",
+"I'm a detective. Searching for lost things is a proper part of my work, too. Oh, I won't charge you anything. Just come to me the next time something happens. Hehe."
+],
+"109": [
+"7223220331b8",
+"Holmes smiled at the woman to put her at ease."
+],
+"113": [
+"cc6112bd9720",
+"If you don't mind, would you tell me more about it? When, where and what you did today... Once I know that, we'll find a clue."
+],
+"118": [
+"11f7a52c01ca",
+"...I understand. Then may I ask for your help?"
+],
+"121": [
+"cf2dfd3e1a35",
+"When the woman asked her for help, Holmes's face became serious, though she kept her gentle manner."
+],
+"127": [
+"4bc1bf84679d",
+"Then let me go through it in order. When did you last touch the key to your house?"
+],
+"131": [
+"f743fde4049e",
+"Um... When I left the house. I locked the door and put it in my bag. I haven't touched it since."
+],
+"134": [
+"5e4af0d181aa",
+"So does that mean... that it fell out of your bag?"
+],
+"137": [
+"42915e387c80",
+"Yes, it looks that way. But that doesn't happen so easily. Maybe someone stole it... No... it's too early to think that."
+],
+"140": [
+"9e3d126b16ff",
+"Then, next... what did you do after you left the house?"
+],
+"144": [
+"a0d710bdad30",
+"Um... I went to the square. Making sweets is my hobby... and I often hand them out to the children there."
+],
+"148": [
+"a5af0214665d",
+"...Did you have the sweets in that bag?"
+],
+"152": [
+"0be7f00d5398",
+"Yes. I had them in this bag."
+],
+"156": [
+"4b46b77fd2ba",
+"So you took the sweets out of your bag and handed them out, right?"
+],
+"161": [
+"83d3307dc49a",
+"That's right... I'd wrapped them in small portions, so I did it several times..."
+],
+"164": [
+"e9d8049b44b5",
+"As Holmes asked the woman one question after another, one possibility slowly began to take shape."
+],
+"165": [
+"7f158603d498",
+"Holmes, could it be...?"
+],
+"168": [
+"d0cb57150de2",
+"Yes! After she locked the door, the key was in her bag. As long as it's in there, it won't fall out unless something unusual happens."
+],
+"171": [
+"e2d31bad8a2c",
+"And that means... it's very likely that it fell out at some point when she was taking out the sweets."
+],
+"175": [
+"93e889bb70a2",
+"Then...!"
+],
+"179": [
+"cf3bd300dec4",
+"Yes. Let's go to the square. It may be lying there."
+],
+"193": [
+"217abdc87868",
+"We went to the square with the woman and looked for the key. But we just couldn't find it. Then Holmes stopped, looked around and thought about it."
+],
+"196": [
+"9815f942c86a",
+"There are more people passing through than I thought. Someone may have picked it up, but... nobody has handed it in at the guardhouse yet..."
+],
+"199": [
+"29a5f2c92e60",
+"Does someone still have it, then...? A key is important, so you'd normally hand it in right away... Don't they realize that it's important to someone...?"
+],
+"202": [
+"a5e82b6d6ef5",
+"Holmes thought about it for a while, and then she turned her eyes to the children playing in the square."
+],
+"207": [
+"365b08028620",
+"Hey, do you have a moment? Have you seen a key that someone lost around here?"
+],
+"211": [
+"b6ed277674b4",
+"A key? Do you mean this one?"
+],
+"213": [
+"a558eea18de0",
+"The key that one of the children held out to us was heavier than I'd imagined, a beautiful one with an intricate pattern carved into its handle."
+],
+"219": [
+"4980042565bb",
+"Oh! That's it! That's the key to my house!"
+],
+"223": [
+"88acdb4ee67a",
+"This is the key to your house, lady? Oh, so it's not the key to a treasure..."
+],
+"227": [
+"120d7ab8b2e6",
+"...This is quite a beautiful key. I can see why a child would think that it belongs to a treasure and take it along."
+],
+"236": [
+"7c16ac14535a",
+"And so the key was safely back in the woman's hands. It was all thanks to how precisely Holmes had deduced and grasped the situation."
+],
+"237": [
+"642047bf4eeb",
+"You really are amazing, Holmes! That deduction just now was cool."
+],
+"240": [
+"d1bb9290c938",
+"Thank you! I'm happy to hear you say that. Now then, there still seem to be people in trouble in this town, so let's go on with our patrol!"
+],
+"242": [
+"2956369e326c",
+"As a detective who doesn't overlook even the smallest worry, Holmes set off to patrol the town again."
+]
+}
+}
