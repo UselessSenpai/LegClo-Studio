@@ -240,11 +240,11 @@ def originals(zjp, out):
     """Japanese texts of the pages for LegeClo Translate -> out/page_texts.json. Every text is found by the number or file name both versions share (scene, sound, quest, event), never by its place in a list.
     The file is part of the program (Translate/Originals); the tables themselves are not."""
     import tempfile
-    from translate_store import SCHOOL
+    from translate_store import MISSING
     with tempfile.TemporaryDirectory() as b: extract(zjp, b); main, theater, reprint = (json.loads((Path(b) / f).read_text(encoding="utf-8")) for f in FILES)
     d = {"characters": {}, "chapters": {}, "events": {}}
     for c in main:
-        if SCHOOL.match(c["base"]): continue
+        if MISSING.match(c["base"]): continue
         d["characters"][c["base"].lower()] = {"name": c["name"], "records": c["records"], "episodes": {e["adv"].lower(): e["title"] for e in c["episodes"]}, "voices": {q["cue"].lower(): [v["name"], q["text"]] for v in c["voices"] for q in v["parts"]}}
     for l in theater.values():
         for e in l: d["chapters"][e["quest"]] = {"title": e["title"], "summary": e["summary"]}
