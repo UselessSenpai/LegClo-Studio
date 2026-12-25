@@ -435,19 +435,17 @@ def chosen_folder(cfg, key):
     p = Path(v); return own if not p.is_dir() or (p.name == DEFAULTS[key] and p.parent.name == "Translate") else p
 
 
-def originals_folder(cfg):
-    """Folder with Japanese scripts, for the scenes whose script in the game folder is English: the chosen one, or Skripte_JP next to the folder of LegeClo. None = there is none."""
+def originals_folders(cfg):
+    """Folders with Japanese scripts, for the scenes whose script in the game folder is English: the chosen one, Translate/Originals, and Skripte_JP in or next to the folder of LegeClo. Only those that exist."""
     import paths
     v = cfg.value("originals", "") if cfg is not None else ""
-    for p in ([Path(v)] if v else []) + [paths.INSTALL / "Skripte_JP", paths.INSTALL.parent / "Skripte_JP"]:
-        if p.is_dir(): return p
-    return None
+    return [p for p in ([Path(v)] if v else []) + [paths.INSTALL / "Translate" / "Originals", paths.INSTALL / "Skripte_JP", paths.INSTALL.parent / "Skripte_JP"] if p.is_dir()]
 
 
-def original_script(folder, name):
-    """The Japanese script (bytes) of a scene: <name>.evsc or the file of a Japanese game folder (<name>.evsc.bytes), in the folder itself or in adv/scenario below it. None = not there or not Japanese."""
-    if folder is None or SCHOOL.match(name): return None
-    for d in (Path(folder), Path(folder) / "adv" / "scenario"):
+def original_script(folders, name):
+    """The Japanese script (bytes) of a scene: <name>.evsc or the file of a Japanese game folder (<name>.evsc.bytes), in one of the folders or in adv/scenario below it. None = not there or not Japanese."""
+    if SCHOOL.match(name): return None
+    for d in [x for f in folders for x in (Path(f), Path(f) / "adv" / "scenario")]:
         for f in (d / (name + ".evsc"), d / (name + ".evsc.bytes")):
             if not f.is_file(): continue
             b = f.read_bytes()
