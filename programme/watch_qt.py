@@ -16,7 +16,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsScene, QGraphicsView, QLabel, QWidget
-from ui_lang import T, LANGS, lang, set_lang
+from ui_lang import T, LANGS, lang, set_lang, set_own
 
 APP = Path(__file__).resolve().parent
 import paths, version
@@ -604,6 +604,8 @@ def _prepare_data(log, translated=True):
 
 def main():
     app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))      # English by default
+    try: import translate_store; set_own(translate_store.menu_own(translate_store.finished_texts()))      # menu texts changed in LegeClo Translate
+    except Exception as ex: print("Changed menu texts not used: %s: %s" % (type(ex).__name__, ex))      # noqa: BLE001
     import setup_tools      # 17.12.: first-start setup (external programs into Tools), then only Tools is used
     if setup_tools.missing() and not setup_tools.gui():
         sys.exit("LegeClo Watch: required programs missing (setup cancelled)")

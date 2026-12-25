@@ -194,6 +194,18 @@ Click the text on the page. On buttons and in lists, use the right mouse button.
 - The same text of the game has the same translation everywhere. If it is used at several places, for example the name of a character with several costumes, the window says so, and the change counts for all of them.
 - Texts that are part of a picture, for example the logos of the events, cannot be changed.
 
+### Menus, buttons and messages
+
+The button **Menu texts** at the bottom of the window shows the texts of the program itself in a table: pages, options, player and LegeClo Translate.
+
+1. Search for the text and double click the right column.
+2. Type your text and click **Save**. An empty field brings back the text of the program.
+3. Restart LegeClo Translate and Watch.
+
+- Parts like `%s` and `%d` are filled in by the program and must stay, in the same order.
+- The changes count for the interface language English. They are in the save file and in **Export finished scenes**.
+- Words that are part of a picture of the game cannot be changed.
+
 ### Watch your translation
 
 When every line of a scene is saved and the names of all speakers are translated, the finished scene is written by itself. Watch then plays it instead of the script of the game. Restart Watch if it was already open.
