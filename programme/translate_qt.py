@@ -2,7 +2,7 @@
 """LegeClo Translate - translate the Japanese texts of the game, line by line. The pages are those of LegeClo Watch (Char Story, Story Theater, Reprint Events), but a scene opens in the translation window instead of
 the player: one still picture per line, the voice line with play/pause and speed, the English text to edit, back / next and Save for every line. Texts of the pages (titles, summaries, profiles, voice lines) are
 edited by a click on them. Data, save file and output: translate_store.py; pictures: translate_pictures.py. The game folder is only read."""
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -12,14 +12,14 @@ from pathlib import Path
 import temp_folder; temp_folder.activate()
 from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QKeySequence, QPainter, QPen, QPixmap, QShortcut, QTextBlockFormat, QTextCursor, QTextDocument
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QTableWidget, QTableWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
 import paths, version
 import translate_store as store
 import watch_qt
 import watch_voice
 import wave_out
-from ui_lang import T, set_lang
+from ui_lang import T, set_lang, set_own
 
 SPEEDS = (50, 150)      # percent
 STYLE = """QWidget{background:#f6efe2;color:#4a3222;font-size:14px} QLabel{background:transparent} QPlainTextEdit,QLineEdit{background:#fffdf8;border:2px solid #dcc7a3;border-radius:8px;padding:6px;font-size:18px}
@@ -684,20 +684,21 @@ class TranslateWindow(watch_qt.WatchWindow):
             if o is pg.names.viewport():
                 it = pg.names.itemAt(inside)
                 if it is None: return None
-                f = ("row", T("Name of the character"), [(T("Name"), pg.data[pg.names.row(it)], "name")])
+                f = ("row", T("Name of the character"), self._name_fields(pg.data[pg.names.row(it)]))
             elif isinstance(o, QAbstractButton) and pg.content.widget() is not None and pg.content.widget().isAncestorOf(o):
                 i = pg.content.widget().layout().indexOf(o)
                 if pg.tab == "episode" and 0 <= i < len(c["episodes"]): f = ("row", T("Title of the episode"), [(T("Title"), c["episodes"][i], "title")])
                 elif pg.tab == "voice" and 0 <= i < len(c["voices"]): f, parts = self._voice_fields(c["voices"][i])
             elif pg.legend_scroll.isAncestorOf(o) and c.get("records"): f = ("text", "%s - Legend Record %d" % (c["name"], pg.record + 1), [("Legend Record %d" % (pg.record + 1), c["records"], pg.record)])
-            elif o is pg and QRectF(340, 636, 520, 48).contains(QPointF(q)): f = ("text", T("Name of the character"), [(T("Name"), c, "name")])
+            elif o is pg and QRectF(340, 636, 520, 48).contains(QPointF(q)): f = ("text", T("Name of the character"), self._name_fields(c))
             elif o is pg and pg.figure.voice_text and QRectF(350, 512, 500, 108).contains(QPointF(q)):
                 v = next((v for v in c["voices"] if any(p["text"] == pg.figure.voice_text for p in v["parts"])), None)
                 if v: f, parts = self._voice_fields(v)
         elif kind == "TheaterPage" and o is pg and pg.entry():
             e = pg.entry()
-            if QRectF(115, 256, 480, 70).contains(QPointF(q)): f = ("text", e["no"], [(T("Title"), e, "title")])
+            if QRectF(115, 256, 480, 70).contains(QPointF(q)): f = ("text", e["no"], [(T("Title"), e, "title"), (T("Chapter"), e, "no")])
             elif QRectF(225, 464, 385, 220).contains(QPointF(q)): f = ("text", e["no"], [(T("Summary"), e, "summary")])
+        elif kind == "TheaterPage" and type(o).__name__ == "_FilmStrip": f = ("row", o.e["no"], [(T("Title"), o.e, "title"), (T("Chapter"), o.e, "no"), (T("Summary"), o.e, "summary")])
         elif kind == "ReprintPage":
             if type(o).__name__ == "_EventRow": f = ("row", T("Event"), [(T("Name"), o.e, "name"), (T("Summary"), o.e, "summary")])
             elif o is pg and pg.entry():
@@ -707,6 +708,9 @@ class TranslateWindow(watch_qt.WatchWindow):
         if not f: return None
         fields = [(l, self.labels.source(d, k), self.japanese.get((id(d), k), "")) for l, d, k in f[2]]; fields = [x for x in fields if x[1]]
         return (f[0], f[1], fields, parts) if fields else None
+
+    @staticmethod
+    def _name_fields(c): return [(T("Name"), c, "name"), (T("Version (in brackets)"), c, "version")]      # no version ("base"): the field is left out
 
     @staticmethod
     def _voice_fields(v):      # not "_voice": WatchWindow keeps the voice that is playing under this name
@@ -784,6 +788,39 @@ class LocalModel(QDialog):
         self.work = None; self.bar.setValue(0 if why else self.bar.maximum()); self.go.setText(T("Start")); self.go.setEnabled(True); self.model.setEnabled(True); self.scope.setEnabled(True); self.now.setText(T("%d new suggestions, %d lines without a usable answer") % (w.new, w.empty) + ("  -  " + why if why else "")); self.last.appendPlainText(self.now.text())
 
 
+class MenuTexts(QDialog):
+    """All menus, buttons and messages of Watch, the player and Translate in one table. Saved like the texts of the pages: save file, export and import take them along."""
+    changed = Signal()
+
+    def __init__(self, st, parent=None):
+        super().__init__(parent); self.st = st; self.setWindowTitle("LegeClo Translate - %s" % T("Menu texts")); self.setStyleSheet(STYLE); self.resize(980, 640); v = QVBoxLayout(self); self.texts = store.menu_texts()
+        self.search = QLineEdit(); self.search.setPlaceholderText(T("Search ...")); self.search.textChanged.connect(self._filter); v.addWidget(self.search); t = self.table = QTableWidget(len(self.texts), 3); v.addWidget(t, 1)
+        t.setHorizontalHeaderLabels([T("Where"), T("Text of the program"), T("Your text")]); t.verticalHeader().hide(); t.setColumnWidth(0, 170); t.setColumnWidth(1, 380); t.horizontalHeader().setStretchLastSection(True); t.setWordWrap(True)
+        for i, (part, s) in enumerate(self.texts):
+            for k, x in enumerate((part, s, self.now(s))):
+                it = QTableWidgetItem(x.replace("\n", "\\n")); t.setItem(i, k, it)
+                if k < 2: it.setFlags(it.flags() & ~Qt.ItemIsEditable)
+        t.resizeRowsToContents(); self.note = QLabel(T("Double click a text in the right column to change it. An empty field brings back the text of the program.") + "\n" + T("Parts like %s and %d are filled in by the program and must stay. Everything counts after a restart.")); self.note.setWordWrap(True); v.addWidget(self.note)
+        b = QPushButton("✓  " + T("Save")); b.setObjectName("save"); b.setAutoDefault(False); b.clicked.connect(self.save); v.addWidget(b, 0, Qt.AlignHCenter); QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save)
+
+    def now(self, s): t = self.st.text(store.MENU + s)[0]; return s if t == store.MENU + s else t
+
+    def _filter(self, q):
+        for i in range(self.table.rowCount()): self.table.setRowHidden(i, not any(q.lower() in self.table.item(i, k).text().lower() for k in range(3)))
+
+    def save(self):
+        self.setFocus(); bad = []; n = 0      # setFocus: a field that is still open is taken over
+        for i, (_, s) in enumerate(self.texts):
+            it = self.table.item(i, 2); t = it.text().strip().replace("\\n", "\n")
+            if not t: t = s; it.setText(s.replace("\n", "\\n"))
+            if t == self.now(s) or t == s.strip() and self.now(s) == s: continue
+            if not store.menu_fits(s, t): bad.append(it); continue
+            n += bool(self.st.set_text(store.MENU + s, t, True, T("Menu texts")))
+        if n: self.changed.emit()
+        if bad: self.table.setCurrentItem(bad[0]); self.note.setText(T("Not saved, because a part like %%s or %%d is missing or different: %s") % ", ".join(x.text()[:40] for x in bad[:5]))
+        else: self.accept()
+
+
 class Main(QWidget):
     """Pages of the game above, save file and folders below."""
     def __init__(self, images, data, cfg):
@@ -803,7 +840,7 @@ class Main(QWidget):
         for t, f, tip in ((T("Restore ..."), self.restore, T("Bring back your work after an update, from a safety copy or from the save file of the old version")), (T("Back up ..."), self.back_up, T("Write a copy of your work to a place of your choice")), (T("Add another save file ..."), self.merge, T("Take over the lines of another translator")), (T("Open ..."), self.open_save, T("Go on working in another save file")), (T("Save as ..."), self.save_as, T("Go on working in a new save file")),
                           (T("Export finished scenes ..."), self.export, T("All finished scenes in one file. LegeClo Watch plays them without your save file")), (T("Import finished scenes ..."), self.import_, T("Finished scenes of another translator (exported file or single .evsc files)"))):
             a = m.addAction(t); a.setToolTip(tip); a.triggered.connect(lambda _=False, f=f: f())
-        for t, f, tip in ((T("Local model"), self.local_model, T("Let a language model on this computer translate the lines that have no suggestion yet")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts")),
+        for t, f, tip in ((T("Local model"), self.local_model, T("Let a language model on this computer translate the lines that have no suggestion yet")), (T("Menu texts"), self.menu_texts, T("Change the menus, buttons and messages of the program")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts")),
                           (T("Originals"), lambda: self.folder("originals"), T("Folder with Japanese scripts (.evsc or .evsc.bytes). They are shown with Original text in scenes that are already in English"))):
             b = QPushButton(t); b.setToolTip(tip); b.clicked.connect(f); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b)
         self.st.ask = self.ask_version; self.answer = None; self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
@@ -909,6 +946,9 @@ class Main(QWidget):
         if getattr(self, "local", None) is None: self.local = LocalModel(self.st, self.cfg, self.w, self)
         self.local.show(); self.local.raise_(); self.local.look()
 
+    def menu_texts(self):
+        w = MenuTexts(self.st, self); w.changed.connect(lambda: self.timer.start()); w.exec()
+
     def folder(self, k):
         d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else (store.originals_folders(self.cfg) or [paths.INSTALL])[0] if k == "originals" else self.st.sug.folder))
         if not d: return
@@ -925,6 +965,8 @@ class Main(QWidget):
 
 def main():
     app = QApplication(sys.argv); set_lang(QSettings("LegeClo", "WatchRender").value("lang", "en"))
+    try: set_own(store.menu_own(store.finished_texts()))      # changed menu texts
+    except Exception as ex: print("Changed menu texts not used: %s: %s" % (type(ex).__name__, ex))      # noqa: BLE001
     import setup_tools
     if setup_tools.missing() and not setup_tools.gui(): sys.exit("LegeClo Translate: required programs missing (setup cancelled)")
     os.environ["PATH"] = os.pathsep.join(paths.tool_dirs() + [os.environ.get("PATH", "")])

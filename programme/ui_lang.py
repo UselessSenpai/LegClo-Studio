@@ -1,7 +1,7 @@
 """UI language for the new apps (Watch, real-time player): English is the default and the source language of every string.
 T("English text") returns the text in the selected language; missing translations fall back to English.
 Language is stored per app in QSettings ("lang"); set_lang() is called once at start-up."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 LANGS = [("en", "English"), ("de", "Deutsch")]
 _lang = "en"
 
@@ -57,7 +57,14 @@ def lang():
     return _lang
 
 
+OWN = {}      # English text of the program -> text of a translator (LegeClo Translate, "Menu texts"); only for English, set at the start
+
+
+def set_own(d): OWN.clear(); OWN.update(d)
+
+
 def T(s):
+    if _lang == "en" and s in OWN: return OWN[s]
     """English source text -> selected language (falls back to English)."""
     if _lang == "en": return s
     return TABLES.get(_lang, {}).get(s, s)

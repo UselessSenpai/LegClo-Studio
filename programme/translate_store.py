@@ -11,7 +11,7 @@ names of files and effects.
 
 Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
 the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 import calendar
 import hashlib
 import json
@@ -410,7 +410,7 @@ class Store:
 
 
 # ---- the lists of Watch (characters, chapters, events) ----
-FIELDS = ("name", "title", "summary", "text")
+FIELDS = ("name", "title", "summary", "text", "version", "no")
 
 
 class Labels:
@@ -421,7 +421,7 @@ class Labels:
         if isinstance(o, dict):
             for k, v in o.items():
                 if isinstance(v, str):
-                    if k in FIELDS and v.strip(): self._place(o, k, v)
+                    if k in FIELDS and v.strip() and (k, v) != ("version", "base"): self._place(o, k, v)
                 elif k == "records":
                     for i, x in enumerate(v or []):
                         if isinstance(x, str) and x.strip(): self._place(v, i, x)
@@ -440,6 +440,40 @@ class Labels:
             for k in (list(o) if isinstance(o, dict) else range(len(o))):
                 jp = self.places.get((id(o), k))
                 if jp: o[k] = self.lookup(jp) or jp
+
+
+# ---- texts of the program itself (menus, buttons, messages) ----
+MENU = "menu\n"      # before the English text: a menu text never shares its translation with a text of the game
+MENU_FILES = (("Pages and options", "watch_pages.py"), ("LegeClo Watch", "watch_qt.py"), ("Player", "realtime_player.py"), ("LegeClo Translate", "translate_qt.py"))
+PLACES = re.compile(r"%(?:\.\d+)?[a-zA-Z%]")
+
+
+def menu_texts():
+    """[(part of the program, English text)]: every text T("...") of the windows, read from the program files."""
+    import ast
+    out = []; seen = set()
+    for part, f in MENU_FILES:
+        found = []
+        for n in ast.walk(ast.parse((APP / f).read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "T" and n.args: found += [(c.lineno, c.col_offset, c.value) for c in ast.walk(n.args[0]) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
+            elif isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SCOPES" for t in n.targets): found += [(e.lineno, e.col_offset, e.elts[0].value) for e in n.value.elts]
+        for _, _, s in sorted(found):
+            if s.strip() and s not in seen: seen.add(s); out.append((part, s))
+    return out
+
+
+def menu_fits(old, new):
+    """The program fills in numbers and names at %d, %s ...: they must be the same ones in the same order."""
+    return PLACES.findall(old) == PLACES.findall(new) and "%" not in PLACES.sub("", new if PLACES.search(old) else "")
+
+
+def menu_own(lookup):
+    """{English text: changed text} for ui_lang.set_own. lookup(key) -> text or ""."""
+    out = {}
+    for _, s in menu_texts():
+        t = lookup(MENU + s)
+        if t and t not in (s, MENU + s) and menu_fits(s, t): out[s] = t
+    return out
 
 
 DEFAULTS = {"output": "Output", "suggestions": "Suggestions"}
