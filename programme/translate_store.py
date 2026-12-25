@@ -460,6 +460,36 @@ def originals_folders(cfg):
     return [p for p in ([Path(v)] if v else []) + [paths.INSTALL / "Translate" / "Originals", paths.INSTALL / "Skripte_JP", paths.INSTALL.parent / "Skripte_JP"] if p.is_dir()]
 
 
+def original_pages(folders, data):
+    """Japanese texts for the official English texts of the pages: {(id of the dict or list, key): Japanese text}, from page_texts.json (watch_texts.originals) in one of the folders. data = the three lists of Watch."""
+    d = None
+    for f in folders:
+        try: d = json.loads((Path(f) / "page_texts.json").read_text(encoding="utf-8")); break
+        except (OSError, ValueError): continue
+    out = {}
+    if not isinstance(d, dict): return out
+    def put(o, k, t):
+        if t and japanese(t): out[id(o), k] = t
+    main, theater, reprint = data
+    for c in main:
+        j = d.get("characters", {}).get(c["base"].lower())
+        if not j: continue
+        put(c, "name", j["name"])
+        for e in c["episodes"]: put(e, "title", j["episodes"].get(e["adv"].lower(), ""))
+        if len(j["records"]) == len(c["records"]):
+            for i, t in enumerate(j["records"]): put(c["records"], i, t)
+        for v in c["voices"]:
+            for q in v["parts"]:
+                n = j["voices"].get(q["cue"].lower())
+                if n: put(v, "name", n[0]); put(q, "text", n[1])
+    for key, lists in (("chapters", theater), ("events", reprint)):
+        for l in lists.values():
+            for e in l:
+                j = d.get(key, {}).get(e["quest" if key == "chapters" else "id"])
+                for k, t in (j or {}).items(): put(e, k, t)
+    return out
+
+
 def original_script(folders, name):
     """The Japanese script (bytes) of a scene: <name>.evsc or the file of a Japanese game folder (<name>.evsc.bytes), in one of the folders or in adv/scenario below it. None = not there or not Japanese."""
     if SCHOOL.match(name): return None

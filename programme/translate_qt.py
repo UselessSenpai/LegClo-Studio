@@ -596,13 +596,13 @@ def script(resource, name):
 
 # ------------------------------------------------------------------ texts of the pages
 class TextWindow(QDialog):
-    """Edit one text of a page, or a voice line of the voice list. fields = [(label, Japanese text)]."""
+    """Edit one text of a page, or a voice line of the voice list. fields = [(label, text of the game, Japanese text or "")]."""
     def __init__(self, title, fields, st, cfg, resource, parts=(), parent=None, places=0):
         super().__init__(parent); self.st = st; self.where = title; self.fields = []; self.setWindowTitle("LegeClo Translate - %s" % title); self.setStyleSheet(STYLE); self.resize(720, 200); v = QVBoxLayout(self); self.voice = None
         if parts: self.voice = Voice(resource, self); bar = VoiceBar(self.voice, cfg); v.addWidget(bar); self.voice.set_parts(parts); self.voice.failed.connect(lambda s: self.note.setText(s))
         self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setAutoDefault(False); h = QHBoxLayout(); h.addWidget(QLabel("<b>%s</b>" % title)); h.addStretch(); h.addWidget(self.orig); v.addLayout(h); jps = []
-        for label, jp in fields:
-            v.addWidget(QLabel(label)); o = JapaneseText(jp); o.hide(); jps.append(o); self.orig.toggled.connect(o.setVisible)
+        for label, jp, shown in fields:      # shown = Japanese text; for an official English text it comes from page_texts.json
+            v.addWidget(QLabel(label)); o = JapaneseText(shown or jp); o.hide(); jps.append(o); self.orig.toggled.connect(o.setVisible)
             e = QPlainTextEdit(st.text(jp)[0]); e.setTabChangesFocus(True); e.setFixedHeight(64 if len(jp) < 60 else 190); v.addWidget(e); v.addWidget(o); self.fields.append((jp, e))
         self.furi = furigana_button(cfg, self.orig, lambda: jps); h.insertWidget(h.indexOf(self.orig), self.furi); self.last = self.fields[0][1] if self.fields else None
         QApplication.instance().focusChanged.connect(self._field); h = QHBoxLayout(); h.addStretch(); h.addWidget(symbols(lambda: self.last)); v.addLayout(h)
@@ -629,10 +629,15 @@ class TranslateWindow(watch_qt.WatchWindow):
     changed = Signal(); LOG = "Translate_log.txt"
 
     def __init__(self, images, data, st, tcfg):
-        self.st = st; self.tcfg = tcfg; self.labels = store.Labels(lambda jp: st.text(jp)[0]); self.labels.add(list(data)); self.window = None; self._lines = {}
+        self.st = st; self.tcfg = tcfg; self.labels = store.Labels(lambda jp: st.text(jp)[0]); self.labels.add(list(data)); self.data3 = data; self.read_originals(); self.window = None; self._lines = {}
         super().__init__(images, data); QApplication.instance().installEventFilter(self); self.refresh()
 
     # a still picture is enough here: every figure stops after its first picture
+    def read_originals(self):
+        """Japanese texts for the official English texts of the pages, if there is a file with them."""
+        try: self.japanese = store.original_pages(store.originals_folders(self.tcfg), self.data3)
+        except Exception as ex: self.japanese = {}; self._log("page_texts.json: %s: %s" % (type(ex).__name__, ex))      # noqa: BLE001
+
     def _show(self, worker, key, what, view):
         super()._show(worker, key, what, view); f = self._figures.get(id(view))
         if f is not None and not getattr(f, "_still", False): f._still = True; f.frame_ready.connect(lambda *_a, f=f: f.pause(True))
@@ -700,7 +705,7 @@ class TranslateWindow(watch_qt.WatchWindow):
                 if QRectF(170, 556, 500, 104).contains(QPointF(q)): f = ("text", e["name"], [(T("Summary"), e, "summary")])
                 elif QRectF(24, 78, 640, 165).contains(QPointF(q)): f = ("text", e["name"], [(T("Name"), e, "name")])
         if not f: return None
-        fields = [(l, self.labels.source(d, k)) for l, d, k in f[2]]; fields = [x for x in fields if x[1]]
+        fields = [(l, self.labels.source(d, k), self.japanese.get((id(d), k), "")) for l, d, k in f[2]]; fields = [x for x in fields if x[1]]
         return (f[0], f[1], fields, parts) if fields else None
 
     @staticmethod
@@ -909,6 +914,7 @@ class Main(QWidget):
         if not d: return
         self.cfg.setValue(k, d)
         if k == "output": self.st.output = Path(d); self.st.write_texts(); self.w_all()
+        elif k == "originals": self.w.read_originals()
         elif k == "suggestions": self.st.sug = store.Suggestions(d, self.w._log, self.st.sug.local); self.w.refresh()
 
     def closeEvent(self, e):
