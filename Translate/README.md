@@ -33,6 +33,9 @@ Choose a scene as in Watch. It opens at the first line that is not saved yet.
 - A name is translated once and then used in all scenes.
 - `<name></name>` stands for the name of the player. Keep it.
 
+- The small buttons (♪ ☆ ♡ ...) insert special characters at the cursor. The game's font has all of them.
+- Scenes that are already in English: **Original text** needs the Japanese scripts. Choose a folder with them (button **Originals**, files `<scene>.evsc` or `<scene>.evsc.bytes`). LegeClo does not contain them.
+
 ## Titles, summaries, profiles, voice lines
 
 Click the text on the page. On buttons and lists, use the right mouse button.
@@ -40,6 +43,14 @@ Click the text on the page. On buttons and lists, use the right mouse button.
 ## Several translators
 
 Everybody enters a name (button at the bottom left). It is stored with every line. **Save file → Add another save file** takes over the work of somebody else: a saved line wins against an open one, otherwise the newer one.
+
+## Finished scenes without a save file
+
+A finished scene is `Translate/Output/adv/scenario/<scene>.evsc`, with the same name as in the game. Watch only needs this file, not the save file.
+
+- **Save file → Export finished scenes**: all finished scenes, names and page texts in one zip file.
+- **Save file → Import finished scenes**: takes over such a zip file or single `.evsc` files. They have to belong to the scripts of your game folder.
+- If a different version of a scene is already there, you see who made both and when, and choose. Nothing is replaced without asking. `Scenes.json` in the output folder keeps this information.
 
 ## Local model
 

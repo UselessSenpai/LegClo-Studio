@@ -35,6 +35,10 @@ KEEP_DAYS = 7      # number of former days kept as safety copies of one save fil
 FORMAT = 1
 
 
+VERSIONS = "Scenes.json"; IMPORTED = "texts_imported.json"
+
+
+def sha(b): return hashlib.sha1(b).hexdigest()[:16]
 def check(s): return hashlib.sha1(s.encode("utf-8")).hexdigest()[:12]
 def japanese(s): return bool(CJK.search(s or ""))
 def shown(s): return s.replace("$n", "\n")
@@ -80,6 +84,20 @@ def with_texts(data, new):
     return bytes(out + pool)
 
 
+SYMBOLS = "♪☆★♡♥…―～“”"      # special characters of the game's own texts and their relatives; the game's font has all of them
+
+
+def originals(data, jp):
+    """Japanese texts for an official English script: {key: (name, text)}. jp = the Japanese script of the same scene. The lines are matched one after another when both scripts have the same lines with the same
+    voices; otherwise only lines with a voice of their own, which occurs once in both scripts. Anything uncertain is left out."""
+    a, b = lines_of(data), lines_of(jp); cue = lambda l: re.sub(r"^.*?(?=_?\d)", "", l["cue"].lower())
+    if [(l["kind"], cue(l)) for l in a] == [(l["kind"], cue(l)) for l in b]: pairs = zip(a, b)
+    else:
+        one = lambda x: {c: l for c, l in ((l["cue"].lower(), l) for l in x) if c and sum(m["cue"].lower() == c for m in x) == 1}
+        u, v = one(a), one(b); pairs = [(u[c], v[c]) for c in u if c in v]
+    return {x["key"]: (y["name"], y["text"]) for x, y in pairs}
+
+
 def write(path, data):
     """Complete or not at all."""
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True); tmp = path.with_name(path.name + ".tmp")
@@ -119,7 +137,7 @@ def better(new, old):
 
 class Store:
     def __init__(self, save, output, suggestions, log=print, user="", copies=None):
-        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}
+        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}; self.ask = None; self.kept = set()      # ask(scene, there, new): replace a finished scene that somebody else made?
         if self.path.is_file(): self.d = self.read(self.path)
 
     @staticmethod
@@ -164,7 +182,7 @@ class Store:
 
     def restore(self, path):
         """The state of another save file becomes the state of this one. The save file here gets a new id, so the copies of the former state and of the other file stay as they are. Returns the number of entries."""
-        d = self.read(path); self.save(); d["id"] = uuid.uuid4().hex[:8]; self.d = d; self.changed = True; self.write_texts(); self.write_changelog(); return self.entries(d)
+        d = self.read(path); self.save(); d["was"] = [x for x in d.get("was", []) + [d.get("id")] if x][-20:]; d["id"] = uuid.uuid4().hex[:8]; self.d = d; self.changed = True; self.write_texts(); self.write_changelog(); return self.entries(d)
 
     def write_changelog(self):
         write(self.output / "Changelog.txt", "".join(self._change(*x) for x in self.d["log"]))
@@ -215,7 +233,15 @@ class Store:
         e = self.d["texts"].get(check(jp))
         if e: return e["en"], bool(e.get("ok")), "own"
         if not japanese(jp): return jp, True, "game"
+        self._read_imported(); t = self._imp.get(check(jp), "")
+        if t: return t, True, "imported"
         t = self.sug.text(jp); return t, False, "suggestion" if t else ""
+
+    def _read_imported(self):
+        """Imported texts are read again only when their file has changed."""
+        try: t = (self.output / IMPORTED).stat().st_mtime_ns
+        except OSError: t = 0
+        if getattr(self, "_imp_t", None) != (str(self.output), t): self._imp_t = (str(self.output), t); self._imp = imported_texts(self.output)
 
     def set_text(self, jp, en, ok, where):
         old, was, _ = self.text(jp)
@@ -254,16 +280,102 @@ class Store:
         a, b = self.progress(scene, lines); p = self.target(scene)
         if not b: return None, "nothing changed"
         reason = "%d of %d lines ticked" % (a, b) if a < b else "no translation for the names: " + ", ".join(self.names_missing(lines)) if self.names_missing(lines) else ""
+        other = self.foreign(scene, lines)
         if reason:
-            if p.is_file(): p.unlink()
+            if p.is_file() and not other: p.unlink(); self._version(scene, None)
             return None, reason
         new = self.translated(scene, data, lines)
-        if not p.is_file() or p.read_bytes() != new: write(p, new)
-        return p, ""
+        if p.is_file() and p.read_bytes() == new:
+            if other: self._version(scene, new)
+            return p, ""
+        if other:
+            k = (scene.lower(), other["t"])
+            if k not in self.kept and self.ask and self.ask(scene, other, dict(by=self.user, t=self.last_change(scene))): pass
+            else: self.kept.add(k); return None, "the output folder has another version of this scene, it was kept"
+        write(p, new); self._version(scene, new); return p, ""
 
     def write_texts(self):
         """texts.json of the output: everything that is ticked."""
         write(self.output / "texts.json", json.dumps({k: e["en"] for k, e in sorted(self.d["texts"].items()) if e.get("ok")}, ensure_ascii=False, indent=1))
+
+    # ---- finished scenes of the output folder: whose version is it? (Scenes.json) ----
+    def versions(self):
+        """{scene in small letters: dict(sha, by, t, id)}: who wrote the finished scene, when, and the save file it came from ("" = imported)."""
+        try: d = json.loads((self.output / VERSIONS).read_text(encoding="utf-8")); return d if isinstance(d, dict) else {}
+        except (OSError, ValueError): return {}
+
+    def _version(self, scene, data, by=None, t=None, own=True):
+        d = self.versions(); k = scene.lower()
+        if data is None: d.pop(k, None)
+        else: self.d.setdefault("id", uuid.uuid4().hex[:8]); d[k] = dict(sha=sha(data), by=self.user if by is None else by, t=t or stamp(), id=self.d["id"] if own else "")
+        write(self.output / VERSIONS, json.dumps(d, ensure_ascii=False, indent=1, sort_keys=True))
+
+    def foreign(self, scene, lines=None):
+        """The finished scene in the output folder does not come from this save file: dict(by, t), otherwise None. A scene without an entry (older LegeClo) belongs to this save file if nearly all of its lines are ticked here."""
+        p = self.target(scene)
+        if not p.is_file(): return None
+        v = self.versions().get(scene.lower())
+        if v and v["sha"] == sha(p.read_bytes()): return None if v["id"] and v["id"] in [self.d.get("id")] + self.d.get("was", []) else dict(by=v["by"], t=v["t"])
+        if lines is not None:
+            a, b = self.progress(scene, lines)
+            if a >= b - 1: return None
+        return dict(by="", t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(p.stat().st_mtime)))
+
+    def last_change(self, scene): return max([e["t"] for e in self.d["scenes"].get(scene.lower(), {}).values()], default="")
+
+    def export(self, path, scenes=None):
+        """All finished scenes of the output folder (or only the given ones), the translated names and page texts and who made them, in one zip file. Returns the number of scenes."""
+        import zipfile
+        v = self.versions(); n = 0; keep = {}; tmp = Path(str(path) + ".tmp")
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted((self.output / "adv" / "scenario").glob("*.evsc")):
+                if SCHOOL.match(p.stem) or scenes is not None and p.stem not in scenes: continue
+                b = p.read_bytes(); z.writestr("adv/scenario/" + p.name, b); e = v.get(p.stem.lower()); n += 1
+                keep[p.stem.lower()] = dict(sha=sha(b), by=e["by"], t=e["t"]) if e and e["sha"] == sha(b) else dict(sha=sha(b), by=self.user, t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(p.stat().st_mtime)))
+            z.writestr(VERSIONS, json.dumps(keep, ensure_ascii=False, indent=1)); z.writestr("texts.json", json.dumps({**imported_texts(self.output), **{k: e["en"] for k, e in self.d["texts"].items() if e.get("ok")}}, ensure_ascii=False, indent=1))
+        os.replace(tmp, path); return n
+
+    @staticmethod
+    def read_export(paths_):
+        """Finished scenes from zip files of export() or single .evsc files -> ([dict(scene, data, by, t)], {check value: English text}, [names that could not be read])."""
+        import zipfile
+        scenes = []; texts = {}; bad = []
+        for p in map(Path, paths_):
+            try:
+                if p.suffix.lower() == ".evsc": lines_of(p.read_bytes()); scenes.append(dict(scene=p.stem, data=p.read_bytes(), by="", t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(p.stat().st_mtime)))); continue
+                with zipfile.ZipFile(p) as z:
+                    names = z.namelist(); v = json.loads(z.read(VERSIONS)) if VERSIONS in names else {}
+                    if "texts.json" in names: texts.update({k: t for k, t in json.loads(z.read("texts.json")).items() if re.fullmatch(r"[0-9a-f]{12}", k) and isinstance(t, str) and t})
+                    for n in names:
+                        if not n.lower().endswith(".evsc") or z.getinfo(n).file_size > 5_000_000: continue
+                        stem = n.replace("\\", "/").rsplit("/", 1)[-1][:-5]
+                        try: b = z.read(n); lines_of(b)
+                        except Exception: bad.append(stem); continue      # noqa: BLE001
+                        e = v.get(stem.lower(), {}); scenes.append(dict(scene=stem, data=b, by=str(e.get("by", "")), t=str(e.get("t", ""))))
+            except Exception: bad.append(p.name)      # noqa: BLE001
+        return scenes, texts, bad
+
+    def import_scenes(self, scenes, texts, original, name, ask):
+        """Take over finished scenes. original(scene) -> script of the game folder; name(scene) -> spelling of the game folder or None; ask(scene, there, new) -> True = replace the version that is there.
+        Asked only when a different version exists. Returns dict(new, replaced, kept, same, refused=[scenes that do not belong to the script of the game folder])."""
+        r = dict(new=0, replaced=0, kept=0, same=0, refused=[])
+        for x in scenes:
+            n = name(x["scene"])
+            if n is None or SCHOOL.match(n): r["refused"].append(x["scene"]); continue
+            try: ok = same_commands(x["data"], original(n))
+            except Exception: ok = False      # noqa: BLE001
+            if not ok: r["refused"].append(n); continue
+            p = self.target(n)
+            if p.is_file():
+                if p.read_bytes() == x["data"]: r["same"] += 1; continue
+                v = self.versions().get(n.lower()); there = dict(by=v["by"], t=v["t"]) if v and v["sha"] == sha(p.read_bytes()) else dict(by="", t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(p.stat().st_mtime)))
+                if not ask(n, there, dict(by=x["by"], t=x["t"])): r["kept"] += 1; continue
+                r["replaced"] += 1
+            else: r["new"] += 1
+            write(p, x["data"]); self._version(n, x["data"], x["by"], x["t"], own=False)
+        if texts:
+            have = imported_texts(self.output); have.update(texts); write(self.output / IMPORTED, json.dumps(have, ensure_ascii=False, indent=1, sort_keys=True))
+        return r
 
     # ---- several translators ----
     def merge(self, path):
@@ -323,6 +435,30 @@ def chosen_folder(cfg, key):
     p = Path(v); return own if not p.is_dir() or (p.name == DEFAULTS[key] and p.parent.name == "Translate") else p
 
 
+def originals_folder(cfg):
+    """Folder with Japanese scripts, for the scenes whose script in the game folder is English: the chosen one, or Skripte_JP next to the folder of LegeClo. None = there is none."""
+    import paths
+    v = cfg.value("originals", "") if cfg is not None else ""
+    for p in ([Path(v)] if v else []) + [paths.INSTALL / "Skripte_JP", paths.INSTALL.parent / "Skripte_JP"]:
+        if p.is_dir(): return p
+    return None
+
+
+def original_script(folder, name):
+    """The Japanese script (bytes) of a scene: <name>.evsc or the file of a Japanese game folder (<name>.evsc.bytes), in the folder itself or in adv/scenario below it. None = not there or not Japanese."""
+    if folder is None or SCHOOL.match(name): return None
+    for d in (Path(folder), Path(folder) / "adv" / "scenario"):
+        for f in (d / (name + ".evsc"), d / (name + ".evsc.bytes")):
+            if not f.is_file(): continue
+            b = f.read_bytes()
+            if f.suffix == ".bytes":
+                from adv_text_english import text_von_buendel
+                _, o, _, b = text_von_buendel(f)
+                if o is None: continue
+            if any(japanese(l["text"]) for l in lines_of(b)): return b
+    return None
+
+
 def output_folder():
     """Output folder of LegeClo Translate (Watch plays the finished scenes from there)."""
     try: from PySide6.QtCore import QSettings
@@ -375,17 +511,27 @@ def approved(folder=None):
     return _approved["value"]
 
 
+def same_commands(a, b):
+    """Both scripts have the same commands; only their texts may differ."""
+    f = lambda x: [(op, [(t, v if t != 3 else None) for t, v in q]) for op, q in evsc._records(x)[2]]; return f(a) == f(b)
+
+
+def imported_texts(folder):
+    try: d = json.loads((Path(folder) / IMPORTED).read_text(encoding="utf-8")); return d if isinstance(d, dict) else {}
+    except (OSError, ValueError): return {}
+
+
 def finished_texts(folder=None, approved_folder=None):
-    """Japanese text -> English text ('' = none): texts.json of the output folder first, then the approved translations."""
+    """Japanese text -> English text ('' = none): texts.json of the output folder first, then the imported texts, then the approved translations."""
     try: d = json.loads((Path(folder or output_folder()) / "texts.json").read_text(encoding="utf-8"))
     except (OSError, ValueError): d = {}
-    a = approved(approved_folder); return lambda jp: d.get(check(jp), "") or a.text(jp)
+    a = approved(approved_folder); i = imported_texts(folder or output_folder()); return lambda jp: d.get(check(jp), "") or i.get(check(jp), "") or a.text(jp)
 
 
 def finished_scene(name, original, folder=None, approved_folder=None):
     """Finished translation of a scene for Watch, or None: the own output folder first, then the approved translations. The own one only counts when it has the same commands as the script of the game folder."""
-    p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc"); same = lambda x: [(op, [(t, v if t != 3 else None) for t, v in a]) for op, a in evsc._records(x)[2]]
+    p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc")
     if p.is_file():
         d = p.read_bytes()
-        if same(d) == same(original): return d
+        if same_commands(d, original): return d
     return approved(approved_folder).scene(name, original)

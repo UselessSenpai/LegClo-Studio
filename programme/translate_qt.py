@@ -12,7 +12,7 @@ from pathlib import Path
 import temp_folder; temp_folder.activate()
 from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QObject, QPointF, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QKeySequence, QPainter, QPen, QPixmap, QShortcut, QTextBlockFormat, QTextCursor, QTextDocument
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
 import paths, version
 import translate_store as store
@@ -431,7 +431,7 @@ class SceneWindow(QDialog):
         self.pic = Picture(); v.addWidget(self.pic, 1); self.voice = Voice(resource, self); self.vbar = VoiceBar(self.voice, cfg); h = QHBoxLayout(); h.addWidget(self.vbar, 1)
         self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setToolTip(T("Show the Japanese text below the English text") + " (F2)"); h.addWidget(self.orig); self.jp = JapaneseText(); self.jp.hide(); self.furi = furigana_button(cfg, self.orig, lambda: [self.jp]); h.insertWidget(h.indexOf(self.orig), self.furi); self.sug = QPushButton(T("Suggestion")); self.sug.setToolTip(T("Take the suggested text again")); h.addWidget(self.sug); v.addLayout(h)
         self.name = QLineEdit(); self.name.setPlaceholderText(T("Name of the speaker")); self.name.setMaximumWidth(420); self.edit = QPlainTextEdit(); self.edit.setPlaceholderText(T("English text")); self.edit.setFixedHeight(112); self.edit.setTabChangesFocus(True)
-        h = QHBoxLayout(); h.addWidget(self.name); self.note = QLabel(); self.note.setWordWrap(True); self.note.setStyleSheet("color:#b4481e"); h.addWidget(self.note, 1); v.addLayout(h); v.addWidget(self.edit); v.addWidget(self.jp)
+        h = QHBoxLayout(); h.addWidget(self.name); self.note = QLabel(); self.note.setWordWrap(True); self.note.setStyleSheet("color:#b4481e"); h.addWidget(self.note, 1); h.addWidget(symbols(lambda: self.name if self.name.hasFocus() else self.edit)); v.addLayout(h); v.addWidget(self.edit); v.addWidget(self.jp)
         self.back = QPushButton("◀  " + T("Back")); self.next = QPushButton(T("Next") + "  ▶"); self.save = QPushButton(); self.save.setObjectName("save"); self.save.setToolTip("Ctrl+S  /  " + T("Save and go on") + ": Ctrl+Enter"); h = QHBoxLayout(); h.addWidget(self.back); h.addStretch(); self.by = QLabel(); self.by.setStyleSheet("color:#8a6a4a;font-size:12px"); h.addWidget(self.save); h.addWidget(self.by); h.addStretch(); h.addWidget(self.next); v.addLayout(h)
         for b in (self.back, self.next, self.save): b.setMinimumWidth(200)
         for b in self.findChildren(QPushButton): b.setAutoDefault(False); b.setFocusPolicy(Qt.NoFocus)
@@ -447,9 +447,24 @@ class SceneWindow(QDialog):
         self.keep(); self.k = k; self.why_not = ""; name = self.scenes[k]
         try: self.data = script(self.resource, name); self.lines = [l for l in store.lines_of(self.data)]
         except Exception as ex: self.log("%s: %s" % (name, ex)); self.data = b""; self.lines = []      # noqa: BLE001
+        self.jps = self._originals(name)
         self.opened = time.monotonic(); self.pic.show_picture(None); self.pic.show_text(T("Preparing the pictures ... the text can already be edited.") if self.lines else T("%s has no texts") % name)
         if self.lines: self.pics.open(name, self.data, self.lines)
         todo = next((i for i, l in enumerate(self.lines) if not self.st.line(name, l)[1]), 0); self.i = -1; self.show_line(len(self.lines) - 1 if last else todo)
+
+    def _originals(self, name):
+        """{key: Japanese text} of the lines. An official English script has none of its own: then the Japanese script of the same scene, if there is a folder with it."""
+        d = {l["key"]: l["text"] for l in self.lines if store.japanese(l["text"])}
+        if len(d) == len(self.lines): return d
+        try:
+            jp = store.original_script(store.originals_folder(self.cfg), name)
+            if jp:
+                o = store.originals(self.data, jp); self.log("%s: Japanese text for %d of %d lines" % (name, len(o), len(self.lines)))
+                for k, (_, t) in o.items(): d.setdefault(k, t)
+        except Exception as ex: self.log("%s: Japanese script: %s" % (name, ex))      # noqa: BLE001
+        return d
+
+    def original(self, l): return self.jps.get(l["key"], "") if l else ""
 
     def move_line(self, d):
         self.keep(); i = self.i + d
@@ -460,7 +475,7 @@ class SceneWindow(QDialog):
 
     def show_line(self, i):
         self.i = i; l = self.line(); self.loading = True; self.name.setVisible(bool(l and l["kind"] == "line" and l["name"])); self.edit.setEnabled(bool(l)); self.back.setEnabled(self.i > 0 or self.k > 0); self.next.setEnabled(self.i + 1 < len(self.lines) or self.k + 1 < len(self.scenes))
-        self.jp.setText(store.shown(l["text"]) if l else "")
+        self.jp.setText(store.shown(self.original(l)) or (T("No Japanese text for this line. The Japanese scripts are looked for in the folder chosen with the button Originals.") if l else ""))
         if l:
             self.name.setText(self.st.text(l["name"])[0].replace(store.PLAYER, self.player_name)); self.name.setEnabled(store.japanese(l["name"])); self.edit.setPlainText(store.shown(self.st.line(self.scenes[self.k], l)[0])); self.edit.moveCursor(self.edit.textCursor().MoveOperation.End)
             self.voice.set_parts([(l["sheet"], l["cue"])]); self.vbar.has_voice(bool(l["cue"]))
@@ -528,7 +543,7 @@ class SceneWindow(QDialog):
     def _job(self, i):
         l = self.lines[i]; s = self.scenes[self.k]
         en = self.now() if i == self.i else self.st.line(s, l)[0]
-        return l["key"], self.st.text(l["name"])[0] or l["name"], (together(l["text"], en) if self.orig.isChecked() else en) or " "
+        return l["key"], self.st.text(l["name"])[0] or l["name"], (together(self.original(l), en) if self.orig.isChecked() and self.original(l) else en) or " "
 
     def show_line_picture(self, *_):
         if self.line(): self.wish = self.pics.want(*self._job(self.i), ahead=[self._job(j) for j in (self.i + 1, self.i + 2, self.i - 1) if 0 <= j < len(self.lines)])
@@ -549,6 +564,20 @@ class SceneWindow(QDialog):
     def closeEvent(self, e): self.done(0); super().closeEvent(e)
     def done(self, r):
         self.keep(); self.pics.close(); self.voice.close(); self.st.save(); super().done(r)
+
+
+def symbols(target):
+    """Buttons for the special characters of the game (note, star, heart ...). target() = the text field that gets them, at the place of the cursor."""
+    w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(3)
+    def put(c):
+        t = target()
+        if t is None or not t.isEnabled(): return
+        if isinstance(t, QLineEdit): t.insert(c)
+        else: t.insertPlainText(c)
+        t.setFocus()
+    for c in store.SYMBOLS:
+        b = QPushButton(c); b.setObjectName("symbol"); b.setAutoDefault(False); b.setFocusPolicy(Qt.NoFocus); b.setToolTip(T("Insert %s at the cursor") % c); b.setStyleSheet("QPushButton{padding:0;min-width:30px;max-width:30px;min-height:28px;max-height:28px;border-radius:8px;font-size:17px}"); b.clicked.connect(lambda _=False, c=c: put(c)); h.addWidget(b)
+    return w
 
 
 def together(jp, en):
@@ -575,7 +604,8 @@ class TextWindow(QDialog):
         for label, jp in fields:
             v.addWidget(QLabel(label)); o = JapaneseText(jp); o.hide(); jps.append(o); self.orig.toggled.connect(o.setVisible)
             e = QPlainTextEdit(st.text(jp)[0]); e.setTabChangesFocus(True); e.setFixedHeight(64 if len(jp) < 60 else 190); v.addWidget(e); v.addWidget(o); self.fields.append((jp, e))
-        self.furi = furigana_button(cfg, self.orig, lambda: jps); h.insertWidget(h.indexOf(self.orig), self.furi)
+        self.furi = furigana_button(cfg, self.orig, lambda: jps); h.insertWidget(h.indexOf(self.orig), self.furi); self.last = self.fields[0][1] if self.fields else None
+        QApplication.instance().focusChanged.connect(self._field); h = QHBoxLayout(); h.addStretch(); h.addWidget(symbols(lambda: self.last)); v.addLayout(h)
         self.note = QLabel(); self.note.setStyleSheet("color:#b4481e"); v.addWidget(self.note); b = QPushButton("✓  " + T("Save")); b.setObjectName("save"); b.setAutoDefault(False); b.clicked.connect(self.save); v.addWidget(b, 0, Qt.AlignHCenter)
         for k in ("Ctrl+S", "Ctrl+Return", "Ctrl+Enter"): QShortcut(QKeySequence(k), self, activated=self.save)
         QShortcut(QKeySequence("F2"), self, activated=self.orig.toggle); QShortcut(QKeySequence("F3"), self, activated=lambda: self.furi.toggle() if self.orig.isChecked() else None)
@@ -585,7 +615,11 @@ class TextWindow(QDialog):
             if e.toPlainText().strip(): self.st.set_text(jp, e.toPlainText().strip(), True, self.where)
         self.accept()
 
+    def _field(self, _, new):
+        if any(new is e for _, e in self.fields): self.last = new
+
     def done(self, r):
+        QApplication.instance().focusChanged.disconnect(self._field)
         if self.voice: self.voice.close()
         super().done(r)
 
@@ -761,11 +795,13 @@ class Main(QWidget):
         v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0); self.w = TranslateWindow(images, data, self.st, cfg); self.w.setMinimumSize(640, 360); v.addWidget(self.w, 1); self.bar = QWidget(); self.bar.setStyleSheet(STYLE); h = QHBoxLayout(self.bar); h.setContentsMargins(10, 6, 10, 6); v.addWidget(self.bar)
         self.info = QLabel(); h.addWidget(self.info); h.addStretch(); self.st.log = self.w._log; [self.w._log(n) for n in notes]
         m = QMenu(self); b = QPushButton(T("Save file")); b.setMenu(m); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b); m.setToolTipsVisible(True)
-        for t, f, tip in ((T("Restore ..."), self.restore, T("Bring back your work after an update, from a safety copy or from the save file of the old version")), (T("Back up ..."), self.back_up, T("Write a copy of your work to a place of your choice")), (T("Add another save file ..."), self.merge, T("Take over the lines of another translator")), (T("Open ..."), self.open_save, T("Go on working in another save file")), (T("Save as ..."), self.save_as, T("Go on working in a new save file"))):
+        for t, f, tip in ((T("Restore ..."), self.restore, T("Bring back your work after an update, from a safety copy or from the save file of the old version")), (T("Back up ..."), self.back_up, T("Write a copy of your work to a place of your choice")), (T("Add another save file ..."), self.merge, T("Take over the lines of another translator")), (T("Open ..."), self.open_save, T("Go on working in another save file")), (T("Save as ..."), self.save_as, T("Go on working in a new save file")),
+                          (T("Export finished scenes ..."), self.export, T("All finished scenes in one file. LegeClo Watch plays them without your save file")), (T("Import finished scenes ..."), self.import_, T("Finished scenes of another translator (exported file or single .evsc files)"))):
             a = m.addAction(t); a.setToolTip(tip); a.triggered.connect(lambda _=False, f=f: f())
-        for t, f, tip in ((T("Local model"), self.local_model, T("Let a language model on this computer translate the lines that have no suggestion yet")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts"))):
+        for t, f, tip in ((T("Local model"), self.local_model, T("Let a language model on this computer translate the lines that have no suggestion yet")), (T("Suggestions"), lambda: self.folder("suggestions"), T("Folder with the prepared translations")), (T("Output"), lambda: self.folder("output"), T("Folder for the finished scripts")),
+                          (T("Originals"), lambda: self.folder("originals"), T("Folder with Japanese scripts (.evsc or .evsc.bytes). They are shown with Original text in scenes that are already in English"))):
             b = QPushButton(t); b.setToolTip(tip); b.clicked.connect(f); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b)
-        self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
+        self.st.ask = self.ask_version; self.answer = None; self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(1000); self.timer.timeout.connect(self.save); self.w.changed.connect(lambda: self.timer.start()); self.labels()
 
     def ask_user(self):
@@ -822,6 +858,38 @@ class Main(QWidget):
         except (OSError, ValueError) as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
         written = self.w_all(); self.save(); self.w.refresh(); QMessageBox.information(self, "LegeClo Translate", T("%d entries taken over, %d finished scenes in the output folder") % (n, written))
 
+    @staticmethod
+    def version_text(v): return T("%s, %s") % (v["by"] or T("unknown translator"), store.local(v["t"]) if v["t"] else T("unknown time"))
+
+    def ask_version(self, scene, there, new, many=False):
+        """Two different finished versions of a scene: True = the new one replaces the one that is there. The answer can count for all following ones of an import."""
+        if many and self.answer is not None: return self.answer
+        b = QMessageBox(QMessageBox.Question, "LegeClo Translate", T("There are two finished versions of %s.") % scene, parent=self.w.window or self); newer = bool(there["t"] and new["t"] and new["t"] > there["t"])
+        b.setInformativeText(T("In the output folder: %s\nNew: %s%s\n\nReplace the version in the output folder?") % (self.version_text(there), self.version_text(new), "  (%s)" % T("newer") if newer else ""))
+        yes = b.addButton(T("Replace"), QMessageBox.AcceptRole); no = b.addButton(T("Keep"), QMessageBox.RejectRole); b.setDefaultButton(no); b.setEscapeButton(no); box = QCheckBox(T("Do the same for all other scenes")) if many else None
+        if box: b.setCheckBox(box)
+        b.exec(); a = b.clickedButton() is yes
+        if box and box.isChecked(): self.answer = a
+        return a
+
+    def export(self):
+        self.save(); name = re.sub(r"[^\w-]+", "_", self.st.user) if self.st.user else "translation"
+        f, _ = QFileDialog.getSaveFileName(self, T("Export finished scenes"), str(self.copies.parent / ("LegeClo_%s_%s.zip" % (name, time.strftime("%Y-%m-%d")))), "*.zip")
+        if not f: return
+        try: n = self.st.export(f)
+        except OSError as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
+        QMessageBox.information(self, "LegeClo Translate", T("%d finished scenes were written to\n%s") % (n, f))
+
+    def import_(self):
+        fs, _ = QFileDialog.getOpenFileNames(self, T("Import finished scenes"), str(self.copies.parent), "*.zip *.evsc")
+        if not fs: return
+        self.save(); self.answer = None; scenes, texts, bad = self.st.read_export(fs)
+        try: r = self.st.import_scenes(scenes, texts, lambda n: script(self.w.opt_res(), n), self.w.scene_file, lambda *a: self.ask_version(*a, many=True))
+        except OSError as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
+        t = T("New: %d\nReplaced: %d\nKept: %d\nAlready there: %d") % (r["new"], r["replaced"], r["kept"], r["same"]); bad += r["refused"]
+        if bad: t += "\n\n" + T("Not taken over, because they do not belong to the scripts of the game folder or cannot be read: %s") % (", ".join(sorted(bad)[:20]) + (" ..." if len(bad) > 20 else "")); self.w._log("import: refused: %s" % ", ".join(bad))
+        self.w.refresh(); QMessageBox.information(self, "LegeClo Translate", t)
+
     def w_all(self):
         """Write every finished scene again (after joining save files or a new output folder)."""
         n = 0
@@ -837,11 +905,11 @@ class Main(QWidget):
         self.local.show(); self.local.raise_(); self.local.look()
 
     def folder(self, k):
-        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else self.st.sug.folder))
+        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else store.originals_folder(self.cfg) or paths.INSTALL.parent if k == "originals" else self.st.sug.folder))
         if not d: return
         self.cfg.setValue(k, d)
         if k == "output": self.st.output = Path(d); self.st.write_texts(); self.w_all()
-        else: self.st.sug = store.Suggestions(d, self.w._log, self.st.sug.local); self.w.refresh()
+        elif k == "suggestions": self.st.sug = store.Suggestions(d, self.w._log, self.st.sug.local); self.w.refresh()
 
     def closeEvent(self, e):
         if self.w.window is not None: self.w.window.close()

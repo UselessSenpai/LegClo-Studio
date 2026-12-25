@@ -2,6 +2,16 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.50-beta (25 December 2026)
+
+### Added
+- LegeClo Translate: **Original text** also works in scenes that are already in English. The Japanese scripts come from a folder of your own (button **Originals**; `Skripte_JP` next to the LegeClo folder is found by itself). They are not part of LegeClo. `cs_` scenes that are not delivered as approved translations are left out.
+- LegeClo Translate: buttons for the special characters of the game (♪ ☆ ★ ♡ ♥ … ― ～ “ ”). They are inserted at the cursor.
+- LegeClo Translate: **Save file → Export finished scenes** writes all finished scenes, names and page texts into one zip file; **Import finished scenes** takes over such a file or single `.evsc` files. LegeClo Watch plays them without a save file. If another version of a scene is already there, Translate shows who made both and when, and asks which one to use.
+
+### Fixed
+- LegeClo Translate: a finished scene that came from somebody else, or from another save file, was deleted from the output folder as soon as one line of it was edited. It now stays until you decide to replace it.
+
 ## 0.1.49-beta (25 December 2026)
 
 ### Added
