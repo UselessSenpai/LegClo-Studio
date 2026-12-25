@@ -457,7 +457,7 @@ class SceneWindow(QDialog):
         d = {l["key"]: l["text"] for l in self.lines if store.japanese(l["text"])}
         if len(d) == len(self.lines): return d
         try:
-            jp = store.original_script(store.originals_folder(self.cfg), name)
+            jp = store.original_script(store.originals_folders(self.cfg), name)
             if jp:
                 o = store.originals(self.data, jp); self.log("%s: Japanese text for %d of %d lines" % (name, len(o), len(self.lines)))
                 for k, (_, t) in o.items(): d.setdefault(k, t)
@@ -475,7 +475,7 @@ class SceneWindow(QDialog):
 
     def show_line(self, i):
         self.i = i; l = self.line(); self.loading = True; self.name.setVisible(bool(l and l["kind"] == "line" and l["name"])); self.edit.setEnabled(bool(l)); self.back.setEnabled(self.i > 0 or self.k > 0); self.next.setEnabled(self.i + 1 < len(self.lines) or self.k + 1 < len(self.scenes))
-        self.jp.setText(store.shown(self.original(l)) or (T("No Japanese text for this line. The Japanese scripts are looked for in the folder chosen with the button Originals.") if l else ""))
+        self.jp.setText(store.shown(self.original(l)) or (T("No Japanese text for this line. The Japanese scripts belong into the folder Translate/Originals (or another one, button Originals).") if l else ""))
         if l:
             self.name.setText(self.st.text(l["name"])[0].replace(store.PLAYER, self.player_name)); self.name.setEnabled(store.japanese(l["name"])); self.edit.setPlainText(store.shown(self.st.line(self.scenes[self.k], l)[0])); self.edit.moveCursor(self.edit.textCursor().MoveOperation.End)
             self.voice.set_parts([(l["sheet"], l["cue"])]); self.vbar.has_voice(bool(l["cue"]))
@@ -905,7 +905,7 @@ class Main(QWidget):
         self.local.show(); self.local.raise_(); self.local.look()
 
     def folder(self, k):
-        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else store.originals_folder(self.cfg) or paths.INSTALL.parent if k == "originals" else self.st.sug.folder))
+        d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else (store.originals_folders(self.cfg) or [paths.INSTALL])[0] if k == "originals" else self.st.sug.folder))
         if not d: return
         self.cfg.setValue(k, d)
         if k == "output": self.st.output = Path(d); self.st.write_texts(); self.w_all()

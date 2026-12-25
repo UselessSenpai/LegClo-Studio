@@ -52,3 +52,6 @@ programme/story/soft/*.so
 # LegeClo Translate: own progress and finished scenes stay on the PC
 Translate/Progress/
 Translate/Output/
+# complete Japanese scripts of the game: own files of the user
+Translate/Originals/*
+!Translate/Originals/README.txt

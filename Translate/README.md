@@ -34,7 +34,7 @@ Choose a scene as in Watch. It opens at the first line that is not saved yet.
 - `<name></name>` stands for the name of the player. Keep it.
 
 - The small buttons (♪ ☆ ♡ ...) insert special characters at the cursor. The game's font has all of them.
-- Scenes that are already in English: **Original text** needs the Japanese scripts. Choose a folder with them (button **Originals**, files `<scene>.evsc` or `<scene>.evsc.bytes`). LegeClo does not contain them.
+- Scenes that are already in English: **Original text** needs the Japanese scripts. Copy them into `Translate/Originals` (files `<scene>.evsc` or `<scene>.evsc.bytes`) or choose another folder with the button **Originals**. LegeClo does not contain them.
 
 ## Titles, summaries, profiles, voice lines
 

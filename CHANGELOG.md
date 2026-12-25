@@ -2,6 +2,14 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.51-beta (25 December 2026)
+
+### Changed
+- LegeClo Translate: the Japanese scripts for **Original text** now have a fixed place, `Translate/Originals`. The folder stays on your computer and is not part of the repository. A folder chosen with **Originals** comes first; `Skripte_JP` next to the LegeClo folder still works.
+
+### Fixed
+- LegeClo Translate: whoever only ticks the unchanged line or text of another translator no longer replaces their name. A finished scene now names everybody who translated lines of it, not only the person who finished it.
+
 ## 0.1.50-beta (25 December 2026)
 
 ### Added
