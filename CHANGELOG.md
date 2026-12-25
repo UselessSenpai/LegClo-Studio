@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.52-beta (25 December 2026)
+
+### Changed
+- User guide: LegeClo Translate explained completely: working with the mouse, special characters, Japanese scripts, where finished scenes are written, official English scenes, export and import, names of the translators.
+
 ## 0.1.51-beta (25 December 2026)
 
 ### Changed

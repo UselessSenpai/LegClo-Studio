@@ -158,9 +158,23 @@ The pages look like in Watch. Choose an episode, chapter or event the same way. 
 
 - What you type is kept at once, but a line only counts as finished with **Save line**. If you change it later, save it again.
 - Scenes that are already English in the game can be edited, too. The window shows where a text comes from: **Official English text of the game**, **Suggestion, not checked by a person**, or the translator's name and the time. An official line stays as it is until you change it. Page texts that are already English cannot be edited.
+- The small buttons (♪ ☆ ★ ♡ ♥ … ― ～ “ ”) insert the special characters of the game at the cursor. Other emojis are not in the game's font.
 - Keep `<name></name>` in the text. It stands for the name of the player.
 - The name of a speaker is translated once and then used in all scenes.
 - Names and terms of the official English texts are listed in `Translate\Glossary.md`.
+
+### Everything with the mouse
+
+1. Click into the text field and write, or click **Suggestion**.
+2. Click **Save line**. The button shows **✓ Saved**.
+3. Click **Next**, or drag the picture to the side.
+4. After the last open line the scene is written by itself. At the top right you see **Scene finished and written to the output folder**.
+
+A click on the picture plays the voice.
+
+### Japanese text in scenes that are already English
+
+**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy them into `Translate\Originals`, either as `<scene>.evsc` or as `<scene>.evsc.bytes` from a Japanese game folder. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. For a few character stories there is no Japanese text.
 
 ### See what is already translated
 
@@ -178,7 +192,20 @@ Click the text on the page. On buttons and in lists, use the right mouse button.
 
 ### Watch your translation
 
-When every line of a scene is saved, the finished scene is written to `Translate\Output`. Watch then plays it in English instead of Japanese. Restart Watch if it was already open.
+When every line of a scene is saved and the names of all speakers are translated, the finished scene is written by itself. Watch then plays it instead of the script of the game. Restart Watch if it was already open.
+
+| What | Where |
+|---|---|
+| Finished scenes | `Translate\Output\adv\scenario\<scene>.evsc`, with the same name as in the game |
+| Names, titles, summaries, profiles | `Translate\Output\texts.json` |
+| Who made which finished scene | `Translate\Output\Scenes.json` |
+| Who translated how much, all changes | `Translate\Output\Credits.txt`, `Changelog.txt` |
+
+- **Japanese scenes** are written only when every line is saved. There is never a half Japanese, half English file. Until then Watch plays the scene in Japanese.
+- **Official English scenes**: only the lines you have changed count. The finished file has your lines and the official text for all others.
+- If you change a line of a finished scene, the scene is taken out of the output folder until you save the line again.
+- Every file is a complete scene. You can copy single ones or delete them; without the file, Watch plays the script of the game again. The game folder is never changed.
+- Watch does not need the save file for this.
 
 ### Your work after an update
 
@@ -196,7 +223,12 @@ You can also do it yourself with the button **Save file** at the bottom of the w
 | Add another save file ... | Take over the work of another translator. A saved line wins against an open one, otherwise the newer one |
 | Open ... / Save as ... | Go on working in another save file |
 
+| Export finished scenes ... | All finished scenes, names and page texts in one zip file |
+| Import finished scenes ... | Take over such a zip file or single `.evsc` files, see *Work together* |
+
 New suggestions of an update never replace a line that you have edited.
+
+Two things are not in the save file: scenes you have **imported** (import them again) and the Japanese scripts in `Translate\Originals` (copy the folder, or choose one outside of LegeClo with the button **Originals**).
 
 ### Suggestions from a model on your own computer (optional)
 
@@ -213,15 +245,35 @@ Some scenes have no suggestion. A language model on your computer can fill them 
 
 ### Work together
 
+There are two ways:
+
+| You want to | Use |
+|---|---|
+| go on working on the lines of others | the **save file** |
+| only give away or watch finished scenes | **Export finished scenes** / **Import finished scenes** |
+
+**Save files**
+
 1. Send your save file to the others: **Save file → Back up ...**
 2. They take it over with **Save file → Add another save file ...** and go on with the open lines. You can add as many save files as you like, one after the other.
 
+- Lines keep the name of their translator. Lines you translate or change get your name; a line of somebody else that you only save unchanged keeps the other name.
+- Only one save file is open at a time. Do not open Translate twice with the same save file.
 - Everything is joined line by line, so several people can also work on the same scene.
 - If two people have translated the same line, a saved one wins against an open one, otherwise the newer one. LegeClo Translate does not ask. The other text is not lost: it stays in the list of changes (`Translate\Output\Changelog.txt`).
 - To avoid double work, agree beforehand who takes which chapter, event or character.
 - A suggestion only counts after **Save line**, even if you change nothing. **Ctrl+Enter** saves the line and goes on to the next one.
 - `Translate\Output\Credits.txt` shows who translated how much, `Changelog.txt` lists every change.
 - To give finished translations to everybody, put the checked save file into `Translate\Approved` of the repository. It is delivered with the next version, see section 2, *Play translations made by others*.
+
+**Finished scenes**
+
+1. **Save file → Export finished scenes ...** writes one zip file. You can also pick single files from `Translate\Output\adv\scenario`.
+2. The other one takes it over with **Save file → Import finished scenes ...** (the zip file or one or more `.evsc` files) and can watch the scenes at once.
+
+- If a different version of a scene is already there, you see who made both and when, and choose **Replace** or **Keep**, also for all scenes at once. Nothing is replaced without asking.
+- Single `.evsc` files do not say who made them. The zip file does, and it also has the titles and page texts.
+- Files that do not belong to the scripts of your game folder are refused. A few character stories are left out of export and import.
 
 ---
 
