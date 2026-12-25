@@ -205,9 +205,21 @@ class Store:
         old, was, _ = self.line(scene, l)
         if en == old and ok == was: return False
         if ok and not en.strip(): return False
-        now = stamp(); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
+        now = stamp(); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, **self._by(self._entry(scene, l), en)); self.changed = True
         if en != old: self._note(now, "%s, line %s" % (scene, l["key"]), old, en)
         return True
+
+    def _by(self, e, en):
+        """Whose text is it: whoever only ticks the unchanged text of somebody else does not become its translator (checked = who has ticked it)."""
+        if e and e["en"] == en and e.get("by") and e["by"] != self.user: return dict(by=e["by"], checked=self.user)
+        return dict(by=self.user)
+
+    def authors(self, scene):
+        """All translators of a scene, the one with the most lines first."""
+        n = {}
+        for e in self.d["scenes"].get(scene.lower(), {}).values():
+            if e.get("ok") and e.get("by"): n[e["by"]] = n.get(e["by"], 0) + 1
+        return ", ".join(sorted(n, key=lambda x: (-n[x], x))) or self.user
 
     def who(self, scene, l):
         """(translator, time) of a line, ('', '') if nobody has worked on it."""
@@ -246,7 +258,7 @@ class Store:
     def set_text(self, jp, en, ok, where):
         old, was, _ = self.text(jp)
         if (en == old and ok == was) or (ok and not en.strip()): return False
-        now = stamp(); self.d["texts"][check(jp)] = dict(en=en, ok=bool(ok), t=now, by=self.user); self.changed = True
+        now = stamp(); self.d["texts"][check(jp)] = dict(en=en, ok=bool(ok), t=now, **self._by(self.d["texts"].get(check(jp)), en)); self.changed = True
         if en != old: self._note(now, where, old, en)
         self.write_texts(); return True
 
@@ -286,13 +298,13 @@ class Store:
             return None, reason
         new = self.translated(scene, data, lines)
         if p.is_file() and p.read_bytes() == new:
-            if other: self._version(scene, new)
+            if other: self._version(scene, new, self.authors(scene))
             return p, ""
         if other:
             k = (scene.lower(), other["t"])
-            if k not in self.kept and self.ask and self.ask(scene, other, dict(by=self.user, t=self.last_change(scene))): pass
+            if k not in self.kept and self.ask and self.ask(scene, other, dict(by=self.authors(scene), t=self.last_change(scene))): pass
             else: self.kept.add(k); return None, "the output folder has another version of this scene, it was kept"
-        write(p, new); self._version(scene, new); return p, ""
+        write(p, new); self._version(scene, new, self.authors(scene)); return p, ""
 
     def write_texts(self):
         """texts.json of the output: everything that is ticked."""
