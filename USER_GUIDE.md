@@ -157,7 +157,7 @@ The pages look like in Watch. Choose an episode, chapter or event the same way. 
 | Japanese text on / off | F2 |
 
 - What you type is kept at once, but a line only counts as finished with **Save line**. If you change it later, save it again.
-- Scenes that are already English in the game can be edited, too. The window shows where a text comes from: **Official English text of the game**, **Suggestion, not checked by a person**, or the translator's name and the time. An official line stays as it is until you change it. Page texts that are already English cannot be edited.
+- Scenes that are already English in the game can be edited, too. The window shows where a text comes from: **Official English text of the game**, **Suggestion, not checked by a person**, or the translator's name and the time. An official line stays as it is until you change it.
 - The small buttons (♪ ☆ ★ ♡ ♥ … ― ～ “ ”) insert the special characters of the game at the cursor. Other emojis are not in the game's font.
 - Keep `<name></name>` in the text. It stands for the name of the player.
 - The name of a speaker is translated once and then used in all scenes.
@@ -189,6 +189,10 @@ In the list of characters, ✓ stands for a character with all episodes finished
 ### Titles, summaries, profiles and voice lines
 
 Click the text on the page. On buttons and in lists, use the right mouse button.
+
+- Official English texts can be changed, too. **Original text** then shows the text of the game.
+- The same text of the game has the same translation everywhere. If it is used at several places, for example the name of a character with several costumes, the window says so, and the change counts for all of them.
+- Texts that are part of a picture, for example the logos of the events, cannot be changed.
 
 ### Watch your translation
 

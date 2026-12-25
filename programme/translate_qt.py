@@ -477,7 +477,7 @@ class SceneWindow(QDialog):
         self.i = i; l = self.line(); self.loading = True; self.name.setVisible(bool(l and l["kind"] == "line" and l["name"])); self.edit.setEnabled(bool(l)); self.back.setEnabled(self.i > 0 or self.k > 0); self.next.setEnabled(self.i + 1 < len(self.lines) or self.k + 1 < len(self.scenes))
         self.jp.setText(store.shown(self.original(l)) or (T("No Japanese text for this line. The Japanese scripts belong into the folder Translate/Originals (or another one, button Originals).") if l else ""))
         if l:
-            self.name.setText(self.st.text(l["name"])[0].replace(store.PLAYER, self.player_name)); self.name.setEnabled(store.japanese(l["name"])); self.edit.setPlainText(store.shown(self.st.line(self.scenes[self.k], l)[0])); self.edit.moveCursor(self.edit.textCursor().MoveOperation.End)
+            self.name.setText(self.st.name(l["name"]).replace(store.PLAYER, self.player_name)); self.name.setEnabled(store.japanese(l["name"])); self.edit.setPlainText(store.shown(self.st.line(self.scenes[self.k], l)[0])); self.edit.moveCursor(self.edit.textCursor().MoveOperation.End)
             self.voice.set_parts([(l["sheet"], l["cue"])]); self.vbar.has_voice(bool(l["cue"]))
         self.loading = False; self._labels(); self._check(); self.show_line_picture()
         if l and l["cue"] and str(self.cfg.value("auto_voice", "true")) == "true": self.voice.play()
@@ -543,7 +543,7 @@ class SceneWindow(QDialog):
     def _job(self, i):
         l = self.lines[i]; s = self.scenes[self.k]
         en = self.now() if i == self.i else self.st.line(s, l)[0]
-        return l["key"], self.st.text(l["name"])[0] or l["name"], (together(self.original(l), en) if self.orig.isChecked() and self.original(l) else en) or " "
+        return l["key"], self.st.name(l["name"]) or l["name"], (together(self.original(l), en) if self.orig.isChecked() and self.original(l) else en) or " "
 
     def show_line_picture(self, *_):
         if self.line(): self.wish = self.pics.want(*self._job(self.i), ahead=[self._job(j) for j in (self.i + 1, self.i + 2, self.i - 1) if 0 <= j < len(self.lines)])
@@ -597,7 +597,7 @@ def script(resource, name):
 # ------------------------------------------------------------------ texts of the pages
 class TextWindow(QDialog):
     """Edit one text of a page, or a voice line of the voice list. fields = [(label, Japanese text)]."""
-    def __init__(self, title, fields, st, cfg, resource, parts=(), parent=None):
+    def __init__(self, title, fields, st, cfg, resource, parts=(), parent=None, places=0):
         super().__init__(parent); self.st = st; self.where = title; self.fields = []; self.setWindowTitle("LegeClo Translate - %s" % title); self.setStyleSheet(STYLE); self.resize(720, 200); v = QVBoxLayout(self); self.voice = None
         if parts: self.voice = Voice(resource, self); bar = VoiceBar(self.voice, cfg); v.addWidget(bar); self.voice.set_parts(parts); self.voice.failed.connect(lambda s: self.note.setText(s))
         self.orig = QPushButton(T("Original text")); self.orig.setCheckable(True); self.orig.setAutoDefault(False); h = QHBoxLayout(); h.addWidget(QLabel("<b>%s</b>" % title)); h.addStretch(); h.addWidget(self.orig); v.addLayout(h); jps = []
@@ -606,7 +606,7 @@ class TextWindow(QDialog):
             e = QPlainTextEdit(st.text(jp)[0]); e.setTabChangesFocus(True); e.setFixedHeight(64 if len(jp) < 60 else 190); v.addWidget(e); v.addWidget(o); self.fields.append((jp, e))
         self.furi = furigana_button(cfg, self.orig, lambda: jps); h.insertWidget(h.indexOf(self.orig), self.furi); self.last = self.fields[0][1] if self.fields else None
         QApplication.instance().focusChanged.connect(self._field); h = QHBoxLayout(); h.addStretch(); h.addWidget(symbols(lambda: self.last)); v.addLayout(h)
-        self.note = QLabel(); self.note.setStyleSheet("color:#b4481e"); v.addWidget(self.note); b = QPushButton("✓  " + T("Save")); b.setObjectName("save"); b.setAutoDefault(False); b.clicked.connect(self.save); v.addWidget(b, 0, Qt.AlignHCenter)
+        self.note = QLabel(); self.note.setStyleSheet("color:#b4481e"); v.addWidget(self.note); self.note.setText(T("This text of the game is used at %d places. The change counts for all of them.") % places if places > 1 else ""); b = QPushButton("✓  " + T("Save")); b.setObjectName("save"); b.setAutoDefault(False); b.clicked.connect(self.save); v.addWidget(b, 0, Qt.AlignHCenter)
         for k in ("Ctrl+S", "Ctrl+Return", "Ctrl+Enter"): QShortcut(QKeySequence(k), self, activated=self.save)
         QShortcut(QKeySequence("F2"), self, activated=self.orig.toggle); QShortcut(QKeySequence("F3"), self, activated=lambda: self.furi.toggle() if self.orig.isChecked() else None)
 
@@ -708,7 +708,7 @@ class TranslateWindow(watch_qt.WatchWindow):
         return ("row", T("Voice line"), [(T("Name"), v, "name")] + [(T("Text"), p, "text") for p in v["parts"]]), [(v["sheet"], p["cue"]) for p in v["parts"]]
 
     def edit(self, title, fields, parts):
-        if TextWindow(title, fields, self.st, self.tcfg, self.opt_res(), parts, self).exec(): self.refresh(); self.changed.emit()
+        if TextWindow(title, fields, self.st, self.tcfg, self.opt_res(), parts, self, max([self.labels.count.get(x[1], 0) for x in fields], default=0)).exec(): self.refresh(); self.changed.emit()
 
     def refresh(self):
         """The new texts in all pages."""
