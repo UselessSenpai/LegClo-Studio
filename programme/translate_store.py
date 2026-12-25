@@ -244,13 +244,19 @@ class Store:
     def text(self, jp):
         e = self.d["texts"].get(check(jp))
         if e: return e["en"], bool(e.get("ok")), "own"
-        if not japanese(jp): return jp, True, "game"
         self._read_imported(); t = self._imp.get(check(jp), "")
         if t: return t, True, "imported"
+        if not japanese(jp): return jp, True, "game"
         t = self.sug.text(jp); return t, False, "suggestion" if t else ""
 
+    def name(self, n):
+        """Name of a speaker in a scene. English names of the scripts stay as they are, also when the same name was changed on a page."""
+        return self.text(n)[0] if japanese(n) else n
+
     def _read_imported(self):
-        """Imported texts are read again only when their file has changed."""
+        """Imported texts are read again only when their file has changed (looked at not more than twice a second: the pages have 17000 texts)."""
+        if time.monotonic() - getattr(self, "_imp_look", -1.0) < 0.5 and self._imp_t[0] == str(self.output): return
+        self._imp_look = time.monotonic()
         try: t = (self.output / IMPORTED).stat().st_mtime_ns
         except OSError: t = 0
         if getattr(self, "_imp_t", None) != (str(self.output), t): self._imp_t = (str(self.output), t); self._imp = imported_texts(self.output)
@@ -408,24 +414,24 @@ FIELDS = ("name", "title", "summary", "text")
 
 
 class Labels:
-    """Japanese texts of the pages. The lists of Watch are changed in place; source() still knows the Japanese text of every place."""
-    def __init__(self, lookup): self.lookup = lookup; self.places = {}; self.keep = []
+    """Texts of the pages, Japanese and official English ones. The lists of Watch are changed in place; source() still knows the text of the game at every place. The same text of the game is the same everywhere."""
+    def __init__(self, lookup): self.lookup = lookup; self.places = {}; self.keep = []; self.count = {}
 
     def add(self, o):
         if isinstance(o, dict):
             for k, v in o.items():
                 if isinstance(v, str):
-                    if k in FIELDS and japanese(v): self._place(o, k, v)
+                    if k in FIELDS and v.strip(): self._place(o, k, v)
                 elif k == "records":
                     for i, x in enumerate(v or []):
-                        if isinstance(x, str) and japanese(x): self._place(v, i, x)
+                        if isinstance(x, str) and x.strip(): self._place(v, i, x)
                 else: self.add(v)
         elif isinstance(o, (list, tuple)):
             for x in o: self.add(x)
 
     def _place(self, o, k, jp):
         if (id(o), k) in self.places: return
-        self.places[id(o), k] = jp; self.keep.append(o); o[k] = self.lookup(jp) or jp
+        self.places[id(o), k] = jp; self.count[jp] = self.count.get(jp, 0) + 1; self.keep.append(o); o[k] = self.lookup(jp) or jp
 
     def source(self, o, k): return self.places.get((id(o), k), "")
 
@@ -454,6 +460,36 @@ def originals_folders(cfg):
     return [p for p in ([Path(v)] if v else []) + [paths.INSTALL / "Translate" / "Originals", paths.INSTALL / "Skripte_JP", paths.INSTALL.parent / "Skripte_JP"] if p.is_dir()]
 
 
+def original_pages(folders, data):
+    """Japanese texts for the official English texts of the pages: {(id of the dict or list, key): Japanese text}, from page_texts.json (watch_texts.originals) in one of the folders. data = the three lists of Watch."""
+    d = None
+    for f in folders:
+        try: d = json.loads((Path(f) / "page_texts.json").read_text(encoding="utf-8")); break
+        except (OSError, ValueError): continue
+    out = {}
+    if not isinstance(d, dict): return out
+    def put(o, k, t):
+        if t and japanese(t): out[id(o), k] = t
+    main, theater, reprint = data
+    for c in main:
+        j = d.get("characters", {}).get(c["base"].lower())
+        if not j: continue
+        put(c, "name", j["name"])
+        for e in c["episodes"]: put(e, "title", j["episodes"].get(e["adv"].lower(), ""))
+        if len(j["records"]) == len(c["records"]):
+            for i, t in enumerate(j["records"]): put(c["records"], i, t)
+        for v in c["voices"]:
+            for q in v["parts"]:
+                n = j["voices"].get(q["cue"].lower())
+                if n: put(v, "name", n[0]); put(q, "text", n[1])
+    for key, lists in (("chapters", theater), ("events", reprint)):
+        for l in lists.values():
+            for e in l:
+                j = d.get(key, {}).get(e["quest" if key == "chapters" else "id"])
+                for k, t in (j or {}).items(): put(e, k, t)
+    return out
+
+
 def original_script(folders, name):
     """The Japanese script (bytes) of a scene: <name>.evsc or the file of a Japanese game folder (<name>.evsc.bytes), in one of the folders or in adv/scenario below it. None = not there or not Japanese."""
     if SCHOOL.match(name): return None
@@ -477,7 +513,7 @@ def output_folder():
 
 
 # ---- approved translations, delivered with the program ----
-SCHOOL = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley)", re.I)      # character stories set at the school or with figures shown as school students or children: not delivered
+SCHOOL = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley|.*_little(_|$))", re.I)      # character stories set at the school or with figures shown as school students or children: not delivered
 
 
 class Approved:

@@ -20,6 +20,7 @@ part of the program). It holds only what the global tables do not have; watch_ex
 
 Usage: python watch_texts.py [Master_Tables.zip] [output folder]
        python watch_texts.py --jp <zip with the Japanese tables>
+       python watch_texts.py --originals <zip with the Japanese tables> [folder]      (Japanese texts of all pages for LegeClo Translate)
 """
 __version__ = "0.1.10"
 import collections
@@ -235,6 +236,24 @@ def extract_jp(zjp, out=OUT_DEFAULT, zpath=ZIP_DEFAULT):
     return len(chapters), len(events), len(chars)
 
 
+def originals(zjp, out):
+    """Japanese texts of the pages for LegeClo Translate -> out/page_texts.json. Every text is found by the number or file name both versions share (scene, sound, quest, event), never by its place in a list.
+    The file is part of the program (Translate/Originals); the tables themselves are not."""
+    import tempfile
+    from translate_store import SCHOOL
+    with tempfile.TemporaryDirectory() as b: extract(zjp, b); main, theater, reprint = (json.loads((Path(b) / f).read_text(encoding="utf-8")) for f in FILES)
+    d = {"characters": {}, "chapters": {}, "events": {}}
+    for c in main:
+        if SCHOOL.match(c["base"]): continue
+        d["characters"][c["base"].lower()] = {"name": c["name"], "records": c["records"], "episodes": {e["adv"].lower(): e["title"] for e in c["episodes"]}, "voices": {q["cue"].lower(): [v["name"], q["text"]] for v in c["voices"] for q in v["parts"]}}
+    for l in theater.values():
+        for e in l: d["chapters"][e["quest"]] = {"title": e["title"], "summary": e["summary"]}
+    for l in reprint.values():
+        for e in l: d["events"][e["id"]] = {"name": e["name"], "summary": e["summary"]}
+    p = Path(out) / "page_texts.json"; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(json.dumps(d, ensure_ascii=False, indent=0), encoding="utf-8")
+    return len(d["characters"]), len(d["chapters"]), len(d["events"])
+
+
 def ensure(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
     """Texts present? Else build them from the master tables when the zip exists. Returns the output folder or None."""
     out = Path(out)
@@ -247,6 +266,8 @@ def ensure(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--originals"]:      # --originals <zip with the Japanese tables> [folder]
+        print("Japanese page texts: %d characters, %d chapters, %d events" % originals(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else paths.INSTALL / "Translate" / "Originals")); raise SystemExit
     if sys.argv[1:2] == ["--jp"]:
         print("Japanese only: %d chapters, %d events, %d characters" % extract_jp(sys.argv[2])); raise SystemExit
     z = Path(sys.argv[1]) if len(sys.argv) > 1 else ZIP_DEFAULT
