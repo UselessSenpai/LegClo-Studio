@@ -32,7 +32,7 @@ CJK = re.compile(r"[\u3001-\u3011\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\
 PLAYER = "<name></name>"
 LOCAL = "Local suggestions"      # folder next to the safety copies
 KEEP_DAYS = 7      # number of former days kept as safety copies of one save file
-FORMAT = 1
+FORMAT = 1   
 
 
 VERSIONS = "Scenes.json"; IMPORTED = "texts_imported.json"
@@ -347,7 +347,7 @@ class Store:
         v = self.versions(); n = 0; keep = {}; tmp = Path(str(path) + ".tmp")
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted((self.output / "adv" / "scenario").glob("*.evsc")):
-                if MISSING.match(p.stem) or scenes is not None and p.stem not in scenes: continue
+                if scenes is not None and p.stem not in scenes: continue
                 b = p.read_bytes(); z.writestr("adv/scenario/" + p.name, b); e = v.get(p.stem.lower()); n += 1
                 keep[p.stem.lower()] = dict(sha=sha(b), by=e["by"], t=e["t"]) if e and e["sha"] == sha(b) else dict(sha=sha(b), by=self.user, t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(p.stat().st_mtime)))
             z.writestr(VERSIONS, json.dumps(keep, ensure_ascii=False, indent=1)); z.writestr("texts.json", json.dumps({**imported_texts(self.output), **{k: e["en"] for k, e in self.d["texts"].items() if e.get("ok")}}, ensure_ascii=False, indent=1))
@@ -379,7 +379,7 @@ class Store:
         r = dict(new=0, replaced=0, kept=0, same=0, refused=[])
         for x in scenes:
             n = name(x["scene"])
-            if n is None or MISSING.match(n): r["refused"].append(x["scene"]); continue
+            if n is None : r["refused"].append(x["scene"]); continue
             try: ok = same_commands(x["data"], original(n))
             except Exception: ok = False      # noqa: BLE001
             if not ok: r["refused"].append(n); continue
@@ -526,7 +526,6 @@ def original_pages(folders, data):
 
 def original_script(folders, name):
     """The Japanese script (bytes) of a scene: <name>.evsc or the file of a Japanese game folder (<name>.evsc.bytes), in one of the folders or in adv/scenario below it. None = not there or not Japanese."""
-    if MISSING.match(name): return None
     for d in [x for f in folders for x in (Path(f), Path(f) / "adv" / "scenario")]:
         for f in (d / (name + ".evsc"), d / (name + ".evsc.bytes")):
             if not f.is_file(): continue
@@ -547,7 +546,6 @@ def output_folder():
 
 
 # ---- approved translations, delivered with the program ----
-MISSING = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley|.*_little(_|$))", re.I)      # character stories that are missing in approved translations, originals, export and import
 
 
 class Approved:
