@@ -55,3 +55,4 @@ Translate/Output/
 # complete Japanese scripts of the game: own files of the user
 Translate/Originals/*
 !Translate/Originals/README.txt
+!Translate/Originals/page_texts.json

@@ -174,7 +174,7 @@ A click on the picture plays the voice.
 
 ### Japanese text in scenes that are already English
 
-**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy them into `Translate\Originals`, either as `<scene>.evsc` or as `<scene>.evsc.bytes` from a Japanese game folder. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. For the texts on the pages (names, titles, summaries, Legend Records, voice lines), put the file `page_texts.json` into the same folder. Whoever has the Japanese master tables makes it with `python programme\watch_texts.py --originals <zip file>`; it can be given to other translators. For a few character stories there is no Japanese text.
+**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy them into `Translate\Originals`, either as `<scene>.evsc` or as `<scene>.evsc.bytes` from a Japanese game folder. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. The Japanese texts of the pages (names, titles, summaries, Legend Records, voice lines) are already part of LegeClo. For a few character stories there is no Japanese text.
 
 ### See what is already translated
 
@@ -190,7 +190,7 @@ In the list of characters, ✓ stands for a character with all episodes finished
 
 Click the text on the page. On buttons and in lists, use the right mouse button.
 
-- Official English texts can be changed, too. **Original text** shows the Japanese text if `page_texts.json` is in `Translate\Originals`, otherwise the English text of the game.
+- Official English texts can be changed, too. **Original text** shows the Japanese text. If there is none, it shows the English text of the game.
 - The same text of the game has the same translation everywhere. If it is used at several places, for example the name of a character with several costumes, the window says so, and the change counts for all of them.
 - Texts that are part of a picture, for example the logos of the events, cannot be changed.
 
@@ -231,7 +231,7 @@ You can also do it yourself with the button **Save file** at the bottom of the w
 
 New suggestions of an update never replace a line that you have edited.
 
-Two things are not in the save file: scenes you have **imported** (import them again) and the Japanese scripts in `Translate\Originals` (copy the folder, or choose one outside of LegeClo with the button **Originals**).
+Two things are not in the save file: scenes you have **imported** (import them again) and your Japanese scripts in `Translate\Originals` (copy the folder, or choose one outside of LegeClo with the button **Originals**).
 
 ### Suggestions from a model on your own computer (optional)
 

@@ -6,7 +6,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Added
 - LegeClo Translate: names, titles, summaries, profiles and voice lines on the pages that are already in English can be edited, too, like the Japanese ones (click; on buttons and lists right click). LegeClo Watch shows them after a restart. If a text is used at several places, the window says so.
-- LegeClo Translate: **Original text** shows the Japanese text for them, from `page_texts.json` in `Translate/Originals`. The file is made from the Japanese master tables (`watch_texts.py --originals`) and is not part of the repository.
+- LegeClo Translate: **Original text** shows the Japanese text for them, from `page_texts.json` in `Translate/Originals`. The file is made from the Japanese master tables (`watch_texts.py --originals`) and is part of LegeClo; the tables themselves are not.
 
 ## 0.1.52-beta (25 December 2026)
 

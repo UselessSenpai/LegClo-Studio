@@ -238,7 +238,7 @@ def extract_jp(zjp, out=OUT_DEFAULT, zpath=ZIP_DEFAULT):
 
 def originals(zjp, out):
     """Japanese texts of the pages for LegeClo Translate -> out/page_texts.json. Every text is found by the number or file name both versions share (scene, sound, quest, event), never by its place in a list.
-    The file holds complete texts of the game and is not part of the program (Translate/Originals)."""
+    The file is part of the program (Translate/Originals); the tables themselves are not."""
     import tempfile
     from translate_store import SCHOOL
     with tempfile.TemporaryDirectory() as b: extract(zjp, b); main, theater, reprint = (json.loads((Path(b) / f).read_text(encoding="utf-8")) for f in FILES)
