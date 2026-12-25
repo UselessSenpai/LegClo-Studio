@@ -513,7 +513,7 @@ def output_folder():
 
 
 # ---- approved translations, delivered with the program ----
-SCHOOL = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley)", re.I)      # character stories set at the school or with figures shown as school students or children: not delivered
+SCHOOL = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley|.*_little(_|$))", re.I)      # character stories set at the school or with figures shown as school students or children: not delivered
 
 
 class Approved:
