@@ -222,7 +222,6 @@ You can also do it yourself with the button **Save file** at the bottom of the w
 | Back up ... | Write a copy to a place of your choice, for example a USB stick |
 | Add another save file ... | Take over the work of another translator. A saved line wins against an open one, otherwise the newer one |
 | Open ... / Save as ... | Go on working in another save file |
-
 | Export finished scenes ... | All finished scenes, names and page texts in one zip file |
 | Import finished scenes ... | Take over such a zip file or single `.evsc` files, see *Work together* |
 
