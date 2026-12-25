@@ -190,6 +190,15 @@ In the list of characters, ✓ stands for a character with all episodes finished
 
 Click the text on the page. On buttons and in lists, use the right mouse button.
 
+| Page | Where | What you can edit |
+|---|---|---|
+| Char Story | right click in the list, or click the name below the figure | name and version (the words in brackets) |
+| Char Story | right click an episode or a voice line | title of the episode; name and text of the voice line |
+| Char Story | click the Legend Record | the record that is shown |
+| Story Theater | right click a film strip, or click title or summary | title, chapter, summary |
+| Reprint Events | right click an event, or click name or summary | name, summary |
+
+
 - Official English texts can be changed, too. **Original text** shows the Japanese text. If there is none, it shows the English text of the game.
 - The same text of the game has the same translation everywhere. If it is used at several places, for example the name of a character with several costumes, the window says so, and the change counts for all of them.
 - Texts that are part of a picture, for example the logos of the events, cannot be changed.

@@ -684,20 +684,21 @@ class TranslateWindow(watch_qt.WatchWindow):
             if o is pg.names.viewport():
                 it = pg.names.itemAt(inside)
                 if it is None: return None
-                f = ("row", T("Name of the character"), [(T("Name"), pg.data[pg.names.row(it)], "name")])
+                f = ("row", T("Name of the character"), self._name_fields(pg.data[pg.names.row(it)]))
             elif isinstance(o, QAbstractButton) and pg.content.widget() is not None and pg.content.widget().isAncestorOf(o):
                 i = pg.content.widget().layout().indexOf(o)
                 if pg.tab == "episode" and 0 <= i < len(c["episodes"]): f = ("row", T("Title of the episode"), [(T("Title"), c["episodes"][i], "title")])
                 elif pg.tab == "voice" and 0 <= i < len(c["voices"]): f, parts = self._voice_fields(c["voices"][i])
             elif pg.legend_scroll.isAncestorOf(o) and c.get("records"): f = ("text", "%s - Legend Record %d" % (c["name"], pg.record + 1), [("Legend Record %d" % (pg.record + 1), c["records"], pg.record)])
-            elif o is pg and QRectF(340, 636, 520, 48).contains(QPointF(q)): f = ("text", T("Name of the character"), [(T("Name"), c, "name")])
+            elif o is pg and QRectF(340, 636, 520, 48).contains(QPointF(q)): f = ("text", T("Name of the character"), self._name_fields(c))
             elif o is pg and pg.figure.voice_text and QRectF(350, 512, 500, 108).contains(QPointF(q)):
                 v = next((v for v in c["voices"] if any(p["text"] == pg.figure.voice_text for p in v["parts"])), None)
                 if v: f, parts = self._voice_fields(v)
         elif kind == "TheaterPage" and o is pg and pg.entry():
             e = pg.entry()
-            if QRectF(115, 256, 480, 70).contains(QPointF(q)): f = ("text", e["no"], [(T("Title"), e, "title")])
+            if QRectF(115, 256, 480, 70).contains(QPointF(q)): f = ("text", e["no"], [(T("Title"), e, "title"), (T("Chapter"), e, "no")])
             elif QRectF(225, 464, 385, 220).contains(QPointF(q)): f = ("text", e["no"], [(T("Summary"), e, "summary")])
+        elif kind == "TheaterPage" and type(o).__name__ == "_FilmStrip": f = ("row", o.e["no"], [(T("Title"), o.e, "title"), (T("Chapter"), o.e, "no"), (T("Summary"), o.e, "summary")])
         elif kind == "ReprintPage":
             if type(o).__name__ == "_EventRow": f = ("row", T("Event"), [(T("Name"), o.e, "name"), (T("Summary"), o.e, "summary")])
             elif o is pg and pg.entry():
@@ -707,6 +708,9 @@ class TranslateWindow(watch_qt.WatchWindow):
         if not f: return None
         fields = [(l, self.labels.source(d, k), self.japanese.get((id(d), k), "")) for l, d, k in f[2]]; fields = [x for x in fields if x[1]]
         return (f[0], f[1], fields, parts) if fields else None
+
+    @staticmethod
+    def _name_fields(c): return [(T("Name"), c, "name"), (T("Version (in brackets)"), c, "version")]      # no version ("base"): the field is left out
 
     @staticmethod
     def _voice_fields(v):      # not "_voice": WatchWindow keeps the voice that is playing under this name

@@ -6,6 +6,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Added
 - LegeClo Translate: the button **Menu texts** opens a table with the menus, buttons and messages of Watch, the player and Translate. Every text can be changed. The changes are in the save file and in **Export finished scenes**, and count after a restart, also in LegeClo Watch (interface language English).
+- LegeClo Translate: the version of a character (the words in brackets) and the names of the chapters (for example `Ch.1`) can be edited. In the Story Theater a right click on a film strip opens title, chapter and summary, like in the list of events.
 
 ### Known issues
 - Not yet tested on Windows.

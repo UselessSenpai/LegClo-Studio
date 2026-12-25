@@ -410,7 +410,7 @@ class Store:
 
 
 # ---- the lists of Watch (characters, chapters, events) ----
-FIELDS = ("name", "title", "summary", "text")
+FIELDS = ("name", "title", "summary", "text", "version", "no")
 
 
 class Labels:
@@ -421,7 +421,7 @@ class Labels:
         if isinstance(o, dict):
             for k, v in o.items():
                 if isinstance(v, str):
-                    if k in FIELDS and v.strip(): self._place(o, k, v)
+                    if k in FIELDS and v.strip() and (k, v) != ("version", "base"): self._place(o, k, v)
                 elif k == "records":
                     for i, x in enumerate(v or []):
                         if isinstance(x, str) and x.strip(): self._place(v, i, x)
