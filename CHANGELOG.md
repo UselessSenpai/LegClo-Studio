@@ -24,7 +24,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ## 0.1.50-beta (25 December 2026)
 
 ### Added
-- LegeClo Translate: **Original text** also works in scenes that are already in English. The Japanese scripts come from a folder of your own (button **Originals**; `Skripte_JP` next to the LegeClo folder is found by itself). They are not part of LegeClo. `cs_` scenes that are not delivered as approved translations are left out.
+- LegeClo Translate: **Original text** also works in scenes that are already in English. The Japanese scripts come from a folder of your own (button **Originals**; `Skripte_JP` next to the LegeClo folder is found by itself). They are not part of LegeClo. It is missing for some `cs_` scenes.
 - LegeClo Translate: buttons for the special characters of the game (♪ ☆ ★ ♡ ♥ … ― ～ “ ”). They are inserted at the cursor.
 - LegeClo Translate: **Save file → Export finished scenes** writes all finished scenes, names and page texts into one zip file; **Import finished scenes** takes over such a file or single `.evsc` files. LegeClo Watch plays them without a save file. If another version of a scene is already there, Translate shows who made both and when, and asks which one to use.
 
@@ -162,7 +162,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ### Added
 - **Approved translations:** save files of LegeClo Translate in the folder `Translate/Approved` are delivered with the program. Watch puts the finished scenes, titles, profiles and voice lines together from them, without LegeClo Translate. Several files are possible; for the same line the newest one counts. The own output folder comes first, then the approved translations, then the text of the game. The folder is still empty.
-- Character stories set at the school or with characters shown as school students or children are not delivered this way.
+- Some character stories are missing.
 - The user guide explains how to play translations made by others and how translators work together.
 
 ### Known issues
@@ -171,14 +171,14 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ## 0.1.31-beta (24 December 2026)
 
 ### Added
-- Prepared suggestions for the first episode of 19 more character stories, 23 in total. Two lines, episodes 2 and 3, and the stories of ten characters have no suggestion. With this, the prepared suggestions are complete.
+- Prepared suggestions for the first episode of 19 more character stories, 23 in total. Two lines, episodes 2 and 3, and the stories of ten characters are missing.
 - Names of the speakers in these stories.
 - Translate shows where a line comes from: official English text of the game, suggestion, or the translator. Scenes that are already English are marked.
 
 ## 0.1.30-beta (24 December 2026)
 
 ### Added
-- Prepared suggestions for the page texts: all chapter titles and summaries, all event names, and names, episode titles, profiles and voice lines of 38 Japan-only characters. The texts of ten characters and a few lines have no suggestion.
+- Prepared suggestions for the page texts: all chapter titles and summaries, all event names, and names, episode titles, profiles and voice lines of 38 Japan-only characters. The texts of ten characters and a few lines are missing.
 - Prepared suggestions for the first character stories: Kirin 1, Sherlock Holmes 1, Overlord 1 and Minamotono Yoshitsune 1.
 
 ## 0.1.29-beta (24 December 2026)

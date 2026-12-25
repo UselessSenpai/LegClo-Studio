@@ -130,7 +130,7 @@ You do not need LegeClo Translate for this. Save files that are already in `Tran
 | Save file in `Translate\Approved` | texts finished by translators | yes |
 | `Translate\Output` | scenes you finished yourself | yes, before all others |
 
-A scene that is still Japanese is not finished yet: every Japanese line and every speaker name must be saved. Some character stories are never taken from this folder, see `Translate\Approved\README.md`.
+A scene that is still Japanese is not finished yet: every Japanese line and every speaker name must be saved. Some character stories are missing.
 
 ---
 
@@ -174,7 +174,7 @@ A click on the picture plays the voice.
 
 ### Japanese text in scenes that are already English
 
-**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy them into `Translate\Originals`, either as `<scene>.evsc` or as `<scene>.evsc.bytes` from a Japanese game folder. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. The Japanese texts of the pages (names, titles, summaries, Legend Records, voice lines) are already part of LegeClo. For a few character stories there is no Japanese text.
+**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy them into `Translate\Originals`, either as `<scene>.evsc` or as `<scene>.evsc.bytes` from a Japanese game folder. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. The Japanese texts of the pages (names, titles, summaries, Legend Records, voice lines) are already part of LegeClo. For some character stories the Japanese text is missing.
 
 ### See what is already translated
 
@@ -276,7 +276,7 @@ There are two ways:
 
 - If a different version of a scene is already there, you see who made both and when, and choose **Replace** or **Keep**, also for all scenes at once. Nothing is replaced without asking.
 - Single `.evsc` files do not say who made them. The zip file does, and it also has the titles and page texts.
-- Files that do not belong to the scripts of your game folder are refused. A few character stories are left out of export and import.
+- Files that do not belong to the scripts of your game folder are refused. Some character stories are missing in export and import.
 
 ---
 
