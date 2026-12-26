@@ -4,7 +4,7 @@ Before, every finished picture was copied from the graphics card into the main m
 belongs to the window, so the picture never leaves the graphics card. Everything of the context happens in the drawing thread; only the surfaces are
 created in the GUI thread (Qt rule). If a system does not offer this, available() stays False and the player uses the former way.
 """
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 import os
 import threading
 import time

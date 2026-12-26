@@ -1,6 +1,6 @@
 """Watch: performance log of the real-time playback - one block per scene played, in Logs/Performance_log.txt.
 Contains only the hardware (graphics card, driver, processor, memory, screen) and measured times, nothing personal. Meant to be sent when playback is slow."""
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 import sys
 import threading
 import time

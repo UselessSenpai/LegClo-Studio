@@ -5,7 +5,7 @@ A test picture made of invented shapes (figures, additive effect, camera zoom, f
   - graphics card too slow for 60 pictures per second and the processor clearly faster (old or built-in graphics) -> the processor draws
   - otherwise                                                                -> the graphics card draws
 The picture on the screen is the same in all cases. The result is kept in Logs/drawing_check.json until graphics card, driver or processor change. LEGECLO_DRAW=opengl or processor skips the check."""
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 import json
 import os
 import time

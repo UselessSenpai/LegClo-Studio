@@ -2,7 +2,7 @@
 Pages: Title -> Char Story (hub) -> Story Theater / Reprint Events; Back on Theater/Reprint returns to Char Story, Back on Char Story to the title.
 Every picture comes from the game files (watch_bilder), every text from the master tables (watch_texte); nothing is drawn or written by hand.
 """
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 import datetime
 import random
 import re
