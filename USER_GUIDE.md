@@ -74,6 +74,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 Only files that belong to the program are replaced. Your game files, scripts, `Tools`, `Export`, settings and translations are not touched.
 
 - **Files you have changed yourself:** in `Data` and `Translate` your version stays. Other program files are replaced, and your version is saved in a folder `Backup_<version>_<date>`.
+- **Repair:** if you already have the newest version, `Update.bat` checks all program files. If some are missing or damaged, it asks and then restores only these. A program file you have changed yourself also counts as changed; answer `N` to keep it.
 - **Something goes wrong:** the version before is restored. The reason is in `Logs\Update_log.txt`. If the computer was switched off during an update, start `Update.bat` again first.
 - **Name of the folder:** if it is called `LegeClo-Studio-<version>`, it gets the new version in its name, and shortcuts are adjusted. Any other name stays.
 - **Folder made with `git clone`:** it is updated with Git.

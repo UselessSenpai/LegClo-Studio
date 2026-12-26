@@ -1,7 +1,8 @@
 # Updates LegeClo to the newest version on GitHub. Started by Update.bat, which copies this file to the temporary folder first, so the program folder can be replaced and renamed.
 # Only files that belong to the program are touched: the list of them is the file list of the installed and of the newest version on GitHub. Everything else (game files, scripts, Tools, Export, settings, own translations) is never read, changed or deleted.
+# If the version is already the newest one, missing and damaged program files are found and, after a question, loaded again.
 # A folder that was made with Git is updated with Git. If something goes wrong, the state before the update is restored.
-param([Parameter(Mandatory = $true)][string]$Root, [string]$Api = 'https://api.github.com/repos/UselessSenpai/LegClo-Studio', [string]$Web = 'https://github.com/UselessSenpai/LegClo-Studio', [switch]$NoWait)
+param([Parameter(Mandatory = $true)][string]$Root, [string]$Api = 'https://api.github.com/repos/UselessSenpai/LegClo-Studio', [string]$Web = 'https://github.com/UselessSenpai/LegClo-Studio', [switch]$NoWait, [switch]$Yes)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $Root = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/'); $Base = Split-Path $Root; $log = New-Object System.Collections.Generic.List[string]
 $work = Join-Path $Root '_Temp/Update'; $journal = Join-Path $work 'journal.txt'; $marker = 'programs/commit.txt'
@@ -76,11 +77,40 @@ function Restore() {      # back to the state before the update; can be repeated
 function ClearWork() { if ([IO.Directory]::Exists($work)) { try { [IO.Directory]::Delete($work, $true) } catch { Say "Temporary files are still in $work" } } }
 function RunGit { $ErrorActionPreference = 'Continue'; $o = & git -C $Root @args 2>&1 | ForEach-Object { "$_" }; $script:code = $LASTEXITCODE; $o }
 
+function Ask($t) { if ($Yes) { return $true }; if ($NoWait) { return $false }; return ((Read-Host "$t [Y/N]") -match '^\s*(y|j)') }
+function OwnPlace($rel) { $rel -match '^(Data|Translate)/' -and $rel -notmatch '/README\.\w+$' }      # here changed files belong to the user
+function Differences($list) {      # program files that are missing, empty or not as delivered
+    $d = New-Object System.Collections.Generic.List[string]; $i = 0
+    foreach ($rel in $list.Keys) {
+        $f = Full $rel; Bar 'Checking' (++$i) $list.Count 'files'; if ($rel -eq $marker) { continue }
+        if (-not [IO.File]::Exists($f)) { if (-not (BehindLink $rel)) { $d.Add("missing`t$rel") }; continue }
+        $b = [IO.File]::ReadAllBytes($f); if ((BlobSha $b) -eq $list[$rel]) { continue }
+        if (($b.Length -eq 0 -or -not (OwnPlace $rel)) -and -not (BehindLink $rel)) { $d.Add("different`t$rel") } }
+    BarEnd; return , $d
+}
+function Report($d) {      # names what is wrong and asks
+    $m = @($d | Where-Object { $_ -like 'missing*' }).Count; Say "Program files missing: $m, damaged or changed: $($d.Count - $m)"
+    $i = 0; foreach ($x in $d) { $t = '  ' + ($x -replace "`t", ': '); if (++$i -le 10) { Say $t } else { $log.Add($t) } }; if ($i -gt 10) { Say "  ... and $($i - 10) more, see Logs\Update_log.txt" }
+}
+
+function RepairWithGit($have) {
+    $d = New-Object System.Collections.Generic.List[string]
+    RunGit -c core.quotepath=off diff --name-only --diff-filter=D HEAD | ForEach-Object { $d.Add("missing`t$_") }; if ($code) { throw 'Git cannot read this folder' }
+    RunGit -c core.quotepath=off diff --name-only --diff-filter=MT HEAD | ForEach-Object { if ([IO.File]::Exists((Full $_)) -and (-not (OwnPlace $_) -or (Get-Item -LiteralPath (Full $_)).Length -eq 0)) { $d.Add("different`t$_") } }
+    if (-not $d.Count) { return }
+    Report $d; if (-not (Ask 'Restore them?')) { Say 'Left as they are.'; return }
+    $keep = Join-Path $Root ("Backup_{0}_{1:yyyy-MM-dd_HHmmss}" -f $have, (Get-Date)); $n = 0
+    foreach ($x in $d) { $k, $rel = $x -split "`t", 2; if ($k -eq 'different') { Put (Full $rel) (Join-Path $keep $rel); $n++ } }
+    foreach ($x in $d) { $null = RunGit checkout HEAD -- ($x -split "`t", 2)[1]; if ($code) { throw 'Git could not restore a file' } }
+    if ($n) { Say "Changed or damaged program files before they were replaced ($n): folder $(Split-Path $keep -Leaf)" }; $script:repaired = $d.Count
+}
 function UpdateWithGit($have) {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'this folder was made with Git, but Git was not found on this computer' }
     $b = RunGit rev-parse --abbrev-ref HEAD; if ($b -ne 'main') { throw "the folder is on the branch $b, not on main" }
     RunGit fetch origin main | ForEach-Object { $log.Add("git: $_") }; if ($code) { throw 'GitHub cannot be reached' }
     $null = RunGit merge-base --is-ancestor HEAD FETCH_HEAD; if ($code) { throw 'this folder has commits that are not on GitHub' }
+    RepairWithGit $have
+    if ((RunGit rev-parse HEAD) -eq (RunGit rev-parse FETCH_HEAD)) { return }
     $own = RunGit status --porcelain --untracked-files=no; if ($own) { $own | ForEach-Object { Say "  changed: $_" }; throw 'program files were changed in this folder, nothing was overwritten' }
     RunGit -c core.longpaths=true merge --ff-only FETCH_HEAD | ForEach-Object { $log.Add("git: $_") }; if ($code) { throw 'Git could not update the folder' }
 }
@@ -89,12 +119,15 @@ function UpdateWithZip($have) {
     $new = "$(Fetch "$Api/commits/main" 'application/vnd.github.sha')"; if ($new -notmatch '^[0-9a-f]{40}$') { throw 'unexpected answer from GitHub' }
     $null = [IO.Directory]::CreateDirectory($work); $zip = Join-Path $work 'new.zip'
     $old = ''; if (Test-Path -LiteralPath (Full $marker)) { $old = [IO.File]::ReadAllText((Full $marker)).Trim() }
-    if ($old -eq $new) { return $false }
     $there = VersionOf "$(Fetch "$Api/contents/programs/version.py?ref=$new" 'application/vnd.github.raw')"; if (-not $there) { throw 'the newest version cannot be read' }
-    if (-not (IsNewer $there $have)) { return $false }      # nothing is loaded
-    $list = FileList $new
-    $was = $null; if ($old -match '^[0-9a-f]{40}$') { $was = FileList $old }
-    Say 'Loading the newest version from GitHub (about 40 MB) ...'
+    $was = $null; $repair = -not (IsNewer $there $have)
+    if ($repair) {      # the newest version is there: only look for missing and damaged files, compared with exactly the installed state
+        if ($old -match '^[0-9a-f]{40}$') { $new = $old } elseif ($there -ne $have) { return }
+        $list = FileList $new; $d = Differences $list
+        if (-not $d.Count) { return }
+        Report $d; if (-not (Ask 'Load them again from GitHub (about 40 MB)?')) { Say 'Left as they are.'; return }
+    } else { $list = FileList $new; if ($old -match '^[0-9a-f]{40}$') { $was = FileList $old } }
+    Say 'Loading from GitHub (about 40 MB) ...'
     Download "$Web/archive/$new.zip" $zip
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     $steps = New-Object System.Collections.Generic.List[string]; $kept = New-Object System.Collections.Generic.List[string]; $own = New-Object System.Collections.Generic.List[string]
@@ -107,14 +140,14 @@ function UpdateWithZip($have) {
             $ms = New-Object IO.MemoryStream; $st = $e.Open(); try { $st.CopyTo($ms) } finally { $st.Dispose() }; $data = $ms.ToArray(); $ms.Dispose()
             if ($rel -eq $marker) { if ([Text.Encoding]::ASCII.GetString($data).Trim() -ne $new) { throw 'the download belongs to another version' } }
             elseif ((BlobSha $data) -ne $list[$rel]) { throw "the download is damaged: $rel" }
-            $null = $seen.Add($rel); Bar 'Checking' $seen.Count $list.Count 'files'
-            if ($rel -eq 'programs/version.py') { $ver = VersionOf ([Text.Encoding]::UTF8.GetString($data)); if (-not $ver) { throw 'the version of the download cannot be read' }; if (-not (IsNewer $ver $have)) { return $false } }
+            $null = $seen.Add($rel); Bar 'Verifying' $seen.Count $list.Count 'files'
+            if ($rel -eq 'programs/version.py') { $ver = VersionOf ([Text.Encoding]::UTF8.GetString($data)); if (-not $ver) { throw 'the version of the download cannot be read' }; if ($ver -ne $there -and -not $repair) { throw 'the download belongs to another version' } }
             $to = Full $rel; $exists = [IO.File]::Exists($to)
             if ([IO.Directory]::Exists($to)) { throw "there is a folder with the name of a program file: $rel" }
             if ($exists) {
-                $is = BlobSha ([IO.File]::ReadAllBytes($to)); if ($is -eq $list[$rel] -and $rel -ne $marker) { continue }
-                $changed = ($rel -ne $marker) -and -not ($was -and $was.ContainsKey($rel) -and $was[$rel] -eq $is)
-                if ($changed -and $rel -match '^(Data|Translate)/' -and $rel -notmatch '/README\.\w+$') { $kept.Add($rel); continue }
+                $is = BlobSha ([IO.File]::ReadAllBytes($to)); if (($is -eq $list[$rel] -and $rel -ne $marker) -or ($rel -eq $marker -and $is -eq (BlobSha $data))) { continue }
+                $changed = ($rel -ne $marker) -and (Get-Item -LiteralPath $to -Force).Length -and -not ($was -and $was.ContainsKey($rel) -and $was[$rel] -eq $is)
+                if ($changed -and (OwnPlace $rel)) { $kept.Add($rel); continue }
                 if ($changed) { $own.Add($rel) } }
             if (BehindLink $rel) { continue }
             $s = Join-Path $work "new/$rel"; $null = [IO.Directory]::CreateDirectory((Split-Path $s)); [IO.File]::WriteAllBytes($s, $data)
@@ -124,11 +157,11 @@ function UpdateWithZip($have) {
     if ($was) { foreach ($rel in $was.Keys) {
         if ($list.ContainsKey($rel) -or -not [IO.File]::Exists((Full $rel)) -or (BehindLink $rel)) { continue }
         if ((BlobSha ([IO.File]::ReadAllBytes((Full $rel)))) -eq $was[$rel]) { $steps.Add("del`t$rel") } else { $kept.Add($rel) } } }
-    Say "New version $ver. Replacing $($steps.Count) files ..."
+    if ($repair) { Say "Restoring $($steps.Count) files of version $ver ..."; $script:repaired = $steps.Count } else { Say "New version $ver. Replacing $($steps.Count) files ..." }
     foreach ($x in $steps) { $k, $rel = $x -split "`t", 2; if ($k -ne 'add') { Put (Full $rel) (Join-Path $work "old/$rel") } }
     if ($own.Count) {
-        $keep = Join-Path $Root ("Backup_{0}_{1:yyyy-MM-dd_HHmmss}" -f $have, (Get-Date)); foreach ($rel in $own) { Put (Full $rel) (Join-Path $keep $rel) }
-        Say "You had changed $($own.Count) program files. Your versions are in the folder $(Split-Path $keep -Leaf)" }
+        $keep = Join-Path $Root ("Backup_{0}_{1:yyyy-MM-dd_HHmmss}" -f $(if ($have) { $have } else { 'unknown' }), (Get-Date)); foreach ($rel in $own) { Put (Full $rel) (Join-Path $keep $rel) }
+        Say "Changed or damaged program files before they were replaced ($($own.Count)): folder $(Split-Path $keep -Leaf)" }
     [IO.File]::WriteAllLines($journal, $steps)
     try {
         $i = 0; foreach ($x in $steps) { $k, $rel = $x -split "`t", 2; if ($k -eq 'del') { Drop (Full $rel) } else { Put (Join-Path $work "new/$rel") (Full $rel) }; Bar 'Replacing' (++$i) $steps.Count 'files' }
@@ -137,7 +170,6 @@ function UpdateWithZip($have) {
     Drop $journal
     foreach ($x in $steps) { if ($x.StartsWith("del`t")) { $p = Split-Path (Full $x.Substring(4)); while ($p.Length -gt $Root.Length -and [IO.Directory]::Exists($p) -and -not [IO.Directory]::GetFileSystemEntries($p)) { [IO.Directory]::Delete($p); $p = Split-Path $p } } }
     if ($kept.Count) { Say "Kept as you changed them: $($kept.Count) files in Data, Translate or no longer part of the program"; foreach ($rel in $kept) { $log.Add("  kept: $rel") } }
-    return $true
 }
 
 function RenameFolder($ver) {      # only a folder named LegeClo-Studio-<version> gets the new version in its name; shortcuts and saved folders follow
@@ -172,19 +204,19 @@ function RenameFolder($ver) {      # only a folder named LegeClo-Studio-<version
     } catch { $log.Add("config.json not checked: $($_.Exception.Message)") }
 }
 
-$result = 1
+$result = 1; $repaired = 0
 try {
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
     Say "LegeClo update  $(Get-Date -Format 'yyyy-MM-dd HH:mm')"; Say "Folder: $Root"
-    if (-not (Test-Path -LiteralPath (Full 'programs/version.py'))) { throw 'this is not a folder of LegeClo Studio' }
+    if (-not (Test-Path -LiteralPath (Full 'programs/update.ps1'))) { throw 'this is not a folder of LegeClo Studio' }
     $open = @(); try { $open = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'programs[\\/]+\w+\.py' }) } catch { }
     if ($open.Count) { throw 'LegeClo is still running. Close Studio, Watch and Translate and start Update.bat again' }
     if ([IO.File]::Exists($journal)) { Say 'The last update was interrupted. Restoring the version before it ...'; Restore }
-    $have = VersionOf ([IO.File]::ReadAllText((Full 'programs/version.py'))); Say "Installed version: $have"
-    if (Test-Path -LiteralPath (Full '.git')) { UpdateWithGit $have } else { $null = UpdateWithZip $have }
+    $have = ''; if ([IO.File]::Exists((Full 'programs/version.py'))) { $have = VersionOf ([IO.File]::ReadAllText((Full 'programs/version.py'))) }; Say "Installed version: $(if ($have) { $have } else { 'cannot be read, everything is loaded again' })"
+    if (Test-Path -LiteralPath (Full '.git')) { UpdateWithGit $have } else { UpdateWithZip $have }
     $now = VersionOf ([IO.File]::ReadAllText((Full 'programs/version.py')))
     ClearWork; RenameFolder $now
-    if ($now -eq $have) { Say "You already have the newest version ($have)." } else { Say ''; Say "Done: $have -> $now"; Say "What is new: CHANGELOG_$now.md" }
+    if ($now -eq $have) { if ($repaired) { Say "Repaired: $repaired files." }; Say "You already have the newest version ($have)." } else { Say ''; Say "Done: $(if ($have) { "$have -> " })$now"; Say "What is new: CHANGELOG_$now.md" }
     $result = 0
 } catch {
     BarEnd; Say ''; Say "Nothing was updated: $($_.Exception.Message)"

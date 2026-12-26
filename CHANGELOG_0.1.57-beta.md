@@ -9,6 +9,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
   - Files in `Data` and `Translate` that you have changed yourself are kept. Changed program files are replaced, your versions are saved in a folder `Backup_...`.
   - Bars show how far download, check and replacing are.
   - The download is checked file by file before anything is replaced. If something goes wrong, the version before is restored.
+  - If you already have the newest version, `Update.bat` looks for missing and damaged program files and offers to load them again.
   - A folder named `LegeClo-Studio-<version>` gets the new version in its name, and shortcuts to it are adjusted.
   - Versions up to 0.1.56-beta do not have it yet: download LegeClo once more by hand.
 
