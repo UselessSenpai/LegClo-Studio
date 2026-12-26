@@ -1,3 +1,0 @@
-LegeClo Studio and Watch 0.1.56-beta
-
-All changes: CHANGELOG.md

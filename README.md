@@ -70,7 +70,7 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 ## Notes
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
-- Version: `0.1.56-beta` for Studio and Watch. The file `Version_….txt` in the main folder shows which version you have. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
+- Version: `0.1.56-beta` for Studio and Watch. It is also in the name of the changelog and in the options of Watch. All changes and known issues: [CHANGELOG_0.1.56-beta.md](CHANGELOG_0.1.56-beta.md).
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
 - *legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.

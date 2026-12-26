@@ -1,6 +1,6 @@
 """Versions: one version for LegeClo Studio and Watch (STUDIO_VERSION) and the version of each program file.
-Rule: raise the __version__ of a file with every change to it. Every change is described in CHANGELOG.md, next to README.md and USER_GUIDE.md.
-With a new STUDIO_VERSION also rename Version_<version>.txt in the main folder (name and first line)."""
+Rule: raise the __version__ of a file with every change to it. Every change is described in CHANGELOG_<version>.md, next to README.md and USER_GUIDE.md.
+With a new STUDIO_VERSION also rename CHANGELOG_<version>.md and correct its link in README.md."""
 import re
 from pathlib import Path
 

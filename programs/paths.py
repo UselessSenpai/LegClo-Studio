@@ -120,12 +120,13 @@ def _old_program_folder(root):
         print("The old folder programme could not be cleared completely: %s" % ex, flush=True)
 
 
-def _old_version_files(root):
-    """A new version unpacked over an older folder: only the file Version_<version>.txt of the running version stays."""
+def _old_changelogs(root):
+    """A new version unpacked over an older folder: only the changelog of the running version stays, it contains all earlier ones."""
     from version import STUDIO_VERSION
-    if not (root / ("Version_%s.txt" % STUDIO_VERSION)).is_file(): return
-    for f in root.glob("Version_*.txt"):
-        if re.fullmatch(r"Version_\d+\.\d+\.\d+[-\w.]*\.txt", f.name) and f.name != "Version_%s.txt" % STUDIO_VERSION:
+    now = "CHANGELOG_%s.md" % STUDIO_VERSION
+    if not (root / now).is_file(): return
+    for f in root.glob("CHANGELOG*.md"):
+        if f.name != now and re.fullmatch(r"CHANGELOG(_\d+\.\d+\.\d+[-\w.]*)?\.md", f.name):
             try: f.unlink()
             except OSError: pass
 
@@ -133,7 +134,7 @@ def _old_version_files(root):
 def migrate(root=None):
     """Once after updating from 6.4.0-test: move the user's own data from the German folder names to the English ones. Never overwrites or deletes a file."""
     root = Path(root or INSTALL)
-    _old_program_folder(root); _old_version_files(root)
+    _old_program_folder(root); _old_changelogs(root)
     pairs = [(root / a, root / b) for a, b in _OLD_FOLDERS] + [(root / "programs" / "watch_cache" / a, root / "programs" / "watch_cache" / b) for a, b in _OLD_CACHES]
     for old, new in pairs:
         if old.is_dir() and not old.is_symlink():

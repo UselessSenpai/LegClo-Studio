@@ -5,7 +5,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ## 0.1.56-beta (26 December 2026)
 
 ### Changed
-- The main folder contains a file that shows the version in its name: `Version_0.1.56-beta.txt`.
+- The changelog carries the version in its name (`CHANGELOG_0.1.56-beta.md`), and Watch shows the version in the options at the bottom right.
 - `Check_Files.bat` has moved from the main folder to `programs`. It is an optional check of the game files and not needed for normal use.
 - The program folder is called `programs` instead of `programme`. Pictures and voices already converted are taken along on the first start.
 - Reports and backup folders of the Studio have English names and headings throughout (`Resource_Compare.csv`, `Resource_Compare_Applied.txt`, `Backup_...`).
