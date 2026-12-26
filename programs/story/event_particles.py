@@ -8,7 +8,6 @@ Evidence (libil2cpp of the game):
 - Blending into the render texture: state of the material's shader (colour and alpha alike), start = clear colour (1, 1, 1, alpha 0). The RawImage has no material: UI/Default, SrcAlpha/OneMinusSrcAlpha: picture = below * (1 - A) + RGB * A.
 Particles: particles_unity.py. The start time is the start of the picture (loading time 0, as everywhere)."""
 import ctypes
-import math
 import os
 from concurrent.futures import ThreadPoolExecutor
 import cv2
@@ -120,21 +119,39 @@ def systems(env, material_of, name, scale=(1.0, 1.0, 1.0), other=(), root=None, 
 def ordered(sy): return sorted(sy, key=lambda s: (s.order, -s.depth()))
 
 
+class Todo:
+    """Particles ready for drawing, in their order. par (n, 23) = y0, y1, x0, x1, width and height of the texture, matrix point -> texture point (6), matrix point -> (u, v) (6), colour (3), alpha, additive; tex = texture of every particle; sets = {id of a texture: (all mip levels it belongs to, its level)}.
+    Going through it gives (y0, y1, x0, x1, texture, matrix, matrix, colour, alpha, additive) for every particle (for sample())."""
+    __slots__ = ('par', 'tex', 'sets')
+    def __init__(self, par=None, tex=(), sets=None): self.par = np.empty((0, 23)) if par is None else par; self.tex = list(tex); self.sets = dict(sets or {})
+    @classmethod
+    def of(cls, q):
+        """From a list of such tuples."""
+        return q if isinstance(q, cls) else cls(np.array([[*p[:4], p[4].shape[1], p[4].shape[0], *p[5].reshape(-1), *p[6].reshape(-1), *p[7], p[8], float(p[9])] for p in q], np.float64).reshape(-1, 23), [p[4] for p in q])
+    def __len__(self): return len(self.tex)
+    def __iadd__(self, o): self.par = np.concatenate([self.par, o.par]) if self.tex else o.par; self.tex += o.tex; self.sets.update(o.sets); return self
+    def __iter__(self):
+        for p, t in zip(self.par, self.tex): yield (*(int(x) for x in p[:4]), t, p[6:12].reshape(2, 3), p[12:18].reshape(2, 3), p[18:21], p[21], bool(p[22]))
+    def cut(self, y0, y1, x0, x1):
+        """Only what lies inside this part of the picture."""
+        p = self.par.copy(); p[:, 0] = np.maximum(p[:, 0], y0); p[:, 1] = np.minimum(p[:, 1], y1); p[:, 2] = np.maximum(p[:, 2], x0); p[:, 3] = np.minimum(p[:, 3], x1); ok = (p[:, 0] < p[:, 1]) & (p[:, 2] < p[:, 3])
+        return Todo(p, self.tex, self.sets) if ok.all() else Todo(p[ok], [self.tex[i] for i in np.nonzero(ok)[0]], self.sets)
+
+
 def visible(y, view_width, cam, k, cx, cy, W, H, far=None, smaller=1.0):
-    """Visible particles of a system, ready for draw(): (y0, y1, x0, x1, texture, matrix point -> texture point, matrix point -> (u, v), colour, alpha, additive). k = points per unit, (cx, cy) = point of the origin; smaller = how many of these points the game has for one of its own (chooses the mip level)."""
-    if not y.n: return []
-    q, col, row = y.quads(view_width, cam); mip = y.mat['tex']; out = []
-    px = np.stack([cx + q[:, :, 0] * k, cy - q[:, :, 1] * k], 2); lo = np.floor(px.min(1)).astype(int); hi = np.ceil(px.max(1)).astype(int) + 1; near = q[:, :, 2] <= cam[2] + 0.01
+    """Visible particles of a system, ready for drawing (Todo), all at once: one after the other they took 35 us each. k = points per unit, (cx, cy) = point of the origin; smaller = how many of these points the game has for one of its own (chooses the mip level)."""
+    if not y.n: return Todo()
+    q, col, row = y.quads(view_width, cam); mip = y.mat['tex']; px = np.stack([cx + q[:, :, 0] * k, cy - q[:, :, 1] * k], 2); lo = np.floor(px.min(1)); hi = np.ceil(px.max(1)) + 1; near = q[:, :, 2] <= cam[2] + 0.01
     if far is not None: near |= (q[:, :, 2] > cam[2] + far).all(1)[:, None]
-    for i in np.nonzero((col[:, 3] > 1 / 1024) & (hi[:, 0] > 0) & (hi[:, 1] > 0) & (lo[:, 0] < W) & (lo[:, 1] < H) & ~near.all(1))[0]:
-        if near[i].any(): raise NichtUmgesetzt('%s: particle at the camera' % y.name)
-        A = np.stack([px[i, 1] - px[i, 0], px[i, 3] - px[i, 0]], 1)      # texture (u, v downwards) -> point
-        if abs(np.linalg.det(A)) < 1e-6: continue
-        B = np.linalg.inv(A); H0, W0 = mip[0].shape[:2]; d = max(math.hypot(B[0, 0] * W0, B[1, 0] * H0 / y.rows), math.hypot(B[0, 1] * W0, B[1, 1] * H0 / y.rows))
-        tex = mip[min(max(int(math.floor(math.log2(max(d * smaller, 1e-9)) + 0.5)), 0), len(mip) - 1)]; th, tw = tex.shape[0] / y.rows, tex.shape[1]      # bilinear filter: the nearest mip level
-        o = B @ (0.5 - px[i, 0]); uv = np.concatenate([B, o[:, None]], 1); sc = np.diag([tw, th]).astype(float); M = sc @ uv; M[:, 2] += [-0.5, row[i] * th - 0.5]
-        out.append((max(lo[i, 1], 0), min(hi[i, 1], H), max(lo[i, 0], 0), min(hi[i, 0], W), tex, M, uv, np.minimum(col[i, :3], 1.0) / 255.0, min(col[i, 3], 1.0) / 255.0, y.mat['add']))
-    return out
+    i = np.nonzero((col[:, 3] > 1 / 1024) & (hi[:, 0] > 0) & (hi[:, 1] > 0) & (lo[:, 0] < W) & (lo[:, 1] < H) & ~near.all(1))[0]
+    if near[i].any(): raise NichtUmgesetzt('%s: particle at the camera' % y.name)
+    A = np.stack([px[i, 1] - px[i, 0], px[i, 3] - px[i, 0]], 2); ok = ~(np.abs(np.linalg.det(A)) < 1e-6); i = i[ok]; n = len(i)      # texture (u, v downwards) -> point
+    if not n: return Todo()
+    B = np.linalg.inv(A[ok]); H0, W0 = mip[0].shape[:2]; d = np.maximum(np.hypot(B[:, 0, 0] * W0, B[:, 1, 0] * H0 / y.rows), np.hypot(B[:, 0, 1] * W0, B[:, 1, 1] * H0 / y.rows))
+    lv = np.clip(np.floor(np.log2(np.maximum(d * smaller, 1e-9)) + 0.5).astype(int), 0, len(mip) - 1); size = np.array([[t.shape[1], t.shape[0]] for t in mip], np.float64)[lv]      # bilinear filter: the nearest mip level
+    uv = np.concatenate([B, B @ (0.5 - px[i, 0])[:, :, None]], 2); one = size / [1, y.rows]; M = uv * one[:, :, None]; M[:, 0, 2] += -0.5; M[:, 1, 2] += row[i] * one[:, 1] - 0.5
+    p = np.empty((n, 23)); p[:, 0] = np.maximum(lo[i, 1], 0); p[:, 1] = np.minimum(hi[i, 1], H); p[:, 2] = np.maximum(lo[i, 0], 0); p[:, 3] = np.minimum(hi[i, 0], W); p[:, 4:6] = size
+    p[:, 6:12] = M.reshape(n, 6); p[:, 12:18] = uv.reshape(n, 6); p[:, 18:22] = np.minimum(col[i], 1.0) / 255.0; p[:, 22] = float(y.mat['add']); return Todo(p, [mip[j] for j in lv.tolist()], {id(m): (mip, j) for j, m in enumerate(mip)})
 
 
 def sample(q, a0, a1):
@@ -160,7 +177,7 @@ def blend(out, todo, mode, clear=0.0):
     import raster_soft
     l = raster_soft.lib()
     if l is None: return False
-    par = np.array([[q[0], q[1], q[2], q[3], q[4].shape[1], q[4].shape[0], *q[5].reshape(-1), *q[6].reshape(-1), *q[7], q[8], float(q[9])] for q in todo], np.float64); tx = (ctypes.c_void_p * len(todo))(*[q[4].ctypes.data for q in todo]); H, W = out.shape[:2]
+    todo = Todo.of(todo); par = np.ascontiguousarray(todo.par); at = {id(t): t.ctypes.data for t in {id(t): t for t in todo.tex}.values()}; tx = (ctypes.c_void_p * len(todo))(*[at[id(t)] for t in todo.tex]); H, W = out.shape[:2]
     bands(H, lambda a, b: l.soft_quads(out.ctypes.data, W, a, b, mode, clear, len(todo), par.ctypes.data, tx), 34); return True
 
 
@@ -181,13 +198,14 @@ class ParticleView:
     def picture(self, t, W, H, seed):
         """Premultiplied RGBA (float32) of the RawImage at time t."""
         if self.last and self.last[0] == (t, W, H, seed): return self.last[1]
-        k = H / VIEW_H; todo = []; out = np.zeros((H, W, 4), np.float32); clear = float(self.clear[0])
+        k = H / VIEW_H; todo = Todo(); out = np.zeros((H, W, 4), np.float32); clear = float(self.clear[0])
         for y in self.sys: y.at(t, seed)
         for y in ordered(self.sys): todo += visible(y, VIEW_W, CAM, k, W / 2, H / 2, W, H)
         if not todo: self.last = ((t, W, H, seed), out); return out
         if not blend(out, todo, 0, clear):
+            every = list(todo)
             def strip(b0, b1):
-                mine = [q for q in todo if q[0] < b1 and q[1] > b0]
+                mine = [q for q in every if q[0] < b1 and q[1] > b0]
                 if not mine: return
                 x0, x1 = min(q[2] for q in mine), max(q[3] for q in mine); S = np.zeros((b1 - b0, x1 - x0, 4), np.float32); S[..., :3] = clear; rgb, al = S[..., :3], S[..., 3]
                 for q in mine:

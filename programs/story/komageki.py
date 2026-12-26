@@ -422,7 +422,7 @@ class Komageki:
         import event_particles as EVP
         inst, seed = self._particles(eid); cell = inst.at(t, seed)
         if cell is None: return
-        ppu = self._ppu(H); sx, sy = self._screen(cell, cam, W, H); todo = []
+        ppu = self._ppu(H); sx, sy = self._screen(cell, cam, W, H); todo = EVP.Todo()
         c = np.array([(cam[0] - cell[0]) * CELL_UNITS, -(cam[1] - cell[1]) * CELL_UNITS, CAM_Z + 0.1 * cell[1] + 0.1])      # camera seen from the effect
         for y in EVP.ordered(inst.sys): todo += EVP.visible(y, W / ppu, c, ppu, sx, sy, W, H)
         if not todo: return

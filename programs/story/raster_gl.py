@@ -53,7 +53,7 @@ def release_textures():
         comp.bgt.clear()
         for n in ('_qt', '_mkt'):
             d = comp.__dict__.pop(n, None) or {}
-            for _, t in d.values(): t.release()
+            for v_ in d.values(): v_[1].release()      # mip levels share a texture: a second release does nothing
 def pack(data):
     """One pose ready for the graphics card: corner points + texture positions and triangles of all parts as bytes, neighbouring parts with the same blending
     and colour joined (same triangles in the same order -> same picture), and the outer limits. Depends only on the pose, so Watch prepares it in the background."""
@@ -130,10 +130,10 @@ void main(){ int i = (axis == 0) ? int(gl_FragCoord.x) : (H - 1 - int(gl_FragCoo
   float a = texelFetch(ax, ivec2(i, 0), 0).r; o = vec4(col * a, a); }"""
 # Particles (event_particles.visible): tc = texture point in texels, uv = place in the picture of the particle (nothing outside 0 .. 1); bilinear as in soft.c (soft_quads)
 _VS_QUADS = """#version 330
-in vec2 p; in vec2 tc; in vec2 uv; in vec4 col; noperspective out vec2 vt; noperspective out vec2 vu; flat out vec4 vc; void main(){ gl_Position = vec4(p, 0.0, 1.0); vt = tc; vu = uv; vc = col; }"""
+in vec2 p; in vec2 tc; in vec2 uv; in vec4 col; in vec4 box; noperspective out vec2 vt; noperspective out vec2 vu; flat out vec4 vc; flat out ivec4 vb; void main(){ gl_Position = vec4(p, 0.0, 1.0); vt = tc; vu = uv; vc = col; vb = ivec4(box); }"""
 _FS_QUADS = """#version 330
-noperspective in vec2 vt; noperspective in vec2 vu; flat in vec4 vc; uniform sampler2D tx; uniform ivec2 sz; uniform float add; out vec4 o;
-vec4 px(ivec2 i){ return texelFetch(tx, clamp(i, ivec2(0), sz - 1), 0); }
+noperspective in vec2 vt; noperspective in vec2 vu; flat in vec4 vc; flat in ivec4 vb; uniform sampler2D tx; uniform float add; out vec4 o;      // vb: place and size of the mip level in the texture
+vec4 px(ivec2 i){ return texelFetch(tx, clamp(i, ivec2(0), vb.zw - 1) + vb.xy, 0); }
 void main(){ if (vu.x < 0.0 || vu.x >= 1.0 || vu.y < 0.0 || vu.y >= 1.0) discard;
   ivec2 i = ivec2(floor(vt)); vec2 f = vt - vec2(i); vec4 c = mix(mix(px(i), px(i + ivec2(1, 0)), f.x), mix(px(i + ivec2(0, 1)), px(i + ivec2(1, 1)), f.x), f.y) * vc;
   o = vec4(c.rgb * c.a, add > 0.5 ? 0.0 : c.a); }"""
@@ -399,32 +399,44 @@ class Compositor:
         self.p_shift['sh'].value = (float(shx), float(shy)); self.p_shift['W'].value = self.W; self.p_shift['H'].value = self.H
         self._pass('shift', self.p_shift)
 
+    @staticmethod
+    def _levels(T, t, sets):
+        """Texture of a particle for the card, with all its mip levels (below each other): T[id] = (picture, texture, first row). The pictures are kept, so their ids stay unique."""
+        mip = sets.get(id(t), ([t], 0))[0]
+        if sum(m.shape[0] for m in mip) > int(_ctx.info.get('GL_MAX_TEXTURE_SIZE') or 0): mip = [t]
+        a = np.zeros((sum(m.shape[0] for m in mip), max(m.shape[1] for m in mip), 4), np.uint8); y = 0
+        tx = _ctx.texture((a.shape[1], a.shape[0]), 4, dtype='f1'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST)
+        for m in mip: a[y:y + m.shape[0], :m.shape[1]] = m; T[id(m)] = (m, tx, y); y += m.shape[0]
+        tx.write(a.tobytes())
+
     def quads(self, todo, sheet=0):
-        """Particles (list of event_particles.visible) in their order into the working picture; neighbours with the same texture and blending in one go.
+        """Particles (list of event_particles.visible) in their order into the working picture; neighbours with the same texture and blending in one go. All mip levels of a texture are below each other in one
+        texture of the card: neighbours of different sizes need no order of their own.
         sheet: they are put together on a picture of their own first (black, alpha 1; colour and alpha blended alike), 1 = it is added, 2 = below * alpha + sheet (stage_particles)."""
         if not todo: return
-        T = self.__dict__.setdefault('_qt', {}); W, H = self.W, self.H; runs = []; v = np.empty((len(todo), 6, 10), np.float32)
-        P = np.array([[q[0], q[1], q[2], q[3]] for q in todo], np.float64); M = np.array([q[5] for q in todo], np.float64); U = np.array([q[6] for q in todo], np.float64); C = np.array([[*q[7], q[8]] for q in todo], np.float64) * 255.0
+        T = self.__dict__.setdefault('_qt', {}); W, H = self.W, self.H; runs = []; v = np.empty((len(todo), 6, 14), np.float32)
+        P = todo.par[:, :4]; M = todo.par[:, 6:12].reshape(-1, 2, 3); U = todo.par[:, 12:18].reshape(-1, 2, 3); C = todo.par[:, 18:22] * 255.0
         for k, (yi, xi) in enumerate(((0, 2), (0, 3), (1, 2), (1, 2), (0, 3), (1, 3))):
             x, y = P[:, xi], P[:, yi]; v[:, k, 0] = x / W * 2 - 1; v[:, k, 1] = 1 - y / H * 2; x, y = x - 0.5, y - 0.5      # the matrices count whole picture points from their middle
             for c in (0, 1): v[:, k, 2 + c] = M[:, c, 0] * x + M[:, c, 1] * y + M[:, c, 2]; v[:, k, 4 + c] = U[:, c, 0] * x + U[:, c, 1] * y + U[:, c, 2]
-            v[:, k, 6:] = C
-        for i, q in enumerate(todo):
-            k = (id(q[4]), bool(q[9]))
-            if runs and runs[-1][0] == k: runs[-1][2] += 1
+            v[:, k, 6:10] = C
+        at = np.empty(len(todo))
+        for i, (t, add) in enumerate(zip(todo.tex, (todo.par[:, 22] != 0).tolist())):
+            if id(t) not in T: self._levels(T, t, todo.sets)
+            _, tx, y0 = T[id(t)]; at[i] = y0; k = (tx, add)
+            if runs and runs[-1][0][0] is tx and runs[-1][0][1] == add: runs[-1][2] += 1
             else: runs.append([k, i, 1])
-            if id(q[4]) not in T:
-                a = np.ascontiguousarray(q[4]); tx = _ctx.texture((a.shape[1], a.shape[0]), 4, a.tobytes(), dtype='f1'); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); T[id(q[4])] = (q[4], tx)      # the picture is kept, so its id stays unique
+        v[:, :, 10] = 0; v[:, :, 11] = at[:, None]; v[:, :, 12:] = todo.par[:, None, 4:6]
         if getattr(self, 'p_quads', None) is None: self.p_quads = _ctx.program(vertex_shader=_VS_QUADS, fragment_shader=_FS_QUADS); self._qb = None
         if self._qb is None or self._qb[0].size < v.nbytes:
             if self._qb is not None: self._qb[1].release(); self._qb[0].release()
-            b = _ctx.buffer(reserve=max(v.nbytes * 3 // 2, 65536), dynamic=True); self._qb = (b, _ctx.vertex_array(self.p_quads, [(b, '2f 2f 2f 4f', 'p', 'tc', 'uv', 'col')]))
+            b = _ctx.buffer(reserve=max(v.nbytes * 3 // 2, 65536), dynamic=True); self._qb = (b, _ctx.vertex_array(self.p_quads, [(b, '2f 2f 2f 4f 4f', 'p', 'tc', 'uv', 'col', 'box')]))
         self._qb[0].orphan(); self._qb[0].write(v.tobytes()); last = None; o_ = moderngl.ONE; ia_ = moderngl.ONE_MINUS_SRC_ALPHA; into = self.out
         if sheet: into = self.ssf; into.use(); into.viewport = (0, 0, W, H); into.clear(0.0, 0.0, 0.0, 1.0, viewport=(0, 0, W, H))
-        for (tid, add), first, n in runs:
+        for (tx, add), first, n in runs:
             if last and not add and not sheet: self.clamp01()      # light that was added is cut at 1 before something lies over it
             into = into if sheet else self.out; into.use(); into.viewport = (0, 0, W, H); _ctx.enable(moderngl.BLEND); _ctx.blend_func = (o_, ia_, moderngl.SRC_ALPHA, ia_) if sheet else (o_, ia_, o_, ia_)
-            a, tx = T[tid]; tx.use(0); self.p_quads['tx'].value = 0; self.p_quads['sz'].value = (a.shape[1], a.shape[0]); self.p_quads['add'].value = 1.0 if add else 0.0
+            tx.use(0); self.p_quads['tx'].value = 0; self.p_quads['add'].value = 1.0 if add else 0.0
             self._qb[1].render(moderngl.TRIANGLES, vertices=6 * n, first=6 * first); last = add
         if sheet:
             self.out.use(); self.out.viewport = (0, 0, W, H); _ctx.blend_func = (o_, o_ if sheet == 1 else moderngl.SRC_ALPHA, moderngl.ZERO, o_); self.ss_t.use(0); self.p_spre['tx'].value = 0; self._quad('spre', -1, 1, 1, -1, 0, 1.0 / self.ss, 1.0 / self.ss, 0)

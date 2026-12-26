@@ -105,7 +105,7 @@ class Weather:
     def _todo(self, t):
         """Visible particles at time t."""
         for y in self.sys: y.at(t, self.seed)
-        todo = []; k = self.H / CAM_H
+        todo = EVP.Todo(); k = self.H / CAM_H
         for y in EVP.ordered(self.sys): todo += EVP.visible(y, CAM_H * self.W / self.H, CAM, k, self.W / 2.0, self.H / 2.0, self.W, self.H, FAR)
         return todo
 
