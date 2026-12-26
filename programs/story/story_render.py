@@ -4,7 +4,7 @@ import zlib
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
 import utf8fix  # noqa
-import sys, json, subprocess, math, functools, re, struct, time, threading
+import sys, json, subprocess, math, functools, re, struct, time, threading, weakref
 from pathlib import Path
 import numpy as np, cv2
 HERE = Path(__file__).resolve().parent
@@ -1368,6 +1368,13 @@ def behind_stage(name):
     raise LayoutNichtBelegt('Scene %s: the moved stage leaves a strip of the picture free, the colour behind it has no evidence for this kind of scene - no clip is created' % name)
 
 
+class _Voraus:
+    """A job that is calculated in advance. join() works from the first moment: a Thread that is not started yet would refuse it."""
+    __slots__ = ('fertig',)
+    def __init__(self): self.fertig = threading.Event()
+    def join(self, timeout=None): self.fertig.wait(timeout)
+
+
 class Scene:
     def __init__(self, path, bg0='ab_997_black', pruefen=False, wahl=None):
         self.name = Path(path).stem; self.bg0 = bg0; self.wahl = wahl; self.ev, self.total = compile_script(path, wahl=wahl); self.chars = {}; self.cache = {}; self.bgc = {}; self._voraus = {}; self._stapel_ab = {}
@@ -1757,8 +1764,7 @@ class Scene:
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // STACK) * STACK)] = time.perf_counter()
         if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
             st_ = (fi // STACK) * STACK; nb_ = st_ + STACK if not um_ or st_ + STACK < um_ else 0; nk_ = (cid, an, nb_, att)
-            if fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
-                th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, nb_, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
+            if fi - st_ >= 8 and nk_ not in self._voraus and nk_ not in self.cache: self._im_voraus(nk_, self._pose_stapel, c, cid, an, att, nb_, hide, show)
         return self.cache[key]
     @staticmethod
     def _prefab_skeleton(l):
@@ -1801,6 +1807,18 @@ class Scene:
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
         self._stapel_ab[(cid, an, att)] = fi
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
+    def _im_voraus(self, key, job, *args):
+        """Real time: run the job in the background. The entry in _voraus can be waited for from the first moment and goes away by itself when the job is done (its result is in the cache then), so
+        that the same poses can be calculated in advance again after trim_poses. The entry of a failed job stays: no endless attempts; the drawing thread takes it out, calculates and reports the error."""
+        v = _Voraus()
+        if self._voraus.setdefault(key, v) is not v: return
+        def _lauf():
+            try:
+                job(*args)
+                if self._voraus.get(key) is v: self._voraus.pop(key, None)
+            finally: v.fertig.set()
+        try: threading.Thread(target=_lauf, daemon=True).start()
+        except BaseException: self._voraus.pop(key, None); v.fertig.set(); raise
     def vorausschauen(self, t):
         """Echtzeit (Watch): Posen, die zur spaeteren Zeit t gebraucht werden (Figuren, Spine-Effekte), schon jetzt im Hintergrund rechnen - gleiche Rechnung, nur frueher."""
         try: st = self.state(t)
@@ -1811,47 +1829,54 @@ class Scene:
                 if not c: continue
                 att = st['att'].get(cid, 0); hide = self.hidden_slots(mid, att + 1); show = self.shown_attachments(mid, att + 1); an = self.anim_name(mid, s['expr'], s.get('fpat', 0))
                 fi = int((s['ao'] + (t - s['a0'])) * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // STACK) * STACK; k = (mid, an, b_, att)
-                if (mid, an, b_, att) not in self.cache and k not in self._voraus:
-                    th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
+                if k not in self._voraus and k not in self.cache: self._im_voraus(k, self._pose_stapel, c, mid, an, att, b_, hide, show)
             except Exception: pass  # noqa: BLE001
         for l in (event_prefab(st['prefab']['name']).layers if st['prefab'] else ()):
             if l['kind'] != 'spine' or not l['anim']: continue
             c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * self._fps() + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // STACK) * STACK; k = (key, l['anim'], b_, 0)
-            if k not in self.cache and k not in self._voraus:
-                th_ = threading.Thread(target=self._pose_stapel, args=(c, key, l['anim'], 0, b_, [], []), daemon=True); self._voraus[k] = th_; th_.start()
+            if k not in self._voraus and k not in self.cache: self._im_voraus(k, self._pose_stapel, c, key, l['anim'], 0, b_, [], [])
         try:      # verschobener Hintergrund (Schuetteln/Zoom-Rand) fuer die spaetere Zeit
             if not st['ov'] and not st['bgx']:
                 V = self._versatz(st, t, P['W'], P['H'])
                 if V['om']:
                     ob = V['ob']; ok_ = (st['bg'], float(ob[0]), float(ob[1])); oc_ = self.__dict__.setdefault('_off_cache', {}); vk_ = ('off',) + ok_
-                    if ok_ not in oc_ and vk_ not in self._voraus:
+                    if vk_ not in self._voraus and ok_ not in oc_:
                         def _job(ok_=ok_, ob=ob, oc_=oc_):
                             u8_ = self._bg_off8(ok_[0], ob)
                             with _OFF_LOCK: oc_[ok_] = u8_
-                        th_ = threading.Thread(target=_job, daemon=True); self._voraus[vk_] = th_; th_.start()
+                        self._im_voraus(vk_, _job)
         except Exception: pass  # noqa: BLE001
         for e in self.ev:
             if e['k'] != 'effect' or len(e['args']) <= 3 or not (e['t'] <= t < e.get('stop', 1e9)): continue
             try:
+                if effekt_typ(str(e['args'][1]))['kind'] != 0: continue      # only Spine effects have poses
                 sk_ = effekt_skelett(str(e['args'][1])); c = self._effekt_laden(sk_)
                 if not c: continue
-                fps_ = max(24.0, float(P['SPR_FPS'])); fi = int((t - e['t']) * fps_ + 1e-6); b_ = (fi // 12) * 12; k = ('eff', sk_, b_)
-                if k not in self.cache and k not in self._voraus:
-                    th_ = threading.Thread(target=self._effekt_stapel, args=(c, sk_, b_), daemon=True); self._voraus[k] = th_; th_.start()
+                d_eff = eff_dur(sk_); tt_ = t - e['t']      # the same time as in _effekt_gpu/_effekt_eins: a loop starts again, a single effect has an end
+                if e['loop']: tt_ = tt_ % d_eff
+                elif tt_ >= d_eff: continue
+                fps_ = max(24.0, float(P['SPR_FPS'])); fi = int(tt_ * fps_ + 1e-6); b_ = (fi // 12) * 12; k = ('eff', sk_, b_)
+                if k not in self._voraus and k not in self.cache: self._im_voraus(k, self._effekt_stapel, c, sk_, b_)
             except Exception: pass  # noqa: BLE001
     def vorausschauen_hinten(self, t):
         """Echtzeit: vorausschauen(t) in einem eigenen Faden (hoechstens einer gleichzeitig) - der Zeichenfaden wartet nie darauf."""
         self._vs_ziel = t      # 16.12.: ein dauerhafter Faden statt je Bild einen neuen zu starten (Thread.start wartete unter Last bis 43 ms)
         ev_ = getattr(self, '_vs_ev', None)
         if ev_ is None:
-            ev_ = self._vs_ev = threading.Event()
+            ev_ = self._vs_ev = threading.Event(); w_ = weakref.ref(self); weakref.finalize(self, ev_.set).atexit = False      # the thread does not keep the scene alive and ends with it
             def _lauf():
                 while True:
-                    ev_.wait(); ev_.clear()
-                    try: self.vorausschauen(self._vs_ziel)
+                    ev_.wait(); ev_.clear(); sc_ = w_()
+                    if sc_ is None or getattr(sc_, '_vs_ende', False): return
+                    try: sc_.vorausschauen(sc_._vs_ziel)
                     except Exception: pass  # noqa: BLE001
+                    del sc_
             threading.Thread(target=_lauf, daemon=True).start()
         ev_.set()
+    def vorausschauen_ende(self):
+        """Real time: the scene is over, the thread of vorausschauen_hinten ends."""
+        self._vs_ende = True; ev_ = getattr(self, '_vs_ev', None)
+        if ev_ is not None: ev_.set()
     def _effekt_stapel(self, c, name, fi):
         n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = self._packed(d_)

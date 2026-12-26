@@ -118,6 +118,7 @@ class Renderer(QObject):
         for v in self.cfg.get("variants") or []:
             v["scene"] = None
         for sc in scenes:
+            if sc is not None: sc.vorausschauen_ende()
             for name in ("cache", "bgc", "chars", "_voraus", "_off_cache", "_pose_used"):
                 c = getattr(sc, name, None)
                 if isinstance(c, dict):
