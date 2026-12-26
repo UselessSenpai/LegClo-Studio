@@ -1,7 +1,7 @@
 """Pixel programs of the game (D3D11, decoded by ui_shader) for computers without a graphics card: raster_soft carries them out with the processor (soft.c, O_PROG).
 
 The program is taken apart into single calculations and only the necessary ones are left: what does not depend on the point (constants, time) is calculated once per picture, what depends only on the column or the
-row once per column or row, equal calculations once. The rest runs in soft.c in blocks of 64 points. Reference: ui_shader.run_ps (the same program point by point with numpy)."""
+row once per column or row, equal calculations once. The rest runs in soft.c in blocks of NB points. Reference: ui_shader.run_ps (the same program point by point with numpy)."""
 import ctypes as C
 import math
 import numpy as np
@@ -10,6 +10,7 @@ from ui_shader import NichtUmgesetzt
 OPS = {'add': 0, 'mul': 1, 'mad': 2, 'div': 3, 'min': 4, 'max': 5, 'frc': 6, 'sqrt': 7, 'rsq': 8, 'exp': 9, 'log': 10, 'abs': 11, 'sat': 12, 'lt': 13, 'ge': 14, 'eq': 15, 'ne': 16, 'and': 17, 'or': 18, 'movc': 19,
        'round_ni': 20, 'round_pi': 21, 'round_z': 22, 'round_ne': 23, 'sin': 24, 'cos': 25}
 SAMPLE, SAMPLE_XY = 40, 41
+NB = 128      # points per block in soft.c
 BLEND = (0, 1, 2, 3, 4, 5, 6, 10)
 _f = np.float32
 
@@ -251,10 +252,10 @@ def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0
     if angle:
         c, s = math.cos(angle), math.sin(angle); mx, my = x0 + w / 2.0, y0 + h / 2.0
         if any(abs(dx * c - dy * s) > w / 2.0 or abs(dx * s + dy * c) > h / 2.0 for dx in (-mx, W - mx) for dy in (-my, H - my)): raise NichtUmgesetzt('turned picture that does not cover the screen')
-        xa, xb, ya, yb = 0, W, 0, H; fx = fy = 0; gx = np.arange(max(W, 64)) + 0.5 - mx; gy = np.arange(H) + 0.5 - my; u = [gx * c / w + 0.5, -gx * s / h + 0.5]; v = [-gy * s / w, -gy * c / h]
+        xa, xb, ya, yb = 0, W, 0, H; fx = fy = 0; gx = np.arange(max(W, NB)) + 0.5 - mx; gy = np.arange(H) + 0.5 - my; u = [gx * c / w + 0.5, -gx * s / h + 0.5]; v = [-gy * s / w, -gy * c / h]
     else:
         xa, xb = max(0, int(math.ceil(x0 - 0.5))), min(W, int(math.floor(x0 + w - 0.5)) + 1); ya, yb = max(0, int(math.ceil(y0 - 0.5))), min(H, int(math.floor(y0 + h - 0.5)) + 1)
-        fx, fy = xa, ya; u = [(np.arange(xa, max(xb, xa) + 64) + 0.5 - x0) / w] * 2; v = [1.0 - (np.arange(ya, max(yb, ya + 1)) + 0.5 - y0) / h] * 2      # 64 more: soft.c always takes whole blocks
+        fx, fy = xa, ya; u = [(np.arange(xa, max(xb, xa) + NB) + 0.5 - x0) / w] * 2; v = [1.0 - (np.arange(ya, max(yb, ya + 1)) + 0.5 - y0) / h] * 2      # NB more: soft.c always takes whole blocks
         if clip: xa, xb, ya, yb = max(xa, clip[0]), min(xb, clip[1]), max(ya, clip[2]), min(yb, clip[3])      # only this part of the screen
         if xb <= xa or yb <= ya: return
     if blend[0] not in BLEND or blend[1] not in BLEND: raise NichtUmgesetzt('Blend factor %d/%d not implemented' % tuple(blend))
@@ -262,7 +263,7 @@ def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0
     if tuple(st) != (1.0, 1.0, 0.0, 0.0): u = [u[0] * st[0] + st[2], u[1] * st[1] + (st[3] if angle else 0.0)]; v = [v[0] * st[0], v[1] * st[1] + (0.0 if angle else st[3])]
     key = (W, H, tuple(rect), angle, tuple(st)); last = prog.last      # several parts of the same picture: calculated once, every part takes its columns and rows
     if last is None or last[0] != (key, tt): last = prog.last = ((key, tt), prog.order(tt, u, v, key))
-    const, col, row, sep = last[1]; p = lambda a: a.ctypes.data; dx, dy = xa - fx, ya - fy; n = max(xb - xa, 64); col = np.ascontiguousarray(col[:, dx:dx + n]); row = np.ascontiguousarray(row[:, dy:dy + yb - ya]); sep = [tuple(q[dx:] for q in z[:3]) + tuple(q[dy:] for q in z[3:]) for z in sep]
+    const, col, row, sep = last[1]; p = lambda a: a.ctypes.data; dx, dy = xa - fx, ya - fy; n = max(xb - xa, NB); col = np.ascontiguousarray(col[:, dx:dx + n]); row = np.ascontiguousarray(row[:, dy:dy + yb - ya]); sep = [tuple(q[dx:] for q in z[:3]) + tuple(q[dy:] for q in z[3:]) for z in sep]
     o = _Order(code=p(prog.code), n=len(prog.code), regs=prog.regs, nconst=len(prog.uni), ncol=len(prog.col), nrow=len(prog.row), nsep=len(sep), x0=xa, x1=xb, y0=ya, y1=yb, sf=blend[0], df=blend[1], based=int(base is not None), consts=p(const), col=p(col), row=p(row))
     o.out[:] = prog.oat; o.base[:] = base or (0.0, 0.0, 0.0)
     for i, r in enumerate(prog.texs): t = prog.tex[r].u8; o.tex[i] = p(t); o.tw[i] = t.shape[1]; o.th[i] = t.shape[0]; o.wrap[i] = prog.tex[r].wrapu

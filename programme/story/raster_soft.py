@@ -1,12 +1,13 @@
 """Drawing by the processor alone (soft/soft.c): same interface and same picture as raster_gl.Compositor, for computers without a usable graphics card.
 The orders of a picture are collected and carried out at the end, in strips shared between all processor cores."""
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 import ctypes as C
 import os
 import platform
 import threading
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 import raster_gl
@@ -15,7 +16,7 @@ D = Path(__file__).resolve().parent / 'soft'
 BG, MIXBG, FLOAT, FULL, SPRITE, COVER, ROWS, COLS, OVER, GRAY, CLAMP, ZOOM, SHIFT = range(1, 14); PROG = 15
 ONE = 16320.0
 _RUN = threading.Lock()      # the threads of the library work on one picture at a time (scene and character page)
-_L = None; _why = ''; _TEX = {}; _COMP = {}; _BG = {}
+_L = None; _why = ''; _TEX = {}; _TURNED = {}; _COMP = {}; _BG = {}
 
 
 def _avx2():
@@ -44,10 +45,11 @@ def lib():
             l = C.CDLL(str(D / n)); P = C.c_void_p; I = C.c_int; F = C.c_double
             l.soft_new.restype = P; l.soft_new.argtypes = [I, I]; l.soft_free.argtypes = l.soft_drop.argtypes = [P]; l.soft_run.argtypes = [P, P, I, I, P]; l.soft_op.argtypes = [P, I, P, P, I]; l.soft_full.restype = P; l.soft_full.argtypes = [P]
             l.soft_texture.argtypes = [P, I, I, P]; l.soft_sprite.argtypes = [P, P, I, P, P, I, P, P, I, I, F, F, I, F, F, P, P, I]
+            l.soft_turned.restype = None; l.soft_turned.argtypes = [P, P, P]
             l.soft_dots.argtypes = [P, I, P, P, I]; l.soft_noise.restype = None; l.soft_noise.argtypes = [I, P, P, F, F, I, F, F, P, P]
             l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
             l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = l.soft_embers16.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]; l.soft_embers16.restype = l.soft_sparks.restype = l.soft_between.restype = None; l.soft_sparks.argtypes = [I, P, P, P, P, I, I, C.c_float, C.c_float, P, P, P, C.c_float, P, P]; l.soft_between.argtypes = [P, I, I, P, P, P, P]
-            if l.soft_version() != 5: raise OSError('wrong version')
+            if l.soft_version() != 6: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
@@ -62,18 +64,18 @@ def _p(a): return a.ctypes.data
 def _texture(tex):
     k = id(tex)
     if k not in _TEX:
-        h, w = tex.shape[:2]; s = np.ascontiguousarray(tex); d = np.empty((w + 2) * (h + 2) * 4 + 16, np.uint8); _L.soft_texture(_p(s), w, h, _p(d)); _TEX[k] = (d, w, h, tex)
+        h, w = tex.shape[:2]; s = np.ascontiguousarray(tex); d = np.empty((w + 2) * (h + 2) * 4 + 64, np.uint8); _L.soft_texture(_p(s), w, h, _p(d))
+        _TEX[k] = (d, w, h, tex); _TURNED[id(d)] = (np.zeros((w + 2) * (h + 2) * 4 + 64, np.uint8), np.zeros(((w + 65) // 64) * ((h + 65) // 64), np.uint8))      # parts lying across the texture: soft.c fills in the tiles it needs
     return _TEX[k]
 
 
 def _rgbx(u8):
-    out = np.full(u8.shape[:2] + (4,), 255, np.uint8); out[..., :3] = u8
-    return out
+    return cv2.cvtColor(np.ascontiguousarray(u8), cv2.COLOR_RGB2RGBA)      # opacity 255; numpy needs 8 ms for this at 1920x1080, too much for films and moving backgrounds
 
 
 def release():
     """Free figure textures and full-size pictures (scene finished)."""
-    _TEX.clear(); _BG.clear()
+    _TEX.clear(); _TURNED.clear(); _BG.clear()
 
 
 class SoftCompositor:
@@ -126,12 +128,15 @@ class SoftCompositor:
             if extra[0] == 'effekt': mode = 3
             elif extra[0] == 'alone': mode = 4
             elif extra[0] == 'mask': mode = 1; mask = np.ascontiguousarray(extra[1].array(), np.float32)
+            elif extra[0] == 'maskgray': mode = 5; mask = np.ascontiguousarray(extra[1].array(), np.float32); f[0] = float(extra[2]); f[1] = float(extra[3])      # first the soft edge, then the grey on its result
             else: mode = 2; f[0] = float(extra[1]); f[1] = float(extra[2])
         if fp:
-            if mode == 2: raise RuntimeError('magic colour and grey on one figure')
+            if mode in (2, 5): raise RuntimeError('magic colour and grey on one figure')
             hsv = 1; f[:9] = [float(x) for x in np.asarray(fp['M']).reshape(-1)[:9]]; f[9:] = [float(fp['a']), float(fp['b']), float(fp['s'])]
+        z = _TURNED.get(id(d))
+        if z is not None: _L.soft_turned(self.j, _p(z[0]), _p(z[1]))
         r = _L.soft_sprite(self.j, g[0], len(g[0]) // 16, g[1], _p(s), len(s), (C.c_double * 3)(scale * 2, ox * 2, oy * 2), _p(d), w, h, float(pw), float(ph), mode, float(a), float(tone), _p(mask) if mask is not None else None, (C.c_double * 12)(*f), hsv)
-        self.refs.append((d, mask))
+        self.refs.append((d, mask, z))
         if r: raise RuntimeError('figure could not be drawn (%d)' % r)
 
     # ---- whole picture ----
@@ -179,8 +184,8 @@ class SoftCompositor:
     def shift(self, shx, shy): self._flush(); self._op(SHIFT, None, float(shx), float(shy))
 
     def read_f(self):
-        self._flush(); a = np.ctypeslib.as_array(C.cast(_L.soft_full(self.j), C.POINTER(C.c_int16)), (self.H, self.W, 4)).astype(np.float32)[..., :3] / np.float32(ONE); self._op(FULL)
-        return np.ascontiguousarray(a)
+        self._flush(); a = np.ctypeslib.as_array(C.cast(_L.soft_full(self.j), C.POINTER(C.c_uint16)), (self.H, self.W, 4)); a = np.divide(cv2.cvtColor(a, cv2.COLOR_RGBA2RGB), np.float32(ONE), dtype=np.float32); self._op(FULL)      # never below 0
+        return a
 
     def vorwaermen(self): pass
 

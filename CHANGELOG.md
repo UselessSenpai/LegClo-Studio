@@ -2,6 +2,19 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.55-beta (26 December 2026)
+
+### Changed
+- **Without a graphics card**, measured with two processor cores at 1920x1080:
+  - Grey or sepia characters with a soft edge (flashbacks in battle dialogues) are drawn by the drawing core instead of in Python: the slowest picture of a test scene takes about 15 ms instead of 160 ms.
+  - Characters take about 25 % less time per picture, on processors without AVX2 about 30 % less.
+  - Effects of the stage are drawn up to 10 % faster.
+  - Films, shaking and moving backgrounds need several ms less per picture.
+- The picture is the same up to rounding (at most 1 of 255 levels in three test scenes).
+
+### Known issues
+- Not yet tested on Windows.
+
 ## 0.1.54-beta (25 December 2026)
 
 ### Added

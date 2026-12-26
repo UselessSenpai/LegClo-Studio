@@ -2449,10 +2449,7 @@ class Scene:
             args = (pp['data'], pp['tex'], H, W, pp['sc'], pp['ox'], pp['oy'])
             extra = None
             if gch[1] > 0 and mon:
-                k_ = mask_rate(cm, pp, H, W)
-                if raster_gl.soft is None: extra = ('maskgray', k_, GRAY_STRENGTH[int(gch[0])], gch[1])
-                else:      # processor: calculated like Scene.frame
-                    _h0 = time.perf_counter(); fr = mask_gray(comp.read_f(), DRAW(*args), pp['tone'], pp['a'], k_.array()[..., None], gch); comp.begin_f(np.ascontiguousarray(fr, np.float32)); self._hy('Character with mask and grey (CPU)', _h0); continue
+                extra = ('maskgray', mask_rate(cm, pp, H, W), GRAY_STRENGTH[int(gch[0])], gch[1])
             elif gch[1] > 0: extra = ('gray', GRAY_STRENGTH[int(gch[0])], gch[1])
             elif mon:      # AdvUIImageAlphaMask: k = (1 - Maske) x Rate je Bildpunkt (Maske auf das RT-Bild gespannt, s. cmask_field)
                 extra = ('mask', mask_rate(cm, pp, H, W))
