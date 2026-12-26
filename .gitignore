@@ -15,6 +15,7 @@ GameData/*
 Tools/*
 !Tools/README.txt
 _Temp/
+Backup_*/
 Export/
 Reports/
 Berichte/

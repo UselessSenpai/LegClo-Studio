@@ -53,6 +53,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `Start_Watch_Render.bat` | starts LegeClo Watch |
 | `Start_Translate.bat` | starts LegeClo Translate (see section 3) |
 | `Legacy\Start_Studio.bat` | starts LegeClo Studio |
+| `Update.bat` | loads the newest version of LegeClo |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
 | `Data\Master\Master_Tables.zip` | the game's master tables (names, episode titles, Story Theater, events) |
@@ -64,6 +65,21 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `_Temp\` | temporary work folders (removed automatically) |
 
 ---
+
+### Update to a new version
+
+1. Close Studio, Watch and Translate.
+2. Double-click `Update.bat` in the main folder. It loads the newest version from GitHub (about 40 MB), or tells you that you already have it. Bars show the progress; at the end you see the name of the changelog.
+
+Only files that belong to the program are replaced. Your game files, scripts, `Tools`, `Export`, settings and translations are not touched.
+
+- **Files you have changed yourself:** in `Data` and `Translate` your version stays. Other program files are replaced, and your version is saved in a folder `Backup_<version>_<date>`.
+- **Repair:** if you already have the newest version, `Update.bat` checks all program files. If some are missing or damaged, it asks and then restores only these. A program file you have changed yourself also counts as changed; answer `N` to keep it.
+- **Something goes wrong:** the version before is restored. The reason is in `Logs\Update_log.txt`. If the computer was switched off during an update, start `Update.bat` again first.
+- **Name of the folder:** if it is called `LegeClo-Studio-<version>`, it gets the new version in its name, and shortcuts are adjusted. Any other name stays.
+- **Folder made with `git clone`:** it is updated with Git.
+
+Versions up to 0.1.56-beta have no `Update.bat`. Download the new version once by hand.
 
 ## 2. LegeClo Watch
 
@@ -236,6 +252,8 @@ When every line of a scene is saved and the names of all speakers are translated
 ### Your work after an update
 
 Your work is saved in `Translate\Progress\Translation.save.json`. Every time, a safety copy is also written to your documents, into the folder `LegeClo Translate`. It also keeps the state of the last days.
+
+With `Update.bat` your work simply stays where it is. If you unpack a new version by hand instead:
 
 1. Unpack the new version into a new folder and start `Start_Translate.bat` there.
 2. Translate finds the safety copy and asks whether it should be restored. Click **Yes**. Your lines, titles, names of translators and the list of changes are back, and the finished scenes are written again for Watch.
