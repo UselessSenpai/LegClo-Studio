@@ -1625,7 +1625,7 @@ class Scene:
     def _mv_lesen(self, m, idx):
         """Bild idx der Film-Datei lesen (immer vom Anfang gezaehlt; Suchen nach Bildnummer ist bei unregelmaessigen Zeitstempeln der mp4 nicht bildgenau). Aendert pos/raw - nur ein Aufrufer gleichzeitig."""
         if idx == m['pos'] and m['raw'] is not None: return
-        if idx < m['pos'] or idx - m['pos'] > 90:
+        if idx < m['pos']:      # forwards it only goes on from here, that is never more work than from the beginning
             m['cap'].set(cv2.CAP_PROP_POS_FRAMES, 0); m['pos'] = -1
         while m['pos'] < idx - 1: m['cap'].grab(); m['pos'] += 1
         ok, im = m['cap'].read(); m['pos'] = idx

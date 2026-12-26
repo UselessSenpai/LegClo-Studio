@@ -235,6 +235,12 @@ class Instance:
             cur['plays'].append((int(round((t - cur['t']) / PU.DT)), loop, place, t)); flag = loop
         self.key = None
 
+    def prepare(self, seed):
+        """Real time: the state at the start of every run in advance (System.reset keeps it)."""
+        for k, r in enumerate(self.runs):
+            for y in self.sys: y.reset(seed + k, 0, r['start'])
+        self.key = None
+
     def at(self, t, seed):
         """Moves the systems to time t; the place of the object or None (not there)."""
         run = next((r for r in self.runs if r['t'] <= t and (r['end'] is None or t < r['end'])), None)
