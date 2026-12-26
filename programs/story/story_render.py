@@ -74,6 +74,10 @@ def ensure_node():
 SPINE = str(HERE / 'spine_pose.bundle.js')
 
 _POSE_NOTES = set()
+POSE_BYTES = 400 << 20      # calculated poses that stay in the memory (Scene.trim_poses)
+def _pose_bytes(d):
+    """Memory of one pose (numbers of its parts, and the packed form for the drawing)."""
+    return 0 if not d else sum(getattr(e.get(k), 'nbytes', 0) for e in d.get('draw') or () for k in ('verts', 'uvs', 'tris')) + (len(d['_g'][0]) + len(d['_g'][1]) if d.get('_g') else 0)
 STACK = 16      # poses per request for the figures; reading an answer stops Python for its whole length, with 48 poses that was up to 25 ms
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
@@ -1757,14 +1761,16 @@ class Scene:
             n_ = STACK; fps_ = self._fps()
             for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
         if key not in self.cache:
-            b_ = (fi // STACK) * STACK if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen 48er-Grenzen, damit Vorausrechnen und Abruf denselben Stapel meinen
+            b_ = (fi // STACK) * STACK if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen Grenzen (STACK), damit Vorausrechnen und Abruf denselben Stapel meinen
             th_ = self._voraus.pop((cid, an, b_, att), None)
             if th_ is not None: th_.join()      # genau dieser Stapel wird schon im Voraus gerechnet
             if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // STACK) * STACK)] = time.perf_counter()
-        if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
+        if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
             st_ = (fi // STACK) * STACK; nb_ = st_ + STACK if not um_ or st_ + STACK < um_ else 0; nk_ = (cid, an, nb_, att)
-            if fi - st_ >= 8 and nk_ not in self._voraus and nk_ not in self.cache: self._im_voraus(nk_, self._pose_stapel, c, cid, an, att, nb_, hide, show)
+            if fi - st_ >= 8:
+                if nk_ in self.cache: self._pose_used[(cid, an, att, nb_)] = time.perf_counter()      # needed next: trim_poses leaves it (in a long loop it is the one not used for the longest time)
+                elif nk_ not in self._voraus: self._im_voraus(nk_, self._pose_stapel, c, cid, an, att, nb_, hide, show)
         return self.cache[key]
     @staticmethod
     def _prefab_skeleton(l):
@@ -1784,14 +1790,22 @@ class Scene:
             c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
             if d.get('clip'): raise LayoutNichtBelegt('Event picture %s: figure %s uses a clipping mask - not implemented, no clip is created' % (e['name'], l['stem']))
             yield ('figure', d, l['tex'], l['scale'] * k, W / 2 + l['x'] * k, H / 2 - l['y'] * k)
-    def trim_poses(self, keep=64, idle=10.0):
-        """Real time (Watch): forget the pose batches (48 poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory."""
-        u = self.__dict__.setdefault('_pose_used', {}); now = time.perf_counter()
+    def trim_poses(self, keep=None, idle=10.0):
+        """Real time (Watch): forget the pose batches (STACK poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory.
+        keep = number of batches that stay in any case; None = 192 (3072 poses), fewer if they are larger than POSE_BYTES together, but at least 64."""
+        u = self.__dict__.setdefault('_pose_used', {}); now = time.perf_counter(); size = self.__dict__.setdefault('_pose_bytes', {})
+        if keep is None:
+            if len(u) <= 64: return 0
+            keep = 0; full = 0
+            for _, k in sorted(((v, k) for k, v in list(u.items())), key=lambda x: -x[0]):
+                full += size.get(k, 0)
+                if keep >= 192 or keep >= 64 and full > POSE_BYTES: break
+                keep += 1
         if len(u) <= keep: return 0
-        old = sorted((v, k) for k, v in list(u.items()))[:len(u) - keep]; n = 0
+        old = sorted(((v, k) for k, v in list(u.items())), key=lambda x: x[0])[:len(u) - keep]; n = 0
         for v, k in old:
             if now - v < idle: break
-            u.pop(k, None); cid, an, att, b = k; n += 1
+            u.pop(k, None); size.pop(k, None); cid, an, att, b = k; n += 1; self._voraus.pop((cid, an, b, att), None)      # also the entry of a failed job: it may be tried again
             for j in range(STACK): self.cache.pop((cid, an, b + j, att), None)
             if self._stapel_ab.get((cid, an, att)) == b: self._stapel_ab.pop((cid, an, att), None)
         return n
@@ -1800,13 +1814,15 @@ class Scene:
         if getattr(self, '_vorausladen', False) and raster_gl is not None and d.get('draw'): d['_g'] = raster_gl.pack(d)
         return d
     def _pose_stapel(self, c, cid, an, att, fi, hide, show):
-        """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
+        """STACK Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
         n_ = STACK; fps_ = self._fps(); um_ = self._umlauf(c, an)
         if um_: n_ = max(1, min(n_, um_ - fi))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(c['convert'](d_) if 'convert' in c else d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
         self._stapel_ab[(cid, an, att)] = fi
-        if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
+        if getattr(self, '_vorausladen', False):
+            self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
+            self.__dict__.setdefault('_pose_bytes', {})[(cid, an, att, fi)] = sum(_pose_bytes(self.cache.get((cid, an, fi + j, att))) for j in range(n_))
     def _im_voraus(self, key, job, *args):
         """Real time: run the job in the background. The entry in _voraus can be waited for from the first moment and goes away by itself when the job is done (its result is in the cache then), so
         that the same poses can be calculated in advance again after trim_poses. The entry of a failed job stays: no endless attempts; the drawing thread takes it out, calculates and reports the error."""

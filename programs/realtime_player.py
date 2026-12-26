@@ -119,7 +119,7 @@ class Renderer(QObject):
             v["scene"] = None
         for sc in scenes:
             if sc is not None: sc.vorausschauen_ende()
-            for name in ("cache", "bgc", "chars", "_voraus", "_off_cache", "_pose_used"):
+            for name in ("cache", "bgc", "chars", "_voraus", "_off_cache", "_pose_used", "_pose_bytes"):
                 c = getattr(sc, name, None)
                 if isinstance(c, dict):
                     c.clear()
