@@ -2,6 +2,12 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.56-beta (26 December 2026)
+
+### Changed
+- The ZIP under **Releases** contains one folder that carries the version, for example `LegeClo-Studio-0.1.56-beta`. GitHub builds it as a draft for every new version.
+- `Check_Files.bat` has moved from the main folder to `programme`. It is an optional check of the game files and not needed for normal use.
+
 ## 0.1.55-beta (26 December 2026)
 
 ### Changed

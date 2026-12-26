@@ -15,7 +15,8 @@ Older computers work, too, with graphics from AMD, Intel or NVIDIA. On the first
 
 ## 1. Installation
 
-1. **Download this repository** – on GitHub: *Code → Download ZIP*, then unpack it, or `git clone` it.
+1. **Download LegeClo** – on GitHub: *Releases* → `LegeClo-Studio-<version>.zip` (its folder carries the version), or *Code → Download ZIP*, then unpack it, or `git clone` it.
+   You can rename the folder at any time while LegeClo is closed.
    Where to put it:
    - a folder **you can write to** with a **short path**, for example `D:\LegeClo\` or `C:\LegeClo\`
    - enough free space: about 2 GB for the programs, plus your game data and saved videos
@@ -59,7 +60,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `Data\Phone_Text\` | English story scripts (used by Studio to replace non-English scripts) |
 | `programme\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\choice_menu`, `story\chapter_card_data`) |
 | `Export\` | saved videos (default; can be changed) |
-| `Logs\` | `Watch_log.txt` – every step of Watch; `Performance_log.txt` – hardware and drawing times of every scene played; `File_check.txt` – result of `Check_Files.bat` (missing or unreadable game files) |
+| `Logs\` | `Watch_log.txt` – every step of Watch; `Performance_log.txt` – hardware and drawing times of every scene played; `File_check.txt` – result of `programme\Check_Files.bat`, an optional check of the game files (missing or unreadable game files) |
 | `_Temp\` | temporary work folders (removed automatically) |
 
 ---
