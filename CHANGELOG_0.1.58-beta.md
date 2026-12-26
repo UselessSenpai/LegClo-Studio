@@ -2,6 +2,29 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.58-beta (27 December 2026)
+
+### Added
+- **Picture size** in the options of Watch: **Auto**, 1080p, 900p or 720p. Weak computers get a smaller picture, scaled up in the window, instead of a stuttering one. With Auto, Watch measures every scene and uses the result for the next one. The size in use is shown at the bottom of the player. Saved videos keep their full size.
+- The performance log keeps up to 100 hangs per scene (before: the first 25), the longest ones if there are more, and names the whole time of each picture.
+
+### Changed
+- Particles are prepared all at once instead of one after the other: 1.2 ms instead of 22 ms for 600 particles. With a graphics card they need far fewer drawing commands. The picture is the same.
+- Fades between two moved backgrounds take 3 ms instead of 18 ms per picture (less than 1 of 255 levels difference, also in saved videos).
+- A jump forward in a film goes on from the present picture instead of reading the film from the beginning.
+
+### Fixed
+- **Series of short hangs, one every 16 pictures,** in scenes with long movements: poses already removed from the memory were not calculated in advance again, and the ones needed next were removed first.
+- **Hang of about 0.1 s when particles begin** in event pictures and battle effects: their state at the start was calculated a second time at that moment.
+- Watch and Translate stopped with an error as soon as a file with approved translations was in `Translate/Approved`. The character stories that were left out there before are left out again.
+- Poses of short effects were calculated in advance far beyond their end.
+- Playback could stop with an error if a picture needed poses whose calculation was just being started.
+- Every scene played left a thread and its memory behind until Watch was closed.
+
+### Known issues
+- Not yet tested on Windows. Times measured on Linux with invented figures and particles.
+- Single long hangs in `cs_asaka_ushio_02` and `sc_event115_0_1` are not explained yet; the performance log should now name the place.
+
 ## 0.1.57-beta (26 December 2026)
 
 ### Added
