@@ -1,10 +1,11 @@
 """Versions: one version for LegeClo Studio and Watch (STUDIO_VERSION) and the version of each program file.
-Rule: raise the __version__ of a file with every change to it. Every change is described in CHANGELOG.md, next to README.md and USER_GUIDE.md."""
+Rule: raise the __version__ of a file with every change to it. Every change is described in CHANGELOG_<version>.md, next to README.md and USER_GUIDE.md.
+With a new STUDIO_VERSION also rename CHANGELOG_<version>.md and correct its link in README.md."""
 import re
 from pathlib import Path
 
 __version__ = "0.1.0"
-STUDIO_VERSION = "0.1.55-beta"      # new counting from the bug fixes of 23 Dec 2026 on (before: 6.4.0-test)
+STUDIO_VERSION = "0.1.56-beta"      # new counting from the bug fixes of 23 Dec 2026 on (before: 6.4.0-test)
 APP = Path(__file__).resolve().parent
 
 

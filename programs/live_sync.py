@@ -14,7 +14,7 @@ import sys as _sys0
 _sys0.path.insert(0, str(Path(__file__).resolve().parent)); _sys0.path.insert(0, str(Path(__file__).resolve().parent / "story"))
 import resource_rules as RR      # Regeln (11.12.): JP-Fassung / Global-Fassung / Skripte englisch + JP-Ablauf
 
-APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
+APP = Path(__file__).resolve().parent        # Ordner "programs" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 FLAG = HERE / "sync_now.flag"
@@ -367,7 +367,7 @@ def main():
                             if d_ == rel:
                                 local_have.add(rel)
                             if rel in skript_info:
-                                RG.merke(rel, dst, "MISCH" if "gemischt" in skript_info[rel] else "SOURCE", f"Phone: {skript_info[rel]}")
+                                RG.merke(rel, dst, "MISCH" if "mixed" in skript_info[rel] else "SOURCE", f"Phone: {skript_info[rel]}")
                                 log(f"  Script {rel}: {skript_info[rel]}")
                         else:
                             local_have.discard(rel)

@@ -2,6 +2,18 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.56-beta (26 December 2026)
+
+### Changed
+- The changelog carries the version in its name (`CHANGELOG_0.1.56-beta.md`), and Watch shows the version in the options at the bottom right.
+- `Check_Files.bat` has moved from the main folder to `programs`. It is an optional check of the game files and not needed for normal use.
+- The program folder is called `programs` instead of `programme`. Pictures and voices already converted are taken along on the first start.
+- Reports and backup folders of the Studio have English names and headings throughout (`Resource_Compare.csv`, `Resource_Compare_Applied.txt`, `Backup_...`).
+
+### Fixed
+- Scripts put together from English text and Japanese flow were recorded as plain copies of the source after a phone sync or import.
+- The Studio named an error file and a list that do not exist (`produktion_fehler.txt`, `Resource_Compare.csv`); the README named three program files by their old names.
+
 ## 0.1.55-beta (26 December 2026)
 
 ### Changed

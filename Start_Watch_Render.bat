@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-call "programme\bootstrap.cmd"
+call "programs\bootstrap.cmd"
 if errorlevel 1 ( pause & exit /b 1 )
 "%UV%" run --offline --python 3.12 %LC_PKGS% python -c "import PySide6.QtMultimedia, UnityPy, moderngl, cv2" >nul 2>&1
 if errorlevel 1 (
@@ -10,7 +10,7 @@ if errorlevel 1 (
   if errorlevel 1 ( echo Python packages could not be loaded - check the internet connection and start again. & pause & exit /b 1 )
 )
 echo Starting LegeClo Watch ...
-"%UV%" run --offline --python 3.12 %LC_PKGS% python "programme\watch_qt.py"
+"%UV%" run --offline --python 3.12 %LC_PKGS% python "programs\watch_qt.py"
 if errorlevel 1 (
   echo.
   echo LegeClo Watch stopped with an error - see the message above and Logs\Watch_log.txt.

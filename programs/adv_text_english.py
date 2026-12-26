@@ -5,7 +5,7 @@ Quelle : Sicherung_adv_<Zeit>\\Export\\Text\\adv\\scenario\\*.evsc   (die alten,
 Ziel   : <resource>\\adv\\scenario\\<name>.evsc.bytes               (Unity-Buendel mit dem TextAsset <name>.evsc)
 Ablauf : Je Datei wird die Sprache des Textes bestimmt (Kana/Ideogramme gegen lateinische Saetze). Nur Dateien, deren Text ENGLISCH ist, werden
          zurueckgespielt: das TextAsset im vorhandenen Buendel wird durch das alte Skript ersetzt (Buendel neu verpackt, LZ4).
-         Das jetzige Buendel (chinesisch aus dem Import) wird vorher unveraendert nach Sicherung_Text_Chinesisch_<Zeit>\\resource\\adv\\scenario kopiert.
+         Das jetzige Buendel (chinesisch aus dem Import) wird vorher unveraendert nach Backup_Text_Chinese_<Zeit>\\resource\\adv\\scenario kopiert.
          Nichts wird geloescht. Export wird NICHT angefasst (neu umwandeln = Adv_Neu_Aus_Import-Schritt 'umwandeln' bzw. Studio-Sync).
 Zusatz : Liegt Handy_Text\\scenario (Kopie vom Handy, Handy_Text_Pruefen.bat) neben dem Programm, werden dort ENGLISCHE Buendel, deren Gegenstueck in resource nicht englisch ist
          (z. B. weil die Sicherung nur japanisch hatte), unveraendert nach resource kopiert (das alte Buendel vorher ebenfalls nach Sicherung_Text_Chinesisch).
@@ -37,7 +37,7 @@ SATZ = re.compile(r"[A-Za-z][A-Za-z0-9 ',.!?;:\-’…\"()]{24,}")
 
 
 def sprache(data):
-    """-> ('en'|'zh'|'ja'|'leer'|'gemischt', Zeichen latein, Zeichen cjk). Nur der Text der Datei (UTF-8-Zeichenketten) zaehlt."""
+    """-> ('en'|'zh'|'ja'|'empty'|'mixed', Zeichen latein, Zeichen cjk). Nur der Text der Datei (UTF-8-Zeichenketten) zaehlt."""
     t = data.decode("utf-8", "ignore")
     lat = sum(len(m) for m in SATZ.findall(t) if m.count(" ") >= 3)
     kana = len(KANA.findall(t)); han = len(HAN.findall(t)); cjk = kana + han
@@ -45,7 +45,7 @@ def sprache(data):
     if cjk == 0: return "en", lat, cjk
     if lat >= 3 * cjk: return "en", lat, cjk
     if cjk >= 3 * lat: return ("ja" if kana > han * 0.05 else "zh"), lat, cjk
-    return "gemischt", lat, cjk
+    return "mixed", lat, cjk
 
 
 def text_von_buendel(path):
@@ -85,11 +85,11 @@ def main():
             except OSError: pass
     ziel = {p.name.lower(): p for p in dst.iterdir() if p.is_file()}
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    zh_dir = HERE.parent / f"Sicherung_Text_Chinesisch_{stamp}" / "resource" / "adv" / "scenario"
+    zh_dir = HERE.parent / f"Backup_Text_Chinese_{stamp}" / "resource" / "adv" / "scenario"
     files = sorted(src.glob("*.evsc"))
     log(f"{len(files)} old scripts in the backup")
     from collections import Counter
-    zaehl = Counter(); listen = {k: [] for k in ("zh", "ja", "gemischt", "empty", "ohne_ziel", "fehler", "gleich", "vom_handy")}
+    zaehl = Counter(); listen = {k: [] for k in ("zh", "ja", "mixed", "empty", "without target", "errors", "already the same", "from the phone")}
     fertig = 0
     busy = HERE / "sync_busy.flag"
     if not a.zaehlen:
@@ -105,12 +105,12 @@ def main():
                     listen[sp].append(f.stem); continue
                 tz = ziel.get(f.stem.lower() + ".evsc.bytes")
                 if tz is None:
-                    listen["ohne_ziel"].append(f.stem); continue
+                    listen["without target"].append(f.stem); continue
                 e, o, t, cur = text_von_buendel(tz)
                 if o is None:
-                    listen["fehler"].append(f.stem + " (no TextAsset in the bundle)"); continue
+                    listen["errors"].append(f.stem + " (no TextAsset in the bundle)"); continue
                 if cur == data:
-                    listen["gleich"].append(f.stem); continue
+                    listen["already the same"].append(f.stem); continue
                 if a.zaehlen:
                     fertig += 1; continue
                 zh_dir.mkdir(parents=True, exist_ok=True)
@@ -135,10 +135,10 @@ def main():
                 # Gegenprobe: neu laden und Byte fuer Byte vergleichen
                 _e, _o, _t, chk = text_von_buendel(tz)
                 if chk != data:
-                    shutil.copy2(kopie, tz); listen["fehler"].append(f.stem + " (cross-check failed, original copied back)"); continue
+                    shutil.copy2(kopie, tz); listen["errors"].append(f.stem + " (cross-check failed, original copied back)"); continue
                 fertig += 1
             except Exception as ex:  # noqa: BLE001
-                listen["fehler"].append(f"{f.stem}: {type(ex).__name__}: {ex}")
+                listen["errors"].append(f"{f.stem}: {type(ex).__name__}: {ex}")
             if i % 200 == 0: log(f"  {i}/{len(files)}  restored: {fertig}")
         hd = _d("Phone_Text") / "scenario"
         if hd.is_dir():
@@ -151,7 +151,7 @@ def main():
                     _e2, _o2, _t2, cur = text_von_buendel(tz)
                     if _o2 is not None and sprache(cur)[0] == "en": continue
                     if a.zaehlen:
-                        listen["vom_handy"].append(hf.name); continue
+                        listen["from the phone"].append(hf.name); continue
                     zh_dir.mkdir(parents=True, exist_ok=True)
                     kopie = zh_dir / tz.name
                     if not kopie.exists(): shutil.copy2(tz, kopie)
@@ -169,9 +169,9 @@ def main():
                         try: tmp.unlink()
                         except OSError: pass
                         raise err
-                    listen["vom_handy"].append(hf.name)
+                    listen["from the phone"].append(hf.name)
                 except Exception as ex:  # noqa: BLE001
-                    listen["fehler"].append(f"{hf.name} (phone): {type(ex).__name__}: {ex}")
+                    listen["errors"].append(f"{hf.name} (phone): {type(ex).__name__}: {ex}")
     finally:
         if not a.zaehlen:
             try:
@@ -179,14 +179,14 @@ def main():
             except OSError: pass
     rep = BER / "Adv_Text_English_Report.txt"
     with open(rep, "w", encoding="utf-8") as fh:
-        fh.write(f"Adv_Text_Englisch {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  ({'only counted' if a.zaehlen else 'applied'})\nBackup: {sich}\nZiel: {dst}\n")
+        fh.write(f"Adv_Text_English {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  ({'only counted' if a.zaehlen else 'applied'})\nBackup: {sich}\nTarget: {dst}\n")
         if not a.zaehlen: fh.write(f"Chinese bundles backed up in: {zh_dir.parent.parent.parent}\n")
         fh.write(f"\nLanguage of the old scripts: {dict(zaehl)}\n{'to restore' if a.zaehlen else 'restored'} (English, different from now): {fertig}\n")
         for k, v in listen.items():
             fh.write(f"\n=== {k}: {len(v)} ===\n")
             for n in v: fh.write(n + "\n")
     log(f"Language: {dict(zaehl)}")
-    log(f"{'To restore' if a.zaehlen else 'Restored'}: {fertig};  already the same: {len(listen['gleich'])};  without target: {len(listen['ohne_ziel'])};  errors: {len(listen['fehler'])}")
+    log(f"{'To restore' if a.zaehlen else 'Restored'}: {fertig};  already the same: {len(listen['already the same'])};  without target: {len(listen['without target'])};  errors: {len(listen['errors'])}")
     log(f"Report: {rep}")
 
 

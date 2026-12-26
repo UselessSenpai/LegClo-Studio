@@ -177,7 +177,7 @@ class Regeln:
             except evsc.NichtZuordenbar as ex:
                 text = f"English, not mixable ({ex})"
             except Exception as ex:  # noqa: BLE001
-                self.log(f"  Mischen {rel}: {type(ex).__name__}: {ex} - English file stays unchanged")
+                self.log(f"  Mixing {rel}: {type(ex).__name__}: {ex} - English file stays unchanged")
                 text = f"English, mixing failed ({type(ex).__name__})"
         self.pruef[rel] = {"handy_groesse": handy_groesse, "ergebnis": text, "zeit": zeit}
         return True, text

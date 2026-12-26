@@ -14,7 +14,7 @@ DE = {
     "Size": "Groesse", "Frames/s": "Bilder/s", "Quality": "Qualitaet", "Subtitles": "Untertitel", "Player name": "Spielername",
     "Music": "Musik", "Voice": "Stimme", "Effects": "Effekte", "Language (after restart)": "Sprache (nach Neustart)",
     "Start": "Starten", "Cancel": "Abbrechen", "Watch": "Ansehen",
-    "Skin package (programme\\skin) missing - plain interface": "Skin-Paket (programme\\skin) fehlt - schlichte Oberflaeche",
+    "Skin package (programs\\skin) missing - plain interface": "Skin-Paket (programs\\skin) fehlt - schlichte Oberflaeche",
     "Choose folder": "Ordner waehlen",
     "%d scenes": "%d Szenen",
     "Source folder is not a resource folder with adv\\scenario": "Quellpfad zeigt auf keinen resource-Ordner mit adv\\scenario",

@@ -54,7 +54,7 @@ def DRAW(*a, **k):
     return raster.draw(*a, **k)
 import os, shutil
 import sys as _sys
-_sys.path.insert(0, str(HERE.parent))      # programme/ (paths.py)
+_sys.path.insert(0, str(HERE.parent))      # programs/ (paths.py)
 import paths as _paths
 
 
@@ -757,7 +757,7 @@ def jingle_wav(cue=JINGLE_CUE):
 
 
 def _card_dir():
-    """Ordner mit den aus den Spieldateien gelesenen Kartendaten (programme/story/kapitelkarte; sonst <Export>/Kapitelkarte)"""
+    """Ordner mit den aus den Spieldateien gelesenen Kartendaten (programs/story/chapter_card_data; sonst <Export>/Kapitelkarte)"""
     for d in (HERE / 'chapter_card_data', ROOT / 'Chapter card'):
         if (d / 'tree.json').exists(): return d
     return None

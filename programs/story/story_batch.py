@@ -11,7 +11,7 @@ for i, c in enumerate(steps):
                 except OSError: pass
         continue
     if c[0] == "@concat":
-        lst = c[1] + ".liste.txt"
+        lst = c[1] + ".list.txt"
         with open(lst, "w", encoding="utf-8") as f:
             f.write("".join("file '%s'\n" % os.path.abspath(p).replace("\\", "/") for p in c[2:]))
         r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", c[1]])

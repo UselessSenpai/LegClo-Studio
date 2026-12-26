@@ -74,17 +74,17 @@ def main():
     print((r.stdout.strip().splitlines() or [""])[-1])
     d = ziel / pfad.rsplit("/", 1)[1]
     files = sorted(d.glob("*.evsc*"))
-    zaehl = Counter(); li = {"en": [], "zh": [], "ja": [], "gemischt": [], "empty": [], "fehler": []}
+    zaehl = Counter(); li = {"en": [], "zh": [], "ja": [], "mixed": [], "empty": [], "errors": []}
     for f in files:
         try:
             e, o, t, b = T.text_von_buendel(f) if f.name.lower().endswith(".bytes") else (None, None, None, f.read_bytes())
-            if b is None: li["fehler"].append(f.name + " (no TextAsset)"); continue
+            if b is None: li["errors"].append(f.name + " (no TextAsset)"); continue
             s, lat, cjk = T.sprache(b); zaehl[s] += 1; li[s].append(f.name)
         except Exception as ex:  # noqa: BLE001
-            li["fehler"].append(f"{f.name}: {type(ex).__name__}: {ex}")
+            li["errors"].append(f"{f.name}: {type(ex).__name__}: {ex}")
     rep = BER / "Phone_Text_Report.txt"
     with open(rep, "w", encoding="utf-8") as fh:
-        fh.write(f"Handy_Text {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}\nPhone {ser}: {pfad}\nKopie: {d}\n\nLanguage: {dict(zaehl)}\n")
+        fh.write(f"Phone_Text {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}\nPhone {ser}: {pfad}\nCopy: {d}\n\nLanguage: {dict(zaehl)}\n")
         for k, v in li.items():
             fh.write(f"\n=== {k}: {len(v)} ===\n"); fh.writelines(x + "\n" for x in v)
     print("Language of the scripts on the phone:", dict(zaehl)); print("Report:", rep)

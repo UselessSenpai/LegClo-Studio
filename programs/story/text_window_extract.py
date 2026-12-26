@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-time extract of the game's story text box for text_window.py -> programme/story/text_window/ (made on 23 December 2026).
+"""One-time extract of the game's story text box for text_window.py -> programs/story/text_window/ (made on 23 December 2026).
 Needs: UnityPy, TypeTreeGeneratorAPI, scipy. Call: python text_window_extract.py <data.unity3d of the game app> <Dump/DummyDll> [<script folder> ...]
 Sources: resources.assets prefab AdvUIView (GameObjects AdvWindow, NameBaseImage, NameText, MessageText, PageIamge, WindowFadeSlider), sprites ADVBackgroundWindow,
 AdvNamePlate, ADVIconWindow; sharedassets0.assets TMP fonts and materials used there; line break rules of TextMesh Pro.

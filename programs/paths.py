@@ -5,13 +5,14 @@ Install folder (this repository):
   Tools/      external programs, downloaded by the first-start setup (uv, Python, ffmpeg, vgmstream, node); the only place they are taken from
   Data/       program data (Watch texts, master tables, Studio state)
   _Temp/      temporary work folders (deleted after use)
-  programme/  the program
+  programs/  the program
 Nothing outside the install folder is used.
 """
+import re
 import os
 from pathlib import Path
 
-APP = Path(__file__).resolve().parent          # programme/
+APP = Path(__file__).resolve().parent          # programs/
 INSTALL = APP.parent                           # install folder (repository root)
 GAME_DATA = INSTALL / "GameData"
 TOOLS = INSTALL / "Tools"
@@ -102,10 +103,39 @@ def _merge(src, dst):
         src.rmdir()
 
 
+def _old_program_folder(root):
+    """Up to 0.1.55-beta the program folder was called programme. Git moves the program files itself; what it does not know is brought along: the pictures and voices already converted. Python's own leftovers are removed, anything else stays."""
+    old = root / "programme"
+    if not old.is_dir() or old.is_symlink() or (old / "paths.py").exists(): return      # still a complete older version: not touched
+    try:
+        if (old / "watch_cache").is_dir(): _merge(old / "watch_cache", root / "programs" / "watch_cache")
+        for d in sorted(old.rglob("__pycache__"), reverse=True):
+            for f in d.glob("*.pyc"): f.unlink()
+            if not any(d.iterdir()): d.rmdir()
+        for n in ("encoder_detection.json", "kodierer_erkennung.json"): (old / n).unlink(missing_ok=True)      # found out again
+        for d in sorted((x for x in old.rglob("*") if x.is_dir()), key=lambda x: len(x.parts), reverse=True):
+            if not any(d.iterdir()): d.rmdir()
+        if not any(old.iterdir()): old.rmdir()
+    except OSError as ex:
+        print("The old folder programme could not be cleared completely: %s" % ex, flush=True)
+
+
+def _old_changelogs(root):
+    """A new version unpacked over an older folder: only the changelog of the running version stays, it contains all earlier ones."""
+    from version import STUDIO_VERSION
+    now = "CHANGELOG_%s.md" % STUDIO_VERSION
+    if not (root / now).is_file(): return
+    for f in root.glob("CHANGELOG*.md"):
+        if f.name != now and re.fullmatch(r"CHANGELOG(_\d+\.\d+\.\d+[-\w.]*)?\.md", f.name):
+            try: f.unlink()
+            except OSError: pass
+
+
 def migrate(root=None):
     """Once after updating from 6.4.0-test: move the user's own data from the German folder names to the English ones. Never overwrites or deletes a file."""
     root = Path(root or INSTALL)
-    pairs = [(root / a, root / b) for a, b in _OLD_FOLDERS] + [(root / "programme" / "watch_cache" / a, root / "programme" / "watch_cache" / b) for a, b in _OLD_CACHES]
+    _old_program_folder(root); _old_changelogs(root)
+    pairs = [(root / a, root / b) for a, b in _OLD_FOLDERS] + [(root / "programs" / "watch_cache" / a, root / "programs" / "watch_cache" / b) for a, b in _OLD_CACHES]
     for old, new in pairs:
         if old.is_dir() and not old.is_symlink():
             try:

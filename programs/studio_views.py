@@ -243,7 +243,7 @@ class ProductionPage(QWidget):
                 sc = QTreeWidgetItem([f"{s.char.replace('hs_', '')} · {s.scene}", ""])
                 if name == "Failed":
                     sc.setText(1, s.fail)
-                    sc.addChild(QTreeWidgetItem([T("Note"), T("Fix the cause, then 'Re-check failed'. Details: produktion_fehler.txt")]))
+                    sc.addChild(QTreeWidgetItem([T("Note"), T("Fix the cause, then 'Re-check failed'. Details: production_errors.txt")]))
                 elif name == "Incomplete":
                     sc.setText(1, f"{len(s.missing)} {T('part(s) missing')}")
                     for it in s.missing:

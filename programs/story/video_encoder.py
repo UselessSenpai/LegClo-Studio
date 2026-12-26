@@ -1,5 +1,5 @@
 """Choose the video encoder: on the first start, find out once which hardware encoder really works with this ffmpeg build and graphics card
-(trial encoding, nothing assumed from the name) and remember the result in programme\\encoder_detection.json. Detection runs again when ffmpeg or the
+(trial encoding, nothing assumed from the name) and remember the result in programs\\encoder_detection.json. Detection runs again when ffmpeg or the
 graphics card changes. Order: NVENC (Nvidia) > AMF (AMD) > QSV (Intel) > libx264 (CPU). Override: set LEGECLO_ENCODER=x264 (or force nvenc/amf/qsv).
 The picture before encoding is the same for every encoder (same rgb24 -> yuv420p conversion in ffmpeg); only the compression differs."""
 import json, os, shutil, subprocess, time

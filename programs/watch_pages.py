@@ -2,7 +2,7 @@
 Pages: Title -> Char Story (hub) -> Story Theater / Reprint Events; Back on Theater/Reprint returns to Char Story, Back on Char Story to the title.
 Every picture comes from the game files (watch_bilder), every text from the master tables (watch_texte); nothing is drawn or written by hand.
 """
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import datetime
 import random
 import re
@@ -16,6 +16,7 @@ import numpy as np
 import watch_event
 import watch_figure
 from ui_lang import T
+from version import STUDIO_VERSION
 
 W, H = 1280, 720
 BROWN = QColor("#5a3a22"); OUTLINE = QColor("#6b3d1c"); WHITE = QColor("#ffffff")
@@ -343,6 +344,7 @@ class OptionsWindow(Popup):
         outlined_text(p, QRectF(270, 72, 740, 44), T("Options"), 30)
         for y, t in self.heads: r = QRectF(320, y, 640, 32); draw_sprite(p, "CommonPlateLabelA", r); outlined_text(p, r, t, 18)
         for y, t in self.rows: plain_text(p, QRectF(330, y, 330, 44), t, 20)
+        plain_text(p, QRectF(780, 616, 180, 28), "Version " + STUDIO_VERSION, 14, flags=Qt.AlignRight | Qt.AlignVCenter)
 
 
 def _pill(name, t, px):

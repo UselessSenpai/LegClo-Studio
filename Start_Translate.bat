@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-call "programme\bootstrap.cmd"
+call "programs\bootstrap.cmd"
 if errorlevel 1 ( pause & exit /b 1 )
 "%UV%" run --offline --python 3.12 %LC_PKGS% python -c "import PySide6.QtMultimedia, UnityPy, moderngl, cv2" >nul 2>&1
 if errorlevel 1 (
@@ -18,7 +18,7 @@ if errorlevel 1 (
   if errorlevel 1 ( set "LC_JP=" & echo Not loaded - the furigana come from the dictionary only. )
 )
 echo Starting LegeClo Translate ...
-"%UV%" run --offline --python 3.12 %LC_PKGS% %LC_JP% python "programme\translate_qt.py"
+"%UV%" run --offline --python 3.12 %LC_PKGS% %LC_JP% python "programs\translate_qt.py"
 if errorlevel 1 (
   echo.
   echo LegeClo Translate stopped with an error - see the message above and Logs\Translate_log.txt.

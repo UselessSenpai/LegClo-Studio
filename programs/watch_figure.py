@@ -1,6 +1,6 @@
 """Watch app: the character's standing Spine model, animated like on the game's character page.
 
-Game data only: standing files resource/characters/<id>/avatar/standing/ (converted with game_extract into programme/watch_cache/figures),
+Game data only: standing files resource/characters/<id>/avatar/standing/ (converted with game_extract into programs/watch_cache/figures),
 decoration pattern 1 (AdvPattern01 = standard, FacialExpressionDataAsset), animation = face pattern 0 / face type 1
 (AnimationAvatar: FacePatternIndexDefault = 0, faceType_Min = 1). While a voice plays, its FaceType (CharacterVoice.csv) is shown.
 Poses come from the same Spine pose server as the scenes (story_render.pose_daten); drawing uses its own copy of raster_gl

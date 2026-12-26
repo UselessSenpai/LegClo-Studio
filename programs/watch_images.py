@@ -1,9 +1,9 @@
 """Watch app: pictures straight from the game files (nothing drawn by hand).
 
-- UI sprites by name from the APK, with the sprite's 9-slice border (m_Border): shipped in programme/watch_assets (cut from
+- UI sprites by name from the APK, with the sprite's 9-slice border (m_Border): shipped in programs/watch_assets (cut from
   legeclo-x_95/assets/bin/Data/data.unity3d; rebuilt only if missing and the APK data lies in GameData/legeclo-x_95).
 - Textures from resource bundles (album thumbnails, event logos, backgrounds), found by the game's own file list (resource/fileInfo).
-Resource textures are cached as PNG in programme/watch_cache/ (not published; rebuilt from the game files when missing).
+Resource textures are cached as PNG in programs/watch_cache/ (not published; rebuilt from the game files when missing).
 QImage only (thread-safe); the window turns them into QPixmap.
 """
 __version__ = "0.1.0"
