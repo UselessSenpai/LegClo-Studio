@@ -8,6 +8,24 @@ $work = Join-Path $Root '_Temp/Update'; $journal = Join-Path $work 'journal.txt'
 $ci = [StringComparer]::OrdinalIgnoreCase
 
 function Say($t) { Write-Host $t; $log.Add("$t") }
+$script:shown = ''
+function Bar($what, $done, $total, $unit) {      # one line that fills up; without a known total only the amount is shown
+    if ([Console]::IsOutputRedirected) { return }
+    if ($total -gt 0) { $part = [Math]::Min(1.0, $done / $total); $n = [int][Math]::Floor($part * 30); $t = '  {0,-12} [{1}{2}] {3,3} %' -f $what, ('#' * $n), ('-' * (30 - $n)), [int][Math]::Floor($part * 100); if ($unit) { $t += '  {0} of {1} {2}' -f $done, $total, $unit } }
+    else { $t = '  {0,-12} {1} {2}' -f $what, $done, $unit }
+    if ($t -ne $script:shown) { [Console]::Write("`r" + $t.PadRight([Math]::Max($script:shown.Length, $t.Length))); $script:shown = $t }
+}
+function BarEnd() { if ($script:shown) { [Console]::WriteLine(); $script:shown = '' } }
+function Download($url, $file) {
+    $q = [Net.HttpWebRequest]::Create($url); $q.UserAgent = 'LegeClo-Update'; $q.Timeout = 60000; $q.ReadWriteTimeout = 60000
+    $a = $q.GetResponse()
+    try {
+        $size = $a.ContentLength; $in = $a.GetResponseStream(); $out = [IO.File]::Create($file); $buf = New-Object byte[] 262144; $sum = 0L
+        $mb = 0; if ($size -gt 0) { $mb = [Math]::Round($size / 1MB, 1) }
+        try { while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) { $out.Write($buf, 0, $n); $sum += $n; Bar 'Download' ([Math]::Round($sum / 1MB, 1)) $mb 'MB' } } finally { $out.Dispose(); $in.Dispose() }
+        if ($size -gt 0 -and $sum -ne $size) { throw 'the download was cut off' }
+    } finally { $a.Dispose(); BarEnd }
+}
 function Full($rel) { Join-Path $Root $rel }
 function VersionOf($text) { [regex]::Match($text, '(?m)^STUDIO_VERSION = "(\d+\.\d+\.\d+[-\w.]*)"').Groups[1].Value }
 function IsNewer($a, $b) {      # 0.1.10 is newer than 0.1.9; 1.0.0 is newer than 1.0.0-beta
@@ -22,9 +40,12 @@ function BlobSha([byte[]]$data) {      # the checksum Git uses for a file
     $h = [Text.Encoding]::ASCII.GetBytes("blob $($data.Length)`0"); $s = [Security.Cryptography.SHA1]::Create()
     try { $null = $s.TransformBlock($h, 0, $h.Length, $h, 0); $null = $s.TransformFinalBlock($data, 0, $data.Length); return ([BitConverter]::ToString($s.Hash) -replace '-', '').ToLowerInvariant() } finally { $s.Dispose() }
 }
-function Fetch($url, $accept) { (Invoke-WebRequest -Uri $url -UseBasicParsing -Headers @{ Accept = $accept; 'User-Agent' = 'LegeClo-Update' } -TimeoutSec 60).Content }
+function Fetch($url, $accept) {
+    $c = (Invoke-WebRequest -Uri $url -UseBasicParsing -Headers @{ Accept = $accept; 'User-Agent' = 'LegeClo-Update' } -TimeoutSec 60).Content
+    if ($c -is [byte[]]) { [Text.Encoding]::UTF8.GetString($c) } else { $c }
+}
 function FileList($commit) {      # path -> checksum of every file of a version
-    $t = Fetch "$Api/git/trees/$($commit)?recursive=1" 'application/vnd.github+json'; if ($t -is [byte[]]) { $t = [Text.Encoding]::UTF8.GetString($t) }
+    $t = Fetch "$Api/git/trees/$($commit)?recursive=1" 'application/vnd.github+json'
     if ($t -notmatch '"truncated"\s*:\s*false') { throw 'the file list from GitHub is not complete' }
     $d = New-Object 'System.Collections.Generic.Dictionary[string,string]' $ci
     foreach ($m in [regex]::Matches($t, '"path"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"mode"\s*:\s*"(\d+)"\s*,\s*"type"\s*:\s*"(\w+)"\s*,\s*"sha"\s*:\s*"([0-9a-f]{40})"')) {
@@ -71,8 +92,8 @@ function UpdateWithZip($have) {
     if ($old -eq $new) { return $false }
     $list = FileList $new
     $was = $null; if ($old -match '^[0-9a-f]{40}$') { $was = FileList $old }
-    Say 'Downloading (about 40 MB) ...'
-    Invoke-WebRequest -Uri "$Web/archive/$new.zip" -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'LegeClo-Update' } -TimeoutSec 1800
+    Say 'Loading the newest version from GitHub (about 40 MB) ...'
+    Download "$Web/archive/$new.zip" $zip
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     $steps = New-Object System.Collections.Generic.List[string]; $kept = New-Object System.Collections.Generic.List[string]; $own = New-Object System.Collections.Generic.List[string]
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' $ci; $ver = ''
@@ -84,7 +105,7 @@ function UpdateWithZip($have) {
             $ms = New-Object IO.MemoryStream; $st = $e.Open(); try { $st.CopyTo($ms) } finally { $st.Dispose() }; $data = $ms.ToArray(); $ms.Dispose()
             if ($rel -eq $marker) { if ([Text.Encoding]::ASCII.GetString($data).Trim() -ne $new) { throw 'the download belongs to another version' } }
             elseif ((BlobSha $data) -ne $list[$rel]) { throw "the download is damaged: $rel" }
-            $null = $seen.Add($rel)
+            $null = $seen.Add($rel); Bar 'Checking' $seen.Count $list.Count 'files'
             if ($rel -eq 'programs/version.py') { $ver = VersionOf ([Text.Encoding]::UTF8.GetString($data)); if (-not $ver) { throw 'the version of the download cannot be read' }; if (-not (IsNewer $ver $have)) { return $false } }
             $to = Full $rel; $exists = [IO.File]::Exists($to)
             if ([IO.Directory]::Exists($to)) { throw "there is a folder with the name of a program file: $rel" }
@@ -96,7 +117,7 @@ function UpdateWithZip($have) {
             if (BehindLink $rel) { continue }
             $s = Join-Path $work "new/$rel"; $null = [IO.Directory]::CreateDirectory((Split-Path $s)); [IO.File]::WriteAllBytes($s, $data)
             $steps.Add($(if ($exists) { "rep`t$rel" } else { "add`t$rel" })) }
-    } finally { $z.Dispose() }
+    } finally { $z.Dispose(); BarEnd }
     if ($seen.Count -ne $list.Count) { throw 'the download is not complete' }
     if ($was) { foreach ($rel in $was.Keys) {
         if ($list.ContainsKey($rel) -or -not [IO.File]::Exists((Full $rel)) -or (BehindLink $rel)) { continue }
@@ -108,8 +129,9 @@ function UpdateWithZip($have) {
         Say "You had changed $($own.Count) program files. Your versions are in the folder $(Split-Path $keep -Leaf)" }
     [IO.File]::WriteAllLines($journal, $steps)
     try {
-        foreach ($x in $steps) { $k, $rel = $x -split "`t", 2; if ($k -eq 'del') { Drop (Full $rel) } else { Put (Join-Path $work "new/$rel") (Full $rel) } }
-    } catch { $why = $_.Exception.Message; Restore; throw "a file could not be replaced, the version before is restored: $why" }
+        $i = 0; foreach ($x in $steps) { $k, $rel = $x -split "`t", 2; if ($k -eq 'del') { Drop (Full $rel) } else { Put (Join-Path $work "new/$rel") (Full $rel) }; Bar 'Replacing' (++$i) $steps.Count 'files' }
+        BarEnd
+    } catch { BarEnd; $why = $_.Exception.Message; Restore; throw "a file could not be replaced, the version before is restored: $why" }
     Drop $journal
     foreach ($x in $steps) { if ($x.StartsWith("del`t")) { $p = Split-Path (Full $x.Substring(4)); while ($p.Length -gt $Root.Length -and [IO.Directory]::Exists($p) -and -not [IO.Directory]::GetFileSystemEntries($p)) { [IO.Directory]::Delete($p); $p = Split-Path $p } } }
     if ($kept.Count) { Say "Kept as you changed them: $($kept.Count) files in Data, Translate or no longer part of the program"; foreach ($rel in $kept) { $log.Add("  kept: $rel") } }
@@ -160,10 +182,10 @@ try {
     if (Test-Path -LiteralPath (Full '.git')) { UpdateWithGit $have } else { $null = UpdateWithZip $have }
     $now = VersionOf ([IO.File]::ReadAllText((Full 'programs/version.py')))
     ClearWork; RenameFolder $now
-    if ($now -eq $have) { Say "You already have the newest version ($have)." } else { Say "Done: $have -> $now. What is new: CHANGELOG_$now.md" }
+    if ($now -eq $have) { Say "You already have the newest version ($have)." } else { Say ''; Say "Done: $have -> $now"; Say "What is new: CHANGELOG_$now.md" }
     $result = 0
 } catch {
-    Say ''; Say "Nothing was updated: $($_.Exception.Message)"
+    BarEnd; Say ''; Say "Nothing was updated: $($_.Exception.Message)"
     if (-not [IO.File]::Exists($journal)) { ClearWork } else { Say 'Restoring is not finished. Start Update.bat again before you start LegeClo.' }
 }
 try { $null = [IO.Directory]::CreateDirectory((Full 'Logs')); [IO.File]::WriteAllLines((Full 'Logs/Update_log.txt'), $log) } catch { }

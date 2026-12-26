@@ -7,6 +7,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 ### Added
 - **`Update.bat`** in the main folder brings LegeClo to the newest version from GitHub. It only touches files that belong to the program. Game files, Japanese scripts, `Tools`, `Export`, settings and own translations stay as they are.
   - Files in `Data` and `Translate` that you have changed yourself are kept. Changed program files are replaced, your versions are saved in a folder `Backup_...`.
+  - Bars show how far download, check and replacing are.
   - The download is checked file by file before anything is replaced. If something goes wrong, the version before is restored.
   - A folder named `LegeClo-Studio-<version>` gets the new version in its name, and shortcuts to it are adjusted.
   - Versions up to 0.1.56-beta do not have it yet: download LegeClo once more by hand.

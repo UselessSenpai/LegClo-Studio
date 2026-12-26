@@ -53,6 +53,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `Start_Watch_Render.bat` | starts LegeClo Watch |
 | `Start_Translate.bat` | starts LegeClo Translate (see section 3) |
 | `Legacy\Start_Studio.bat` | starts LegeClo Studio |
+| `Update.bat` | loads the newest version of LegeClo |
 | `GameData\` | **your** game data (you copy it here; never uploaded) |
 | `Tools\` | Python, packages, ffmpeg, vgmstream, Node.js, adb (filled by the setup; never uploaded) |
 | `Data\Master\Master_Tables.zip` | the game's master tables (names, episode titles, Story Theater, events) |
@@ -68,7 +69,7 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 ### Update to a new version
 
 1. Close Studio, Watch and Translate.
-2. Double-click `Update.bat` in the main folder. It loads the newest version from GitHub (about 40 MB), or tells you that you already have it.
+2. Double-click `Update.bat` in the main folder. It loads the newest version from GitHub (about 40 MB), or tells you that you already have it. Bars show the progress; at the end you see the name of the changelog.
 
 Only files that belong to the program are replaced. Your game files, scripts, `Tools`, `Export`, settings and translations are not touched.
 
