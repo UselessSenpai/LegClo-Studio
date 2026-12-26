@@ -1,10 +1,10 @@
-# Updates LegeClo to the newest version on GitHub. Started by Update.bat, which copies this file to the temporary folder first, so the program folder can be replaced and renamed.
+# Updates LegeClo to the newest version on GitHub. Started by Update.bat, which copies this file to the temporary folder first, so the program files can be replaced.
 # Only files that belong to the program are touched: the list of them is the file list of the installed and of the newest version on GitHub. Everything else (game files, scripts, Tools, Export, settings, own translations) is never read, changed or deleted.
 # If the version is already the newest one, missing and damaged program files are found and, after a question, loaded again.
 # A folder that was made with Git is updated with Git. If something goes wrong, the state before the update is restored.
 param([Parameter(Mandatory = $true)][string]$Root, [string]$Api = 'https://api.github.com/repos/UselessSenpai/LegClo-Studio', [string]$Web = 'https://github.com/UselessSenpai/LegClo-Studio', [switch]$NoWait, [switch]$Yes)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
-$Root = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/'); $Base = Split-Path $Root; $log = New-Object System.Collections.Generic.List[string]
+$Root = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/'); $log = New-Object System.Collections.Generic.List[string]
 $work = Join-Path $Root '_Temp/Update'; $journal = Join-Path $work 'journal.txt'; $marker = 'programs/commit.txt'
 $ci = [StringComparer]::OrdinalIgnoreCase
 
@@ -75,7 +75,7 @@ function Restore() {      # back to the state before the update; can be repeated
     Drop $journal
 }
 function ClearWork() { if ([IO.Directory]::Exists($work)) { try { [IO.Directory]::Delete($work, $true) } catch { Say "Temporary files are still in $work" } } }
-function RunGit { $ErrorActionPreference = 'Continue'; $o = & git -C $Root -c gc.auto=0 -c maintenance.auto=false @args 2>&1 | ForEach-Object { "$_" }; $script:code = $LASTEXITCODE; $o }
+function RunGit { $ErrorActionPreference = 'Continue'; $o = & git -C $Root @args 2>&1 | ForEach-Object { "$_" }; $script:code = $LASTEXITCODE; $o }
 
 function Ask($t) { if ($Yes) { return $true }; if ($NoWait) { return $false }; return ((Read-Host "$t [Y/N]") -match '^\s*(y|j)') }
 function OwnPlace($rel) { $rel -match '^(Data|Translate)/' -and $rel -notmatch '/README\.\w+$' }      # here changed files belong to the user
@@ -172,51 +172,6 @@ function UpdateWithZip($have) {
     if ($kept.Count) { Say "Kept as you changed them: $($kept.Count) files in Data, Translate or no longer part of the program"; foreach ($rel in $kept) { $log.Add("  kept: $rel") } }
 }
 
-function MoveFolder($from, $to) {      # Windows refuses while any program uses something in the folder, often only for seconds (virus scanner after an update): try for a while
-    for ($i = 1; ; $i++) { try { [IO.Directory]::Move($from, $to); return '' } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ($i -ge 15) { return $e.Message }; Start-Sleep -Milliseconds 1500 } }
-}
-function UsedBy($folder) {      # programs that run from the folder or were started with it, and editors and Git programs that like to keep folders open
-    try {
-        $all = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.ProcessId -ne $PID })
-        $in = @($all | Where-Object { "$($_.ExecutablePath) $($_.CommandLine)".IndexOf($folder, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { "$($_.Name) ($($_.ProcessId))" })
-        $may = @($all | Where-Object { $_.Name -match '^(Code|GitHubDesktop|devenv|pycharm64|adb|git|legeclo_player)\.exe$' } | ForEach-Object { $_.Name } | Sort-Object -Unique)
-        if ($in.Count) { "Used by: $($in -join ', ')" } elseif ($may.Count) { "No program from this folder is running. Running programs that can hold a folder: $($may -join ', ')" } else { 'No program was found that uses it.' }
-    } catch { 'The programs that use it could not be looked up.' }
-}
-
-function RenameFolder($ver) {      # only a folder named LegeClo-Studio-<version> gets the new version in its name; shortcuts and saved folders follow
-    $name = Split-Path $Root -Leaf; $to = "LegeClo-Studio-$ver"
-    if ($name -notmatch '^LegeClo-Studio-\d+\.\d+\.\d+' -or -not $Base) { return }
-    if ($name -ne $to) {
-        if (Test-Path -LiteralPath (Join-Path $Base $to)) { Say "The folder keeps its name, there is already a folder $to"; return }
-        Say 'Renaming the folder ...'; $why = MoveFolder $Root (Join-Path $Base $to)
-        if ($why) { Say "The folder keeps its name, Windows refused to rename it: $why"; Say (UsedBy $Root); Say 'LegeClo works all the same. The next start of Update.bat tries it again.'; return }
-        $script:Root = Join-Path $Base $to; Say "The folder is now called $to" }
-    $rx = [regex]::new(([regex]::Escape($Base.TrimEnd('\', '/')) -replace '\\\\|/', '[\\/]+') + '(?<a>[\\/]+)(?<n>LegeClo-Studio-\d+\.\d+\.\d+[^\\/"<>|:*?;,\r\n]*)', 'IgnoreCase')
-    $fix = [System.Text.RegularExpressions.MatchEvaluator] { param($m) $n = $m.Groups['n']; if (($n.Value.TrimEnd() -eq $to) -or (Test-Path -LiteralPath (Join-Path $Base $n.Value.TrimEnd()))) { $m.Value } else { $m.Value.Substring(0, $n.Index - $m.Index) + $to } }
-    try {
-        $sh = New-Object -ComObject WScript.Shell
-        $dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('StartMenu'), $(if ($env:APPDATA) { Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch' })) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-        $links = @($dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter *.lnk -File -Recurse -ErrorAction SilentlyContinue }) + @(@($Base, $Root) | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter *.lnk -File -ErrorAction SilentlyContinue })
-        foreach ($f in $links) {
-            try {
-                $l = $sh.CreateShortcut($f.FullName); $changed = $false
-                foreach ($k in 'TargetPath', 'Arguments', 'WorkingDirectory', 'IconLocation') { $a = [string]$l.$k; $c = $rx.Replace($a, $fix); if ($c -cne $a) { $l.$k = $c; $changed = $true } }
-                if ($changed) { $l.Save(); Say "Shortcut adjusted: $($f.Name)" }
-            } catch { $log.Add("shortcut not adjusted: $($f.Name): $($_.Exception.Message)") } }
-    } catch { $log.Add("shortcuts not checked: $($_.Exception.Message)") }
-    try {
-        foreach ($app in 'WatchRender', 'Studio', 'Translate') {
-            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\LegeClo\$app", $true); if (-not $key) { continue }
-            foreach ($n in $key.GetValueNames()) { if ($key.GetValueKind($n) -ne 'String') { continue }; $a = [string]$key.GetValue($n); $c = $rx.Replace($a, $fix); if ($c -cne $a) { $key.SetValue($n, $c); $log.Add("setting adjusted: $app, $n") } }
-            $key.Close() }
-    } catch { $log.Add("settings not checked: $($_.Exception.Message)") }
-    try {
-        $cfg = Full 'config.json'
-        if (Test-Path -LiteralPath $cfg) { $a = [IO.File]::ReadAllText($cfg); $c = $rx.Replace($a, $fix); if ($c -cne $a) { [IO.File]::WriteAllText($cfg, $c, (New-Object Text.UTF8Encoding($false))); $log.Add('config.json adjusted') } }
-    } catch { $log.Add("config.json not checked: $($_.Exception.Message)") }
-}
-
 $result = 1; $repaired = 0
 try {
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
@@ -228,7 +183,7 @@ try {
     $have = ''; if ([IO.File]::Exists((Full 'programs/version.py'))) { $have = VersionOf ([IO.File]::ReadAllText((Full 'programs/version.py'))) }; Say "Installed version: $(if ($have) { $have } else { 'cannot be read, everything is loaded again' })"
     if (Test-Path -LiteralPath (Full '.git')) { UpdateWithGit $have } else { UpdateWithZip $have }
     $now = VersionOf ([IO.File]::ReadAllText((Full 'programs/version.py')))
-    ClearWork; RenameFolder $now
+    ClearWork
     if ($now -eq $have) { if ($repaired) { Say "Repaired: $repaired files." }; Say "You already have the newest version ($have)." } else { Say ''; Say "Done: $(if ($have) { "$have -> " })$now"; Say "What is new: CHANGELOG_$now.md" }
     $result = 0
 } catch {
