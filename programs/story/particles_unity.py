@@ -164,10 +164,21 @@ class System:
     # ---- simulation ----
     def reset(self, seed, first=0, loop=None):
         """Start at step `first` (0 = the effect begins, with its prewarm). loop: the setting at the start (None = as in the prefab)."""
-        self.loop = self.loop0 if loop is None else loop; self.on = None; self.acc = 0.0
+        self.loop = self.loop0 if loop is None else loop; kept = self.__dict__.setdefault('_starts', {}); key = (seed, self.loop) if first == 0 and self.prewarm and self.loop else None
+        if key in kept: self._state(kept[key]); return      # hundreds of steps: calculated once (in advance, or with the sample picture before the scene) and not again in the picture in which the effect begins
+        self.on = None; self.acc = 0.0
         self.seed = seed; self.rvec = np.random.RandomState((seed * 7919 + self.idx * 104729 + 17) & 0x7fffffff).random_sample(3); self.n = 0; self.pre = int(round(self.maxlife / DT)) if self.prewarm and self.loop else 0; self.steps = first - (0 if first else self.pre)
         self.scr = (self.steps + self.pre) * DT * self.scroll if self.noise else 0.0; z = lambda *s: np.zeros((0,) + s); self.a = dict(p=z(3), v=z(3), anim=z(3), age=z(), life=z(), size=z(2), rot=z(3), col=z(4), g=z(), r=z(8 if self.velrand else 5), row=z())
         while self.steps < 0: self.step()
+        if key is not None:
+            while len(kept) >= 8: kept.pop(next(iter(kept)))
+            kept[key] = self._state()
+
+    STATE = ('loop', 'on', 'acc', 'seed', 'rvec', 'n', 'pre', 'steps', 'scr')
+    def _state(self, s=None):
+        """Copy of the present state, or (s = such a copy) back to it."""
+        if s is None: return {k: getattr(self, k) for k in self.STATE}, {k: v.copy() for k, v in self.a.items()}
+        self.__dict__.update(s[0]); self.a = {k: v.copy() for k, v in s[1].items()}
 
     def _emit(self, k, ages, end):
         rs = np.random.RandomState((self.seed * 7919 + self.idx * 104729 + (self.steps + self.pre) * 15485863) & 0x7fffffff); u = rs.random_sample      # own start value per step: a jump in time shows the same particles

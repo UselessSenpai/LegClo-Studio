@@ -422,7 +422,7 @@ class Komageki:
         import event_particles as EVP
         inst, seed = self._particles(eid); cell = inst.at(t, seed)
         if cell is None: return
-        ppu = self._ppu(H); sx, sy = self._screen(cell, cam, W, H); todo = []
+        ppu = self._ppu(H); sx, sy = self._screen(cell, cam, W, H); todo = EVP.Todo()
         c = np.array([(cam[0] - cell[0]) * CELL_UNITS, -(cam[1] - cell[1]) * CELL_UNITS, CAM_Z + 0.1 * cell[1] + 0.1])      # camera seen from the effect
         for y in EVP.ordered(inst.sys): todo += EVP.visible(y, W / ppu, c, ppu, sx, sy, W, H)
         if not todo: return
@@ -474,6 +474,7 @@ class Komageki:
     def prepare(self, total):
         """Real time (Watch): all poses of the scene in advance (one round of every animation in use, the blendings, mirrored figures), so that no picture waits for them."""
         fps = float(self.sr.P['SPR_FPS']); need = {}
+        for eid in sorted({e['eid'] for e in self.fx if e['eid'] in PARTICLE_EFFECTS}): inst, seed = self._particles(eid); inst.prepare(seed)
         if self.sr.raster_gl is not None and self.sr.raster_gl.soft is not None: self._map_draw().moves()      # drawing by the processor: find out now whether the map can be kept
 
         def want(r, anim, pv, last, flip):

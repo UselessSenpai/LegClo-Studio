@@ -114,6 +114,7 @@ On every page, the gear at the top right opens the options.
 | Import folder | The game's `resource` folder. Leave empty: the folder in `GameData` is used automatically |
 | Language | Interface language (applies after a restart) |
 | Auto play | After the chosen episode, chapter or event, continue with the next one. The parts of one chapter or event always follow each other |
+| Picture size | Only for watching. **Auto**: weak computers get a smaller picture (900 or 720 rows, scaled up in the window) instead of a stuttering one; Watch learns from every scene played, and the change counts from the next scene on. **1080p**, **900p**, **720p**: fixed. Saved videos always keep their full size |
 | Save video | **Off**: only watch. **While watching**: also save each chosen scene as a video in the export folder. **Only save**: the play button saves the episode, chapter or event without playing it |
 | Quality | small, medium, large or lossless |
 | Export folder | Where saved videos go (default `Export\` in the LegeClo folder). **Open export folder** opens it |

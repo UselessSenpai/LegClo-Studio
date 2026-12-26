@@ -118,11 +118,18 @@ class Renderer(QObject):
         for v in self.cfg.get("variants") or []:
             v["scene"] = None
         for sc in scenes:
-            for name in ("cache", "bgc", "chars", "_voraus", "_off_cache", "_pose_used"):
+            if sc is not None: sc.vorausschauen_ende()
+            for name in ("cache", "bgc", "chars", "_voraus", "_off_cache", "_pose_used", "_pose_bytes"):
                 c = getattr(sc, name, None)
                 if isinstance(c, dict):
                     c.clear()
         del scenes; gc.collect()
+
+    def measured(self):
+        """GUI thread, once per scene: what the scene has shown about the size of the pictures (live_size.result), or None."""
+        if self.stats is None or getattr(self, "_measured", False): return None
+        import live_size
+        self._measured = True; return live_size.result(self.stats.rows, self.way, float(self.cfg["fps"]), (self.cfg["W"], self.cfg["H"]))
 
     def wait(self, ms=None):
         return self._done.wait(None if ms is None else ms / 1000.0)
@@ -449,7 +456,7 @@ class RealtimeDialog(QDialog):
         if not self.seek.isSliderDown(): self.seek.setValue(int(t * 1000))
         self.t_now.setText(fmt_zeit(t * 1000))
         if self.subs and not self._in_picture and self.cbsub.isChecked(): self.sub.setText(untertitel_bei(self.subs, t))
-        if self.z.n // 60 != getattr(self, "_info_n", -1): self._info_n = self.z.n // 60; self.info.setText(T("Real time - engine %.1f ms per frame") % (self.z.ms / max(self.z.n, 1)))
+        if self.z.n // 60 != getattr(self, "_info_n", -1): self._info_n = self.z.n // 60; self.info.setText(T("Real time - engine %.1f ms per frame") % (self.z.ms / max(self.z.n, 1)) + " - %dx%d" % (self.z.cfg["W"], self.z.cfg["H"]))
         if t >= self.total - 0.05 and self.total > 0:
             self.clock.set(self.total, False); self.btn.setText(T("Play"))
             if not getattr(self, "_played_reported", False): self._played_reported = True; self.played.emit()

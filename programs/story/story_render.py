@@ -4,7 +4,7 @@ import zlib
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
 import utf8fix  # noqa
-import sys, json, subprocess, math, functools, re, struct, time, threading
+import sys, json, subprocess, math, functools, re, struct, time, threading, weakref
 from pathlib import Path
 import numpy as np, cv2
 HERE = Path(__file__).resolve().parent
@@ -74,6 +74,10 @@ def ensure_node():
 SPINE = str(HERE / 'spine_pose.bundle.js')
 
 _POSE_NOTES = set()
+POSE_BYTES = 400 << 20      # calculated poses that stay in the memory (Scene.trim_poses)
+def _pose_bytes(d):
+    """Memory of one pose (numbers of its parts, and the packed form for the drawing)."""
+    return 0 if not d else sum(getattr(e.get(k), 'nbytes', 0) for e in d.get('draw') or () for k in ('verts', 'uvs', 'tris')) + (len(d['_g'][0]) + len(d['_g'][1]) if d.get('_g') else 0)
 STACK = 16      # poses per request for the figures; reading an answer stops Python for its whole length, with 48 poses that was up to 25 ms
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
@@ -1368,6 +1372,13 @@ def behind_stage(name):
     raise LayoutNichtBelegt('Scene %s: the moved stage leaves a strip of the picture free, the colour behind it has no evidence for this kind of scene - no clip is created' % name)
 
 
+class _Voraus:
+    """A job that is calculated in advance. join() works from the first moment: a Thread that is not started yet would refuse it."""
+    __slots__ = ('fertig',)
+    def __init__(self): self.fertig = threading.Event()
+    def join(self, timeout=None): self.fertig.wait(timeout)
+
+
 class Scene:
     def __init__(self, path, bg0='ab_997_black', pruefen=False, wahl=None):
         self.name = Path(path).stem; self.bg0 = bg0; self.wahl = wahl; self.ev, self.total = compile_script(path, wahl=wahl); self.chars = {}; self.cache = {}; self.bgc = {}; self._voraus = {}; self._stapel_ab = {}
@@ -1618,7 +1629,7 @@ class Scene:
     def _mv_lesen(self, m, idx):
         """Bild idx der Film-Datei lesen (immer vom Anfang gezaehlt; Suchen nach Bildnummer ist bei unregelmaessigen Zeitstempeln der mp4 nicht bildgenau). Aendert pos/raw - nur ein Aufrufer gleichzeitig."""
         if idx == m['pos'] and m['raw'] is not None: return
-        if idx < m['pos'] or idx - m['pos'] > 90:
+        if idx < m['pos']:      # forwards it only goes on from here, that is never more work than from the beginning
             m['cap'].set(cv2.CAP_PROP_POS_FRAMES, 0); m['pos'] = -1
         while m['pos'] < idx - 1: m['cap'].grab(); m['pos'] += 1
         ok, im = m['cap'].read(); m['pos'] = idx
@@ -1750,15 +1761,16 @@ class Scene:
             n_ = STACK; fps_ = self._fps()
             for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = d_
         if key not in self.cache:
-            b_ = (fi // STACK) * STACK if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen 48er-Grenzen, damit Vorausrechnen und Abruf denselben Stapel meinen
+            b_ = (fi // STACK) * STACK if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen Grenzen (STACK), damit Vorausrechnen und Abruf denselben Stapel meinen
             th_ = self._voraus.pop((cid, an, b_, att), None)
             if th_ is not None: th_.join()      # genau dieser Stapel wird schon im Voraus gerechnet
             if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // STACK) * STACK)] = time.perf_counter()
-        if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten 48er-Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
+        if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
             st_ = (fi // STACK) * STACK; nb_ = st_ + STACK if not um_ or st_ + STACK < um_ else 0; nk_ = (cid, an, nb_, att)
-            if fi - st_ >= 8 and nk_ not in self.cache and nk_ not in self._voraus:
-                th_ = threading.Thread(target=self._pose_stapel, args=(c, cid, an, att, nb_, hide, show), daemon=True); self._voraus[nk_] = th_; th_.start()
+            if fi - st_ >= 8:
+                if nk_ in self.cache: self._pose_used[(cid, an, att, nb_)] = time.perf_counter()      # needed next: trim_poses leaves it (in a long loop it is the one not used for the longest time)
+                elif nk_ not in self._voraus: self._im_voraus(nk_, self._pose_stapel, c, cid, an, att, nb_, hide, show)
         return self.cache[key]
     @staticmethod
     def _prefab_skeleton(l):
@@ -1778,14 +1790,22 @@ class Scene:
             c, key = self._prefab_skeleton(l); d = self._pose_at(c, key, l['anim'], 0, tt if l['anim'] else 0.0, [], [])
             if d.get('clip'): raise LayoutNichtBelegt('Event picture %s: figure %s uses a clipping mask - not implemented, no clip is created' % (e['name'], l['stem']))
             yield ('figure', d, l['tex'], l['scale'] * k, W / 2 + l['x'] * k, H / 2 - l['y'] * k)
-    def trim_poses(self, keep=64, idle=10.0):
-        """Real time (Watch): forget the pose batches (48 poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory."""
-        u = self.__dict__.setdefault('_pose_used', {}); now = time.perf_counter()
+    def trim_poses(self, keep=None, idle=10.0):
+        """Real time (Watch): forget the pose batches (STACK poses each) not used for the longest time; needed again, they are calculated again. Without this a long scene fills the memory.
+        keep = number of batches that stay in any case; None = 192 (3072 poses), fewer if they are larger than POSE_BYTES together, but at least 64."""
+        u = self.__dict__.setdefault('_pose_used', {}); now = time.perf_counter(); size = self.__dict__.setdefault('_pose_bytes', {})
+        if keep is None:
+            if len(u) <= 64: return 0
+            keep = 0; full = 0
+            for _, k in sorted(((v, k) for k, v in list(u.items())), key=lambda x: -x[0]):
+                full += size.get(k, 0)
+                if keep >= 192 or keep >= 64 and full > POSE_BYTES: break
+                keep += 1
         if len(u) <= keep: return 0
-        old = sorted((v, k) for k, v in list(u.items()))[:len(u) - keep]; n = 0
+        old = sorted(((v, k) for k, v in list(u.items())), key=lambda x: x[0])[:len(u) - keep]; n = 0
         for v, k in old:
             if now - v < idle: break
-            u.pop(k, None); cid, an, att, b = k; n += 1
+            u.pop(k, None); size.pop(k, None); cid, an, att, b = k; n += 1; self._voraus.pop((cid, an, b, att), None)      # also the entry of a failed job: it may be tried again
             for j in range(STACK): self.cache.pop((cid, an, b + j, att), None)
             if self._stapel_ab.get((cid, an, att)) == b: self._stapel_ab.pop((cid, an, att), None)
         return n
@@ -1794,13 +1814,27 @@ class Scene:
         if getattr(self, '_vorausladen', False) and raster_gl is not None and d.get('draw'): d['_g'] = raster_gl.pack(d)
         return d
     def _pose_stapel(self, c, cid, an, att, fi, hide, show):
-        """48 Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
+        """STACK Posen ab Bild fi rechnen und merken (wie bisher; im Voraus nur fuer die Echtzeit-Wiedergabe)."""
         n_ = STACK; fps_ = self._fps(); um_ = self._umlauf(c, an)
         if um_: n_ = max(1, min(n_, um_ - fi))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], an, ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))], dict(os.environ, STORY_HIDE=','.join(hide), STORY_SHOW=','.join(show)))): self.cache[(cid, an, fi + j, att)] = self._packed(c['convert'](d_) if 'convert' in c else d_)
         if not hasattr(self, '_stapel_ab'): self._stapel_ab = {}
         self._stapel_ab[(cid, an, att)] = fi
-        if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
+        if getattr(self, '_vorausladen', False):
+            self.__dict__.setdefault('_pose_used', {})[(cid, an, att, fi)] = time.perf_counter()
+            self.__dict__.setdefault('_pose_bytes', {})[(cid, an, att, fi)] = sum(_pose_bytes(self.cache.get((cid, an, fi + j, att))) for j in range(n_))
+    def _im_voraus(self, key, job, *args):
+        """Real time: run the job in the background. The entry in _voraus can be waited for from the first moment and goes away by itself when the job is done (its result is in the cache then), so
+        that the same poses can be calculated in advance again after trim_poses. The entry of a failed job stays: no endless attempts; the drawing thread takes it out, calculates and reports the error."""
+        v = _Voraus()
+        if self._voraus.setdefault(key, v) is not v: return
+        def _lauf():
+            try:
+                job(*args)
+                if self._voraus.get(key) is v: self._voraus.pop(key, None)
+            finally: v.fertig.set()
+        try: threading.Thread(target=_lauf, daemon=True).start()
+        except BaseException: self._voraus.pop(key, None); v.fertig.set(); raise
     def vorausschauen(self, t):
         """Echtzeit (Watch): Posen, die zur spaeteren Zeit t gebraucht werden (Figuren, Spine-Effekte), schon jetzt im Hintergrund rechnen - gleiche Rechnung, nur frueher."""
         try: st = self.state(t)
@@ -1811,47 +1845,54 @@ class Scene:
                 if not c: continue
                 att = st['att'].get(cid, 0); hide = self.hidden_slots(mid, att + 1); show = self.shown_attachments(mid, att + 1); an = self.anim_name(mid, s['expr'], s.get('fpat', 0))
                 fi = int((s['ao'] + (t - s['a0'])) * self._fps() + 1e-6); um_ = self._umlauf(c, an); fi = fi % um_ if um_ else fi; b_ = (fi // STACK) * STACK; k = (mid, an, b_, att)
-                if (mid, an, b_, att) not in self.cache and k not in self._voraus:
-                    th_ = threading.Thread(target=self._pose_stapel, args=(c, mid, an, att, b_, hide, show), daemon=True); self._voraus[k] = th_; th_.start()
+                if k not in self._voraus and k not in self.cache: self._im_voraus(k, self._pose_stapel, c, mid, an, att, b_, hide, show)
             except Exception: pass  # noqa: BLE001
         for l in (event_prefab(st['prefab']['name']).layers if st['prefab'] else ()):
             if l['kind'] != 'spine' or not l['anim']: continue
             c, key = self._prefab_skeleton(l); fi = int((t - st['prefab']['t']) * self._fps() + 1e-6); um_ = self._umlauf(c, l['anim']); fi = fi % um_ if um_ else fi; b_ = (fi // STACK) * STACK; k = (key, l['anim'], b_, 0)
-            if k not in self.cache and k not in self._voraus:
-                th_ = threading.Thread(target=self._pose_stapel, args=(c, key, l['anim'], 0, b_, [], []), daemon=True); self._voraus[k] = th_; th_.start()
+            if k not in self._voraus and k not in self.cache: self._im_voraus(k, self._pose_stapel, c, key, l['anim'], 0, b_, [], [])
         try:      # verschobener Hintergrund (Schuetteln/Zoom-Rand) fuer die spaetere Zeit
             if not st['ov'] and not st['bgx']:
                 V = self._versatz(st, t, P['W'], P['H'])
                 if V['om']:
                     ob = V['ob']; ok_ = (st['bg'], float(ob[0]), float(ob[1])); oc_ = self.__dict__.setdefault('_off_cache', {}); vk_ = ('off',) + ok_
-                    if ok_ not in oc_ and vk_ not in self._voraus:
+                    if vk_ not in self._voraus and ok_ not in oc_:
                         def _job(ok_=ok_, ob=ob, oc_=oc_):
                             u8_ = self._bg_off8(ok_[0], ob)
                             with _OFF_LOCK: oc_[ok_] = u8_
-                        th_ = threading.Thread(target=_job, daemon=True); self._voraus[vk_] = th_; th_.start()
+                        self._im_voraus(vk_, _job)
         except Exception: pass  # noqa: BLE001
         for e in self.ev:
             if e['k'] != 'effect' or len(e['args']) <= 3 or not (e['t'] <= t < e.get('stop', 1e9)): continue
             try:
+                if effekt_typ(str(e['args'][1]))['kind'] != 0: continue      # only Spine effects have poses
                 sk_ = effekt_skelett(str(e['args'][1])); c = self._effekt_laden(sk_)
                 if not c: continue
-                fps_ = max(24.0, float(P['SPR_FPS'])); fi = int((t - e['t']) * fps_ + 1e-6); b_ = (fi // 12) * 12; k = ('eff', sk_, b_)
-                if k not in self.cache and k not in self._voraus:
-                    th_ = threading.Thread(target=self._effekt_stapel, args=(c, sk_, b_), daemon=True); self._voraus[k] = th_; th_.start()
+                d_eff = eff_dur(sk_); tt_ = t - e['t']      # the same time as in _effekt_gpu/_effekt_eins: a loop starts again, a single effect has an end
+                if e['loop']: tt_ = tt_ % d_eff
+                elif tt_ >= d_eff: continue
+                fps_ = max(24.0, float(P['SPR_FPS'])); fi = int(tt_ * fps_ + 1e-6); b_ = (fi // 12) * 12; k = ('eff', sk_, b_)
+                if k not in self._voraus and k not in self.cache: self._im_voraus(k, self._effekt_stapel, c, sk_, b_)
             except Exception: pass  # noqa: BLE001
     def vorausschauen_hinten(self, t):
         """Echtzeit: vorausschauen(t) in einem eigenen Faden (hoechstens einer gleichzeitig) - der Zeichenfaden wartet nie darauf."""
         self._vs_ziel = t      # 16.12.: ein dauerhafter Faden statt je Bild einen neuen zu starten (Thread.start wartete unter Last bis 43 ms)
         ev_ = getattr(self, '_vs_ev', None)
         if ev_ is None:
-            ev_ = self._vs_ev = threading.Event()
+            ev_ = self._vs_ev = threading.Event(); w_ = weakref.ref(self); weakref.finalize(self, ev_.set).atexit = False      # the thread does not keep the scene alive and ends with it
             def _lauf():
                 while True:
-                    ev_.wait(); ev_.clear()
-                    try: self.vorausschauen(self._vs_ziel)
+                    ev_.wait(); ev_.clear(); sc_ = w_()
+                    if sc_ is None or getattr(sc_, '_vs_ende', False): return
+                    try: sc_.vorausschauen(sc_._vs_ziel)
                     except Exception: pass  # noqa: BLE001
+                    del sc_
             threading.Thread(target=_lauf, daemon=True).start()
         ev_.set()
+    def vorausschauen_ende(self):
+        """Real time: the scene is over, the thread of vorausschauen_hinten ends."""
+        self._vs_ende = True; ev_ = getattr(self, '_vs_ev', None)
+        if ev_ is not None: ev_.set()
     def _effekt_stapel(self, c, name, fi):
         n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = self._packed(d_)
@@ -1999,6 +2040,17 @@ class Scene:
                 if k not in self.bgc: self.bgc[k] = np.ascontiguousarray((np.clip(full, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
                 return np.ascontiguousarray(cv2.warpAffine(self.bgc[k], np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
         return np.ascontiguousarray((np.clip(self._bg_off(name, o), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
+    def _off8(self, name, o):
+        """_bg_off8, remembered: the tables of a shake repeat themselves."""
+        oc_ = self.__dict__.setdefault('_off_cache', {}) if _os_env('LEGECLO_BGOFF_CACHE', '1') != '0' else {}; ok_ = (name, float(o[0]), float(o[1]))
+        th_ = self._voraus.pop(('off',) + ok_, None)
+        if th_ is not None: th_.join()      # Echtzeit: wird schon im Voraus gerechnet
+        with _OFF_LOCK: u8_ = oc_.pop(ok_, None)
+        if u8_ is None: u8_ = self._bg_off8(name, o)
+        with _OFF_LOCK:
+            oc_[ok_] = u8_
+            while len(oc_) > (96 if getattr(self, '_vorausladen', False) else 24): oc_.pop(next(iter(oc_)))      # hoechstens 24 (Echtzeit 96) Bilder merken (zuletzt benutzte bleiben)
+        return u8_
     def _bg_off(self, name, o):
         """Hintergrund wie bg(name), aber die ganze Buehne um o = (x, y) Bildpunkte verschoben (Inhalt wandert um +o): sichtbar wird der Rand des
         Hintergrundbilds (AdvBGView-Wurzel 1500x845 Einheiten, bg_full). Ragt der Ausschnitt ueber das Hintergrundbild hinaus: Abbruch (dort waere nichts belegt)."""
@@ -2412,18 +2464,9 @@ class Scene:
             elif om and not kg_bg:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
                 _h0 = time.perf_counter()
                 if st['bgx']:
-                    fr = self._bg_off(st['bg'], ob); fr = self._bg_off(st['bgx'][0], ob) * (1.0 - st['bgx'][1]) + fr * st['bgx'][1]
-                    comp.begin_f(np.ascontiguousarray(fr, np.float32))
+                    p_ = float(min(1.0, max(0.0, st['bgx'][1]))); comp.begin_u8(None, cv2.addWeighted(self._off8(st['bgx'][0], ob), 1.0 - p_, self._off8(st['bg'], ob), p_, 0.0))      # both pictures with 8 bit numbers like the moved background without a fade
                 else:      # 16.12.: gleiche Verschiebung (Schuettel-Tabellen wiederholen sich) -> fertiges 8-Bit-Bild wiederverwenden (dieselben Bytes, nur nicht neu gerechnet)
-                    oc_ = self.__dict__.setdefault('_off_cache', {}) if _os_env('LEGECLO_BGOFF_CACHE', '1') != '0' else {}; ok_ = (st['bg'], float(ob[0]), float(ob[1]))
-                    th_ = self._voraus.pop(('off',) + ok_, None)
-                    if th_ is not None: th_.join()      # Echtzeit: wird schon im Voraus gerechnet
-                    with _OFF_LOCK: u8_ = oc_.pop(ok_, None)
-                    if u8_ is None: u8_ = self._bg_off8(st['bg'], ob)
-                    with _OFF_LOCK:
-                        oc_[ok_] = u8_
-                        while len(oc_) > (96 if getattr(self, '_vorausladen', False) else 24): oc_.pop(next(iter(oc_)))      # hoechstens 24 (Echtzeit 96) Bilder merken (zuletzt benutzte bleiben)
-                    comp.begin_u8(None, u8_)
+                    comp.begin_u8(None, self._off8(st['bg'], ob))
                 self._hy('Background moved', _h0)
             elif st['bgx'] and not kg_bg and st['bgx'][2] in (1, 2): comp.begin(st['bgx'][0], self.bg(st['bgx'][0])); comp.blend_bg(st['bg'], self.bg(st['bg']), st['bgx'][1])      # Typ 1/2: Ueberblendung auf der GPU (wie fr = alt*(1-p) + neu*p)
             elif kg_bg: _h0 = time.perf_counter(); self.kg.draw(comp, t); self._hy('Battle card', _h0)      # map, effects, characters and weather directly in the picture

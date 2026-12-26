@@ -174,7 +174,7 @@ class SoftCompositor:
     def quads(self, todo, sheet=0):
         """Particles (list of event_particles.visible) in their order, as raster_gl.Compositor.quads."""
         if not todo: return
-        par = np.array([[q[0], q[1], q[2], q[3], q[4].shape[1], q[4].shape[0], *q[5].reshape(-1), *q[6].reshape(-1), *q[7], q[8], float(q[9])] for q in todo], np.float64); ts = [_dot(q[4]) for q in todo]; tx = (C.c_void_p * len(todo))(*[t.ctypes.data for t in ts]); self.refs.append(ts)
+        par = np.ascontiguousarray(todo.par); ts = {id(t): t for t in todo.tex}; ts = {k: _dot(t) for k, t in ts.items()}; at = {k: _p(t) for k, t in ts.items()}; tx = (C.c_void_p * len(todo))(*[at[id(t)] for t in todo.tex]); self.refs.append(ts)
         if _L.soft_dots(self.j, len(todo), _p(par), tx, sheet): raise RuntimeError('particles could not be drawn')
 
     def clamp01(self): self._op(CLAMP)

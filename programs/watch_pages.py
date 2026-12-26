@@ -300,28 +300,31 @@ class OptionsWindow(Popup):
     QUALITY = ("small", "medium", "large", "lossless")
 
     def __init__(self, page):
-        super().__init__(page, QRectF(270, 50, 740, 620)); f = self.f; self.setStyleSheet(QSS_FIELDS)
+        super().__init__(page, QRectF(270, 40, 740, 644)); f = self.f; self.setStyleSheet(QSS_FIELDS)
         pill = lambda r, t, name="CommonButtonBM", px=17: Button(self, r, _pill(name, t, px), t)
-        self.heads = [(130, T("Game data")), (236, T("Playback")), (394, T("Save"))]
-        self.rows = [(172, T("Import folder")), (278, T("Language (after restart)")), (330, T("Auto play (next video)")), (436, T("Save video")), (488, T("Quality")), (540, T("Export folder"))]
+        self.heads = [(118, T("Game data")), (216, T("Playback")), (412, T("Save"))]
+        self.rows = [(158, T("Import folder")), (256, T("Language (after restart)")), (306, T("Auto play (next video)")), (356, T("Picture size")), (452, T("Save video")), (502, T("Quality")), (552, T("Export folder"))]
         def edit(y):
             e = QLineEdit(self); e.setGeometry(686, y + 2, 262, 40); e.setFont(font(14, False)); return e
-        self.import_edit = edit(172); self.import_edit.setText(f.opt_res()); self.import_edit.editingFinished.connect(lambda: f.opt_set("res", self.import_edit.text()))
-        pill((556, 170, 122, 46), T("Browse")).clicked.connect(lambda: f.choose_folder("res"))
+        self.import_edit = edit(158); self.import_edit.setText(f.opt_res()); self.import_edit.editingFinished.connect(lambda: f.opt_set("res", self.import_edit.text()))
+        pill((556, 156, 122, 46), T("Browse")).clicked.connect(lambda: f.choose_folder("res"))
         from ui_lang import LANGS, lang
         self.language = {}
         for i, (k, t) in enumerate(LANGS):
-            b = Button(self, (948 - (len(LANGS) - i) * 132, 277, 126, 46), self._choice(t, lambda k=k: f.opt_value("lang", lang()) == k), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("lang", k)); self.language[k] = b
-        self.autoplay_box = Switch(self, (852, 334, 96, 36), f.opt_bool("autoplay"), T("Auto play (next video)")); self.autoplay_box.toggled.connect(lambda v: f.opt_set("autoplay", v))
+            b = Button(self, (948 - (len(LANGS) - i) * 132, 255, 126, 46), self._choice(t, lambda k=k: f.opt_value("lang", lang()) == k), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("lang", k)); self.language[k] = b
+        self.autoplay_box = Switch(self, (852, 310, 96, 36), f.opt_bool("autoplay"), T("Auto play (next video)")); self.autoplay_box.toggled.connect(lambda v: f.opt_set("autoplay", v))
+        self.live = {}
+        for i, (k, t) in enumerate((("auto", T("Auto")), ("1080", "1080p"), ("900", "900p"), ("720", "720p"))):      # smaller pictures for weak computers; saved videos keep their size
+            b = Button(self, (546 + i * 102, 356, 98, 44), self._choice(t, lambda k=k: str(f.opt_value("live_rows", "auto")) == k, 15), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("live_rows", k)); self.live[k] = b
         self.saving = {}
         for i, (k, t) in enumerate((("off", T("Off")), ("watch", T("While watching")), ("only", T("Only save")))):      # only: nothing is played, the video goes straight to the export folder
-            b = Button(self, (546 + i * 136, 436, 132, 44), self._choice(t, lambda k=k: f.save_mode() == k, 15), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("save_mode", k)); self.saving[k] = b
+            b = Button(self, (546 + i * 136, 452, 132, 44), self._choice(t, lambda k=k: f.save_mode() == k, 15), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("save_mode", k)); self.saving[k] = b
         self.quality = {}
         for i, q in enumerate(self.QUALITY):
-            b = Button(self, (546 + i * 102, 488, 98, 44), self._choice(q, lambda q=q: f.opt_value("qual", "large") == q, 15), q); b.clicked.connect(lambda _=False, q=q: f.opt_set("qual", q)); self.quality[q] = b
-        self.export_edit = edit(540); self.export_edit.setText(f.opt_value("export_folder", "")); self.export_edit.editingFinished.connect(lambda: f.opt_set("export_folder", self.export_edit.text()))
-        pill((556, 538, 122, 46), T("Browse")).clicked.connect(lambda: f.choose_folder("export_folder"))
-        pill((510, 598, 260, 54), T("Open export folder"), "CommonButtonAM", 18).clicked.connect(f.open_export)
+            b = Button(self, (546 + i * 102, 502, 98, 44), self._choice(q, lambda q=q: f.opt_value("qual", "large") == q, 15), q); b.clicked.connect(lambda _=False, q=q: f.opt_set("qual", q)); self.quality[q] = b
+        self.export_edit = edit(552); self.export_edit.setText(f.opt_value("export_folder", "")); self.export_edit.editingFinished.connect(lambda: f.opt_set("export_folder", self.export_edit.text()))
+        pill((556, 550, 122, 46), T("Browse")).clicked.connect(lambda: f.choose_folder("export_folder"))
+        pill((510, 612, 260, 54), T("Open export folder"), "CommonButtonAM", 18).clicked.connect(f.open_export)
         f.option_forms.append(self)
 
     @staticmethod
@@ -335,16 +338,16 @@ class OptionsWindow(Popup):
                 w.setText(v)
         for w, k in ((self.autoplay_box, "autoplay"),):
             w.blockSignals(True); w.setChecked(self.f.opt_bool(k)); w.blockSignals(False)
-        for b in list(self.language.values()) + list(self.quality.values()) + list(self.saving.values()): b.update()
+        for b in list(self.language.values()) + list(self.quality.values()) + list(self.saving.values()) + list(self.live.values()): b.update()
 
     def toggle(self):
         self.setVisible(not self.isVisible()); self.raise_()
 
     def _paint(self, p):
-        outlined_text(p, QRectF(270, 72, 740, 44), T("Options"), 30)
+        outlined_text(p, QRectF(270, 60, 740, 44), T("Options"), 30)
         for y, t in self.heads: r = QRectF(320, y, 640, 32); draw_sprite(p, "CommonPlateLabelA", r); outlined_text(p, r, t, 18)
         for y, t in self.rows: plain_text(p, QRectF(330, y, 330, 44), t, 20)
-        plain_text(p, QRectF(780, 616, 180, 28), "Version " + STUDIO_VERSION, 14, flags=Qt.AlignRight | Qt.AlignVCenter)
+        plain_text(p, QRectF(780, 632, 180, 28), "Version " + STUDIO_VERSION, 14, flags=Qt.AlignRight | Qt.AlignVCenter)
 
 
 def _pill(name, t, px):

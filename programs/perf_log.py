@@ -14,18 +14,19 @@ MAX_BYTES = 512 * 1024
 
 
 class Watchdog:
-    """Looks at the drawing thread from outside: if one picture takes longer than LIMIT, note where in the program it is waiting (at most MAX pictures per scene)."""
-    LIMIT = 0.020; MAX = 25
+    """Looks at the drawing thread from outside: if one picture takes longer than LIMIT, note where in the program it is waiting, and how long the picture took in all. At most MAX pictures per scene are kept: the longest ones."""
+    LIMIT = 0.020; MAX = 100
 
     def __init__(self):
-        self.tid = threading.get_ident(); self.cur = None; self.found = []; self.on = True
+        self.tid = threading.get_ident(); self.cur = None; self.found = []; self.left = 0; self.on = True
         threading.Thread(target=self._run, daemon=True, name="legeclo-watchdog").start()
 
     def begin(self, t):
-        self.cur = (time.perf_counter(), t)
+        self.cur = [time.perf_counter(), t, None]      # start, time in the scene, duration
 
     def end(self):
-        self.cur = None
+        c = self.cur; self.cur = None
+        if c is not None: c[2] = time.perf_counter() - c[0]      # the whole time of the picture
 
     @staticmethod
     def _place(frame, n):
@@ -33,13 +34,18 @@ class Watchdog:
 
     def _run(self):
         done = None
-        while self.on and len(self.found) < self.MAX:
+        while self.on:
             time.sleep(0.008); c = self.cur
             if c is None or c is done or time.perf_counter() - c[0] < self.LIMIT: continue
             fr = sys._current_frames(); me = threading.get_ident(); names = {x.ident: x.name for x in threading.enumerate()}
             if self.cur is not c or self.tid not in fr: continue
             others = ["%s: %s" % (names.get(i, "?"), self._place(f, 2)) for i, f in fr.items() if i not in (self.tid, me) and not any(w in self._place(f, 1) for w in ("threading.py", "queue.py", "selectors.py"))]
-            self.found.append("%.2f s after %.0f ms: %s%s" % (c[1], (time.perf_counter() - c[0]) * 1000, self._place(fr[self.tid], 6), (" | meanwhile " + "; ".join(others[:4])) if others else "")); done = c
+            self.found.append((c, "after %.0f ms: %s%s" % ((time.perf_counter() - c[0]) * 1000, self._place(fr[self.tid], 6), (" | meanwhile " + "; ".join(others[:4])) if others else ""))); done = c
+            if len(self.found) > self.MAX: self.left += 1; self.found.remove(min(self.found[:-1], key=lambda x: x[0][2] or 0.0))      # full: the shortest one goes
+
+    def lines(self):
+        """For the log, in the order of the scene."""
+        return ["%.2f s, %s in all, %s" % (c[1], "%.0f ms" % (c[2] * 1000) if c[2] is not None else "not finished", x) for c, x in list(self.found)]
 
 
 class Stats:
@@ -84,7 +90,7 @@ class Stats:
         if self.win[0]: o.append("  into the window: %.1f ms on average, if more than 1 ms, the driver waits for the screen (not counted above)" % (self.win[1] / self.win[0] * 1000))
         o += ["Note: " + x for x in self.notes]
         if self.cpu: o.append("Drawn completely by the processor: " + ", ".join("%s: %d" % x for x in self.cpu.items()))
-        if self.dog is not None: o += ["  hang at " + x for x in self.dog.found]
+        if self.dog is not None: o += ["  hang at " + x for x in self.dog.lines()] + (["  %d shorter hangs left out" % self.dog.left] if self.dog.left else [])
         for k, (c, s) in sorted(self.hyb.items(), key=lambda x: -x[1][1])[:10]: o.append("  step %-45s %6d x %7.2f ms" % (k, c, s / max(c, 1) * 1000))
         return "\n".join(o) + "\n\n"
 

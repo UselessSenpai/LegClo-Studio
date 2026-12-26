@@ -546,6 +546,7 @@ def output_folder():
 
 
 # ---- approved translations, delivered with the program ----
+MISSING = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley|.*_little(_|$))", re.I)      # character stories that are left out of the approved translations
 
 
 class Approved:

@@ -61,9 +61,9 @@ class Effect:
         for i, y in enumerate(self.sys):
             if seed in self.ready and t < 1.0 and (getattr(y, 'seed', None) != seed or y.steps > int(round(t * 60)) + 1): y = self.sys[i] = _again(self.ready[seed][i]) if i in self.ready[seed] else y
             y.at(t, seed)
-        out = []; a = (max(0, int(np.ceil(cy - HALF_H * ppu - 1e-6))), min(H, int(np.floor(cy + HALF_H * ppu + 1e-6))), max(0, int(np.ceil(cx - HALF_W * ppu - 1e-6))), min(W, int(np.floor(cx + HALF_W * ppu + 1e-6))))
+        out = EVP.Todo(); a = (max(0, int(np.ceil(cy - HALF_H * ppu - 1e-6))), min(H, int(np.floor(cy + HALF_H * ppu + 1e-6))), max(0, int(np.ceil(cx - HALF_W * ppu - 1e-6))), min(W, int(np.floor(cx + HALF_W * ppu + 1e-6))))
         for y in EVP.ordered(self.sys): out += EVP.visible(y, 2 * HALF_W, CAM, ppu, cx, cy, W, H, FAR, ppu / UNIT)
-        out = [(max(q[0], a[0]), min(q[1], a[1]), max(q[2], a[2]), min(q[3], a[3])) + q[4:] for q in out]; return [q for q in out if q[0] < q[1] and q[2] < q[3]]
+        return out.cut(*a)
 
     def on_float(self, fr, todo):
         """Reference and processor: into a float picture (H, W, 3)."""
