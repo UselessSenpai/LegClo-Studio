@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Einmaliger Auszug der Spieldaten fuer choice_menu_image.py (Auswahlmenue) nach programme/story/auswahl/ (so erzeugt am 16.12.2026).
+"""Einmaliger Auszug der Spieldaten fuer choice_menu_image.py (Auswahlmenue) nach programs/story/choice_menu/ (so erzeugt am 16.12.2026).
 Braucht: UnityPy, TypeTreeGeneratorAPI (Typbaeume der Spielskripte aus Il2CppDumper-DummyDll).
 Aufruf: python choice_menu_extract.py <legeclo-x_95/assets/bin/Data/data.unity3d> <Dump/DummyDll> [<Zielordner>]
 Quellen: resources.assets Prefab AdvUIView (GO 5585 StoryChoiceButton1, 5804 StoryChoiceButton2, 5563 UIText), Sprite 4980 AdvChoicePlate;

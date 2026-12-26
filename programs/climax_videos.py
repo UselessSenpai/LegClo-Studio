@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 import numpy as np
 
-APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
+APP = Path(__file__).resolve().parent        # Ordner "programs" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 SRC = HERE.parent / "Export" / "Video"
 DST = HERE.parent / "Export" / "Video_Climax"

@@ -4,7 +4,7 @@ name: Versioned ZIP
 on:
   push:
     branches: [main]
-    paths: [programme/version.py]
+    paths: [programs/version.py]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,7 +17,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=$(sed -n 's/^STUDIO_VERSION = "\([^"]*\)".*/\1/p' programme/version.py)
+          V=$(sed -n 's/^STUDIO_VERSION = "\([^"]*\)".*/\1/p' programs/version.py)
           [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || { echo "version not readable: '$V'"; exit 1; }
           if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qxF "v$V"; then echo "v$V is already there"; exit 0; fi
           N="LegeClo-Studio-$V"

@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17
 import cv2
 import numpy as np
 
-APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
+APP = Path(__file__).resolve().parent        # Ordner "programs" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 DAT = HERE / "Data"; DAT.mkdir(exist_ok=True)          # Daten des Studios (Merker, Bot-Listen, Handy-Kopie)
 def _d(n):

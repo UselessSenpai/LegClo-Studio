@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
+APP = Path(__file__).resolve().parent        # Ordner "programs" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 BASE = HERE.parent                      # folder above the install folder (only for old settings; nothing is taken from there any more)
 import paths      # 17.12.: GameData / Tools / Temp inside the install folder

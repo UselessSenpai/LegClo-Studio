@@ -283,7 +283,7 @@ _KANA = None
 
 
 def sprache_text(data):
-    """Sprache des Skripttextes: 'en' | 'ja' | 'zh' | 'gemischt' | 'leer'. Gleiche Regel wie adv_text_englisch.sprache (Kana/Ideogramme gegen lateinische Saetze)."""
+    """Sprache des Skripttextes: 'en' | 'ja' | 'zh' | 'mixed' | 'leer'. Gleiche Regel wie adv_text_englisch.sprache (Kana/Ideogramme gegen lateinische Saetze)."""
     import re
     t = data.decode("utf-8", "ignore")
     lat = sum(len(m) for m in re.findall(r"[A-Za-z][A-Za-z0-9 ',.!?;:\-\u2019\u2026\"()]{24,}", t) if m.count(" ") >= 3)
@@ -291,7 +291,7 @@ def sprache_text(data):
     if lat == 0 and cjk == 0: return "empty"
     if cjk == 0 or lat >= 3 * cjk: return "en"
     if cjk >= 3 * lat: return "ja" if kana > han * 0.05 else "zh"
-    return "gemischt"
+    return "mixed"
 
 
 def info(export, stem, resource=None):

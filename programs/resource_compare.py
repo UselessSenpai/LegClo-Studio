@@ -7,7 +7,7 @@ Welche Fassung eine lokale Datei ist, steht in der fileInfo: 'Hash' = MD5 der Da
 (MD5 wird nur gerechnet, wenn die Groesse zu einer der beiden Listen passt).
 Skripte (adv/scenario): Sprache jedes lokalen Skripts, Abgleich mit dem japanischen Skript im JP-Ordner (evsc.zusammenfuehren: JP-Ablauf + englischer Text),
 englische Fassungen in den vorhandenen Quellen (Handy_Text-Kopie, extra_source).
-Bericht: Berichte\\Resource_Abgleich_Bericht.txt, Liste: Berichte\\Resource_Abgleich.csv
+Bericht: Berichte\\Resource_Abgleich_Bericht.txt, Liste: Berichte\\Resource_Compare.csv
 Mit --anwenden werden die Aktionen AUSGEFUEHRT (keine Backups; der JP-Ordner bleibt die Quelle): JP-Fassung nach resource kopieren (Groesse + MD5 gegen die JP-fileInfo geprueft, erst dann ersetzt),
 Skripte mit JP-Ablauf + englischem Text in das Buendel schreiben (Gegenprobe Byte fuer Byte), englische Skripte aus der Handy-Kopie einsetzen. Jede geschriebene Datei steht danach
 mit MD5 und Herkunft in Daten\\Misch_fileInfo.json (Aufbau wie fileInfo + Herkunft/Quelle/Zeit). Global-Dateien (ui) kommen weiter nur vom Handy/BlueStacks.
@@ -168,13 +168,13 @@ def anwenden(a, res, jp_res, JPL, todo, ausgabe, T, lade):
     finally:
         try: busy.unlink()
         except OSError: pass
-    with open(ausgabe / "Resource_Abgleich_Anwenden.txt", "w", encoding="utf-8") as f:
-        f.write(f"Resource_Abgleich --anwenden {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}\n")
+    with open(ausgabe / "Resource_Compare_Applied.txt", "w", encoding="utf-8") as f:
+        f.write(f"Resource_Compare --apply {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}\n")
         for k, v in erg.items(): f.write(f"  {k}: {v}\n")
         f.write(f"  Errors: {len(fehler)}\n")
         for x in fehler: f.write("    " + x + "\n")
-        f.write(f"\nMisch-fileInfo: {mf}  ({len(rec)} entries)\nGlobal files (ui) come only from the phone/BlueStacks: start the sync cycle.\n")
-    log(f"Done: {dict(erg)};  errors: {len(fehler)}  -> {ausgabe / 'Resource_Abgleich_Anwenden.txt'}")
+        f.write(f"\nMixed fileInfo: {mf}  ({len(rec)} entries)\nGlobal files (ui) come only from the phone/BlueStacks: start the sync cycle.\n")
+    log(f"Done: {dict(erg)};  errors: {len(fehler)}  -> {ausgabe / 'Resource_Compare_Applied.txt'}")
 
 
 def main():
@@ -348,11 +348,11 @@ def main():
         return
 
     # 5) Bericht
-    with open(ausgabe / "Resource_Abgleich.csv", "w", encoding="utf-8-sig", newline="") as f:
+    with open(ausgabe / "Resource_Compare.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";"); w.writerow(["File", "Folder", "Is", "Action (dry run)"]); w.writerows(zeilen)
     with open(ausgabe / "Resource_Compare_Report.txt", "w", encoding="utf-8") as f:
         W = lambda s="": f.write(s + "\n")
-        W(f"Resource_Abgleich {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  (DRY RUN, nothing changed; {'size only' if a.nur_groesse else 'MD5'})")
+        W(f"Resource_Compare {__version__}  {datetime.now():%Y-%m-%d %H:%M:%S}  (DRY RUN, nothing changed; {'size only' if a.nur_groesse else 'MD5'})")
         W(f"resource: {res}\nJP folder: {jp_root}\nGlobal-fileInfo: {handy_fi}")
         W(f"JP list {len(JPL)}  Global list {len(GLL)}  only JP {len(set(JPL) - set(GLL))}  only global {len(set(GLL) - set(JPL))}")
         W(f"\nJP folder itself: {len(jp_fehlt)} files of the JP list are missing there, {len(jp_groesse_falsch)} have a different size than in the list")
@@ -363,7 +363,7 @@ def main():
         for k, v in sorted(sk_z.items(), key=lambda x: -x[1]): W(f"  {k}: {v}")
         W("\n=== Files by folder: which version is local? (missing / JP / GLOBAL / SAME / DIFFERENT) ===")
         for gr in sorted(ist_z):
-            c = ist_z[gr]; W(f"  {gr:16s} Regel {REGEL.get(gr, 'open'):7s} " + "  ".join(f"{k} {c[k]}" for k in ("missing", "JP", "GLOBAL", "SAME", "DIFFERENT")))
+            c = ist_z[gr]; W(f"  {gr:16s} rule {REGEL.get(gr, 'open'):7s} " + "  ".join(f"{k} {c[k]}" for k in ("missing", "JP", "GLOBAL", "SAME", "DIFFERENT")))
         W("\n=== What the Studio WOULD do (without scripts) ===")
         for gr in sorted(z):
             W(f"  {gr}:")

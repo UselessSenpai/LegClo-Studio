@@ -221,7 +221,7 @@ D = {
     "failed": ("fehlgeschlagen", "échoué", "失敗"),
     "expand an entry for details.": ("Eintrag aufklappen für Details.", "développez une entrée pour les détails.", "項目を開くと詳細が表示されます。"),
     "part(s) missing": ("Teil(e) fehlen", "élément(s) manquant(s)", "件不足"),
-    "Fix the cause, then 'Re-check failed'. Details: produktion_fehler.txt": ("Ursache beheben, dann 'Fehlgeschlagene neu prüfen'. Details: produktion_fehler.txt", "Corrigez la cause, puis « Revérifier les échecs ». Détails : produktion_fehler.txt", "原因を解決し、「失敗を再確認」を押してください。詳細: produktion_fehler.txt"),
+    "Fix the cause, then 'Re-check failed'. Details: production_errors.txt": ("Ursache beheben, dann 'Fehlgeschlagene neu prüfen'. Details: production_errors.txt", "Corrigez la cause, puis « Revérifier les échecs ». Détails : production_errors.txt", "原因を解決し、「失敗を再確認」を押してください。詳細: production_errors.txt"),
     "Sync now": ("Jetzt synchronisieren", "Synchroniser maintenant", "今すぐ同期"),
     "Multi-render (processes)": ("Multi-Render (Prozesse)", "Multi-rendu (processus)", "マルチレンダー（プロセス数）"),
     "Parallel render processes for the frame-by-frame sections (multi-render). 1 = as before, Automatic = up to 4. The result is identical; each process needs additional memory.": ("Parallele Render-Prozesse für die Bild-für-Bild-Abschnitte (Multi-Render). 1 = wie bisher, Automatisch = bis zu 4. Ergebnis ist bildgleich; jeder Prozess braucht zusätzlichen Arbeitsspeicher.", "Processus de rendu parallèles pour les sections image par image (multi-rendu). 1 = comme avant, Automatique = jusqu'à 4. Résultat identique ; chaque processus utilise de la mémoire supplémentaire.", "フレーム単位の区間を並列レンダリングするプロセス数（マルチレンダー）。1＝従来どおり、自動＝最大4。結果は同一で、プロセスごとに追加のメモリが必要です。"),

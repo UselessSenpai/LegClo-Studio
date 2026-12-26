@@ -117,12 +117,12 @@ def sprach_badge(parent):
 
 
 def sprach_badge_setzen(b, parent, sp):
-    if sp not in ("en", "ja", "zh", "gemischt"):
+    if sp not in ("en", "ja", "zh", "mixed"):
         b.hide()
         return
     col = GREEN if sp == "en" else AMBER
     b.setStyleSheet(f"background: rgba(0,0,0,150); color:{col}; border-radius:8px; padding:2px 8px; font-weight:700;")
-    b.setText({"en": "EN", "ja": "\u26a0 JP", "zh": "\u26a0 ZH", "gemischt": "\u26a0 JP+EN"}[sp])
+    b.setText({"en": "EN", "ja": "\u26a0 JP", "zh": "\u26a0 ZH", "mixed": "\u26a0 JP+EN"}[sp])
     b.setToolTip(i18n.tr("Subtitles English") if sp == "en" else i18n.tr("Subtitles not English - disappears by itself as soon as an English script is imported."))
     b.adjustSize(); b.move(max(0, parent.width() - b.width() - 8), 8); b.show(); b.raise_()
 
@@ -828,7 +828,7 @@ class Main(QMainWindow):
                 continue
             if f == "Incomplete" and not self.incomplete(s):
                 continue
-            if f == "Only not English" and self.skript_sprache(s) not in ("ja", "zh", "gemischt"):
+            if f == "Only not English" and self.skript_sprache(s) not in ("ja", "zh", "mixed"):
                 continue
             if q and q not in s.key.lower():
                 continue
@@ -1091,7 +1091,7 @@ class Main(QMainWindow):
         return [self.by_key[i.data(0, Qt.UserRole)] for i in self.tree.selectedItems() if i.data(0, Qt.UserRole) in self.by_key]
 
     def skript_sprache(self, s):
-        """Sprache des Skripttextes der Szene (Export\\Text\\adv\\scenario): 'en' | 'ja' | 'zh' | 'gemischt' | 'leer' | None (kein Skript). Nur Anzeige/Filter; gemerkt je Datei + Aenderungszeit."""
+        """Sprache des Skripttextes der Szene (Export\\Text\\adv\\scenario): 'en' | 'ja' | 'zh' | 'mixed' | 'leer' | None (kein Skript). Nur Anzeige/Filter; gemerkt je Datei + Aenderungszeit."""
         cache = self.__dict__.setdefault("_spr_cache", {})
         try:
             sys.path.insert(0, str(core.APP / "story"))
@@ -2372,7 +2372,7 @@ class Main(QMainWindow):
             ready = not inf["missing"]
             st = "done" if done else ("ready" if ready else "incomplete: " + ", ".join(inf["missing"][:3]) + (" …" if len(inf["missing"]) > 3 else ""))
             cnt["done" if done else ("ready" if ready else "miss")] += 1
-            if fl == "nonen" and inf.get("sprache") not in ("ja", "zh", "gemischt"):
+            if fl == "nonen" and inf.get("sprache") not in ("ja", "zh", "mixed"):
                 continue
             if (fl == "todo" and done) or (fl == "ready" and not (ready and not done)) or (fl == "miss" and ready) or (fl == "done" and not done):
                 continue
@@ -2415,10 +2415,10 @@ class Main(QMainWindow):
         pm = QPixmap(inf["preview"]) if inf.get("preview") else QPixmap()
         W["pm"] = pm
         sp_ = inf.get("sprache")
-        if sp_ in ("en", "ja", "zh", "gemischt"):
+        if sp_ in ("en", "ja", "zh", "mixed"):
             col_ = GREEN if sp_ == "en" else AMBER
             W["warn"].setStyleSheet(f"background: rgba(0,0,0,150); color:{col_}; border-radius:8px; padding:2px 8px; font-weight:700;")
-            W["warn"].setText({"en": "EN", "ja": "\u26a0 JP", "zh": "\u26a0 ZH", "gemischt": "\u26a0 JP+EN"}[sp_])
+            W["warn"].setText({"en": "EN", "ja": "\u26a0 JP", "zh": "\u26a0 ZH", "mixed": "\u26a0 JP+EN"}[sp_])
             W["warn"].setToolTip(i18n.tr("Subtitles English") if sp_ == "en" else i18n.tr("Subtitles not English - disappears by itself as soon as an English script is imported."))
             W["warn"].adjustSize(); W["warn"].move(max(0, W["img"].width() - W["warn"].width() - 8), 8); W["warn"].show(); W["warn"].raise_()
         else:
@@ -2687,7 +2687,7 @@ def main():
         print("Temp-Ort:", _ex)
     w = Main()
     w.show()
-    try:      # detect the video encoder (NVENC/AMF/QSV/libx264) once and remember it (programme\encoder_detection.json)
+    try:      # detect the video encoder (NVENC/AMF/QSV/libx264) once and remember it (programs\encoder_detection.json)
         sys.path.insert(0, str(Path(__file__).resolve().parent / "story")); import video_encoder; video_encoder.start_detection()
     except Exception as _ex:
         print("Encoder detection:", _ex)

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import paths      # 17.12.: Tools/GameData of the install folder
 from fileinfo import Manifest  # noqa  (fileInfo = Wahrheit fuer die Ablage; auch von live_sync aus import_source importiert)
 
-APP = Path(__file__).resolve().parent        # Ordner "programme" (hier liegen die Programme)
+APP = Path(__file__).resolve().parent        # Ordner "programs" (hier liegen die Programme)
 HERE = APP.parent                                 # Studio-Ordner (Einstellungen, Merker, Logs, Vorlagen, tools)
 BER = HERE / "Reports"; BER.mkdir(exist_ok=True)      # Berichte und Listen (nur zum Lesen fuer dich)
 BUSY = HERE / "sync_busy.flag"
@@ -338,11 +338,11 @@ def main():
                 continue
             new.append(rel)
     if jp_bleibt or jp_fuellen:
-        log(f"JP-Regel: {jp_bleibt} existing JP files stay unchanged, {jp_fuellen} missing ones come from the JP folder (not from the import)")
+        log(f"JP rule: {jp_bleibt} existing JP files stay unchanged, {jp_fuellen} missing ones come from the JP folder (not from the import)")
     if unmatched:
         up_ = BER / "import_unassigned.txt"
         with open(up_, "w", encoding="utf-8") as uf:
-            uf.write(f"Source: {root}\nDiese {len(unmatched)} files are not known to fileInfo (or not clearly) - NOT imported:\n" + "\n".join(sorted(unmatched)) + "\n")
+            uf.write(f"Source: {root}\nThese {len(unmatched)} files are not known to fileInfo (or not clearly) - NOT imported:\n" + "\n".join(sorted(unmatched)) + "\n")
         log(f"WARNING: {len(unmatched)} source files are not (clearly) in fileInfo and are NOT imported - list: {up_}")
     if skript_bleibt:
         log(f"{skript_bleibt} scripts (adv\\scenario) differ from the source - local scripts stay (English is never overwritten); {len(skript_neu)} scripts are replaced (source English, local not)")
@@ -355,8 +355,8 @@ def main():
         top = Counter(r.parts[0] for r in new)
         rep = BER / "import_check.txt"
         with open(rep, "w", encoding="utf-8") as f:
-            f.write(f"Source: {root}\nZiel: {local_root}\n{len(new)} files still belong in resource (of which {len(repl)} replace a smaller local one)\n\nBy folder: {dict(top)}\n\n")
-            f.write("Source smaller than local (local stays):\n" + "\n".join(f"  {x[0]} source {x[1]} B, local {x[2]} B" for x in diff[:200]) + "\n\nNeu/ersetzen:\n")
+            f.write(f"Source: {root}\nTarget: {local_root}\n{len(new)} files still belong in resource (of which {len(repl)} replace a smaller local one)\n\nBy folder: {dict(top)}\n\n")
+            f.write("Source smaller than local (local stays):\n" + "\n".join(f"  {x[0]} source {x[1]} B, local {x[2]} B" for x in diff[:200]) + "\n\nNew/replace:\n")
             f.write("\n".join(("  * " if r.as_posix() in repl else "  + ") + r.as_posix() for r in sorted(new)))
         log(f"Check: {len(new)} files are missing in resource {dict(top)} - report: {rep}")
         return
@@ -420,7 +420,7 @@ def main():
                     shutil.move(str(src), str(dst))
                     moved += 1
                     if str(rel).replace("\\", "/") in skript_info:
-                        RG.merke(str(rel).replace("\\", "/"), dst, "MISCH" if "gemischt" in skript_info[str(rel).replace("\\", "/")] else "SOURCE", "Import: " + skript_info[str(rel).replace("\\", "/")])
+                        RG.merke(str(rel).replace("\\", "/"), dst, "MISCH" if "mixed" in skript_info[str(rel).replace("\\", "/")] else "SOURCE", "Import: " + skript_info[str(rel).replace("\\", "/")])
                 except OSError as e:
                     log(f"  {rel}: could not be moved to resource ({e}) - skipped")
                     skipped += 1

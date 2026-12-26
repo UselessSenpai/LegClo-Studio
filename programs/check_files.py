@@ -3,7 +3,7 @@
 1. Every file in the file list of the game (resource/fileInfo) against the folder: missing or empty files.
 2. Every event picture Watch can show, every battle map and every weather is really loaded; what cannot be read is listed.
 3. Length of every movie.
-Nothing is changed or downloaded. Start: programme/Check_Files.bat"""
+Nothing is changed or downloaded. Start: programs/Check_Files.bat"""
 import collections
 import json
 import os

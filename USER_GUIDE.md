@@ -58,9 +58,9 @@ To repair a broken tool, delete its sub folder in `Tools\` and start again – t
 | `Data\Master\Master_Tables.zip` | the game's master tables (names, episode titles, Story Theater, events) |
 | `Data\Watch_Texts\` | texts for Watch, built from the master tables |
 | `Data\Phone_Text\` | English story scripts (used by Studio to replace non-English scripts) |
-| `programme\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\choice_menu`, `story\chapter_card_data`) |
+| `programs\` | the programs, the story engine and the interface graphics (`watch_assets`, `story\choice_menu`, `story\chapter_card_data`) |
 | `Export\` | saved videos (default; can be changed) |
-| `Logs\` | `Watch_log.txt` – every step of Watch; `Performance_log.txt` – hardware and drawing times of every scene played; `File_check.txt` – result of `programme\Check_Files.bat`, an optional check of the game files (missing or unreadable game files) |
+| `Logs\` | `Watch_log.txt` – every step of Watch; `Performance_log.txt` – hardware and drawing times of every scene played; `File_check.txt` – result of `programs\Check_Files.bat`, an optional check of the game files (missing or unreadable game files) |
 | `_Temp\` | temporary work folders (removed automatically) |
 
 ---

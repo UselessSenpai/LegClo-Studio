@@ -58,6 +58,6 @@ Button **Local model**: a language model on your own computer (Ollama or LM Stud
 
 ## Dictionary
 
-`programme/jp_words.json.gz` is an extract of JMdict and KANJIDIC2, (c) Electronic Dictionary Research and Development Group (www.edrdg.org), licence CC BY-SA 4.0.
+`programs/jp_words.json.gz` is an extract of JMdict and KANJIDIC2, (c) Electronic Dictionary Research and Development Group (www.edrdg.org), licence CC BY-SA 4.0.
 
 The furigana are chosen with [Janome](https://github.com/mocobeta/janome) (Apache License 2.0), which is loaded at the first start and not part of this repository.

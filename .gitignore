@@ -6,7 +6,8 @@ Data/Master_Dump/
 Daten/Master_Dump/
 
 # Watch: interface pictures copied from the game files on first start (rebuilt when missing)
-programme/watch_cache/
+programs/watch_cache/
+programme/
 
 # Install folder: user's game data, downloaded programs, temporary and generated files (17.12.)
 GameData/*
@@ -19,8 +20,8 @@ Reports/
 Berichte/
 Logs/
 config.json
-programme/encoder_detection.json
-programme/kodierer_erkennung.json
+programs/encoder_detection.json
+programs/kodierer_erkennung.json
 *.pyc
 # Studio working data (created on each PC)
 Data/studio_state.json
@@ -47,7 +48,7 @@ bot_stop.flag
 sync_busy.flag
 
 # Drawing library: only the Windows files are part of the program
-programme/story/soft/*.so
+programs/story/soft/*.so
 
 # LegeClo Translate: own progress and finished scenes stay on the PC
 Translate/Progress/
