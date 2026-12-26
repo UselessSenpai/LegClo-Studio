@@ -75,7 +75,7 @@ function Restore() {      # back to the state before the update; can be repeated
     Drop $journal
 }
 function ClearWork() { if ([IO.Directory]::Exists($work)) { try { [IO.Directory]::Delete($work, $true) } catch { Say "Temporary files are still in $work" } } }
-function RunGit { $ErrorActionPreference = 'Continue'; $o = & git -C $Root @args 2>&1 | ForEach-Object { "$_" }; $script:code = $LASTEXITCODE; $o }
+function RunGit { $ErrorActionPreference = 'Continue'; $o = & git -C $Root -c gc.auto=0 -c maintenance.auto=false @args 2>&1 | ForEach-Object { "$_" }; $script:code = $LASTEXITCODE; $o }
 
 function Ask($t) { if ($Yes) { return $true }; if ($NoWait) { return $false }; return ((Read-Host "$t [Y/N]") -match '^\s*(y|j)') }
 function OwnPlace($rel) { $rel -match '^(Data|Translate)/' -and $rel -notmatch '/README\.\w+$' }      # here changed files belong to the user
@@ -172,12 +172,25 @@ function UpdateWithZip($have) {
     if ($kept.Count) { Say "Kept as you changed them: $($kept.Count) files in Data, Translate or no longer part of the program"; foreach ($rel in $kept) { $log.Add("  kept: $rel") } }
 }
 
+function MoveFolder($from, $to) {      # Windows refuses while any program uses something in the folder, often only for seconds (virus scanner after an update): try for a while
+    for ($i = 1; ; $i++) { try { [IO.Directory]::Move($from, $to); return '' } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ($i -ge 15) { return $e.Message }; Start-Sleep -Milliseconds 1500 } }
+}
+function UsedBy($folder) {      # programs that run from the folder or were started with it, and editors and Git programs that like to keep folders open
+    try {
+        $all = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.ProcessId -ne $PID })
+        $in = @($all | Where-Object { "$($_.ExecutablePath) $($_.CommandLine)".IndexOf($folder, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { "$($_.Name) ($($_.ProcessId))" })
+        $may = @($all | Where-Object { $_.Name -match '^(Code|GitHubDesktop|devenv|pycharm64|adb|git|legeclo_player)\.exe$' } | ForEach-Object { $_.Name } | Sort-Object -Unique)
+        if ($in.Count) { "Used by: $($in -join ', ')" } elseif ($may.Count) { "No program from this folder is running. Running programs that can hold a folder: $($may -join ', ')" } else { 'No program was found that uses it.' }
+    } catch { 'The programs that use it could not be looked up.' }
+}
+
 function RenameFolder($ver) {      # only a folder named LegeClo-Studio-<version> gets the new version in its name; shortcuts and saved folders follow
     $name = Split-Path $Root -Leaf; $to = "LegeClo-Studio-$ver"
     if ($name -notmatch '^LegeClo-Studio-\d+\.\d+\.\d+' -or -not $Base) { return }
     if ($name -ne $to) {
         if (Test-Path -LiteralPath (Join-Path $Base $to)) { Say "The folder keeps its name, there is already a folder $to"; return }
-        try { [IO.Directory]::Move($Root, (Join-Path $Base $to)) } catch { Say "The folder keeps its name because something in it is still open: $($_.Exception.Message)"; return }
+        Say 'Renaming the folder ...'; $why = MoveFolder $Root (Join-Path $Base $to)
+        if ($why) { Say "The folder keeps its name, Windows refused to rename it: $why"; Say (UsedBy $Root); Say 'LegeClo works all the same. The next start of Update.bat tries it again.'; return }
         $script:Root = Join-Path $Base $to; Say "The folder is now called $to" }
     $rx = [regex]::new(([regex]::Escape($Base.TrimEnd('\', '/')) -replace '\\\\|/', '[\\/]+') + '(?<a>[\\/]+)(?<n>LegeClo-Studio-\d+\.\d+\.\d+[^\\/"<>|:*?;,\r\n]*)', 'IgnoreCase')
     $fix = [System.Text.RegularExpressions.MatchEvaluator] { param($m) $n = $m.Groups['n']; if (($n.Value.TrimEnd() -eq $to) -or (Test-Path -LiteralPath (Join-Path $Base $n.Value.TrimEnd()))) { $m.Value } else { $m.Value.Substring(0, $n.Index - $m.Index) + $to } }
