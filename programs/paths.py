@@ -8,6 +8,7 @@ Install folder (this repository):
   programs/  the program
 Nothing outside the install folder is used.
 """
+import re
 import os
 from pathlib import Path
 
@@ -119,10 +120,20 @@ def _old_program_folder(root):
         print("The old folder programme could not be cleared completely: %s" % ex, flush=True)
 
 
+def _old_version_files(root):
+    """A new version unpacked over an older folder: only the file Version_<version>.txt of the running version stays."""
+    from version import STUDIO_VERSION
+    if not (root / ("Version_%s.txt" % STUDIO_VERSION)).is_file(): return
+    for f in root.glob("Version_*.txt"):
+        if re.fullmatch(r"Version_\d+\.\d+\.\d+[-\w.]*\.txt", f.name) and f.name != "Version_%s.txt" % STUDIO_VERSION:
+            try: f.unlink()
+            except OSError: pass
+
+
 def migrate(root=None):
     """Once after updating from 6.4.0-test: move the user's own data from the German folder names to the English ones. Never overwrites or deletes a file."""
     root = Path(root or INSTALL)
-    _old_program_folder(root)
+    _old_program_folder(root); _old_version_files(root)
     pairs = [(root / a, root / b) for a, b in _OLD_FOLDERS] + [(root / "programs" / "watch_cache" / a, root / "programs" / "watch_cache" / b) for a, b in _OLD_CACHES]
     for old, new in pairs:
         if old.is_dir() and not old.is_symlink():

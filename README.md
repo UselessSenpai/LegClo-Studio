@@ -19,7 +19,7 @@ See **[USER_GUIDE.md](USER_GUIDE.md)** for the full installation and user guide.
 
 **Requirements:** Windows 10/11 (64-bit), internet for the first start, about 2 GB free space plus your game data. Nothing else has to be installed.
 
-1. Download `LegeClo-Studio-<version>.zip` from *Releases* (or this repository with *Code → Download ZIP*) and unpack it to a short path you can write to, e.g. `D:\LegeClo\` (not *Program Files*, not a OneDrive folder).
+1. Download this repository (*Code → Download ZIP*) and unpack it to a short path you can write to, e.g. `D:\LegeClo\` (not *Program Files*, not a OneDrive folder).
 2. Copy your game folder (e.g. `com.dmm.johren.ntk.legeclo` with `files\resource` inside) into `GameData\`.
 3. Double-click `Start_Watch_Render.bat` (or `Legacy\Start_Studio.bat`). The first start asks before it downloads Python, the Python packages,
    ffmpeg, vgmstream and Node.js into `Tools\`. LegeClo uses external programs only from that folder.
@@ -70,7 +70,7 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 ## Notes
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
-- Version: `0.1.56-beta` for Studio and Watch. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
+- Version: `0.1.56-beta` for Studio and Watch. The file `Version_….txt` in the main folder shows which version you have. All changes and known issues: [CHANGELOG.md](CHANGELOG.md).
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
 - *legend clover X* and all of its data belong to their owners. Use LegeClo only with game data you own.

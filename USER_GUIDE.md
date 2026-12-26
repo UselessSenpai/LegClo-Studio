@@ -15,7 +15,7 @@ Older computers work, too, with graphics from AMD, Intel or NVIDIA. On the first
 
 ## 1. Installation
 
-1. **Download LegeClo** – on GitHub: *Releases* → `LegeClo-Studio-<version>.zip` (its folder carries the version), or *Code → Download ZIP*, then unpack it, or `git clone` it.
+1. **Download this repository** – on GitHub: *Code → Download ZIP*, then unpack it, or `git clone` it. The file `Version_….txt` in the folder shows the version.
    You can rename the folder at any time while LegeClo is closed.
    Where to put it:
    - a folder **you can write to** with a **short path**, for example `D:\LegeClo\` or `C:\LegeClo\`
