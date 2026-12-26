@@ -58,6 +58,24 @@ def _create():
 
 def attach(raster_gl):
     """Drawing thread: find the way of drawing that works on this computer (see hardware.py). raster_gl keeps the context for the whole program."""
+    way = _attach(raster_gl)
+    if raster_gl is not None and "speed" not in _S:      # how fast is this way? (live_size.py: first size of the pictures)
+        try:
+            import drawing_check, hardware
+            d = _S.get("drawn") or {}; ms = d.get("cpu" if way == "processor" else "card")
+            if ms is None and way == "processor": ms = drawing_check.processor_ms()
+            h = hardware.detect(); name = raster_gl._ctx.info.get("GL_RENDERER", "") + "|" + raster_gl._ctx.info.get("GL_VERSION", "") if raster_gl._ctx is not None else ""
+            _S["speed"] = ("|".join((way, name, str(h["cpu"]), str(h["threads"]))), ms)
+        except Exception: _S["speed"] = (way, None)      # noqa: BLE001  (then the full size and what the scenes show)
+    return way
+
+
+def speed():
+    """(text that names this computer and its way of drawing, ms for the test picture in 1920x1080 or None), or None as long as nothing has been tried."""
+    return _S.get("speed")
+
+
+def _attach(raster_gl):
     if raster_gl is None: return "processor"
     if raster_gl.soft is not None: return "processor"
     try:
@@ -70,7 +88,7 @@ def attach(raster_gl):
         if raster_gl.use_processor(): _S["why"] = "chosen by LEGECLO_DRAW" if way == "processor" else "OpenGL is only imitated by the processor"; return "processor"
     elif way == "":      # old or built-in graphics: is the picture right, and is the card faster than the processor? (measured once, then kept)
         import drawing_check
-        d = drawing_check.result(raster_gl); _S["check"] = drawing_check.line(d)
+        d = drawing_check.result(raster_gl); _S["check"] = drawing_check.line(d); _S["drawn"] = d
         if d["way"] == "processor" and raster_gl.use_processor(): _S["why"] = d["why"]; return "processor"
     return "direct" if available() else "copy"
 

@@ -82,6 +82,17 @@ def measure(RG):
     return r
 
 
+def processor_ms():
+    """Time of the processor for the test picture (ms), where the graphics card is not asked at all; None = drawing core not usable."""
+    import raster_soft
+    if raster_soft.lib() is None: return None
+    things = _things(); soft = raster_soft.SoftCompositor(W, H); out = np.empty((H, W, 4), np.uint8); t = []
+    for _ in range(4): q = time.perf_counter(); _picture(soft, things); soft.picture(out, True); t.append((time.perf_counter() - q) * 1e3)
+    raster_soft._BG.pop("drawing_check", None)
+    for x in [x for _, x in things[1]] + [things[2][1]]: raster_soft._TEX.pop(id(x), None)
+    return round(min(t[1:]), 2)      # the first one also prepares the pictures
+
+
 def _key(RG):
     import hardware
     i = RG._ctx.info; h = hardware.detect(); return "|".join(str(x) for x in (__version__, i.get("GL_RENDERER", ""), i.get("GL_VERSION", ""), h["cpu"], h["threads"]))

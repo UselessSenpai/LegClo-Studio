@@ -2024,6 +2024,17 @@ class Scene:
                 if k not in self.bgc: self.bgc[k] = np.ascontiguousarray((np.clip(full, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
                 return np.ascontiguousarray(cv2.warpAffine(self.bgc[k], np.float32([[1, 0, -ax], [0, 1, -ay]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
         return np.ascontiguousarray((np.clip(self._bg_off(name, o), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
+    def _off8(self, name, o):
+        """_bg_off8, remembered: the tables of a shake repeat themselves."""
+        oc_ = self.__dict__.setdefault('_off_cache', {}) if _os_env('LEGECLO_BGOFF_CACHE', '1') != '0' else {}; ok_ = (name, float(o[0]), float(o[1]))
+        th_ = self._voraus.pop(('off',) + ok_, None)
+        if th_ is not None: th_.join()      # Echtzeit: wird schon im Voraus gerechnet
+        with _OFF_LOCK: u8_ = oc_.pop(ok_, None)
+        if u8_ is None: u8_ = self._bg_off8(name, o)
+        with _OFF_LOCK:
+            oc_[ok_] = u8_
+            while len(oc_) > (96 if getattr(self, '_vorausladen', False) else 24): oc_.pop(next(iter(oc_)))      # hoechstens 24 (Echtzeit 96) Bilder merken (zuletzt benutzte bleiben)
+        return u8_
     def _bg_off(self, name, o):
         """Hintergrund wie bg(name), aber die ganze Buehne um o = (x, y) Bildpunkte verschoben (Inhalt wandert um +o): sichtbar wird der Rand des
         Hintergrundbilds (AdvBGView-Wurzel 1500x845 Einheiten, bg_full). Ragt der Ausschnitt ueber das Hintergrundbild hinaus: Abbruch (dort waere nichts belegt)."""
@@ -2437,18 +2448,9 @@ class Scene:
             elif om and not kg_bg:      # verschobene Buehne: Hintergrund aus dem ganzen Bild (CPU-Ausschnitt), Ueberblendung Typ 1/2 auf der CPU
                 _h0 = time.perf_counter()
                 if st['bgx']:
-                    fr = self._bg_off(st['bg'], ob); fr = self._bg_off(st['bgx'][0], ob) * (1.0 - st['bgx'][1]) + fr * st['bgx'][1]
-                    comp.begin_f(np.ascontiguousarray(fr, np.float32))
+                    p_ = float(min(1.0, max(0.0, st['bgx'][1]))); comp.begin_u8(None, cv2.addWeighted(self._off8(st['bgx'][0], ob), 1.0 - p_, self._off8(st['bg'], ob), p_, 0.0))      # both pictures with 8 bit numbers like the moved background without a fade
                 else:      # 16.12.: gleiche Verschiebung (Schuettel-Tabellen wiederholen sich) -> fertiges 8-Bit-Bild wiederverwenden (dieselben Bytes, nur nicht neu gerechnet)
-                    oc_ = self.__dict__.setdefault('_off_cache', {}) if _os_env('LEGECLO_BGOFF_CACHE', '1') != '0' else {}; ok_ = (st['bg'], float(ob[0]), float(ob[1]))
-                    th_ = self._voraus.pop(('off',) + ok_, None)
-                    if th_ is not None: th_.join()      # Echtzeit: wird schon im Voraus gerechnet
-                    with _OFF_LOCK: u8_ = oc_.pop(ok_, None)
-                    if u8_ is None: u8_ = self._bg_off8(st['bg'], ob)
-                    with _OFF_LOCK:
-                        oc_[ok_] = u8_
-                        while len(oc_) > (96 if getattr(self, '_vorausladen', False) else 24): oc_.pop(next(iter(oc_)))      # hoechstens 24 (Echtzeit 96) Bilder merken (zuletzt benutzte bleiben)
-                    comp.begin_u8(None, u8_)
+                    comp.begin_u8(None, self._off8(st['bg'], ob))
                 self._hy('Background moved', _h0)
             elif st['bgx'] and not kg_bg and st['bgx'][2] in (1, 2): comp.begin(st['bgx'][0], self.bg(st['bgx'][0])); comp.blend_bg(st['bg'], self.bg(st['bg']), st['bgx'][1])      # Typ 1/2: Ueberblendung auf der GPU (wie fr = alt*(1-p) + neu*p)
             elif kg_bg: _h0 = time.perf_counter(); self.kg.draw(comp, t); self._hy('Battle card', _h0)      # map, effects, characters and weather directly in the picture

@@ -199,7 +199,7 @@ class Preparation(QObject):
                 for l in p.stdout:
                     if not l.startswith("@@"): self.line.emit(l.rstrip())
                     if l.startswith("Scene plan (temporary)") and not files[0]: files[0] = time.monotonic() - begin
-                    if not low and not build_ and l.startswith("Scene plan (temporary)"):      # files are ready: create the scene now while the sound is being mixed
+                    if not low and cfg.get("create", True) and not build_ and l.startswith("Scene plan (temporary)"):      # files are ready: create the scene now while the sound is being mixed
                         def _build(b_=build_, w2=w_):
                             try: b_["scene"] = Preparation.create_scene(cfg, work, evsc, w2 or None)
                             except Exception as ex_: b_["error"] = "%s: %s" % (type(ex_).__name__, ex_)  # noqa: BLE001
@@ -210,7 +210,7 @@ class Preparation(QObject):
                 if code_ != 0: result["code"] = code_; break
                 items.append(dict(choice=list(w_), wav=str(wav), scene=build_.get("scene")))
             else:
-                result.update(code=0, wav=items[0]["wav"], export=str(work / "Export"), script=str(evsc), scene=items[0]["scene"], variants=items)
+                result.update(code=0, wav=items[0]["wav"], export=str(work / "Export"), script=str(evsc), scene=items[0]["scene"], variants=items, size=cfg["size"])
         except Exception as ex:      # noqa: BLE001
             self.line.emit("%s: %s" % (n, ex))
         self.line.emit("%s: prepared in %.1f s (game files after %.1f s)%s" % (n, time.monotonic() - begin, files[0], ", in advance" if low else "")); self.done.emit(n, result); temp_folder.trim(temp_folder.file_cache())
@@ -321,6 +321,25 @@ class WatchWindow(QGraphicsView):
         return dict(resource=self.opt_res(), fps=int(g.value("fps", 60)), quality=g.value("qual", "large"), size=g.value("size", SIZES[0]), player=g.value("name", "the captain") or "the captain",
                     subs=g.value("sub", "sidecar"), jobs=0, music=int(g.value("vm", 50)), voice=int(g.value("vs", 50)), effects=int(g.value("ve", 50)))
 
+    # ---- size of the pictures while watching (live_size.py); saved videos keep the size of the settings ----
+    def _live(self):
+        import live_size, window_gl
+        l = live_size.LiveSize(str(self.cfg.value("live_size", "") or "")); s = window_gl.speed()
+        if s is not None: l.check(*s)
+        return l
+
+    def live_settings(self):
+        """settings() with the size for the next scene in the player."""
+        c = self.settings(); l = self._live(); c["size"] = "%dx%d" % l.size(c["size"], self.opt_value("live_rows", "auto")); self.cfg.setValue("live_size", l.text()); return c
+
+    def _learn(self, d):
+        """The scene in the player is over: its times decide about the size of the next one."""
+        try: r = d.z.measured()
+        except Exception as ex: self._log("Times of the scene not usable: %s: %s" % (type(ex).__name__, ex)); return      # noqa: BLE001  (must never stop the playback)
+        if r is None or self.opt_value("live_rows", "auto") != "auto": return
+        l = self._live(); t = l.learn(self.settings()["size"], r); self.cfg.setValue("live_size", l.text())
+        if t: self._log(t)
+
     # ---- scenes ----
     def scene_file(self, name):
         """Name of the scene file in the game data (spelled like the file) or None."""
@@ -403,7 +422,9 @@ class WatchWindow(QGraphicsView):
 
     def _prepare(self, i, low=False):
         if self._preparing is None and 0 <= i < len(self._list) and i not in self._ready:
-            self._preparing = (self._run_no, i); self.preparation.start(self.settings(), self._list[i], low)
+            self._preparing = (self._run_no, i); c = self.live_settings(); d = self._player_window
+            c["create"] = d is None or (d.z.cfg["W"], d.z.cfg["H"]) == tuple(int(x) for x in c["size"].split("x"))      # the engine knows one size at a time: not while a scene of another size is still shown
+            self.preparation.start(c, self._list[i], low)
 
     def _prepared(self, name, r):
         run, i = self._preparing or (-1, -1); self._preparing = None
@@ -424,7 +445,8 @@ class WatchWindow(QGraphicsView):
             from realtime_player import RealtimeDialog
         except ImportError as ex:
             self._log(T("Real-time player not available (%s) - start Start_Watch_Render.bat with PySide6-Addons") % ex); self._remove(r.get("work")); self._stop(); return
-        c = self.settings(); W, H = [int(x) for x in c["size"].lower().split("x")]
+        if self._player_window is not None: self._learn(self._player_window)
+        c = self.live_settings(); made = any(v.get("scene") is not None for v in r.get("variants") or []); W, H = [int(x) for x in (r["size"] if made else c["size"]).lower().split("x")]      # a scene that is already created keeps its size
         cfg = dict(root=str(PROJECT), export=r["export"], resource=c["resource"], W=W, H=H, fps=c["fps"], script=r["script"], scene=r.get("scene"), variants=r.get("variants"),
                    player=c["player"], text_box=self.opt_bool("text_box"), text_opacity=float(self.cfg.value("text_opacity", 1.0)), volume=int(self.cfg.value("volume", 80)))
         old, self._work, self._shown = self._work, r["work"], i; d = self._player_window; self.page().show_status("")
@@ -446,6 +468,7 @@ class WatchWindow(QGraphicsView):
 
     def _closed(self):
         """The viewer has closed the window: that is the end, nothing more opens."""
+        if self._player_window is not None: self._learn(self._player_window)
         self._stop(); self._player_window = None; self._open = False; w, self._work = self._work, None; self._remove(w); self.page().show_status(""); self.page().on_enter()
 
     def _save_status(self, percent=0):
