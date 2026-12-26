@@ -90,6 +90,8 @@ function UpdateWithZip($have) {
     $null = [IO.Directory]::CreateDirectory($work); $zip = Join-Path $work 'new.zip'
     $old = ''; if (Test-Path -LiteralPath (Full $marker)) { $old = [IO.File]::ReadAllText((Full $marker)).Trim() }
     if ($old -eq $new) { return $false }
+    $there = VersionOf "$(Fetch "$Api/contents/programs/version.py?ref=$new" 'application/vnd.github.raw')"; if (-not $there) { throw 'the newest version cannot be read' }
+    if (-not (IsNewer $there $have)) { return $false }      # nothing is loaded
     $list = FileList $new
     $was = $null; if ($old -match '^[0-9a-f]{40}$') { $was = FileList $old }
     Say 'Loading the newest version from GitHub (about 40 MB) ...'
