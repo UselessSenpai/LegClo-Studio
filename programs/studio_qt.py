@@ -1254,7 +1254,8 @@ class Main(QMainWindow):
         self.log(f"[Export] {len(sel)} Video(s) -> {d} ({'move' if mv else 'copy'}) ...")
 
         def work():
-            n = core.export_scenes(self.cfg, sel, d, mv, log=self.log)
+            try: n = core.export_scenes(self.cfg, sel, d, mv, log=self.log)
+            except Exception as e: self.log(f"[Export] stopped: {type(e).__name__}: {e}"); n = 0      # noqa: BLE001  (disk full, folder gone ...)
             self.log(f"[Export] done: {n} of {len(sel)} Video(s)")
             self.bridge.library.emit(core.scan_library(self.cfg))
         threading.Thread(target=work, daemon=True).start()

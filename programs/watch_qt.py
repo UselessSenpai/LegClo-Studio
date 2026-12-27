@@ -108,7 +108,9 @@ class SaveRun(QObject):
             with self._lock:
                 if not self.waiting: self._on = False; self.name = ""; break
                 cfg, n, output, save = self.waiting.pop(0); self.name = n; self.stop = False
-            self.progress.emit(0); self._run(cfg, [n], output, save)
+            self.progress.emit(0)
+            try: self._run(cfg, [n], output, save)
+            except Exception as ex: self.line.emit("%s: %s: %s" % (n, type(ex).__name__, ex)); self.done.emit(3, n, "", "")      # noqa: BLE001  (export drive missing, disk full ...: the next scenes go on, and saving stays possible)
         self.finished.emit()
 
     def _run(self, cfg, names, output, save):
