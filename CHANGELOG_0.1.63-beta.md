@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.63-beta (27 December 2026)
+
+### Changed
+- **Films cost less with a graphics card:** a film picture is sent in its own size and enlarged by the graphics card, with the same points and weights as before (at most 1 of 255 levels different). For a film of 1334x750 at 1920x1080 that saves the processor about 5 ms per film picture (one core) and half of the data to send. Films larger than the picture size and computers without a graphics card work as before. `LEGECLO_FILM_CARD=0` switches it off.
+- The performance log names the size and the picture rate of the films.
+
+### Known issues
+- Tested with a software graphics card and an invented film; not yet with a real card.
+
 ## 0.1.62-beta (27 December 2026)
 
 ### Changed

@@ -128,6 +128,11 @@ _QVS = """#version 330
 in vec2 p; in vec2 uv; out vec2 t; void main(){ gl_Position = vec4(p, 0.0, 1.0); t = uv; }"""
 _FS_COPY = """#version 330
 in vec2 t; uniform sampler2D tx; out vec4 o; void main(){ o = vec4(texture(tx, t).rgb, 1.0); }"""
+# A film picture in its own size (8 bit, B G R) enlarged to the whole picture: the same points and weights as cv2.resize with INTER_AREA (tables from _enlarge), rounded to 8 bit like there.
+_FS_FILM = """#version 330
+in vec2 t; uniform sampler2D tx; uniform sampler2D xs; uniform sampler2D ys; out vec4 o;
+void main(){ ivec2 q = ivec2(gl_FragCoord.xy); vec2 a = texelFetch(xs, ivec2(q.x, 0), 0).rg, b = texelFetch(ys, ivec2(q.y, 0), 0).rg; ivec2 p = ivec2(int(a.x), int(b.x)); ivec2 n = min(p + 1, textureSize(tx, 0) - 1);
+  vec3 u = mix(texelFetch(tx, p, 0).bgr, texelFetch(tx, ivec2(n.x, p.y), 0).bgr, a.y), v = mix(texelFetch(tx, ivec2(p.x, n.y), 0).bgr, texelFetch(tx, n, 0).bgr, a.y); o = vec4(floor(mix(u, v, b.y)*255.0 + 0.5)/255.0, 1.0); }"""
 _FS_SPR = """#version 330
 in vec2 t; uniform sampler2D tx; uniform float k; uniform float tone; out vec4 o;
 void main(){ vec4 c = clamp(texture(tx, t), 0.0, 1.0); o = vec4(c.rgb*tone*c.a*k, c.a*k); }"""
@@ -219,6 +224,12 @@ class Preview:
         return base, (glow if np.frombuffer(glow, np.uint32).any() else None)
     def release(self):
         for q in [self.sf, self.of, self.st, self.qv, self.qb, self.pr] + self.ot + list(getattr(self, '_sb', None) or ())[::-1]: q.release()
+
+
+def _enlarge(n, m):
+    """How cv2.resize (INTER_AREA) makes m points out of n < m: for each new point the number of the first old one and the share of the next one."""
+    i = np.arange(m, dtype=np.float64); inv = m / n; p = np.floor(i * (1.0 / inv)); f = ((i + 1) - (p + 1) * inv).astype(np.float32); f = np.where(f <= 0, 0, f - np.floor(f)); e = p >= n - 1; p[e] = n - 1; f[e] = 0
+    return np.stack([p, np.rint(f * 2048) / 2048], 1).astype(np.float32)
 
 
 class Compositor:
@@ -320,6 +331,25 @@ class Compositor:
         else: self.keep_u8(key, u8); tx = self.bgt[key]
         tx.use(0); self.p_copy['tx'].value = 0
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)
+
+    def begin_film(self, bgr):
+        """Film picture in its own size (h x w x 3, B G R, not larger than the picture): enlarged by the graphics card like story_render.Scene._cover8. Less work for the processor and less to send."""
+        h, w = bgr.shape[:2]; self._due = False
+        if getattr(self, '_film', None) is None or self._film[0] != (w, h):
+            if getattr(self, '_film', None) is not None: [x.release() for x in (*self._film[1], *self._film[2:])]
+            k = max(self.W / w, self.H / h); sw, sh = int(round(w * k)), int(round(h * k)); l = []; tx = [_ctx.texture((w, h), 3, None, alignment=1) for _ in range(3)]      # three in turn: writing into the one the card is still reading waits for it (33 ms once on a fast card)
+            for n, full, o, m in ((w, sw, (sw - self.W) // 2, self.W), (h, sh, (sh - self.H) // 2, self.H)):
+                a = _enlarge(n, full)[o:o + m]
+                if l: a = a[::-1]      # the first row of the picture is the top one
+                l.append(_ctx.texture((m, 1), 2, np.ascontiguousarray(a).tobytes(), dtype='f4'))
+            for x in tx + l: x.filter = (moderngl.NEAREST, moderngl.NEAREST); x.repeat_x = x.repeat_y = False
+            self._film = ((w, h), tx, *l); self._dyn_is = None
+        if getattr(self, 'p_film', None) is None:
+            self.p_film = _ctx.program(vertex_shader=_QVS, fragment_shader=_FS_FILM); self.vao['film'] = _ctx.vertex_array(self.p_film, [(self.qb, '2f 2f', 'p', 'uv')], skip_errors=True)
+            for i, n in enumerate(('tx', 'xs', 'ys')): self.p_film[n].value = i
+        _, tx, xs, ys = self._film
+        if self._dyn_is is not bgr: tx.append(tx.pop(0)); tx[-1].write(memoryview(np.ascontiguousarray(bgr)), alignment=1); self._dyn_is = bgr
+        _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H); tx[-1].use(0); xs.use(1); ys.use(2); self._quad('film', -1, 1, 1, -1, 0, 0, 1, 1)
 
     def sprite(self, data, tex, scale, ox, oy, a, tone, extra=None):
         """extra: None (normal), ('mask', story_render.MaskField) = AdvUIImageAlphaMask, ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur,
