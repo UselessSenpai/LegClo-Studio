@@ -2,6 +2,15 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.64-beta (27 December 2026)
+
+### Fixed
+- **Hiccup at the start of a scene:** the picture already ran while Windows was still opening the sound output (70 to 90 ms), and the clock jumped back afterwards. Now the sound is opened first; the first picture stands meanwhile.
+- When sound and picture are a little apart, the picture runs up to 10 % faster or slower for a moment instead of jumping.
+
+### Changed
+- Windows: while a scene plays, Watch asks for a slightly higher priority on the graphics card too. A game in the background had held up single pictures for up to 0.5 s. The performance log says whether Windows agreed. Whether it helps has not been measured yet.
+
 ## 0.1.63-beta (27 December 2026)
 
 ### Changed

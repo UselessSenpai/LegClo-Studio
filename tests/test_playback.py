@@ -66,6 +66,21 @@ def test_waiting_threads_sleep():
     finally: sys.setswitchinterval(old)
 
 
+def test_clock_and_sound():
+    """The clock starts only when the sound has been opened, makes up small differences without a jump and never runs backwards; large ones it jumps."""
+    from types import SimpleNamespace as N
+    import realtime_player as RP
+    c = RP.Clock(); order = []; o = N(seek=N(setRange=lambda *a: 0), t_all=N(setText=lambda *a: 0), clock=c, player=N(play=lambda: (time.sleep(.08), order.append(c.p0)))); RP.RealtimeDialog._ready(o, 10.); assert order == [None] and c.now() < .02
+    for off in (-.1, .1):
+        c.set(1., True); a = time.perf_counter(); last = c.now(); most = 0; end = a + 1.4; n = 0
+        while time.perf_counter() < end:
+            t = time.perf_counter() - a; n += 1
+            if n % 20 == 0: c.follow(1. + t + off)
+            x = c.now(); assert x >= last - 1e-6; most = max(most, x - last - .004); last = x; time.sleep(.002)
+        assert abs(c.now() - (1. + time.perf_counter() - a + off)) < .02, (off, c.now()); assert most < .05
+    c.set(1., True); c.follow(3.); assert abs(c.now() - 3.) < .01; c.set(2., False); c.follow(5.); assert c.now() == 2.
+
+
 def test_many_jobs_at_once():
     with Poses():
         for n in range(200):
