@@ -25804,8 +25804,7 @@ var require_render_multi = __commonJS({
     // 16.12.: als Funktion, damit ein dauerhafter Prozess (Modus "server") viele Anfragen rechnen kann. Je Anfrage wird wie bisher ein frisches Skeleton angelegt
     // (gleicher Aufwaermlauf, gleiche Reihenfolge); nur das Einlesen von Atlas/Skelettdaten (unveraenderlich) wird je Datei gemerkt.
     var CACHE_ = {};
-    function rm(dir, name, anim, tstr, bin) {
-    var TS = tstr.split(",").map(parseFloat);
+    function load(dir, name) {      // atlas and skeleton of a file, read once
     var key_ = dir + "|" + name;
     if (!CACHE_[key_]) {
     var atxt = fs.readFileSync(`${dir}/${name}.atlas`, "utf8");
@@ -25846,7 +25845,11 @@ var require_render_multi = __commonJS({
     var data = sb.readSkeletonData(new Uint8Array(fs.readFileSync(`${dir}/${name}.skel`)));
     CACHE_[key_] = { pageW, pageH, reg, data, fixed: new Map() };
     }
-    var { pageW, pageH, reg, data, fixed } = CACHE_[key_];      // fixed: texture positions and triangles of an attachment, the same in every pose
+    return CACHE_[key_];
+    }
+    function rm(dir, name, anim, tstr, bin) {
+    var TS = tstr.split(",").map(parseFloat);
+    var { pageW, pageH, reg, data, fixed } = load(dir, name);      // fixed: texture positions and triangles of an attachment, the same in every pose
     var sk = new R.Skeleton(data);
     sk.setToSetupPose();
     var an = data.findAnimation(anim);
@@ -25996,6 +25999,7 @@ var require_render_multi = __commonJS({
         notes_ = [];
         try {
           var q = JSON.parse(ln);
+          if (q.anims) { process.stdout.write(JSON.stringify({ ok: 1, anims: load(q.anims[0], q.anims[1]).data.animations.map((a) => a.name + ":" + a.duration.toFixed(6)) }) + "\n"); return; }      // names and lengths, as mode "anims"
           ["STORY_PREV", "STORY_SHOW", "STORY_HIDE"].forEach(function (k) { if (q.env && q.env[k] !== undefined) process.env[k] = q.env[k]; else delete process.env[k]; });
           var res_ = rm(q.a[0], q.a[1], q.a[2], q.a[3], q.bin);
           if (q.bin) {

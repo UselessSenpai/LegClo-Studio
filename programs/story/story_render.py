@@ -81,8 +81,14 @@ def _pose_bytes(d):
 STACK = 16      # poses per request for the figures; reading an answer stops Python for its whole length, with 48 poses that was up to 25 ms
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
-_PS = [None]; _PS_LOCK = threading.Lock()
-def _pose_server(args, env, binaer=False):
+_PS = [None]; _PS_LOCK = threading.Lock(); _PS_SINCE = [None]; PS_LIMIT = 20.0      # s: a request takes 5 to 50 ms, on a very slow computer not more than about one second
+def _ps_watch(p):
+    """Ends a pose program that does not answer any more; the request then goes the way for a crashed one (new process)."""
+    while p.poll() is None:
+        t = _PS_SINCE[0]
+        if t is not None and time.monotonic() - t > PS_LIMIT: print('Note: the pose program did not answer for %.0f s and is started again' % PS_LIMIT, flush=True); p.kill(); return
+        time.sleep(1.0)
+def _pose_server(args, env, binaer=False, names=False):
     """Dauerhafter Node-Prozess (spine_pose.bundle.js server): gleiche Rechnung wie der Einzelaufruf (frisches Skeleton je Stapel, gleicher Aufwaermlauf),
     nur ohne Neustart von Node und ohne erneutes Einlesen der Skelettdatei je Stapel. Gleichheit mit dem Einzelaufruf: Werkzeuge\\Engine_Gleich_Test.bat.
     binaer=True: Rueckgabe gleich die Liste der Posen (verts/uvs als float64-, tris als int32-Felder mit genau den Zahlen des JSON-Wegs), sonst wie subprocess.run.
@@ -93,11 +99,13 @@ def _pose_server(args, env, binaer=False):
         try:
             if _PS[0] is None or _PS[0].poll() is not None:
                 _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+                threading.Thread(target=_ps_watch, args=(_PS[0],), daemon=True, name='legeclo-pose-watch').start()
                 if hasattr(os, 'setpriority'):      # preparing poses never takes time from the drawing
                     try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 10)
                     except OSError: pass
-            p = _PS[0]; p.stdin.write((json.dumps({'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
+            p = _PS[0]; _PS_SINCE[0] = time.monotonic(); p.stdin.write((json.dumps({'anims': list(args)} if names else {'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
             h = json.loads(p.stdout.readline().decode('utf-8'))
+            if names: return h.get('anims') if h.get('ok') else None
             if not h.get('ok'): return None      # Fehler: der Einzelaufruf ermittelt die genaue Meldung und Zeit
             if binaer:
                 nf, ni = h['bin']; F = np.frombuffer(p.stdout.read(nf), np.float64); I = np.frombuffer(p.stdout.read(ni), np.int32)
@@ -116,6 +124,7 @@ def _pose_server(args, env, binaer=False):
             try: _PS[0].kill()
             except Exception: pass  # noqa: BLE001
             _PS[0] = None; return None
+        finally: _PS_SINCE[0] = None
     return subprocess.CompletedProcess([NODE, SPINE, 'pose'] + list(args), 0, out, '\n'.join(h.get('notes') or []))
 
 def pose_daten(args, env=None):
@@ -176,7 +185,11 @@ def find_char(i):
     return None
 
 @functools.lru_cache(None)
-def _anims(d, stem): return subprocess.run([NODE, SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()      # names and lengths come from one call of the program
+@functools.lru_cache(None)
+def _anims(d, stem):
+    """['name:length', ...] of a skeleton, from the pose program that is running anyway; a program start of its own takes 70 to 150 ms each."""
+    r = _pose_server([str(d), stem], None, names=True)
+    return ' '.join(r).split() if r is not None else subprocess.run([NODE, SPINE, 'anims', str(d), stem], capture_output=True, text=True).stdout.split()
 
 @functools.lru_cache(None)
 def anim_names(d, stem):
@@ -486,7 +499,7 @@ def eff_dur(name):
     d = ROOT / 'Spine/effectspine/adventure' / name / (name + '_skeletondata')
     from evidence import NichtBelegt
     try:
-        out = subprocess.run([NODE, SPINE, 'anims', str(d), name], capture_output=True, text=True).stdout.split()
+        out = _anims(str(d), name)
         return float(out[0].split(':')[1])
     except Exception:
         raise NichtBelegt('No data evidence: effect animation length of %s not readable (skeleton/animation missing) - no substitute value' % name)
@@ -2444,6 +2457,7 @@ class Scene:
         """The picture of Scene.frame (way for the cases in which frame8 returns None) in the compositor, with the text box of Watch and Translate, which Scene.frame does not know."""
         comp.begin_f(np.ascontiguousarray(self.frame(t)[0], np.float32)); w = getattr(self, '_text_window', None); st = w.at(t) if w is not None else None
         if st is not None: w.draw(comp, st)
+        self._ruhe = (None, None)      # the compositor holds this picture now: frame8 may not take a still picture from before for shown
         return comp
 
     def frame8(self, t, dim_all=False):

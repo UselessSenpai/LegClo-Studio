@@ -7,7 +7,7 @@ Alles stammt aus Spieldateien:
 Befehle (aus dem Skript, je Zeitpunkt): REAL_BATTLE, CAMERA_MOVE x y ms, CHARA_IN id x y chara team, CHARA_DIR id dir, CHARA_ANIME id anim loop,
 CHARA_MOVE id x y ms, CHARA_OUT id, PLAY_EFFECT x y effekt. (x, y = Gitterfeld.)
 """
-import os, json, math, subprocess
+import os, json, math
 from pathlib import Path
 import numpy as np, cv2
 
@@ -325,7 +325,7 @@ class Komageki:
                 _nb(sr, 'SD character %s missing (skeleton/atlas/texture)' % chara)
             else:
                 tex = cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA)
-                names = [a.split(':')[0] for a in subprocess.run([sr.NODE, sr.SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()]
+                names = [a.split(':')[0] for a in sr._anims(d, stem)]
                 sc_, mix_ = skeleton_asset(sr, sr._res() / 'characters' / sub / 'avatar/sd/export' / (stem + '_skeletondata.asset'))
                 self.res[k] = dict(dir=d, stem=stem, tex=tex, names=names, scale=sc_, mix=mix_)
         return self.res[k]
@@ -383,7 +383,7 @@ class Komageki:
             if not (d / (name + '.skel')).exists() or not png.exists():
                 _nb(sr, 'Effect %s missing (skeleton/texture)' % name)
             else:
-                out = subprocess.run([sr.NODE, sr.SPINE, 'anims', str(d), name], capture_output=True, text=True).stdout.split()
+                out = sr._anims(str(d), name)
                 an = [(a.split(':')[0], float(a.split(':')[1])) for a in out]
                 self.res[k] = dict(dir=str(d), stem=name, an=an[0][0], dur=an[0][1], ans=an, scale=skeleton_scale(sr, sr._res() / 'effectspine' / name / (name + '_skeletondata.asset')), tex=cv2.cvtColor(_imread(str(png), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA))
         return self.res[k]
@@ -573,6 +573,6 @@ class Komageki:
     def _anim_len(self, r, an):
         k = ('len', r['stem'])
         if k not in self.res:
-            out = subprocess.run([self.sr.NODE, self.sr.SPINE, 'anims', r['dir'], r['stem']], capture_output=True, text=True).stdout.split()
+            out = self.sr._anims(r['dir'], r['stem'])
             self.res[k] = {a.split(':')[0]: float(a.split(':')[1]) for a in out}
         return self.res[k].get(an, 1.0)

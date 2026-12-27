@@ -453,7 +453,7 @@ def main(argv=None):
                     if b_ is None:
                         r_ = (getattr(sc, '_gl_nein', None) or 'unknown') if GPU else 'GPU off'; nein_[r_] = nein_.get(r_, 0) + 1
                         f = s.Scene.frame(sc, tk_)[0]
-                        a1 = _t.perf_counter(); b_ = np.clip(f * 255, 0, 255).astype(np.uint8).tobytes()
+                        a1 = _t.perf_counter(); b_ = np.clip(f * 255 + 0.5, 0, 255).astype(np.uint8).tobytes()
                     else: n_gpu += 1; a1 = _t.perf_counter()
                     a2 = _t.perf_counter()
                     try:
@@ -582,7 +582,7 @@ def _wk_chunk(t):
                     _WGL_AUS[0] = True; print('[Time] note: GPU not usable in the worker process (%s: %s) - this process uses the CPU (result the same within 1 brightness level)' % (type(ex_).__name__, ex_), flush=True)
             if b_ is None:
                 f = s_.Scene.frame(_WSC[0], tk_)[0]
-                a1 = _t.perf_counter(); b_ = np.clip(f * 255, 0, 255).astype(np.uint8).tobytes()
+                a1 = _t.perf_counter(); b_ = np.clip(f * 255 + 0.5, 0, 255).astype(np.uint8).tobytes()
             else: a1 = _t.perf_counter()
             a2 = _t.perf_counter()
             if vor_ is not None: _hin(vor_.holen(), k - 1); vor_ = None

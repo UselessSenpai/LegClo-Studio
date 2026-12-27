@@ -272,7 +272,7 @@ class Renderer(QObject):
                     b = s.Scene.frame8(sc, tq)
                     if b is None:
                         import numpy as np
-                        b = s.Scene.cpu_picture(sc, comp, tq).finish() if comp is not None else np.clip(s.Scene.frame(sc, tq)[0] * 255, 0, 255).astype(np.uint8).tobytes(); self.stats.cpu_way(getattr(sc, "_gl_nein", None))
+                        b = s.Scene.cpu_picture(sc, comp, tq).finish() if comp is not None else np.clip(s.Scene.frame(sc, tq)[0] * 255 + 0.5, 0, 255).astype(np.uint8).tobytes(); self.stats.cpu_way(getattr(sc, "_gl_nein", None))
                     elif hasattr(b, "holen"): b = b.holen()
                     cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu; self.stats.add(tq, cpu, 0.0)
                     if comp is not None: comp.samples(detail.add(cpu))

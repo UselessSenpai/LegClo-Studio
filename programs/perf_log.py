@@ -39,7 +39,7 @@ class Watchdog:
             if c is None or c is done or time.perf_counter() - c[0] < self.LIMIT: continue
             fr = sys._current_frames(); me = threading.get_ident(); names = {x.ident: x.name for x in threading.enumerate()}
             if self.cur is not c or self.tid not in fr: continue
-            others = ["%s: %s" % (names.get(i, "?"), self._place(f, 2)) for i, f in fr.items() if i not in (self.tid, me) and f.f_code.co_name != '_lauf' and not any(w in self._place(f, 1) for w in ("threading.py", "queue.py", "selectors.py"))]
+            others = ["%s: %s" % (names.get(i, "?"), self._place(f, 2)) for i, f in fr.items() if i not in (self.tid, me) and f.f_code.co_name not in ('_lauf', '_ps_watch') and not any(w in self._place(f, 1) for w in ("threading.py", "queue.py", "selectors.py"))]
             self.found.append((c, "after %.0f ms: %s%s" % ((time.perf_counter() - c[0]) * 1000, self._place(fr[self.tid], 6), (" | meanwhile " + "; ".join(others[:4])) if others else ""))); done = c
             if len(self.found) > self.MAX: self.left += 1; self.found.remove(min(self.found[:-1], key=lambda x: x[0][2] or 0.0))      # full: the shortest one goes
 
