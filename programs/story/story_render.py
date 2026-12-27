@@ -81,8 +81,24 @@ def _pose_bytes(d):
 STACK = 16      # poses per request for the figures; reading an answer stops Python for its whole length, with 48 poses that was up to 25 ms
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
-_PS = [None]; _PS_LOCK = threading.Lock()
-def _pose_server(args, env, binaer=False):
+_PS = [None]; _PS_LOCK = threading.Lock(); _PS_SINCE = [None]; PS_LIMIT = 20.0      # s: a request takes 5 to 50 ms, on a very slow computer not more than about one second
+_PS_FIRST = [False]
+def pose_first(on=None):
+    """Windows: the pose program goes slightly before other programs (on = True, while a scene plays) or not. Without a value: for a pose program that has just been started."""
+    if on is not None: _PS_FIRST[0] = bool(on)
+    p = _PS[0]
+    if os.name != 'nt' or p is None or (on is None and not _PS_FIRST[0]): return
+    try:
+        import ctypes
+        f = ctypes.windll.kernel32.SetPriorityClass; f.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; f(int(p._handle), 0x8000 if _PS_FIRST[0] else 0x20)      # ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS
+    except Exception: pass  # noqa: BLE001
+def _ps_watch(p):
+    """Ends a pose program that does not answer any more; the request then goes the way for a crashed one (new process)."""
+    while p.poll() is None:
+        t = _PS_SINCE[0]
+        if t is not None and time.monotonic() - t > PS_LIMIT: print('Note: the pose program did not answer for %.0f s and is started again' % PS_LIMIT, flush=True); p.kill(); return
+        time.sleep(1.0)
+def _pose_server(args, env, binaer=False, names=False):
     """Dauerhafter Node-Prozess (spine_pose.bundle.js server): gleiche Rechnung wie der Einzelaufruf (frisches Skeleton je Stapel, gleicher Aufwaermlauf),
     nur ohne Neustart von Node und ohne erneutes Einlesen der Skelettdatei je Stapel. Gleichheit mit dem Einzelaufruf: Werkzeuge\\Engine_Gleich_Test.bat.
     binaer=True: Rueckgabe gleich die Liste der Posen (verts/uvs als float64-, tris als int32-Felder mit genau den Zahlen des JSON-Wegs), sonst wie subprocess.run.
@@ -92,12 +108,14 @@ def _pose_server(args, env, binaer=False):
     with _PS_LOCK:
         try:
             if _PS[0] is None or _PS[0].poll() is not None:
-                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))      # Windows: the priority of the program that starts it, see pose_first
+                threading.Thread(target=_ps_watch, args=(_PS[0],), daemon=True, name='legeclo-pose-watch').start(); pose_first()
                 if hasattr(os, 'setpriority'):      # preparing poses never takes time from the drawing
-                    try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 5)
+                    try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 10)
                     except OSError: pass
-            p = _PS[0]; p.stdin.write((json.dumps({'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
+            p = _PS[0]; _PS_SINCE[0] = time.monotonic(); p.stdin.write((json.dumps({'anims': list(args)} if names else {'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
             h = json.loads(p.stdout.readline().decode('utf-8'))
+            if names: return h.get('anims') if h.get('ok') else None
             if not h.get('ok'): return None      # Fehler: der Einzelaufruf ermittelt die genaue Meldung und Zeit
             if binaer:
                 nf, ni = h['bin']; F = np.frombuffer(p.stdout.read(nf), np.float64); I = np.frombuffer(p.stdout.read(ni), np.int32)
@@ -116,6 +134,7 @@ def _pose_server(args, env, binaer=False):
             try: _PS[0].kill()
             except Exception: pass  # noqa: BLE001
             _PS[0] = None; return None
+        finally: _PS_SINCE[0] = None
     return subprocess.CompletedProcess([NODE, SPINE, 'pose'] + list(args), 0, out, '\n'.join(h.get('notes') or []))
 
 def pose_daten(args, env=None):
@@ -176,7 +195,11 @@ def find_char(i):
     return None
 
 @functools.lru_cache(None)
-def _anims(d, stem): return subprocess.run([NODE, SPINE, 'anims', d, stem], capture_output=True, text=True).stdout.split()      # names and lengths come from one call of the program
+@functools.lru_cache(None)
+def _anims(d, stem):
+    """['name:length', ...] of a skeleton, from the pose program that is running anyway; a program start of its own takes 70 to 150 ms each."""
+    r = _pose_server([str(d), stem], None, names=True)
+    return ' '.join(r).split() if r is not None else subprocess.run([NODE, SPINE, 'anims', str(d), stem], capture_output=True, text=True).stdout.split()
 
 @functools.lru_cache(None)
 def anim_names(d, stem):
@@ -486,7 +509,7 @@ def eff_dur(name):
     d = ROOT / 'Spine/effectspine/adventure' / name / (name + '_skeletondata')
     from evidence import NichtBelegt
     try:
-        out = subprocess.run([NODE, SPINE, 'anims', str(d), name], capture_output=True, text=True).stdout.split()
+        out = _anims(str(d), name)
         return float(out[0].split(':')[1])
     except Exception:
         raise NichtBelegt('No data evidence: effect animation length of %s not readable (skeleton/animation missing) - no substitute value' % name)
@@ -782,8 +805,8 @@ class _NoLen:
 def _effpos(a3, nm_):
     """Effekt-Lage: Platz-Nr. (GetPosition) oder Koordinate (x, y) aus EFFECT_ANIMATION_COORDINATE (Tuple)."""
     if isinstance(a3, tuple): return a3
-    if not str(a3).lstrip('-').isdigit() or int(a3) not in SLOTPOS: raise LayoutNichtBelegt('Effect %s: place %s unknown' % (nm_, a3))
-    return SLOTPOS[int(a3)]
+    if not str(a3).lstrip('-').isdigit(): raise LayoutNichtBelegt('Effect %s: place %s unknown' % (nm_, a3))
+    return SLOTPOS.get(int(a3), (0.0, 0.0))      # AdvCharacterPositionUtility.GetPosition (0x2803260) gives Vector2.zero for a place it does not know: scripts use 9 for effects over the whole picture (evidence EFFEKT_PLATZ)
 
 
 SLOTPOS = {0: (-300.0, 300.0), 1: (0.0, 300.0), 2: (300.0, 300.0), 3: (-300.0, 0.0), 4: (0.0, 0.0), 5: (300.0, 0.0), 6: (-480.0, -305.0), 7: (0.0, -300.0), 8: (480.0, -305.0)}
@@ -1375,6 +1398,20 @@ def behind_stage(name):
     raise LayoutNichtBelegt('Scene %s: the moved stage leaves a strip of the picture free, the colour behind it has no evidence for this kind of scene - no clip is created' % name)
 
 
+def switch_after(s):
+    """How long a thread that wants to go on waits before it asks the running one for Python's lock (normally 5 ms).
+    Windows: never below 1 ms. Python cuts the time to whole milliseconds there (condvar.h: (DWORD)(us/1000)), and 0 means that every waiting thread asks without a pause: on one processor core they took the time from the thread they were waiting for, and the picture stood still for seconds."""
+    sys.setswitchinterval(max(s, 0.001) if os.name == 'nt' else s)
+
+
+def quiet_thread():
+    """The calling thread prepares things in advance: it gives way to the drawing (matters with one or two processor cores: a batch of poses is as much work as a whole picture).
+    Not on Windows: measured without any gain there, and while another program kept the core busy, a thread with lower priority held Python's lock for up to 1 s without getting on."""
+    if os.name != 'nt':
+        try: os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
+        except Exception: pass  # noqa: BLE001  (then with the same priority as before)
+
+
 class _Voraus:
     """A job that is calculated in advance by one of a few permanent threads: starting a new one held up the drawing by up to 67 ms."""
     __slots__ = ('job', 'fertig', 'los')
@@ -1391,6 +1428,7 @@ class _Voraus:
         c.queue_.put(self)
     @staticmethod
     def _lauf(q):
+        quiet_thread()
         while True:
             v = q.get()
             if v.los.acquire(False):
@@ -1450,7 +1488,7 @@ class Scene:
         with ThreadPoolExecutor(max_workers=faeden) as ex_: list(ex_.map(_eins, jobs))
         import sys as _sys
         if getattr(self, '_vorausladen', False):
-            _sys.setswitchinterval(0.0005)      # real time: threads that prepare poses give way to the drawing thread 10 times faster than usual
+            switch_after(0.0005)      # real time: threads that prepare poses give way to the drawing thread 10 times faster than usual
             for k in range(6): self.vorausschauen(k * 0.1)      # the first half second
             for th_ in list(self._voraus.values()): th_.join(5.0)
         if self.kg is not None:
@@ -1642,12 +1680,12 @@ class Scene:
         x0, y0 = (sw - W) // 2, (sh - H) // 2
         return cv2.cvtColor(im[y0:y0 + H, x0:x0 + W], cv2.COLOR_BGR2RGB).astype(np.float32) / 255
     @staticmethod
-    def _cover8(im):
-        """wie _cover, aber 8-Bit-RGB (fuer den GPU-Weg: keine Float-Umrechnung des Vollbilds)"""
+    def _cover8(im, four=False):
+        """wie _cover, aber 8-Bit-RGB (fuer den GPU-Weg: keine Float-Umrechnung des Vollbilds); four: R G B 255, what the drawing by the processor needs (one conversion instead of two)"""
         W, H = P['W'], P['H']; k = max(W / im.shape[1], H / im.shape[0])
         sw, sh = int(round(im.shape[1] * k)), int(round(im.shape[0] * k)); im = cv2.resize(im, (sw, sh), interpolation=cv2.INTER_AREA)
         x0, y0 = (sw - W) // 2, (sh - H) // 2
-        return np.ascontiguousarray(cv2.cvtColor(im[y0:y0 + H, x0:x0 + W], cv2.COLOR_BGR2RGB))
+        return np.ascontiguousarray(cv2.cvtColor(im[y0:y0 + H, x0:x0 + W], cv2.COLOR_BGR2RGBA if four else cv2.COLOR_BGR2RGB))
     def still8(self, name):
         key = 'u8:' + name
         if key not in self.bgc:
@@ -1682,7 +1720,7 @@ class Scene:
     def _mv_job(self, m, idx):
         self._mv_lesen(m, idx)
         if m['raw'] is None: return None
-        if m['last8'] is None: m['last8'] = self._cover8(m['raw'])
+        if m['last8'] is None: m['last8'] = self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
         return m['last8']
     def movie_frame(self, mv, t, u8=False):
         """Filmbild zur Zeit t (Schleife bei loop=1, sonst letztes Bild halten); sequentiell dekodiert (schnell). u8=True: 8-Bit-RGB statt Float (GPU-Weg); dabei wird das naechste Bild schon im Hintergrund gelesen und umgerechnet (Decoder-Thread)"""
@@ -1705,7 +1743,7 @@ class Scene:
                 if getattr(self, '_mvex', None) is None:
                     from concurrent.futures import ThreadPoolExecutor
                     self._mvex = ThreadPoolExecutor(max_workers=1)
-                    import sys as _sys; _sys.setswitchinterval(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
+                    switch_after(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
                 m['pf'] = (nx, self._mvex.submit(self._mv_job, m, nx))
             return r
         if m['pf'] is not None: m['pf'][1].result(); m['pf'] = None      # Decoder erst frei, dann CPU-Weg
@@ -1924,6 +1962,7 @@ class Scene:
         if ev_ is None:
             ev_ = self._vs_ev = threading.Event(); w_ = weakref.ref(self); weakref.finalize(self, ev_.set).atexit = False      # the thread does not keep the scene alive and ends with it
             def _lauf():
+                quiet_thread()
                 while True:
                     ev_.wait(); ev_.clear(); sc_ = w_()
                     if sc_ is None or getattr(sc_, '_vs_ende', False): return
@@ -2370,7 +2409,7 @@ class Scene:
         bfk = dark_factor(st['bf'], t) if st['bf'] else 0.0
         if bfk > 0:      # BLACK_FRAME: eigene Canvas (Sortierung Basis*256 + 2) ueber der Buehne (BG/Figuren/Standbild/Effekte), unter Blende (3) und Textfenster (4)
             if self.kg is not None and self.kg.active(t) and not st['prefab']: raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during the battle card - layer without evidence, no clip is created' % self.name)
-            if st['ov'] and st['ov'][0] != 'still' and not st['prefab']: raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during a movie - layer of the movie without evidence, no clip is created' % self.name)
+            # during a movie: BlackFrameNode lies above PrefabViewRoot, and that above MoviePlayNode (evidence EVENT_PREFAB, SCHWARZRAHMEN) -> the frame lies over the film
             al_, col_ = bframe_rows(H, W); al_ = al_ * bfk
             fr = fr * (1.0 - al_) + col_ * al_
         cv = st['cover']
@@ -2432,6 +2471,7 @@ class Scene:
         """The picture of Scene.frame (way for the cases in which frame8 returns None) in the compositor, with the text box of Watch and Translate, which Scene.frame does not know."""
         comp.begin_f(np.ascontiguousarray(self.frame(t)[0], np.float32)); w = getattr(self, '_text_window', None); st = w.at(t) if w is not None else None
         if st is not None: w.draw(comp, st)
+        self._ruhe = (None, None)      # the compositor holds this picture now: frame8 may not take a still picture from before for shown
         return comp
 
     def frame8(self, t, dim_all=False):
@@ -2453,17 +2493,20 @@ class Scene:
         if gbg[1] > 0 and kg_on: return self._nein('Grey on background + battle card (stops in frame)')
         if dk > 0 and (kg_on or film): return self._nein('Darkening + battle card/movie (stops in frame)')
         if ov and gst[1] > 0 and film: return self._nein('Grey on still layer + movie (stops in frame)')
-        if bfk > 0 and (kg_on or film): return self._nein('BLACK_FRAME + battle card/movie (stops in frame)')
+        if bfk > 0 and kg_on: return self._nein('BLACK_FRAME + battle card (stops in frame)')
         self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
         V = self._versatz(st, t, W, H) if not pf else dict(om=False, ob=(0.0, 0.0), of=(0.0, 0.0), wide=False); wide = self._wide_map(t, V, W, H) if V['wide'] and self._wide_ok(st, t) else None; om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
-        zk, zx, zy = self.camera(t); kam = None
+        zk, zx, zy = self.camera(t); kam = None; zoomed = abs(zk - 1.0) > 1e-6 or bool(zx or zy); fd = False
+        if film and not pf and (zoomed or om or V['wide'] or self.schuettel_px(t, W, H) != (0.0, 0.0)) and self._film_deckt(st, t, W, H, fast=True):      # the film covers everything that is shaken and zoomed (as in _stage_frame): it stays as it is
+            if zoomed and st['cover'] is not None and st['cover'].get('wipe'): return self._nein('Movie + camera zoom + wipe')      # only the wipe is zoomed: CPU way
+            fd = True; om = False; wide = None; V = dict(V, om=False, wide=False, ob=(0.0, 0.0), of=(0.0, 0.0)); ob = V['ob']
         tw_ = self._text_window.at(t) if getattr(self, '_text_window', None) is not None and not dim_all else None
         rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_REPEAT_FRAME', '1') != '0') else None
         if rk_ is not None: rk_ = rk_ + (tw_, self._text_window.opacity if tw_ else None)
         if rk_ is not None and getattr(self, '_ruhe', (None, None))[0] == rk_:
             self._hy('Frame repeated (S1)', time.perf_counter()); return self._ruhe[1]
         if pf and (abs(zk - 1.0) > 1e-6 or zx or zy) and st['cover'] is not None and st['cover'].get('wipe'): return self._nein('Event picture + camera zoom + wipe')      # only the wipe is zoomed: CPU way
-        if not pf and (abs(zk - 1.0) > 1e-6 or zx or zy):      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
+        if not pf and not fd and zoomed:      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
             import os as _os
             if _os.environ.get('LEGECLO_CAMERA_GPU', '1') == '0': return self._nein('Camera')
             if getattr(self, '_kam_ok', None) is False: return self._nein('Camera (GPU trial not passed)')
@@ -2471,7 +2514,7 @@ class Scene:
             PXZ = min(W / 1280.0, H / 720.0); cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
             if not om and wide is None and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
             kam = (zk, cxp, cyp)
-        sdx, sdy = (0.0, 0.0) if pf else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
+        sdx, sdy = (0.0, 0.0) if pf or fd else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
         if om and ov: return self._nein('Shake + still/movie/battle card (stops in frame)')
         if om or wide: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
         shx = shy = 0.0

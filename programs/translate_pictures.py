@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LegeClo Translate - one still picture per line of a scene, drawn by the engine of Watch: stage, characters and text box as in the game, at the moment the line is complete. The text in the box is the one of the
 translator (or the Japanese one, if wanted). No animation, no sound track: one picture is only calculated when it is asked for, the next ones in advance."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import os
 import subprocess
 import sys
@@ -143,7 +143,7 @@ class Pictures(QObject):
                     ready[job] = QImage()
                     if ex is not made.get("why"): self.line.emit(traceback.format_exc())
                     if wish: self.picture.emit(wish[0], QImage()); self.failed.emit("%s: %s" % (type(ex).__name__, ex))
-            RG.release_textures() if RG._ctx is not None else None
+            RG.release_textures() if RG._ctx is not None or RG.soft is not None else None
         except Exception as ex:      # noqa: BLE001
             self.line.emit(traceback.format_exc()); self.failed.emit("%s: %s" % (type(ex).__name__, ex))
         finally:

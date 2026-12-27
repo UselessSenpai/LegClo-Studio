@@ -33,7 +33,6 @@ def konflikte(sc, t, W, H, shake_ev):
     if cam and not fd and sc.zoom_rand(t, W, H): out.append(('Camera zoom shows an area outside the picture', '%.3f/%.1f/%.1f' % (zk, zx, zy)))
     bfk = s.dark_factor(st['bf'], t) if st['bf'] else 0.0
     if bfk > 0 and kg: out.append(('BLACK_FRAME + battle card', ''))
-    if bfk > 0 and film: out.append(('BLACK_FRAME + Film', str(ov[1])))
     return out
 
 

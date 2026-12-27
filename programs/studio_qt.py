@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """LegeClo Studio (Qt) - Handy-Bot, Live-Sync, Bibliothek, Vorschau und Climax-Videos in einer Desktop-App."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa
@@ -1254,7 +1254,8 @@ class Main(QMainWindow):
         self.log(f"[Export] {len(sel)} Video(s) -> {d} ({'move' if mv else 'copy'}) ...")
 
         def work():
-            n = core.export_scenes(self.cfg, sel, d, mv, log=self.log)
+            try: n = core.export_scenes(self.cfg, sel, d, mv, log=self.log)
+            except Exception as e: self.log(f"[Export] stopped: {type(e).__name__}: {e}"); n = 0      # noqa: BLE001  (disk full, folder gone ...)
             self.log(f"[Export] done: {n} of {len(sel)} Video(s)")
             self.bridge.library.emit(core.scan_library(self.cfg))
         threading.Thread(target=work, daemon=True).start()

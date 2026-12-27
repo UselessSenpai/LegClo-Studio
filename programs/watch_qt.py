@@ -4,7 +4,7 @@ Save clips OFF = watch only. ON = clip + subtitles are also written to the expor
 work folder per scene and deleted afterwards. No sync, no import, no bot. Same engine as the Studio (story\\story_build.py).
 Interface in the game's look (watch_pages: Title -> Char Story -> Story Theater / Reprint Events), texts from the master tables (watch_texts),
 pictures from the game files (watch_images), animated standing model (watch_figure), voices (watch_voice)."""
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -108,7 +108,9 @@ class SaveRun(QObject):
             with self._lock:
                 if not self.waiting: self._on = False; self.name = ""; break
                 cfg, n, output, save = self.waiting.pop(0); self.name = n; self.stop = False
-            self.progress.emit(0); self._run(cfg, [n], output, save)
+            self.progress.emit(0)
+            try: self._run(cfg, [n], output, save)
+            except Exception as ex: self.line.emit("%s: %s: %s" % (n, type(ex).__name__, ex)); self.done.emit(3, n, "", "")      # noqa: BLE001  (export drive missing, disk full ...: the next scenes go on, and saving stays possible)
         self.finished.emit()
 
     def _run(self, cfg, names, output, save):
