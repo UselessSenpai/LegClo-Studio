@@ -34,6 +34,19 @@ class Clock:
 _GL_JOBS = None      # 17.12.: one drawing thread for the whole program (see Renderer)
 
 
+def _go_first(on, raised=False):
+    """Windows: Watch goes slightly before other programs while a scene plays. Without it, another program that keeps a processor core busy left 10 of 60 pictures per second there; with it none was skipped.
+    Returns whether the priority was raised (only from the normal one; one chosen by the user stays)."""
+    if os.name != "nt" or not (on or raised): return False
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.GetPriorityClass.argtypes = [ctypes.c_void_p]; k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; me = k.GetCurrentProcess()
+        if on: return k.GetPriorityClass(me) == 0x20 and bool(k.SetPriorityClass(me, 0x8000))      # NORMAL_PRIORITY_CLASS -> ABOVE_NORMAL_PRIORITY_CLASS
+        k.SetPriorityClass(me, 0x20)
+    except Exception: pass  # noqa: BLE001  (then with the normal priority)
+    return False
+
+
 def _gl_worker(q):
     while True:
         job = q.get()
@@ -82,10 +95,11 @@ class Renderer(QObject):
         self._done.clear(); _gl_queue().put(self._job)
 
     def _job(self):
+        raised = not self.halt and _go_first(True)
         try:
             if not self.halt: self.run()      # already skipped: nothing is prepared for it any more
         finally:
-            self._write_log(); self._release_scenes(); window_gl.release()
+            _go_first(False, raised); self._write_log(); self._release_scenes(); window_gl.release()
             r_ = sys.modules.get("raster_gl")
             if r_ is not None and self.stats is not None: r_.get_comp(self.cfg["W"], self.cfg["H"]).samples(2)      # the picture surface is shared: full figures for everything else
             if r_ is not None and (r_._ctx is not None or r_.soft is not None):      # soft: also on a computer without any OpenGL

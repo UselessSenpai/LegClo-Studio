@@ -58,6 +58,14 @@ def test_long_movements():
     finally: s.time.perf_counter = clock; s._Voraus.start = start
 
 
+def test_waiting_threads_sleep():
+    """Python for Windows cuts the switch interval to whole milliseconds: below 1 ms every waiting thread keeps the processor busy, and on one core the picture stood still for seconds."""
+    import os, sys
+    old = sys.getswitchinterval()
+    try: s.switch_after(.0005); assert sys.getswitchinterval() >= (.00099 if os.name == "nt" else .0004)
+    finally: sys.setswitchinterval(old)
+
+
 def test_many_jobs_at_once():
     with Poses():
         for n in range(200):

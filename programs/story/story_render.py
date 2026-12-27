@@ -98,7 +98,7 @@ def _pose_server(args, env, binaer=False, names=False):
     with _PS_LOCK:
         try:
             if _PS[0] is None or _PS[0].poll() is not None:
-                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))      # Windows: normal priority. With a lower one the drawing waited up to 0.6 s for poses while another program was busy; below a video that is being saved it is lower by itself
                 threading.Thread(target=_ps_watch, args=(_PS[0],), daemon=True, name='legeclo-pose-watch').start()
                 if hasattr(os, 'setpriority'):      # preparing poses never takes time from the drawing
                     try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 10)

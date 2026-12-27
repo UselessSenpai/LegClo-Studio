@@ -13,12 +13,13 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - **Without a graphics card, one processor core, 1920x1080** (invented figures, one of GitHub's Windows computers, processor way without AVX2): 0 to 2 of 900 pictures skipped with one or two figures, camera zoom, film and a large effect. The version before skipped a fifth to more than half of the pictures in a comparison on another computer (films hardly any).
   - Parts of a figure that lie behind opaque ones cost nothing any more: figures take about half the time at full quality.
   - Camera zoom and shaking hardly take extra time (1 to 2 ms instead of 9 to 14 ms).
-  - Calculating poses in advance gives way to the drawing.
+  - Windows: Watch goes slightly before other programs while a scene plays. With another program that keeps the same core busy, 0 of 600 pictures are skipped instead of about 490.
 - Graphics cards: fewer passes over the whole picture; every picture of a film is sent once instead of twice.
 - Scenes with many characters start faster: the names of their animations no longer need a program start each (10 ms instead of 70 to 150 ms per character).
 - The picture differs by at most 1 of 255 levels at full quality.
 
 ### Fixed
+- **Windows, one processor core: the picture could stand still for seconds.** Threads that waited for their turn kept the processor busy instead of sleeping. In 10 s that left 16 to 54 of 600 pictures, now 578 to 601. This error was in the versions before as well.
 - Computers without any OpenGL kept the pictures and textures of every scene played in memory until Watch was closed.
 - Playback waited forever if the program for the poses hung; it is now ended after 20 s and started again.
 - Saving videos was no longer possible until the next start after an unexpected error (for example a missing drive).

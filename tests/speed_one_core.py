@@ -54,7 +54,7 @@ def main(cpus=("avx2", "ssse3"), seconds=15):
             q = subprocess.run([sys.executable, __file__, "play", cpu, name, str(start), str(seconds)], capture_output=True, text=True, errors="replace"); t = next((x.split()[1:] for x in q.stdout.splitlines() if x.startswith("RESULT")), None); assert t, q.stdout[-500:] + q.stderr[-2500:]
             n, skipped, half, most, longest, simple = (float(x) for x in t); print("  %-5s %-16s %4d pictures, %3d skipped, half below %4.1f ms, 95 %% below %4.1f, longest %3d ms, simple figures %3d %%" % (cpu, what, n, skipped, half, most, longest, simple), flush=True); bad += [(cpu, what)] if skipped > .33 * (n + skipped) else []
     q = subprocess.run([sys.executable, __file__, "play", cpus[-1], *map(str, SCENES[0][:2]), "12"], capture_output=True, text=True, errors="replace", env=dict(os.environ, BUSY="1")); t = next((x.split()[1:] for x in q.stdout.splitlines() if x.startswith("RESULT")), None); assert t, q.stderr[-2500:]
-    print("  another program keeps the same core busy: %s pictures, %s skipped, longest %s ms" % (t[0], t[1], t[4])); assert float(t[4]) < 1500, "the drawing stands still while another program is busy"
+    print("  another program keeps the same core busy: %s pictures, %s skipped, longest %s ms" % (t[0], t[1], t[4])); assert float(t[4]) < 1500 and (os.name != "nt" or float(t[1]) < 100), "the drawing stands still while another program is busy"
     assert not bad, "too many pictures skipped: %s" % bad
 
 
