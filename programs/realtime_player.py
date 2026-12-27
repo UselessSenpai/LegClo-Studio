@@ -4,7 +4,7 @@ playing time straight into the window (window_gl.py; without a copy through the 
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 import os, sys, threading, time
 from pathlib import Path
 
@@ -18,20 +18,41 @@ import window_gl
 
 
 class Clock:
-    """Playing time in s: follows the system time and is corrected to the sound (QMediaPlayer.position) when it is off by more than 60 ms."""
+    """Playing time in s: follows the system time and is brought to the sound (QMediaPlayer.position) when it is off by more than 60 ms: small differences by running a little faster or slower, which nobody sees; a jump showed as a hiccup."""
+    FAR = 0.3; PACE = 0.1      # s: from here on it jumps after all; share by which it runs faster or slower
     def __init__(self):
-        self.l = threading.Lock(); self.t0 = 0.0; self.p0 = None
+        self.l = threading.Lock(); self.t0 = 0.0; self.p0 = None; self.e = 0.0      # e: seconds that are still to be made up
+
+    def _now(self, p):
+        if self.p0 is None: return self.t0
+        d = p - self.p0; m = min(abs(self.e), d * self.PACE); return self.t0 + d + (m if self.e > 0 else -m)
 
     def now(self):
-        with self.l:
-            return self.t0 if self.p0 is None else self.t0 + time.perf_counter() - self.p0
+        with self.l: return self._now(time.perf_counter())
 
     def set(self, t, running):
+        with self.l: self.t0 = float(t); self.p0 = time.perf_counter() if running else None; self.e = 0.0
+
+    def follow(self, t):
+        """The sound is at t (while playing)."""
         with self.l:
-            self.t0 = float(t); self.p0 = time.perf_counter() if running else None
+            p = time.perf_counter(); n = self._now(p); e = t - n
+            if self.p0 is None: return
+            if abs(e) > self.FAR: self.t0 = float(t); self.p0 = p; self.e = 0.0
+            elif abs(e) > 0.06 or (self.e and abs(e) > 0.01): self.t0 = n; self.p0 = p; self.e = e
 
 
 _GL_JOBS = None      # 17.12.: one drawing thread for the whole program (see Renderer)
+
+
+_CARD_FIRST = [None]      # answer of Windows to the wish of _card_first, for the performance log
+def _card_first(on):
+    """Windows: the same for the graphics card: another program that keeps it busy (a game in the background) held up single pictures for up to 0.5 s. Above normal is the highest class that needs no special rights."""
+    import ctypes
+    try: f = ctypes.windll.gdi32.D3DKMTSetProcessSchedulingPriorityClass
+    except AttributeError: _CARD_FIRST[0] = None; return
+    f.argtypes = [ctypes.c_void_p, ctypes.c_int]; f.restype = ctypes.c_uint32; r = f(ctypes.c_void_p(-1), 3 if on else 2)      # D3DKMT_SCHEDULINGPRIORITYCLASS_ABOVE_NORMAL, _NORMAL
+    if on: _CARD_FIRST[0] = r
 
 
 def _go_first(on, raised=False):
@@ -45,6 +66,7 @@ def _go_first(on, raised=False):
         ok = bool(k.SetPriorityClass(me, 0x8000 if on else 0x20)); k.SetThreadPriority(k.GetCurrentThread(), 1 if on and ok else 0)      # ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS
         s = sys.modules.get("story_render")
         if s is not None: s.pose_first(on and ok)
+        _card_first(on and ok)
         return on and ok
     except Exception: return False      # noqa: BLE001  (then with the normal priority)
 
@@ -207,6 +229,7 @@ class Renderer(QObject):
             for x_ in self.scenes.values():
                 for n_ in getattr(x_, "_kam_note", []): self.stats.note(n_)
                 if getattr(x_, "_film_note", None): self.stats.note(x_._film_note)
+            if _CARD_FIRST[0] is not None: self.stats.note("priority for the graphics card: " + ("above normal" if _CARD_FIRST[0] == 0 else "not changed (Windows says 0x%08X)" % _CARD_FIRST[0]))
             comp = RG.get_comp(W, H) if self.way != "processor" or self.is_soft else None
             for x_ in self.scenes.values(): x_._hyb = {}; x_._direct = self.is_direct or self.is_soft
             if comp is not None:
@@ -471,7 +494,7 @@ class RealtimeDialog(QDialog):
 
     def _ready(self, total):
         self.total = total; self.seek.setRange(0, int(total * 1000)); self.t_all.setText(fmt_zeit(total * 1000))
-        self.clock.set(0.0, True); self.player.play()
+        self.player.play(); self.clock.set(0.0, True)      # in this order: opening the sound output holds up the whole program for 70 to 90 ms; the first picture stands meanwhile
 
     def _direct(self):
         """The drawing thread shows the pictures itself: put its surface over the picture area. Widgets on top of it (choice menu) must be native, too."""
@@ -552,7 +575,7 @@ class RealtimeDialog(QDialog):
 
     def _sound_position(self, ms):
         from PySide6.QtMultimedia import QMediaPlayer
-        if self.player.playbackState() == QMediaPlayer.PlayingState and abs(self.clock.now() - ms / 1000.0) > 0.06: self.clock.set(ms / 1000.0, True)
+        if self.player.playbackState() == QMediaPlayer.PlayingState: self.clock.follow(ms / 1000.0)
 
     def toggle(self):
         from PySide6.QtMultimedia import QMediaPlayer
