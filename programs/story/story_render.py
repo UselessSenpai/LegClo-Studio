@@ -82,6 +82,15 @@ STACK = 16      # poses per request for the figures; reading an answer stops Pyt
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
 _PS = [None]; _PS_LOCK = threading.Lock(); _PS_SINCE = [None]; PS_LIMIT = 20.0      # s: a request takes 5 to 50 ms, on a very slow computer not more than about one second
+_TL = threading.local()
+def _hurry(on):
+    """Windows: the pose program normally runs with lower priority. While the drawing waits for it, it gets the normal one; otherwise another busy program could hold up the picture for seconds."""
+    p = _PS[0]
+    if os.name != 'nt' or p is None: return
+    try:
+        import ctypes
+        f = ctypes.windll.kernel32.SetPriorityClass; f.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; f(int(p._handle), 0x20 if on else 0x4000)      # NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS
+    except Exception: pass  # noqa: BLE001
 def _ps_watch(p):
     """Ends a pose program that does not answer any more; the request then goes the way for a crashed one (new process)."""
     while p.poll() is None:
@@ -95,6 +104,8 @@ def _pose_server(args, env, binaer=False, names=False):
     None = Fehler/abgeschaltet (dann Einzelaufruf)."""
     if os.environ.get('LEGECLO_POSE_SERVER', '1') == '0': return None      # am PC belegt (Engine_Gleich_Test 16.12.); =0 nur fuer den Gleichheitstest
     q = {k: v for k, v in (env if env is not None else os.environ).items() if k in ('STORY_PREV', 'STORY_SHOW', 'STORY_HIDE')}
+    wait = not getattr(_TL, 'quiet', False)      # the caller itself needs the poses now
+    if wait: _hurry(True)      # also for the request before this one
     with _PS_LOCK:
         try:
             if _PS[0] is None or _PS[0].poll() is not None:
@@ -124,7 +135,9 @@ def _pose_server(args, env, binaer=False, names=False):
             try: _PS[0].kill()
             except Exception: pass  # noqa: BLE001
             _PS[0] = None; return None
-        finally: _PS_SINCE[0] = None
+        finally:
+            _PS_SINCE[0] = None
+            if wait: _hurry(False)
     return subprocess.CompletedProcess([NODE, SPINE, 'pose'] + list(args), 0, out, '\n'.join(h.get('notes') or []))
 
 def pose_daten(args, env=None):
@@ -1389,13 +1402,12 @@ def behind_stage(name):
 
 
 def quiet_thread():
-    """The calling thread works only when the drawing leaves time (matters with one or two processor cores: a batch of poses is as much work as a whole picture)."""
-    try:
-        if os.name == 'nt':
-            import ctypes
-            k = ctypes.windll.kernel32; k.GetCurrentThread.restype = ctypes.c_void_p; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; k.SetThreadPriority(k.GetCurrentThread(), -1)      # THREAD_PRIORITY_BELOW_NORMAL
-        else: os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
-    except Exception: pass  # noqa: BLE001  (then with the same priority as before)
+    """The calling thread prepares things in advance: it gives way to the drawing (matters with one or two processor cores: a batch of poses is as much work as a whole picture).
+    Not on Windows: a thread with lower priority gets no time at all while another program keeps the core busy, for up to 4 s, and if it holds Python's lock at that moment, the drawing waits just as long. Linux only gives it a smaller share."""
+    _TL.quiet = True
+    if os.name != 'nt':
+        try: os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
+        except Exception: pass  # noqa: BLE001  (then with the same priority as before)
 
 
 class _Voraus:
@@ -1426,7 +1438,8 @@ class _Voraus:
     def holen(self):
         """Drawing thread: wait for the result - but a job that has not begun yet is dropped, the caller calculates it at once instead of waiting for the ones before it."""
         if self.los.acquire(False): self.job = None; self.fertig.set()
-        else: self.fertig.wait()
+        else:
+            if not self.fertig.is_set(): _hurry(True); self.fertig.wait(); _hurry(False)
 
 
 class Scene:

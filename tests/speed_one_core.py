@@ -24,6 +24,7 @@ def one_core():
 def play(cpu, name, start, seconds):
     one_core(); os.environ["LEGECLO_THREADS"] = "1"; import cv2; cv2.setNumThreads(1); RS = common.core(cpu); s = common.engine(); import raster_gl as G, realtime_player as RP, perf_log, window_gl; assert G.use_processor() and RS
     from PySide6.QtCore import QCoreApplication, Qt
+    busy = subprocess.Popen([sys.executable, "-c", "while True: pass"]) if os.environ.get("BUSY") else None      # another program that wants the whole core
     app = QCoreApplication([]); assert app; s.set_size(W, H); s.P["SPR_FPS"] = 60; rnd = np.random.RandomState(0); y, x = np.mgrid[0:2048, 0:2048]; tex = np.dstack([127 + 120 * np.sin(x / (9. + 3 * c) + y / (13. + c)) for c in range(3)] + [np.full((2048, 2048), 255.)]).astype(np.uint8); film = common.WORK / "film.mp4"
     if not film.exists():
         w = cv2.VideoWriter(str(film), cv2.VideoWriter_fourcc(*"mp4v"), 30, (1334, 750)); b = cv2.GaussianBlur(rnd.randint(0, 255, (900, 1500, 3), np.uint8), (0, 0), 5); [w.write(np.ascontiguousarray(b[i:i + 750, i:i + 1334])) for i in range(120)]; w.release()
@@ -41,7 +42,9 @@ def play(cpu, name, start, seconds):
         dirty = False; shown = True
         def show_picture(self, comp, full): comp.picture(full)
     clock = RP.Clock(); r = RP.Renderer(dict(root="", export="", resource="", W=W, H=H, fps=60, script=str(p), scene=sc, variants=[dict(choice=[], scene=sc)]), clock); r.view = View(); errors = []; ready = threading.Event(); r.error.connect(errors.append, Qt.DirectConnection); r.ready.connect(lambda t: (clock.set(float(start), True), ready.set()), Qt.DirectConnection); r.start(); assert ready.wait(120)
-    time.sleep(seconds); r.halt = True; r.wait(15000); assert not errors, errors; st = out[0]; ms = sorted(x[1] for x in st.rows); n = len(ms); print("RESULT %d %d %.1f %.1f %.0f %.0f" % (n, st.skipped, ms[n // 2], ms[int(n * .95)], ms[-1], 100 * r.detail.share())); sys.stdout.flush(); os._exit(0)
+    time.sleep(seconds); r.halt = True; r.wait(15000)
+    if busy: busy.kill()
+    assert not errors, errors; st = out[0]; ms = sorted(x[1] for x in st.rows); n = len(ms); print("RESULT %d %d %.1f %.1f %.0f %.0f" % (n, st.skipped, ms[n // 2], ms[int(n * .95)], ms[-1], 100 * r.detail.share())); sys.stdout.flush(); os._exit(0)
 
 
 def main(cpus=("avx2", "ssse3"), seconds=15):
@@ -50,6 +53,8 @@ def main(cpus=("avx2", "ssse3"), seconds=15):
         for name, start, what in SCENES:
             q = subprocess.run([sys.executable, __file__, "play", cpu, name, str(start), str(seconds)], capture_output=True, text=True, errors="replace"); t = next((x.split()[1:] for x in q.stdout.splitlines() if x.startswith("RESULT")), None); assert t, q.stdout[-500:] + q.stderr[-2500:]
             n, skipped, half, most, longest, simple = (float(x) for x in t); print("  %-5s %-16s %4d pictures, %3d skipped, half below %4.1f ms, 95 %% below %4.1f, longest %3d ms, simple figures %3d %%" % (cpu, what, n, skipped, half, most, longest, simple), flush=True); bad += [(cpu, what)] if skipped > .33 * (n + skipped) else []
+    q = subprocess.run([sys.executable, __file__, "play", cpus[-1], *map(str, SCENES[0][:2]), "12"], capture_output=True, text=True, errors="replace", env=dict(os.environ, BUSY="1")); t = next((x.split()[1:] for x in q.stdout.splitlines() if x.startswith("RESULT")), None); assert t, q.stderr[-2500:]
+    print("  another program keeps the same core busy: %s pictures, %s skipped, longest %s ms" % (t[0], t[1], t[4])); assert float(t[4]) < 1500, "the drawing stands still while another program is busy"
     assert not bad, "too many pictures skipped: %s" % bad
 
 
