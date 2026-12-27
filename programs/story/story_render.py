@@ -1401,6 +1401,12 @@ def behind_stage(name):
     raise LayoutNichtBelegt('Scene %s: the moved stage leaves a strip of the picture free, the colour behind it has no evidence for this kind of scene - no clip is created' % name)
 
 
+def switch_after(s):
+    """How long a thread that wants to go on waits before it asks the running one for Python's lock (normally 5 ms).
+    Windows: never below 1 ms. Python cuts the time to whole milliseconds there (condvar.h: (DWORD)(us/1000)), and 0 means that every waiting thread asks without a pause: on one processor core they took the time from the thread they were waiting for, and the picture stood still for seconds."""
+    sys.setswitchinterval(max(s, 0.001) if os.name == 'nt' else s)
+
+
 def quiet_thread():
     """The calling thread prepares things in advance: it gives way to the drawing (matters with one or two processor cores: a batch of poses is as much work as a whole picture).
     Not on Windows: a thread with lower priority gets no time at all while another program keeps the core busy, for up to 4 s, and if it holds Python's lock at that moment, the drawing waits just as long. Linux only gives it a smaller share."""
@@ -1487,7 +1493,7 @@ class Scene:
         with ThreadPoolExecutor(max_workers=faeden) as ex_: list(ex_.map(_eins, jobs))
         import sys as _sys
         if getattr(self, '_vorausladen', False):
-            _sys.setswitchinterval(0.0005)      # real time: threads that prepare poses give way to the drawing thread 10 times faster than usual
+            switch_after(0.0005)      # real time: threads that prepare poses give way to the drawing thread 10 times faster than usual
             for k in range(6): self.vorausschauen(k * 0.1)      # the first half second
             for th_ in list(self._voraus.values()): th_.join(5.0)
         if self.kg is not None:
@@ -1742,7 +1748,7 @@ class Scene:
                 if getattr(self, '_mvex', None) is None:
                     from concurrent.futures import ThreadPoolExecutor
                     self._mvex = ThreadPoolExecutor(max_workers=1)
-                    import sys as _sys; _sys.setswitchinterval(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
+                    switch_after(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
                 m['pf'] = (nx, self._mvex.submit(self._mv_job, m, nx))
             return r
         if m['pf'] is not None: m['pf'][1].result(); m['pf'] = None      # Decoder erst frei, dann CPU-Weg

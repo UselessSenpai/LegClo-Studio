@@ -24,13 +24,15 @@ if sys.argv[1:2] == ["spin"]:      # share of a core that a plain loop gets, and
     k.GetCurrentProcess.restype = ctypes.c_void_p; k.SetProcessAffinityMask.argtypes = [ctypes.c_void_p, ctypes.c_size_t]; k.SetProcessAffinityMask(k.GetCurrentProcess(), 1 << int(sys.argv[2])); a = b = time.perf_counter(); c = time.process_time(); gap = 0
     while b - a < 3: n = time.perf_counter(); gap = max(gap, n - b); b = n
     print("  core %s: share %.0f %%, longest gap %.0f ms" % (sys.argv[2], 100 * (time.process_time() - c) / (b - a), gap * 1000)); sys.exit()
+if __name__ == "__main__":
+    OLD = [("rnd = np.random", "s.switch_after = sys.setswitchinterval; rnd = np.random")]; VAR.clear(); VAR.update({"before (0.5 ms)": OLD, "now": [], "helpers lower": LOW, "helpers normal, pose program lower": NOH})
+    if sys.argv[1:2] != ["play"]:
+        for r in range(2):
+            for busy in ("", "1"):
+                for v in VAR:
+                    if busy and v.startswith("before"): continue
+                    q = subprocess.run([sys.executable, __file__, "play", v], capture_output=True, text=True, errors="replace", env=dict(os.environ, BUSY=busy)); print("== %s%s\n%s" % (v, ", BUSY core" if busy else "", "\n".join(x for x in q.stdout.splitlines() if x.startswith(("RESULT", "  USED"))) or q.stderr[-1500:]), flush=True)
 if sys.argv[1:2] == ["play"]:
     v = sys.argv[2]; src = (HERE / "speed_one_core.py").read_text(encoding="utf-8")
     for a, b in VAR[v] + [("    time.sleep(seconds); r.halt", "    B = used(); time.sleep(seconds); A = used(); AFTER = {n: round(x - B.get(n, 0), 1) for n, x in A.items() if x - B.get(n, 0) > .05}; r.halt"), ("rnd = np.random", "import __main__ as M_; M_.SR = s; rnd = np.random"), ("print(\"RESULT", "print('  USED', AFTER); print(\"RESULT")]: assert src.count(a) >= 1, a; src = src.replace(a, b)
     k.GetCurrentThread.restype = ctypes.c_void_p; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; g = dict(__name__="x", __file__=str(HERE / "speed_one_core.py"), k32=k, used=used); exec(compile(src, "speed_one_core.py", "exec"), g); g["play"]("ssse3", "sc_main3_1", 0., 10.)
-if __name__ == "__main__":
-    print("cores", os.cpu_count(), "turns setting", turns(None), sys.getwindowsversion(), flush=True)
-    for r in range(2):
-        for tv, tn in ((2, "Server turns"), (0x26, "Windows 10/11 turns")):
-            turns(tv)
-            for v in VAR: t = time.time(); q = subprocess.run([sys.executable, __file__, "play", v], capture_output=True, text=True, errors="replace"); print("== %s, %s\n%s" % (tn, v, "\n".join(x for x in q.stdout.splitlines() if x.startswith(("RESULT", "  USED"))) or q.stderr[-1500:]), flush=True)
