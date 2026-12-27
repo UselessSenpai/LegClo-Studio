@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.59-beta (27 December 2026)
+
+### Fixed
+- **"No picture: Frame at ..." in three battle dialogues** (`sc_main3_3` at 11.95 s, `sc_main41_3_koma`, `sc_main41_4_koma`): the scene stopped when a character appeared at a time that a computer cannot store exactly. Checked with the scripts of all 603 battle dialogues, without game graphics.
+
 ## 0.1.58-beta (27 December 2026)
 
 ### Added

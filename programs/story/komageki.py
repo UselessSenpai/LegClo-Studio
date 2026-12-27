@@ -553,9 +553,9 @@ class Komageki:
         for _, uid in sorted(order):
             u = self.units[uid]; r = self._sd(u['chara'])
             if not r: continue
-            idx = max(i for i, a in enumerate(u['anim']) if a[0] <= t); ai = u['anim'][idx]; names = r['names']
+            idx = max(i for i, a in enumerate(u['anim']) if a[0] <= t + 1e-9); ai = u['anim'][idx]; names = r['names']      # the same tolerance as in fade_faktor: 11.95 s of the player is 11.950000000000001 s of the script
             nm = lambda x: names[x] if 0 <= x < len(names) else names[0]
-            an = nm(ai[1]); tt = t - ai[0]
+            an = nm(ai[1]); tt = max(0.0, t - ai[0])
             prev = None
             if idx > 0 and tt < r['mix']:      # Ueberblendung von der vorherigen Animation (defaultMix des SkeletonDataAsset)
                 pa = u['anim'][idx - 1]; prev = (nm(pa[1]), pa[2], ai[0] - pa[0])
