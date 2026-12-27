@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.62-beta (27 December 2026)
+
+### Fixed
+- Without a graphics card, a still picture (only a background, no figure) became a wrong, blurred one when the window changed its size or was opened again, until something in the scene changed. Found while comparing with the Rust version.
+
 ## 0.1.61-beta (27 December 2026)
 
 ### Added
