@@ -4,7 +4,7 @@ playing time straight into the window (window_gl.py; without a copy through the 
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 import os, sys, threading, time
 from pathlib import Path
 
@@ -206,6 +206,7 @@ class Renderer(QObject):
             self.stats = perf_log.Stats(Path(str(c["script"])).stem, W, H, fps, RG._ctx.info if RG._ctx is not None else {}, self.way, window_gl.reason())
             for x_ in self.scenes.values():
                 for n_ in getattr(x_, "_kam_note", []): self.stats.note(n_)
+                if getattr(x_, "_film_note", None): self.stats.note(x_._film_note)
             comp = RG.get_comp(W, H) if self.way != "processor" or self.is_soft else None
             for x_ in self.scenes.values(): x_._hyb = {}; x_._direct = self.is_direct or self.is_soft
             if comp is not None:

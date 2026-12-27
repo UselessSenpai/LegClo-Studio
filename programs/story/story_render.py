@@ -1444,6 +1444,10 @@ class _Voraus:
 
 
 FILM_HEAD = 5      # first pictures of a looping film that stay in the memory: time to wind the file back (30 to 50 ms, longer on a slow disk) without holding up the drawing
+class FilmBild:
+    """Film picture in its own size (B G R), which the graphics card enlarges (raster_gl.Compositor.begin_film)."""
+    __slots__ = ('im',)
+    def __init__(self, im): self.im = im
 class Scene:
     def __init__(self, path, bg0='ab_997_black', pruefen=False, wahl=None):
         self.name = Path(path).stem; self.bg0 = bg0; self.wahl = wahl; self.ev, self.total = compile_script(path, wahl=wahl); self.chars = {}; self.cache = {}; self.bgc = {}; self._voraus = {}; self._stapel_ab = {}
@@ -1526,7 +1530,11 @@ class Scene:
             self._film_thread()
             try:      # all film files open, the beginning of the first film read
                 l_ = [self._mv_meta(e) for e in self.ev if e['k'] == 'movie']
-                if l_[0]['cap'] and l_[0]['n'] > 0: self._mvex.submit(self._film_head, l_[0], 0)
+                if l_[0]['cap'] and l_[0]['n'] > 0:
+                    w_, h_ = (int(l_[0]['cap'].get(q)) for q in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)); card_ = self._film_card(w_, h_)
+                    self._film_note = 'films: %dx%d, %g pictures per second, enlarged by the %s' % (w_, h_, l_[0]['fps'], 'graphics card' if card_ else 'processor')
+                    if card_: raster_gl.get_comp(P['W'], P['H']).begin_film(np.zeros((h_, w_, 3), np.uint8))      # program and textures now, not with the first film picture
+                    self._mvex.submit(self._film_head, l_[0], 0)
             except Exception: pass  # noqa: BLE001  (reported when the film is drawn, as before)
         try:
             import raster_gl as RG
@@ -1728,8 +1736,11 @@ class Scene:
         with m['lock']:      # the film thread may be reading the beginning of this film while the viewer jumps to it
             self._mv_lesen(m, idx)
             if m['raw'] is None: return None
-            if m['last8'] is None: m['last8'] = self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
+            if m['last8'] is None: m['last8'] = FilmBild(m['raw']) if self._film_card(*m['raw'].shape[1::-1]) else self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
             return m['last8']
+    def _film_card(self, w, h):
+        """True: the graphics card enlarges film pictures of this size itself; larger ones are made smaller by the processor as before."""
+        return raster_gl is not None and _gl_ok[0] and raster_gl.soft is None and hasattr(raster_gl, 'Compositor') and hasattr(raster_gl.Compositor, 'begin_film') and w <= P['W'] and h <= P['H'] and _os_env('LEGECLO_FILM_CARD', '1') != '0'
     def _film_thread(self):
         """The thread that reads the next film picture in advance. Made before the scene begins (gpu_vorwaermen): starting it with the first film held the picture up for 30 ms."""
         from concurrent.futures import ThreadPoolExecutor
@@ -2578,7 +2589,8 @@ class Scene:
                 else: comp.sprite(l_[1], l_[2], l_[3], l_[4], l_[5], 1.0, 1.0, ('effekt',))
                 comp.clamp01()
         elif im8 is not None:
-            comp.begin_u8(okey, im8)
+            if isinstance(im8, FilmBild): comp.begin_film(im8.im)
+            else: comp.begin_u8(okey, im8)
             if gst[1] > 0: comp.gray(GRAY_STRENGTH[int(gst[0])], gst[1])
         else:
             kg_bg = kg_on and (st['bg'] == 'ab_999_clear' or not any(e['k'] == 'bg' and self.kg.start <= e['t'] <= t for e in self.ev))
