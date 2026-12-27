@@ -1,0 +1,22 @@
+name: Diagnosis (temporary)
+on:
+  push:
+    paths: ["tests/diag_tmp.py", ".github/workflows/diag_tmp.yml"]
+permissions:
+  contents: read
+jobs:
+  diag:
+    strategy: { fail-fast: false, matrix: { cores: ["0", "3", "2"], n: [1, 2] } }
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: python -m pip install -q numpy opencv-python-headless moderngl PySide6 UnityPy
+      - run: |
+          git worktree add -f ../old c8e4b39
+          python -X utf8 tests/diag_tmp.py (Resolve-Path ../old/programs).Path ${{ matrix.cores }}
