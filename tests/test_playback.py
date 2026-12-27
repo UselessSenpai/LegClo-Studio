@@ -85,7 +85,7 @@ def test_detail_and_size():
         d = L.Detail(60); late = turns = full = 0
         for i in range(sec * 60): n = d.samples; t = cost(i / 60) * (1 if n == 2 else L.SIMPLE) * rnd.uniform(.93, 1.07); late += t > 16.7; turns += d.add(t) != n; full += n == 2
         return late, turns, full / (sec * 60)
-    assert run(lambda t: 5) == (0, 0, 1.0); a = run(lambda t: 28); assert a[0] <= 8 and a[1] == 1 and a[2] < .01, a; a = run(lambda t: 9 if t % 20 < 16 else 21); assert a[0] < 40 and a[1] < 16 and a[2] > .4, a
+    assert run(lambda t: 5) == (0, 0, 1.0); a = run(lambda t: 28); assert a[0] <= 25 and a[1] == 1 and a[2] < .01, a; a = run(lambda t: 9 if t % 20 < 16 else 21); assert a[0] < 40 and a[1] < 16 and a[2] > .4, a
     assert L.sizes("1920x1080") == [(1920, 1080), (1600, 900), (1280, 720)]; l = L.LiveSize("broken{"); assert l.size("1920x1080") == (1920, 1080) and l.size("1920x1080", "900") == (1600, 900); l.check("a", 80.); assert l.size("1920x1080") == (1280, 720); l.check("b", 5.); assert l.size("1920x1080") == (1920, 1080)
     slow = L.result([(0, 25., 0)] * 900, "processor", 60., (1920, 1080), 1.0); assert l.learn("1920x1080", slow) and l.size("1920x1080") == (1600, 900); assert L.result([(0, 16.6, 2.)] * 900, "direct", 60., (1920, 1080))["slow"] == 0      # waiting for the screen does not count
 

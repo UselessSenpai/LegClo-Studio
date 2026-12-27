@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """LegeClo Studio (Qt) - Handy-Bot, Live-Sync, Bibliothek, Vorschau und Climax-Videos in einer Desktop-App."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent))
 import utf8fix  # noqa

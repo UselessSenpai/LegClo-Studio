@@ -49,13 +49,18 @@ def result(rows, way, fps, size, simple=0.0):
 class Detail:
     """Samples of the figures while a scene is playing. full -> simple as soon as 2 of the last 8 pictures took longer than LATE of the time there is; back when the pictures have been fast enough for full figures for a while
     (3 s, twice as long after every attempt that failed, at most 48 s)."""
-    LATE = 0.90; BACK = 0.62; WAIT = 3.0
+    LATE = 0.90; BACK = 0.62; WAIT = 3.0; START = 15
     def __init__(self, fps, forced=None):
-        self.ms = 1000.0 / fps; self.fps = fps; self.forced = forced; self.samples = forced or 2; self.last = []; self.good = 0; self.wait = self.WAIT; self.n = [0, 0]; self.since = 0
+        self.ms = 1000.0 / fps; self.fps = fps; self.forced = forced; self.samples = forced or 2; self.last = []; self.good = 0; self.wait = self.WAIT; self.n = [0, 0]; self.since = 0; self.new = self.START
+
+    def jumped(self):
+        """The scene goes on at another place: the first pictures there load and calculate more than usual and say nothing."""
+        self.new = self.START
 
     def add(self, ms):
         """Time of the picture just drawn. Returns the number of samples for the next one."""
         self.n[self.samples - 1] += 1; self.since += 1
+        if self.new: self.new -= 1; return self.samples
         if self.forced: return self.samples
         if self.samples == 2:
             self.last = (self.last + [ms > self.LATE * self.ms])[-8:]

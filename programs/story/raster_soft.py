@@ -1,6 +1,6 @@
 """Drawing by the processor alone (soft/soft.c): same interface and same picture as raster_gl.Compositor, for computers without a usable graphics card.
 The orders of a picture are collected and carried out at the end, in strips shared between all processor cores."""
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 import ctypes as C
 import os
 import platform

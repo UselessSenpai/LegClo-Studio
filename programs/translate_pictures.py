@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LegeClo Translate - one still picture per line of a scene, drawn by the engine of Watch: stage, characters and text box as in the game, at the moment the line is complete. The text in the box is the one of the
 translator (or the Japanese one, if wanted). No animation, no sound track: one picture is only calculated when it is asked for, the next ones in advance."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import os
 import subprocess
 import sys

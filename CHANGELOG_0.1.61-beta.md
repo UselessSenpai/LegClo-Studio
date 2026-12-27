@@ -2,6 +2,31 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.61-beta (27 December 2026)
+
+### Added
+- **Simple figures when the time runs short:** if a computer cannot keep up, the figures are drawn with one instead of four samples per point, everything else stays as it is. That takes about half the time, can hardly be seen, and changes within a scene as needed. A smaller picture size only comes after that. For the processor and the graphics card.
+- **Four kinds of scenes that stopped or were drawn the slow way**, now with evidence from the game code: effects on "place 9" (`sc_main158_1`, `cs_rllu_01`), a black frame over a film (`sc_event92_3_1`), shaking and zoom with a film (`cs_lancelot_03`, `cs_michael_shogatsu_03`), a third value when a character leaves a battle card (`sc_event111_1_2_koma`).
+- Tests that run without game files, also on GitHub for Windows and Linux (`tests/run.py`): drawing, poses, playback, player and the scripts of all 3234 scenes.
+
+### Changed
+- **Without a graphics card, one processor core, 1920x1080** (invented figures, one of GitHub's Windows computers, processor way without AVX2): 0 to 2 of 900 pictures skipped with one or two figures, camera zoom, film and a large effect. Before this version, a comparison on another computer skipped a quarter to more than half of the pictures.
+  - Parts of a figure that lie behind opaque ones cost nothing any more: figures take about half the time at full quality.
+  - Camera zoom and shaking hardly take extra time (1 to 2 ms instead of 9 to 14 ms).
+  - Calculating poses in advance gives way to the drawing.
+- Graphics cards: fewer passes over the whole picture; every picture of a film is sent once instead of twice.
+- Scenes with many characters start faster: the names of their animations no longer need a program start each (10 ms instead of 70 to 150 ms per character).
+- The picture differs by at most 1 of 255 levels at full quality.
+
+### Fixed
+- Computers without any OpenGL kept the pictures and textures of every scene played in memory until Watch was closed.
+- Playback waited forever if the program for the poses hung; it is now ended after 20 s and started again.
+- Saving videos was no longer possible until the next start after an unexpected error (for example a missing drive).
+- After a picture drawn the slow way, a still picture could show the wrong picture. Such pictures were also up to one level too dark.
+
+### Known issues
+- Tested on Windows with placeholder graphics, not yet with the game's own pictures and not yet on a real graphics card.
+
 ## 0.1.60-beta (27 December 2026)
 
 ### Changed
