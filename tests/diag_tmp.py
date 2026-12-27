@@ -2,7 +2,21 @@
 import ctypes, json, os, subprocess, sys, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); k = ctypes.windll.kernel32
-VAR = {"as it is": [], "helpers lower priority": [("rnd = np.random", "s.quiet_thread = lambda: (k32.SetThreadPriority(k32.GetCurrentThread(), -1), None)[1]; s._hurry = lambda on: None; rnd = np.random")], "core 0": [(", 2 if os.cpu_count() > 1 else 1)", ", 1)")], "core 3": [(", 2 if os.cpu_count() > 1 else 1)", ", 8)")], "all cores": [("    one_core(); ", "    ")]}
+LOW = [("rnd = np.random", "s.quiet_thread = lambda: (k32.SetThreadPriority(k32.GetCurrentThread(), -1), None)[1]; s._hurry = lambda on: None; rnd = np.random")]
+NOH = [("rnd = np.random", "s._hurry = lambda on: None; rnd = np.random")]
+VAR = {"now": [], "helpers lower": LOW, "helpers normal, pose program lower": NOH}
+def turns(v): import winreg; h = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\PriorityControl", 0, winreg.KEY_ALL_ACCESS); o = winreg.QueryValueEx(h, "Win32PrioritySeparation")[0]; v is None or winreg.SetValueEx(h, "Win32PrioritySeparation", 0, winreg.REG_DWORD, v); return o
+def used():
+    """CPU time of every thread of this process and of the pose program"""
+    import threading; names = {t.native_id: t.name for t in threading.enumerate()}; out = {}; k.OpenThread.restype = ctypes.c_void_p; k.GetThreadTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4; k.CloseHandle.argtypes = [ctypes.c_void_p]
+    class E(ctypes.Structure): _fields_ = [(n, ctypes.c_uint32) for n in ("size", "usage", "id", "owner", "base", "delta", "flags")]
+    k.CreateToolhelp32Snapshot.restype = ctypes.c_void_p; h = k.CreateToolhelp32Snapshot(4, 0); e = E(); e.size = ctypes.sizeof(E); node = SR._PS[0].pid if SR._PS[0] else -1; ok = k.Thread32First(ctypes.c_void_p(h), ctypes.byref(e))
+    while ok:
+        if e.owner in (os.getpid(), node):
+            t = k.OpenThread(0x40, 0, e.id); q = [ctypes.c_uint64() for _ in range(4)]
+            if t: k.GetThreadTimes(t, *[ctypes.byref(x) for x in q]); k.CloseHandle(t); n = "pose program" if e.owner == node else names.get(e.id, "native"); out[n] = out.get(n, 0) + (q[2].value + q[3].value) / 1e7
+        ok = k.Thread32Next(ctypes.c_void_p(h), ctypes.byref(e))
+    return out
 def procs():
     q = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process | Select-Object Id,ProcessName,CPU | ConvertTo-Json -Compress"], capture_output=True, text=True).stdout; return {(p["Id"], p["ProcessName"]): p["CPU"] or 0 for p in json.loads(q)}
 if sys.argv[1:2] == ["spin"]:      # share of a core that a plain loop gets, and its longest gap
@@ -11,11 +25,11 @@ if sys.argv[1:2] == ["spin"]:      # share of a core that a plain loop gets, and
     print("  core %s: share %.0f %%, longest gap %.0f ms" % (sys.argv[2], 100 * (time.process_time() - c) / (b - a), gap * 1000)); sys.exit()
 if sys.argv[1:2] == ["play"]:
     v = sys.argv[2]; src = (HERE / "speed_one_core.py").read_text(encoding="utf-8")
-    for a, b in VAR[v] + [("print(\"RESULT", "[print('  HANG', x[:700]) for x in st.dog.lines()[:4]]; print(\"RESULT")]: assert src.count(a) >= 1, a; src = src.replace(a, b)
-    k.GetCurrentThread.restype = ctypes.c_void_p; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; g = dict(__name__="x", __file__=str(HERE / "speed_one_core.py"), k32=k); exec(compile(src, "speed_one_core.py", "exec"), g); g["play"]("ssse3", "sc_main3_1", 0., 10.)
-print("cores", os.cpu_count(), flush=True)
-for r in range(2):
-    for c in range(os.cpu_count()): print(subprocess.run([sys.executable, __file__, "spin", str(c)], capture_output=True, text=True).stdout.rstrip(), flush=True)
-    for v in VAR:
-        a = procs(); t = time.time(); q = subprocess.run([sys.executable, __file__, "play", v], capture_output=True, text=True, errors="replace"); b = procs(); d = sorted(((b[p] - a.get(p, 0), p[1], p[0]) for p in b), reverse=True)[:6]
-        print("== %s (%.0f s)\n%s\n  others: %s" % (v, time.time() - t, "\n".join(x for x in q.stdout.splitlines() if x.startswith(("RESULT", "  HANG"))) or q.stderr[-1500:], ", ".join("%s %.1f s" % (n, x) for x, n, _ in d)), flush=True)
+    for a, b in VAR[v] + [("    time.sleep(seconds); r.halt", "    B = used(); time.sleep(seconds); A = used(); AFTER = {n: round(x - B.get(n, 0), 1) for n, x in A.items() if x - B.get(n, 0) > .05}; r.halt"), ("rnd = np.random", "import diag_tmp; diag_tmp.SR = s; rnd = np.random"), ("print(\"RESULT", "print('  USED', AFTER); print(\"RESULT")]: assert src.count(a) >= 1, a; src = src.replace(a, b)
+    k.GetCurrentThread.restype = ctypes.c_void_p; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; g = dict(__name__="x", __file__=str(HERE / "speed_one_core.py"), k32=k, used=lambda: __import__('diag_tmp').used()); exec(compile(src, "speed_one_core.py", "exec"), g); g["play"]("ssse3", "sc_main3_1", 0., 10.)
+if __name__ == "__main__":
+    print("cores", os.cpu_count(), "turns setting", turns(None), sys.getwindowsversion(), flush=True)
+    for r in range(3):
+        for tv, tn in ((2, "Server turns"), (0x26, "Windows 10/11 turns")):
+            turns(tv)
+            for v in VAR: t = time.time(); q = subprocess.run([sys.executable, __file__, "play", v], capture_output=True, text=True, errors="replace"); print("== %s, %s\n%s" % (tn, v, "\n".join(x for x in q.stdout.splitlines() if x.startswith(("RESULT", "  USED"))) or q.stderr[-1500:]), flush=True)
