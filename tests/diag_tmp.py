@@ -25,7 +25,8 @@ if sys.argv[1:2] == ["spin"]:      # share of a core that a plain loop gets, and
     while b - a < 3: n = time.perf_counter(); gap = max(gap, n - b); b = n
     print("  core %s: share %.0f %%, longest gap %.0f ms" % (sys.argv[2], 100 * (time.process_time() - c) / (b - a), gap * 1000)); sys.exit()
 if __name__ == "__main__":
-    OLD = [("rnd = np.random", "s.switch_after = sys.setswitchinterval; rnd = np.random")]; VAR.clear(); VAR.update({"before (0.5 ms)": OLD, "now": [], "helpers lower": LOW, "helpers normal, pose program lower": NOH})
+    HI = [("rnd = np.random", "k32.SetPriorityClass(k32.GetCurrentProcess(), 0x8000); rnd = np.random")]; NN = [("rnd = np.random", "subprocess.BELOW_NORMAL_PRIORITY_CLASS = 0x20; rnd = np.random")]
+    VAR.clear(); VAR.update({"now": [], "player higher": HI, "player higher, pose program normal": HI + NN})
     if sys.argv[1:2] != ["play"]:
         for r in range(2):
             for busy in ("", "1"):
@@ -35,4 +36,4 @@ if __name__ == "__main__":
 if sys.argv[1:2] == ["play"]:
     v = sys.argv[2]; src = (HERE / "speed_one_core.py").read_text(encoding="utf-8")
     for a, b in VAR[v] + [("    time.sleep(seconds); r.halt", "    B = used(); time.sleep(seconds); A = used(); AFTER = {n: round(x - B.get(n, 0), 1) for n, x in A.items() if x - B.get(n, 0) > .05}; r.halt"), ("rnd = np.random", "import __main__ as M_; M_.SR = s; rnd = np.random"), ("print(\"RESULT", "print('  USED', AFTER); print(\"RESULT")]: assert src.count(a) >= 1, a; src = src.replace(a, b)
-    k.GetCurrentThread.restype = ctypes.c_void_p; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; g = dict(__name__="x", __file__=str(HERE / "speed_one_core.py"), k32=k, used=used); exec(compile(src, "speed_one_core.py", "exec"), g); g["play"]("ssse3", "sc_main3_1", 0., 10.)
+    k.GetCurrentThread.restype = ctypes.c_void_p; k.GetCurrentProcess.restype = ctypes.c_void_p; k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; g = dict(__name__="x", __file__=str(HERE / "speed_one_core.py"), k32=k, used=used); exec(compile(src, "speed_one_core.py", "exec"), g); g["play"]("ssse3", "sc_main3_1", 0., 10.)
