@@ -143,7 +143,7 @@ class Pictures(QObject):
                     ready[job] = QImage()
                     if ex is not made.get("why"): self.line.emit(traceback.format_exc())
                     if wish: self.picture.emit(wish[0], QImage()); self.failed.emit("%s: %s" % (type(ex).__name__, ex))
-            RG.release_textures() if RG._ctx is not None else None
+            RG.release_textures() if RG._ctx is not None or RG.soft is not None else None
         except Exception as ex:      # noqa: BLE001
             self.line.emit(traceback.format_exc()); self.failed.emit("%s: %s" % (type(ex).__name__, ex))
         finally:

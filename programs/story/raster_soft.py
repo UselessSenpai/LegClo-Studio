@@ -76,7 +76,8 @@ def _rgbx(u8):
 
 def release():
     """Free figure textures and full-size pictures (scene finished)."""
-    _TEX.clear(); _TURNED.clear(); _BG.clear()
+    for c in _COMP.values(): c.last = None
+    _TEX.clear(); _TURNED.clear(); _BG.clear(); _DOTS.clear(); _KEPT.clear()
 
 
 class SoftCompositor:
@@ -84,7 +85,7 @@ class SoftCompositor:
 
     def __init__(self, W, H):
         if lib() is None: raise RuntimeError('drawing library not available: ' + _why)
-        self.W, self.H = W, H; self.j = _L.soft_new(W, H); self.refs = []; self.started = False
+        self.W, self.H = W, H; self.j = _L.soft_new(W, H); self.refs = []; self.last = None
         if not self.j: raise MemoryError('not enough memory for the picture')
 
     def __del__(self):
@@ -119,7 +120,9 @@ class SoftCompositor:
 
     def begin_u8(self, key, u8):
         self._start()
-        if key is None: self._op(BG, _rgbx(u8)); return
+        if key is None:      # film or moved background; a film shows each of its pictures twice
+            if self.last is None or self.last[0] is not u8: self.last = (u8, u8 if u8.shape[2] == 4 else _rgbx(u8))
+            self._op(BG, self.last[1]); return
         self.keep_u8(key, u8); self._op(BG, _BG[key])
 
     def begin_f(self, arr): self._start(); self._op(FLOAT, np.ascontiguousarray(arr, np.float32))

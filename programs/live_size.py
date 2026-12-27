@@ -63,7 +63,7 @@ class Detail:
                 self.wait = min(48.0, self.wait * 2) if self.since < self.fps * 5 else self.WAIT      # it had just come back: that was too early
                 self.samples = 1; self.last = []; self.good = 0; self.since = 0
         else:
-            self.good = self.good + 1 if ms / SIMPLE <= self.BACK * self.ms else 0
+            self.good = self.good + 1 if ms / SIMPLE <= self.BACK * self.ms else max(0, self.good - 5)      # a single slow picture (a jump, another program) does not start the count anew
             if self.good >= self.wait * self.fps: self.samples = 2; self.good = 0; self.since = 0
         return self.samples
 

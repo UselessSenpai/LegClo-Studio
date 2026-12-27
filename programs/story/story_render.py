@@ -94,7 +94,7 @@ def _pose_server(args, env, binaer=False):
             if _PS[0] is None or _PS[0].poll() is not None:
                 _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
                 if hasattr(os, 'setpriority'):      # preparing poses never takes time from the drawing
-                    try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 5)
+                    try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 10)
                     except OSError: pass
             p = _PS[0]; p.stdin.write((json.dumps({'a': list(args), 'env': q, 'bin': 1 if binaer else 0}) + '\n').encode('utf-8')); p.stdin.flush()
             h = json.loads(p.stdout.readline().decode('utf-8'))
@@ -782,8 +782,8 @@ class _NoLen:
 def _effpos(a3, nm_):
     """Effekt-Lage: Platz-Nr. (GetPosition) oder Koordinate (x, y) aus EFFECT_ANIMATION_COORDINATE (Tuple)."""
     if isinstance(a3, tuple): return a3
-    if not str(a3).lstrip('-').isdigit() or int(a3) not in SLOTPOS: raise LayoutNichtBelegt('Effect %s: place %s unknown' % (nm_, a3))
-    return SLOTPOS[int(a3)]
+    if not str(a3).lstrip('-').isdigit(): raise LayoutNichtBelegt('Effect %s: place %s unknown' % (nm_, a3))
+    return SLOTPOS.get(int(a3), (0.0, 0.0))      # AdvCharacterPositionUtility.GetPosition (0x2803260) gives Vector2.zero for a place it does not know: scripts use 9 for effects over the whole picture (evidence EFFEKT_PLATZ)
 
 
 SLOTPOS = {0: (-300.0, 300.0), 1: (0.0, 300.0), 2: (300.0, 300.0), 3: (-300.0, 0.0), 4: (0.0, 0.0), 5: (300.0, 0.0), 6: (-480.0, -305.0), 7: (0.0, -300.0), 8: (480.0, -305.0)}
@@ -1375,6 +1375,16 @@ def behind_stage(name):
     raise LayoutNichtBelegt('Scene %s: the moved stage leaves a strip of the picture free, the colour behind it has no evidence for this kind of scene - no clip is created' % name)
 
 
+def quiet_thread():
+    """The calling thread works only when the drawing leaves time (matters with one or two processor cores: a batch of poses is as much work as a whole picture)."""
+    try:
+        if os.name == 'nt':
+            import ctypes
+            k = ctypes.windll.kernel32; k.GetCurrentThread.restype = ctypes.c_void_p; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; k.SetThreadPriority(k.GetCurrentThread(), -1)      # THREAD_PRIORITY_BELOW_NORMAL
+        else: os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
+    except Exception: pass  # noqa: BLE001  (then with the same priority as before)
+
+
 class _Voraus:
     """A job that is calculated in advance by one of a few permanent threads: starting a new one held up the drawing by up to 67 ms."""
     __slots__ = ('job', 'fertig', 'los')
@@ -1391,6 +1401,7 @@ class _Voraus:
         c.queue_.put(self)
     @staticmethod
     def _lauf(q):
+        quiet_thread()
         while True:
             v = q.get()
             if v.los.acquire(False):
@@ -1642,12 +1653,12 @@ class Scene:
         x0, y0 = (sw - W) // 2, (sh - H) // 2
         return cv2.cvtColor(im[y0:y0 + H, x0:x0 + W], cv2.COLOR_BGR2RGB).astype(np.float32) / 255
     @staticmethod
-    def _cover8(im):
-        """wie _cover, aber 8-Bit-RGB (fuer den GPU-Weg: keine Float-Umrechnung des Vollbilds)"""
+    def _cover8(im, four=False):
+        """wie _cover, aber 8-Bit-RGB (fuer den GPU-Weg: keine Float-Umrechnung des Vollbilds); four: R G B 255, what the drawing by the processor needs (one conversion instead of two)"""
         W, H = P['W'], P['H']; k = max(W / im.shape[1], H / im.shape[0])
         sw, sh = int(round(im.shape[1] * k)), int(round(im.shape[0] * k)); im = cv2.resize(im, (sw, sh), interpolation=cv2.INTER_AREA)
         x0, y0 = (sw - W) // 2, (sh - H) // 2
-        return np.ascontiguousarray(cv2.cvtColor(im[y0:y0 + H, x0:x0 + W], cv2.COLOR_BGR2RGB))
+        return np.ascontiguousarray(cv2.cvtColor(im[y0:y0 + H, x0:x0 + W], cv2.COLOR_BGR2RGBA if four else cv2.COLOR_BGR2RGB))
     def still8(self, name):
         key = 'u8:' + name
         if key not in self.bgc:
@@ -1682,7 +1693,7 @@ class Scene:
     def _mv_job(self, m, idx):
         self._mv_lesen(m, idx)
         if m['raw'] is None: return None
-        if m['last8'] is None: m['last8'] = self._cover8(m['raw'])
+        if m['last8'] is None: m['last8'] = self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
         return m['last8']
     def movie_frame(self, mv, t, u8=False):
         """Filmbild zur Zeit t (Schleife bei loop=1, sonst letztes Bild halten); sequentiell dekodiert (schnell). u8=True: 8-Bit-RGB statt Float (GPU-Weg); dabei wird das naechste Bild schon im Hintergrund gelesen und umgerechnet (Decoder-Thread)"""
@@ -1924,6 +1935,7 @@ class Scene:
         if ev_ is None:
             ev_ = self._vs_ev = threading.Event(); w_ = weakref.ref(self); weakref.finalize(self, ev_.set).atexit = False      # the thread does not keep the scene alive and ends with it
             def _lauf():
+                quiet_thread()
                 while True:
                     ev_.wait(); ev_.clear(); sc_ = w_()
                     if sc_ is None or getattr(sc_, '_vs_ende', False): return
@@ -2370,7 +2382,7 @@ class Scene:
         bfk = dark_factor(st['bf'], t) if st['bf'] else 0.0
         if bfk > 0:      # BLACK_FRAME: eigene Canvas (Sortierung Basis*256 + 2) ueber der Buehne (BG/Figuren/Standbild/Effekte), unter Blende (3) und Textfenster (4)
             if self.kg is not None and self.kg.active(t) and not st['prefab']: raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during the battle card - layer without evidence, no clip is created' % self.name)
-            if st['ov'] and st['ov'][0] != 'still' and not st['prefab']: raise LayoutNichtBelegt('Scene %s: BLACK_FRAME during a movie - layer of the movie without evidence, no clip is created' % self.name)
+            # during a movie: BlackFrameNode lies above PrefabViewRoot, and that above MoviePlayNode (evidence EVENT_PREFAB, SCHWARZRAHMEN) -> the frame lies over the film
             al_, col_ = bframe_rows(H, W); al_ = al_ * bfk
             fr = fr * (1.0 - al_) + col_ * al_
         cv = st['cover']
@@ -2453,17 +2465,20 @@ class Scene:
         if gbg[1] > 0 and kg_on: return self._nein('Grey on background + battle card (stops in frame)')
         if dk > 0 and (kg_on or film): return self._nein('Darkening + battle card/movie (stops in frame)')
         if ov and gst[1] > 0 and film: return self._nein('Grey on still layer + movie (stops in frame)')
-        if bfk > 0 and (kg_on or film): return self._nein('BLACK_FRAME + battle card/movie (stops in frame)')
+        if bfk > 0 and kg_on: return self._nein('BLACK_FRAME + battle card (stops in frame)')
         self._eo = (0.0, 0.0); self._co = (0.0, 0.0)
         V = self._versatz(st, t, W, H) if not pf else dict(om=False, ob=(0.0, 0.0), of=(0.0, 0.0), wide=False); wide = self._wide_map(t, V, W, H) if V['wide'] and self._wide_ok(st, t) else None; om = V['om']; ob = V['ob']      # Buehnenversatz (Schuetteln/Zoom-Rand), s. _versatz
-        zk, zx, zy = self.camera(t); kam = None
+        zk, zx, zy = self.camera(t); kam = None; zoomed = abs(zk - 1.0) > 1e-6 or bool(zx or zy); fd = False
+        if film and not pf and (zoomed or om or V['wide'] or self.schuettel_px(t, W, H) != (0.0, 0.0)) and self._film_deckt(st, t, W, H, fast=True):      # the film covers everything that is shaken and zoomed (as in _stage_frame): it stays as it is
+            if zoomed and st['cover'] is not None and st['cover'].get('wipe'): return self._nein('Movie + camera zoom + wipe')      # only the wipe is zoomed: CPU way
+            fd = True; om = False; wide = None; V = dict(V, om=False, wide=False, ob=(0.0, 0.0), of=(0.0, 0.0)); ob = V['ob']
         tw_ = self._text_window.at(t) if getattr(self, '_text_window', None) is not None and not dim_all else None
         rk_ = self._ruhe_key(st, t, V, dk, bfk, zk, zx, zy) if (not dim_all and _os_env('LEGECLO_REPEAT_FRAME', '1') != '0') else None
         if rk_ is not None: rk_ = rk_ + (tw_, self._text_window.opacity if tw_ else None)
         if rk_ is not None and getattr(self, '_ruhe', (None, None))[0] == rk_:
             self._hy('Frame repeated (S1)', time.perf_counter()); return self._ruhe[1]
         if pf and (abs(zk - 1.0) > 1e-6 or zx or zy) and st['cover'] is not None and st['cover'].get('wipe'): return self._nein('Event picture + camera zoom + wipe')      # only the wipe is zoomed: CPU way
-        if not pf and (abs(zk - 1.0) > 1e-6 or zx or zy):      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
+        if not pf and not fd and zoomed:      # Kamera-Zoom auf der GPU (nur wenn Scene.frame ihn ebenfalls ohne Abbruch rechnet und die Probe unten bestanden ist)
             import os as _os
             if _os.environ.get('LEGECLO_CAMERA_GPU', '1') == '0': return self._nein('Camera')
             if getattr(self, '_kam_ok', None) is False: return self._nein('Camera (GPU trial not passed)')
@@ -2471,7 +2486,7 @@ class Scene:
             PXZ = min(W / 1280.0, H / 720.0); cxp = W / 2 + zx * PXZ; cyp = H / 2 - zy * PXZ
             if not om and wide is None and (cxp - W / (2 * zk) < -1e-6 or cxp + W / (2 * zk) > W + 1e-6 or cyp - H / (2 * zk) < -1e-6 or cyp + H / (2 * zk) > H + 1e-6): return self._nein('Camera (edge)')      # Scene.frame bricht hier ab (kein Clip)
             kam = (zk, cxp, cyp)
-        sdx, sdy = (0.0, 0.0) if pf else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
+        sdx, sdy = (0.0, 0.0) if pf or fd else self.schuettel_px(t, W, H)      # Schuetteln wie in frame (buehne_d)
         if om and ov: return self._nein('Shake + still/movie/battle card (stops in frame)')
         if om or wide: sdx = sdy = 0.0      # Versatz-Weg: Schuetteln steckt schon in ob
         shx = shy = 0.0

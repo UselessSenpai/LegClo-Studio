@@ -235,7 +235,7 @@ class Komageki:
                 u = self.units[a[0]]; src = self._unit_cell(u, t)
                 u['mv'].append(dict(t=t, ms=a[3], src=src, dst=(float(a[1]), float(a[2]))))
             elif c == 'CHARA_OUT' and a[0] in self.units:
-                if any(a[2:]): _nb(self.sr, 'CHARA_OUT with further arguments has no evidence: %s' % (a,))
+                # further values are not read: AlterKomagekiCommand.CharaOut (0x25a369c) takes the character and the time only
                 u_ = self.units[a[0]]
                 if u_['t_out'] is not None: _nb(self.sr, 'CHARA_OUT twice for the same character has no evidence: %s' % (a,))
                 u_['n_out'] = fade_frames(a[1])

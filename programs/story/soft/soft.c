@@ -347,7 +347,11 @@ INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int 
     int x0 = up(lo), x1 = up(hi); x0 = x0 < C0 ? C0 : x0; x1 = x1 > C1 ? C1 : x1; const int h0 = l->h0[a + k - y0], h1 = l->h1[a + k - y0]; x1 = x0 >= h0 && x1 <= h1 ? x0 : x0 < h0 && x1 > h0 && x1 <= h1 ? h0 : x1; x0 = x0 >= h0 && x0 < h1 && x1 > h1 ? h1 : x0;
     X0[k] = x0; N[k] = x1 - x0;
     double xc = x0 + 0.5; US[k] = u00 + ux * xc + uy * yc; VS[k] = v00 + vx * xc + vy * yc; }
+  /* full: what this part has drawn in a row, reduced to the smallest opacity. If nothing shows through, the parts behind it leave the row out there (h0 .. h1, as below an opaque text box) */
+#define SEEN(R) full = vmin(full, x + NP <= n ? (R) : vmax(R, and_(sub(set(-1), first(n - x)), set(32767))))
+#define HIDE() do { if (n >= NP * 4 && covered(full)) { const int e_ = x0 + n; if (x0 <= l->h1[i] && e_ >= l->h0[i]) { l->h0[i] = x0 < l->h0[i] ? x0 : l->h0[i]; l->h1[i] = e_ > l->h1[i] ? e_ : l->h1[i]; } else if (l->h0[i] == 1 << 30 || n > l->h1[i] - l->h0[i]) { l->h0[i] = x0; l->h1[i] = e_; } } } while (0)
   for (int k = 0; k < cnt; k++) { int n = N[k], x0 = X0[k], i = a + k - y0; if (n <= 0) continue;
+    V full = set(32767);
     int16_t *d = l->ss + (size_t)i * pt + (size_t)x0 * 4; double u = US[k], v = VS[k];
     l->lo[i] = x0 < l->lo[i] ? x0 : l->lo[i]; l->hi[i] = x0 + n > l->hi[i] ? x0 + n : l->hi[i];
     if (!fast) { if (!t->in) { slow_row(o, r, d, n, u, v, ux, vx); continue; }
@@ -359,8 +363,8 @@ INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int 
       if (u0 >= 0 && v0 >= 0 && u1 >= 0 && v1 >= 0 && u0 <= mu && v0 <= mv && u1 <= mu && v1 <= mv) {
         Row P = row_set(u0, v0, du, dv); const Row go = row_go(du, dv), kk = row_least(du, dv);
         for (int x = 0; x < n; x += NP, P = row_add(P, go)) { V b = ld(d + x * 4); if (covered(b)) continue;
-          V s = fetch4(tex, pitch, P, kk); if (tinted) s = mul(s, tint); if (addb) s = and_(s, rgb); s = and_(s, first(n - x < NP ? n - x : NP)); st(d + x * 4, add(b, sub(s, mul(s, unit(alpha(b)))))); }
-        continue; } }
+          V s = fetch4(tex, pitch, P, kk); if (tinted) s = mul(s, tint); if (addb) s = and_(s, rgb); s = and_(s, first(n - x < NP ? n - x : NP)); s = add(b, sub(s, mul(s, unit(alpha(b))))); st(d + x * 4, s); SEEN(s); }
+        HIDE(); continue; } }
 #endif
     Pos U = at((int32_t)(u * 65536.0), su), Z = at((int32_t)(v * 65536.0), sv);
     for (int x = 0; x < n; x += NP, U = next(U, du), Z = next(Z, dv)) { V b = ld(d + x * 4); if (covered(b)) continue;
@@ -368,7 +372,10 @@ INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int 
       if (tinted) s = mul(s, tint);
       if (addb) s = and_(s, rgb);
       s = and_(s, first(n - x < NP ? n - x : NP));      /* no case distinctions for row ends and transparent points: a wrongly guessed jump costs more than the calculation */
-      st(d + x * 4, add(b, sub(s, mul(s, unit(alpha(b)))))); } } }
+      s = add(b, sub(s, mul(s, unit(alpha(b))))); st(d + x * 4, s); SEEN(s); }
+    HIDE(); } }
+#undef SEEN
+#undef HIDE
 
 /* one row of a figure with soft edge (mode 1, mk = how much opacity is taken away at every point), grey (2) or both (5: first the edge, then the grey on its result, as story_render.mask_gray); several points at a time */
 #define EB 32

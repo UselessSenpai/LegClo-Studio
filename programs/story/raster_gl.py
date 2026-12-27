@@ -50,7 +50,7 @@ def release_textures():
     _tex.clear()
     for comp in _COMP.values():
         for t in comp.bgt.values(): t.release()
-        comp.bgt.clear()
+        comp.bgt.clear(); comp._dyn_is = None
         for n in ('_qt', '_mkt'):
             d = comp.__dict__.pop(n, None) or {}
             for v_ in d.values(): v_[1].release()      # mip levels share a texture: a second release does nothing
@@ -223,7 +223,7 @@ class Preview:
 
 class Compositor:
     def __init__(self, W, H, ss=2):
-        _init(); c = self.ctx = _ctx; self.W, self.H, self.ss = W, H, ss; self.smp = ss; self._due = False
+        _init(); c = self.ctx = _ctx; self.W, self.H, self.ss = W, H, ss; self.smp = ss; self._due = False; self._dyn_is = None
         self.out_t = c.texture((W, H), 4, dtype='f2'); self.out_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.out = c.framebuffer(self.out_t)
         self.fin_t = c.texture((W, H), 4, dtype='f1'); self.fin = c.framebuffer(self.fin_t)
         self.ss_t = c.texture((W * ss, H * ss), 4, dtype='f2'); self.ss_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.ss_t.repeat_x = self.ss_t.repeat_y = False; self.ssf = c.framebuffer(self.ss_t)
@@ -315,7 +315,8 @@ class Compositor:
         if key is None:
             if getattr(self, '_dyn', None) is None:
                 self._dyn = _ctx.texture((self.W, self.H), 3, None); self._dyn.filter = (moderngl.NEAREST, moderngl.NEAREST); self._dyn.repeat_x = self._dyn.repeat_y = False
-            self._dyn.write(memoryview(np.ascontiguousarray(u8))); tx = self._dyn
+            if self._dyn_is is not u8: self._dyn.write(memoryview(np.ascontiguousarray(u8))); self._dyn_is = u8      # a film shows each of its pictures twice: sent only once
+            tx = self._dyn
         else: self.keep_u8(key, u8); tx = self.bgt[key]
         tx.use(0); self.p_copy['tx'].value = 0
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)

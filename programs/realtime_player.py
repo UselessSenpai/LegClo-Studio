@@ -88,7 +88,7 @@ class Renderer(QObject):
             self._write_log(); self._release_scenes(); window_gl.release()
             r_ = sys.modules.get("raster_gl")
             if r_ is not None and self.stats is not None: r_.get_comp(self.cfg["W"], self.cfg["H"]).samples(2)      # the picture surface is shared: full figures for everything else
-            if r_ is not None and r_._ctx is not None:
+            if r_ is not None and (r_._ctx is not None or r_.soft is not None):      # soft: also on a computer without any OpenGL
                 r_.release_textures()      # otherwise memory grows with every scene played
             self._done.set()
 
