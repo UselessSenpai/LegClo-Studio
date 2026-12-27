@@ -1,5 +1,7 @@
 """Pictures that are not drawn again because nothing in them changes (Scene._ruhe_key): they have to look exactly like newly drawn ones, and still pictures and films must really be recognised, also after a character has left. Drawing by the processor, invented figure and film."""
 import os
+import threading
+import time
 
 import common
 import numpy as np
@@ -31,5 +33,34 @@ def main():
     for i in range(20): keys.append(st(110 + i / 60))
     assert None not in keys and 9 <= sum(x == y for x, y in zip(keys, keys[1:])) <= 11, keys
 
+    # a film that starts anew: the drawing thread never winds the file back, also when pictures are skipped just then, and shows the right pictures
+    sc = scene("cs_asaka_ushio_02"); mv = next(e for e in sc.ev if e["k"] == "movie" and e.get("loop", 1)); ref = scene("cs_asaka_ushio_02"); right = [ref._mv_job(ref._mv_meta(mv), i).copy() for i in range(100)]; read = S._mv_lesen; back = []; me = threading.get_ident(); sc._film_thread()
+    def slow(o, m, i):
+        if i < m["pos"]: back.append(threading.get_ident() == me); time.sleep(.09)
+        read(o, m, i)
+    S._mv_lesen = slow; worst = 0.; begin = time.perf_counter(); f = 0
+    while f < 730:      # 60 pictures a second, more than three passes of 100 film pictures
+        time.sleep(max(0, begin + f / 60 - time.perf_counter())); a = time.perf_counter(); r = sc.movie_frame(mv, mv["t"] + f / 60, u8=True); worst = max(worst, time.perf_counter() - a); assert np.array_equal(r, right[sc._film_nr(mv, mv["t"] + f / 60)]), f
+        f += 6 if f in (198, 397, 599) else 1
+    print("  film started anew %d times, longest wait %.0f ms" % (len(back), worst * 1000)); assert len(back) >= 3 and not any(back) and worst < .06, (back, worst)
+    # the first film and every change to another one (its file answers slowly at first): prepared by the film thread too
+    def cold(o, m, i):
+        if m["pos"] < 0: time.sleep(.09)
+        read(o, m, i)
+    S._mv_lesen = cold; sc = scene("cs_asaka_ushio_02"); sc.gpu_vorwaermen(); time.sleep(.3); films = [e for e in sc.ev if e["k"] == "movie"]; waits = []
+    for e in films:
+        for f in range(12): a = time.perf_counter(); r = sc.movie_frame(e, e["t"] + f / 60, u8=True); d = time.perf_counter() - a; waits += [d] if f == 0 else []; assert np.array_equal(r, right[sc._film_nr(e, e["t"] + f / 60)]); time.sleep(max(0, 1 / 60 - d))
+        time.sleep(.3)
+    kept = sum(len(m["head"]) for k, m in sc.bgc.items() if str(k).startswith("mv:")); print("  first picture of %d films after %s ms, %d pictures kept" % (len(films), "/".join("%.0f" % (x * 1000) for x in waits), kept)); assert len(films) >= 3 and max(waits) < .04 and kept <= 2 * s.FILM_HEAD, (waits, kept)
+    # jumping about while the film thread reads
+    S._mv_lesen = read; rs = np.random.RandomState(3); n = 0
+    for _ in range(12):
+        sc = scene("cs_asaka_ushio_02"); sc.gpu_vorwaermen()
+        for _ in range(25):
+            e = films[rs.randint(len(films))]; f = rs.randint(0, 260)
+            for k in range(rs.randint(1, 5)):
+                nr = sc._film_nr(e, e["t"] + (f + k) / 60); u8 = bool(rs.randint(8)); r = sc.movie_frame(e, e["t"] + (f + k) / 60, u8=u8); n += 1
+                assert np.array_equal(r, right[nr]) if u8 else abs(r[::40, ::40] * 255 - right[nr][::40, ::40, :3]).max() <= 2, (e["name"], f + k, u8)
+    print("  %d pictures right while jumping" % n)
 
 if __name__ == "__main__": main(); os._exit(0)
