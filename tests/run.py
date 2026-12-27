@@ -20,7 +20,7 @@ for mod in ("test_poses", "test_playback"):      # functions
         a = time.time()
         try: getattr(m, n)(); report(mod + "." + n, True, time.time() - a)
         except Exception: report(mod + "." + n, False, time.time() - a, traceback.format_exc())
-for prog, *args in (("test_core.py",), ("test_player.py",), ("speed_one_core.py",), ("test_scripts.py", "20" if "quick" in sys.argv else "1")):      # programs of their own
+for prog, *args in (("test_core.py",), ("test_card.py",), ("test_player.py",), ("speed_one_core.py",), ("test_scripts.py", "20" if "quick" in sys.argv else "1")):      # programs of their own
     a = time.time(); q = subprocess.run([sys.executable, str(HERE / prog), *args], capture_output=True, text=True, errors="replace"); out = "\n".join(l for l in q.stdout.splitlines() if l.startswith("  "))
     report(prog, q.returncode == 0, time.time() - a, out if q.returncode == 0 else out + "\n" + q.stderr[-3000:])
 print("\n%s" % ("All tests passed." if not bad else "%d FAILED: %s" % (len(bad), ", ".join(bad)))); sys.exit(bool(bad))
