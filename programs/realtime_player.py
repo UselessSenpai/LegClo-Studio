@@ -5,7 +5,7 @@ a picture that is not ready in time is skipped (sound and picture stay together,
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
 __version__ = "0.1.5"
-import sys, threading, time
+import os, sys, threading, time
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, QUrl, Signal
@@ -87,6 +87,7 @@ class Renderer(QObject):
         finally:
             self._write_log(); self._release_scenes(); window_gl.release()
             r_ = sys.modules.get("raster_gl")
+            if r_ is not None and self.stats is not None: r_.get_comp(self.cfg["W"], self.cfg["H"]).samples(2)      # the picture surface is shared: full figures for everything else
             if r_ is not None and r_._ctx is not None:
                 r_.release_textures()      # otherwise memory grows with every scene played
             self._done.set()
@@ -104,6 +105,7 @@ class Renderer(QObject):
         try:
             if self.stats is not None:
                 self.stats.stop()
+                if getattr(self, "detail", None) is not None and self.detail.n[0]: self.stats.note("%.0f %% of the pictures with simple figures (1 instead of 4 samples), because full ones took too long" % (100 * self.detail.share()))
                 for sc in self.scenes.values(): self.stats.steps(getattr(sc, "_hyb", None))
                 self.stats.write()
         except Exception:      # noqa: BLE001  (the log must never disturb the playback)
@@ -139,7 +141,7 @@ class Renderer(QObject):
         """GUI thread, once per scene: what the scene has shown about the size of the pictures (live_size.result), or None."""
         if self.stats is None or getattr(self, "_measured", False): return None
         import live_size
-        self._measured = True; return live_size.result(self.stats.rows, self.way, float(self.cfg["fps"]), (self.cfg["W"], self.cfg["H"]))
+        self._measured = True; return live_size.result(self.stats.rows, self.way, float(self.cfg["fps"]), (self.cfg["W"], self.cfg["H"]), self.detail.share())
 
     def wait(self, ms=None):
         return self._done.wait(None if ms is None else ms / 1000.0)
@@ -208,7 +210,8 @@ class Renderer(QObject):
             self.ready.emit(float(sc.total))
         except Exception as ex:  # noqa: BLE001
             self.error.emit("%s: %s" % (type(ex).__name__, ex)); return
-        watch = self.stats.watchdog()
+        watch = self.stats.watchdog(); import live_size; f_ = os.environ.get("LEGECLO_SAMPLES", ""); detail = self.detail = live_size.Detail(fps, int(f_) if f_ in ("1", "2") else None)
+        if comp is not None: comp.samples(detail.samples)
         last = -1; shown = -1; queries = []; timed = []; trim = 0; failed = 0
         if self.is_direct:
             try: queries = [RG._ctx.query(time=True) for _ in range(4)]
@@ -250,6 +253,7 @@ class Renderer(QObject):
                     self.n += 1; self.ms += max(cpu, gpu)
                     if not same:
                         self.stats.add(tq, cpu, gpu)
+                        if gpu and (before is None or sc._ruhe[0] != before): comp.samples(detail.add(gpu))      # only pictures that were really drawn, and only the card's own time: the processor's can contain waiting for the screen
                     if failed >= 10:      # the window refuses the pictures: former way for the rest of the scene, never a black window
                         self.is_direct = False; self.way = self.stats.way = "copy"; window_gl.release(); last = -1
                         for x_ in self.scenes.values(): x_._direct = False; x_._ruhe = (None, None)
@@ -260,7 +264,9 @@ class Renderer(QObject):
                     if b is None: s.Scene.cpu_picture(sc, comp, tq); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
                     if self.view is not None and (before is None or sc._ruhe[0] != before or self.view.dirty): self.view.show_picture(comp, full)
                     cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu
-                    if not same: self.stats.add(tq, cpu, 0.0)
+                    if not same:
+                        self.stats.add(tq, cpu, 0.0)
+                        if before is None or sc._ruhe[0] != before: comp.samples(detail.add(cpu))
                     if self.n % 4 == 0 or tq >= sc.total - 0.05: self.tick.emit(tq)
                 else:
                     b = s.Scene.frame8(sc, tq)
@@ -269,6 +275,7 @@ class Renderer(QObject):
                         b = s.Scene.cpu_picture(sc, comp, tq).finish() if comp is not None else np.clip(s.Scene.frame(sc, tq)[0] * 255, 0, 255).astype(np.uint8).tobytes(); self.stats.cpu_way(getattr(sc, "_gl_nein", None))
                     elif hasattr(b, "holen"): b = b.holen()
                     cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu; self.stats.add(tq, cpu, 0.0)
+                    if comp is not None: comp.samples(detail.add(cpu))
                     self.picture.emit(QImage(b, W, H, W * 3, QImage.Format_RGB888).copy(), tq)
             except Exception as ex:  # noqa: BLE001
                 self.error.emit(T("Frame at %.2f s: %s: %s") % (tq, type(ex).__name__, ex)); return

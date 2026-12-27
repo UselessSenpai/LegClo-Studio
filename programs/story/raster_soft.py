@@ -49,7 +49,8 @@ def lib():
             l.soft_dots.argtypes = [P, I, P, P, I]; l.soft_noise.restype = None; l.soft_noise.argtypes = [I, P, P, F, F, I, F, F, P, P]
             l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
             l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = l.soft_embers16.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]; l.soft_embers16.restype = l.soft_sparks.restype = l.soft_between.restype = None; l.soft_sparks.argtypes = [I, P, P, P, P, I, I, C.c_float, C.c_float, P, P, P, C.c_float, P, P]; l.soft_between.argtypes = [P, I, I, P, P, P, P]
-            if l.soft_version() != 6: raise OSError('wrong version')
+            l.soft_lens.argtypes = [P, I, P, I, I, I]; l.soft_samples.restype = None; l.soft_samples.argtypes = [P, I]
+            if l.soft_version() != 7: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
@@ -100,6 +101,10 @@ class SoftCompositor:
         with _RUN: _L.soft_run(self.j, None, 0, 1, (C.c_int * 4)(*clip) if clip else None)
         self.refs.clear()
 
+    def samples(self, n):
+        """Samples per picture point and direction of the figures: 2, or 1 on a processor that is too slow for 2."""
+        _L.soft_samples(self.j, n)
+
     # ---- base picture ----
     def _bg(self, name, arr):
         if name not in _BG: _BG[name] = _rgbx((np.clip(arr, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
@@ -138,7 +143,7 @@ class SoftCompositor:
             hsv = 1; f[:9] = [float(x) for x in np.asarray(fp['M']).reshape(-1)[:9]]; f[9:] = [float(fp['a']), float(fp['b']), float(fp['s'])]
         z = _TURNED.get(id(d))
         if z is not None: _L.soft_turned(self.j, _p(z[0]), _p(z[1]))
-        r = _L.soft_sprite(self.j, g[0], len(g[0]) // 16, g[1], _p(s), len(s), (C.c_double * 3)(scale * 2, ox * 2, oy * 2), _p(d), w, h, float(pw), float(ph), mode, float(a), float(tone), _p(mask) if mask is not None else None, (C.c_double * 12)(*f), hsv)
+        r = _L.soft_sprite(self.j, g[0], len(g[0]) // 16, g[1], _p(s), len(s), (C.c_double * 3)(scale, ox, oy), _p(d), w, h, float(pw), float(ph), mode, float(a), float(tone), _p(mask) if mask is not None else None, (C.c_double * 12)(*f), hsv)
         self.refs.append((d, mask, z))
         if r: raise RuntimeError('figure could not be drawn (%d)' % r)
 
@@ -183,8 +188,10 @@ class SoftCompositor:
     def clamp01(self): self._op(CLAMP)
     def zoom(self, zk, cx, cy):
         w = self.W / 2.0 / zk + 2; h = self.H / 2.0 / zk + 2      # only the part the camera shows is drawn
-        self._flush((int(max(0, cx - w)), int(max(0, cy - h)), int(min(self.W, cx + w + 1)), int(min(self.H, cy + h + 1)))); self._op(ZOOM, None, float(zk), float(cx), float(cy))
-    def shift(self, shx, shy): self._flush(); self._op(SHIFT, None, float(shx), float(shy))
+        c = int(max(0, cx - w)), int(max(0, cy - h)), int(min(self.W, cx + w + 1)), int(min(self.H, cy + h + 1))
+        if _L.soft_lens(self.j, ZOOM, (C.c_double * 3)(zk, cx, cy), 3, c[0], c[2]): self._flush(c); self._op(ZOOM, None, float(zk), float(cx), float(cy))
+    def shift(self, shx, shy):
+        if _L.soft_lens(self.j, SHIFT, (C.c_double * 2)(shx, shy), 2, 0, self.W): self._flush(); self._op(SHIFT, None, float(shx), float(shy))
 
     def read_f(self):
         self._flush(); a = np.ctypeslib.as_array(C.cast(_L.soft_full(self.j), C.POINTER(C.c_uint16)), (self.H, self.W, 4)); a = np.divide(cv2.cvtColor(a, cv2.COLOR_RGBA2RGB), np.float32(ONE), dtype=np.float32); self._op(FULL)      # never below 0

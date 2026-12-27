@@ -223,7 +223,7 @@ class Preview:
 
 class Compositor:
     def __init__(self, W, H, ss=2):
-        _init(); c = self.ctx = _ctx; self.W, self.H, self.ss = W, H, ss
+        _init(); c = self.ctx = _ctx; self.W, self.H, self.ss = W, H, ss; self.smp = ss; self._due = False
         self.out_t = c.texture((W, H), 4, dtype='f2'); self.out_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.out = c.framebuffer(self.out_t)
         self.fin_t = c.texture((W, H), 4, dtype='f1'); self.fin = c.framebuffer(self.fin_t)
         self.ss_t = c.texture((W * ss, H * ss), 4, dtype='f2'); self.ss_t.filter = (moderngl.LINEAR, moderngl.LINEAR); self.ss_t.repeat_x = self.ss_t.repeat_y = False; self.ssf = c.framebuffer(self.ss_t)
@@ -238,7 +238,8 @@ class Compositor:
 
     def present(self, fbo, x, y, w, h):
         """Draw the finished picture directly into a window surface (rectangle in window points) - no copy through the main memory."""
-        _ctx.disable(moderngl.BLEND); fbo.use(); fbo.viewport = (x, y, w, h); self.out_t.use(0); self.p_fin['tx'].value = 0
+        if (w, h) != (self.W, self.H): self._limit()      # scaling mixes neighbouring points
+        _ctx.disable(moderngl.BLEND); fbo.use(); fbo.viewport = (x, y, w, h); self._out_t.use(0); self.p_fin['tx'].value = 0
         self._quad('fin', -1, 1, 1, -1, 0, 1, 1, 0)
 
     def _quad(self, name, x0, y0, x1, y1, u0, v0, u1, v1):
@@ -268,6 +269,22 @@ class Compositor:
             self.bgt[name] = t
         return self.bgt[name]
 
+    def samples(self, n):
+        """Samples per picture point and direction of the figures: 2, or 1 for a card that is too slow for 2 (a quarter of the points to fill and of the memory traffic, which counts most for graphics built into the processor)."""
+        self.smp = 1 if n == 1 else self.ss
+
+    # The working picture. clamp01() only notes that it is due: it is a pass over the whole picture and not needed if nothing is drawn over it any more (window and finished picture limit the numbers themselves).
+    def _limit(self):
+        if self._due: self._due = False; self._pass('clamp', self.p_clamp)
+    @property
+    def out(self): self._limit(); return self._out
+    @out.setter
+    def out(self, f): self._out = f
+    @property
+    def out_t(self): self._limit(); return self._out_t
+    @out_t.setter
+    def out_t(self, t): self._out_t = t
+
     def keep_bg(self, name, arr):
         """Real time: background (float picture) onto the graphics card before the scene begins; its first use took 20 to 50 ms in the middle of the scene."""
         self._bgtex(name, arr)
@@ -278,6 +295,7 @@ class Compositor:
         tx = _ctx.texture((self.W, self.H), 3, np.ascontiguousarray(u8).tobytes()); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False; self.bgt[key] = tx
 
     def begin(self, bgname, bgarr):
+        self._due = False
         _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
         self._bgtex(bgname, bgarr).use(0); self.p_copy['tx'].value = 0
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)       # Bild-Zeile 0 oben: Textur-Zeile 0 = oben
@@ -292,6 +310,7 @@ class Compositor:
 
     def begin_u8(self, key, u8):
         """Vollbild-Grundbild (Standbild/Filmbild) als 8-Bit-RGB H x W x 3. key = Name -> Textur wird gemerkt (Standbild); key None -> eine wiederverwendete Textur, jedes Bild neu beschrieben (Film)."""
+        self._due = False
         _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
         if key is None:
             if getattr(self, '_dyn', None) is None:
@@ -304,7 +323,7 @@ class Compositor:
     def sprite(self, data, tex, scale, ox, oy, a, tone, extra=None):
         """extra: None (normal), ('mask', story_render.MaskField) = AdvUIImageAlphaMask, ('gray', typ_staerke S, fill) = Graustufe/Sepia auf der Figur,
         ('maskgray', MaskField, S, fill) = both: first the mask, then the grey on its result (order in AdvUIImageAlphaMaskRenderTextureShader)."""
-        W, H, ss = self.W, self.H, self.ss
+        W, H, ss = self.W, self.H, self.smp
         if not data['draw'] or a <= 0: return
         g = data.get('_g')
         if g is None: g = data['_g'] = pack(data)
@@ -341,7 +360,7 @@ class Compositor:
         return b[2]
 
     def _sprite_mischen(self, a, tone, extra, bx0, by0, bx1, by1, fw, fh):
-        W, H, ss = self.W, self.H, self.ss
+        W, H, ss = self.W, self.H, self.ss      # size of the texture
         # herunterrechnen (2x2-Mittel durch lineares Abtasten genau zwischen den Texeln) und mit Deckkraft a und Helligkeit tone in das Bild mischen
         self.out.use(); self.out.viewport = (0, 0, W, H)
         _ctx.enable(moderngl.BLEND); _ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
@@ -361,7 +380,7 @@ class Compositor:
 
     def zoom(self, zk, cx, cy):
         """Kamera-Zoom auf das fertige Buehnenbild (vor der Blende): Ziel-Pixel d <- Quell-Pixel (d - W/2)/zk + (cx, cy), bilineare Abtastung wie cv2.warpAffine(M = [[zk,0,W/2-zk*cx],[0,zk,H/2-zk*cy]], INTER_LINEAR)."""
-        _ctx.disable(moderngl.BLEND); self.zm.use(); self.zm.viewport = (0, 0, self.W, self.H)
+        self._limit(); _ctx.disable(moderngl.BLEND); self.zm.use(); self.zm.viewport = (0, 0, self.W, self.H)      # first the pass that is due: it uses zm too
         self.out_t.use(0); self.p_zoom['tx'].value = 0; self.p_zoom['sz'].value = (float(self.W), float(self.H)); self.p_zoom['zk'].value = float(zk); self.p_zoom['c'].value = (float(cx), float(cy))
         self._quad('zoom', -1, 1, 1, -1, 0, 0, 1, 1)
         self.out, self.zm = self.zm, self.out; self.out_t, self.zm_t = self.zm_t, self.out_t      # Ergebnis wird zum Arbeitsbild
@@ -388,6 +407,7 @@ class Compositor:
 
     def begin_f(self, arr):
         """Arbeitsbild aus float32 H x W x 3 (oberste Zeile zuerst) setzen (Gegenstueck zu read_f, auch fuer CPU-berechnete Grundbilder)"""
+        self._due = False
         _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
         if getattr(self, '_dynf', None) is None:
             self._dynf = _ctx.texture((self.W, self.H), 3, None, dtype='f4'); self._dynf.filter = (moderngl.NEAREST, moderngl.NEAREST); self._dynf.repeat_x = self._dynf.repeat_y = False
@@ -409,7 +429,7 @@ class Compositor:
 
     def _pass(self, name, prog):
         """Vollbild-Durchgang Arbeitsbild -> Arbeitsbild ueber den Zweitpuffer (wie zoom)"""
-        _ctx.disable(moderngl.BLEND); self.zm.use(); self.zm.viewport = (0, 0, self.W, self.H)
+        self._limit(); _ctx.disable(moderngl.BLEND); self.zm.use(); self.zm.viewport = (0, 0, self.W, self.H)
         self.out_t.use(0); prog['tx'].value = 0
         self._quad(name, -1, 1, 1, -1, 0, 0, 1, 1)
         self.out, self.zm = self.zm, self.out; self.out_t, self.zm_t = self.zm_t, self.out_t
@@ -464,7 +484,7 @@ class Compositor:
 
     def clamp01(self):
         """Arbeitsbild auf [0, 1] begrenzen (die CPU-Effekte rechnen mit np.clip nach jedem Effekt)"""
-        self._pass('clamp', self.p_clamp)
+        self._due = True
 
     def gray(self, strength, fill):
         """GRAY_SCALE auf dem undurchsichtigen Arbeitsbild (AdvBGView/AdvStillView, gray_regular)"""
@@ -496,7 +516,7 @@ class Compositor:
         asynchron=True (16.12.): Auslesen in einen von zwei Pixelpuffern anstossen und ein Spaet-Objekt zurueckgeben; .holen() liefert dieselben bytes,
         sobald die GPU fertig ist - so rechnet die CPU schon am naechsten Bild, waehrend die GPU dieses fertigstellt. Gleiche Pixel, nur spaeter abgeholt."""
         _ctx.disable(moderngl.BLEND); self.fin.use(); self.fin.viewport = (0, 0, self.W, self.H)
-        self.out_t.use(0); self.p_fin['tx'].value = 0
+        self._out_t.use(0); self.p_fin['tx'].value = 0
         self._quad('fin', -1, -1, 1, 1, 0, 1, 1, 0)       # y gespiegelt: Auslesen liefert die unterste Zeile zuerst -> oberste Bildzeile zuerst
         if not asynchron: return self.fin.read(components=3, dtype='f1')
         if not hasattr(self, '_pbo'): self._pbo = [_ctx.buffer(reserve=self.W * self.H * 3) for _ in range(2)]; self._pbo_offen = [None, None]; self._pbo_i = 0

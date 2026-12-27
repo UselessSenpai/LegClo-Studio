@@ -110,8 +110,8 @@ class Embers:
             for n in pr:
                 if n.startswith('_') and n not in ('_Time', '_NoiseTexture'): v = self.f[n] if n in self.f else self.c[n]; pr[n].value = v if n in self.f else tuple(v[:pr[n].dimension])
             pr['col'].value = tuple(self.col); pr['half_'].value = (self.W / self.w / 2.0, self.H / self.h / 2.0); st = self._gl[id(ctx)] = (pr, tx, b, ctx.vertex_array(pr, [(b, '2f', 'p')]), ctx)
-        pr, tx = st[:2]; tx.use(0); pr['_NoiseTexture'].value = 0; pr['_Time'].value = (t / 20.0, t, t * 2.0, t * 3.0)
-        comp.out.use(); comp.out.viewport = (0, 0, self.W, self.H); ctx.enable(moderngl.BLEND); ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE, moderngl.ZERO, moderngl.ONE); st[3].render(moderngl.TRIANGLE_STRIP); comp.clamp01()
+        out = comp.out; pr, tx = st[:2]; tx.use(0); pr['_NoiseTexture'].value = 0; pr['_Time'].value = (t / 20.0, t, t * 2.0, t * 3.0)
+        out.use(); out.viewport = (0, 0, self.W, self.H); ctx.enable(moderngl.BLEND); ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE, moderngl.ZERO, moderngl.ONE); st[3].render(moderngl.TRIANGLE_STRIP); comp.clamp01()
 
 
 class Pictures:

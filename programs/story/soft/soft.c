@@ -290,11 +290,13 @@ enum { O_BG = 1, O_MIXBG, O_FLOAT, O_FULL, O_SPRITE, O_COVER, O_ROWS, O_COLS, O_
 typedef struct { float x[3], y[3]; double ux, uy, u0, vx, vy, v0, s02, s01, s12; int32_t run; int32_t y0, y1, in, turned; } Tri;
 typedef struct { int add, tint; int16_t c[4]; float cf[4]; } Run;
 typedef struct { int32_t op; int32_t i[6]; double f[12]; const void *p, *q; int64_t tw, th; const uint8_t *q2;      /* q2: the texture with columns and rows exchanged */
-  Tri *tri; int ntri; Run *run; int *bin, *bstart; int x0, x1; } Order;
+  Tri *tri; int ntri; Run *run; int *bin, *bstart; int x0, x1, ss; } Order;      /* ss: samples per picture point and direction of a figure, 2 or 1 */
 typedef struct Job Job;
-typedef struct { int16_t *ss; int *lo, *hi; int16_t *row; int h0[BAND * 2], h1[BAND * 2]; } Local;      /* h0..h1: samples of a row that a later opaque piece (text box) covers completely */
+#define RING 4      /* strips below a zoom or shift that a thread keeps */
+typedef struct { int16_t *ss; int *lo, *hi; int16_t *row, *ring; int have[RING], h0[BAND * 2], h1[BAND * 2]; } Local;      /* h0..h1: samples of a row that a later opaque piece (text box) covers completely */
 #define MAXO 256
-struct Job { int W, H, n; Order o[MAXO]; int16_t *full, *other; uint8_t *out; int bgr, keep, c0, c1, b0; Local loc[64]; int bands; uint8_t *turned, *has; };
+struct Job { int W, H, n; Order o[MAXO]; int16_t *full, *other; uint8_t *out; int bgr, keep, c0, c1, b0, lens, step, samples; Local loc[64];      /* lens: number of the zoom or shift whose source is drawn strip by strip when it is needed (soft_lens), or -1 */
+  int bands; uint8_t *turned, *has; };
 
 static struct { Mutex m; Cond go, done; int threads, started, gen, running; volatile int next; Job *job; } P;
 
@@ -370,10 +372,10 @@ INL void rows(const Order *o, const Tri *t, const Run *r, Local *l, int y0, int 
 
 /* one row of a figure with soft edge (mode 1, mk = how much opacity is taken away at every point), grey (2) or both (5: first the edge, then the grey on its result, as story_render.mask_gray); several points at a time */
 #define EB 32
-static void edge_row(int mode, float a, float tone, float S, float fill, const float *mk, const int16_t *p, const int16_t *q, int16_t *d, int x0, int x1) {
+static void edge_row(int mode, float a, float tone, float S, float fill, const float *mk, const int16_t *p, const int16_t *q, int16_t *d, int x0, int x1, int ss) {
   for (int s = x0; s < x1; s += EB) { const int n = x1 - s < EB ? x1 - s : EB; float c[4][EB], r[4][EB]; int16_t u[EB * 4], e[EB * 4]; int32_t any = 0;
     for (int i = 0; i < n * 4; i++) e[i] = d[s * 4 + i];
-    for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { const int j = (s + i) * 8 + k; const int z = p[j] + p[j + 4] + q[j] + q[j + 4]; any |= z; u[i * 4 + k] = (int16_t)(z > 4 * ONE ? 4 * ONE - 32768 : z - 32768); }      /* 4 * ONE = 65280 fits after the shift */
+    for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { const int j = (s + i) * 4 * ss + k; const int z = ss == 1 ? p[j] * 4 : p[j] + p[j + 4] + q[j] + q[j + 4]; any |= z; u[i * 4 + k] = (int16_t)(z > 4 * ONE ? 4 * ONE - 32768 : z - 32768); }      /* 4 * ONE = 65280 fits after the shift */
     if (!any) continue;
     for (int i = n * 4; i < EB * 4; i++) { u[i] = -32768; e[i] = 0; }
     for (int i = 0; i < EB; i++) { c[0][i] = (float)(u[i * 4] + 32768) * (0.25f / ONE); c[1][i] = (float)(u[i * 4 + 1] + 32768) * (0.25f / ONE); c[2][i] = (float)(u[i * 4 + 2] + 32768) * (0.25f / ONE); c[3][i] = (float)(u[i * 4 + 3] + 32768) * (0.25f / ONE); }
@@ -386,31 +388,32 @@ static void edge_row(int mode, float a, float tone, float S, float fill, const f
     memcpy(d + (size_t)s * 4, e, (size_t)n * 8); } }
 
 static void sprite_band(Job *J, Order *o, Local *l, int16_t *fr, int b) {
-  int W2 = J->W * 2, y0 = b * BAND * 2, y1 = y0 + BAND * 2, H2 = J->H * 2, pt = (W2 + 16) * 4; if (y1 > H2) y1 = H2;
+  const int ss = o->ss, W2 = J->W * ss, H2 = J->H * ss, y0 = b * BAND * ss, pt = (W2 + 16) * 4; int y1 = y0 + BAND * ss; if (y1 > H2) y1 = H2;
   if (o->bstart[b] == o->bstart[b + 1]) return;
   for (int i = 0; i < BAND * 2; i++) { l->lo[i] = 1 << 30; l->hi[i] = -1; l->h0[i] = l->h1[i] = 1 << 30; }
-  for (const Order *q = o + 1; q < J->o + J->n; q++) if (q->op == O_PATCH && q->q && q->f[0] >= 0.99999) { const int32_t *h = (const int32_t *)q->q;
-    for (int i = 0; i < BAND; i++) { int y = b * BAND + i - q->i[1]; if (y < 0 || y >= q->i[3] || h[y * 2 + 1] <= h[y * 2]) continue; l->h0[i * 2] = l->h0[i * 2 + 1] = (h[y * 2] + q->i[0]) * 2; l->h1[i * 2] = l->h1[i * 2 + 1] = (h[y * 2 + 1] + q->i[0]) * 2; }
+  const int below = J->lens >= 0 && o < J->o + J->lens, C0 = J->lens >= 0 && !below ? 0 : J->c0 * ss, C1 = J->lens >= 0 && !below ? W2 : J->c1 * ss;
+  for (const Order *q = o + 1; q < J->o + (below ? J->lens : J->n); q++) if (q->op == O_PATCH && q->q && q->f[0] >= 0.99999) { const int32_t *h = (const int32_t *)q->q;
+    for (int i = 0; i < BAND; i++) { int y = b * BAND + i - q->i[1]; if (y < 0 || y >= q->i[3] || h[y * 2 + 1] <= h[y * 2]) continue; for (int j = 0; j < ss; j++) { l->h0[i * ss + j] = (h[y * 2] + q->i[0]) * ss; l->h1[i * ss + j] = (h[y * 2 + 1] + q->i[0]) * ss; } }
     break; }
   for (int k = o->bstart[b + 1] - 1; k >= o->bstart[b]; k--) { const Tri *t = &o->tri[o->bin[k]]; const Run *r = &o->run[t->run];
     int a = t->y0 > y0 ? t->y0 : y0, e = t->y1 < y1 ? t->y1 : y1;
     const double step = fabs(t->ux); const int close_ = fabs(t->vx) > step ? 0 : step * 3 < 1.99 ? 1 : step < 1.99 ? 2 : 0;      /* first and last of 4 samples less than 2 texels apart: at most 4 neighbouring texels are needed */
-#define ROWS_(A, T) do { if (close_ == 1) rows(o, t, r, l, y0, a, e, W2, J->c0, J->c1, pt, A, T, 1); else if (close_) rows(o, t, r, l, y0, a, e, W2, J->c0, J->c1, pt, A, T, 2); else rows(o, t, r, l, y0, a, e, W2, J->c0, J->c1, pt, A, T, 0); } while (0)
+#define ROWS_(A, T) do { if (close_ == 1) rows(o, t, r, l, y0, a, e, W2, C0, C1, pt, A, T, 1); else if (close_) rows(o, t, r, l, y0, a, e, W2, C0, C1, pt, A, T, 2); else rows(o, t, r, l, y0, a, e, W2, C0, C1, pt, A, T, 0); } while (0)
     if (r->add) { if (r->tint) ROWS_(1, 1); else ROWS_(1, 0); } else if (r->tint) ROWS_(0, 1); else ROWS_(0, 0); }
 #undef ROWS_
   /* mean of 2 x 2 samples, then into the picture */
   int mode = o->i[0]; float a = (float)o->i[1] / 1e6f, tone = (float)o->i[2] / 1e6f; V Vk = set4(k15(a), k15(a), k15(a), k15(a)), lim = set(ONE); int unita = a >= 0.99999f;
-  for (int i = 0; i < y1 - y0; i += 2) { int lo = l->lo[i] < l->lo[i + 1] ? l->lo[i] : l->lo[i + 1], hi = l->hi[i] > l->hi[i + 1] ? l->hi[i] : l->hi[i + 1]; if (hi < 0) continue;
-    int x0 = lo >> 1, x1 = (hi + 1) >> 1; int16_t *p = l->ss + (size_t)i * pt, *q = p + pt, *d = fr + (size_t)(i >> 1) * J->W * 4; int yy = b * BAND + (i >> 1); (void)yy;
+  for (int i = 0; i < y1 - y0; i += ss) { const int j = i + ss - 1; int lo = l->lo[i] < l->lo[j] ? l->lo[i] : l->lo[j], hi = l->hi[i] > l->hi[j] ? l->hi[i] : l->hi[j]; if (hi < 0) continue;
+    int x0 = lo / ss, x1 = (hi + ss - 1) / ss; int16_t *p = l->ss + (size_t)i * pt, *q = p + (ss - 1) * pt, *d = fr + (size_t)(i / ss) * J->W * 4; int yy = b * BAND + i / ss; (void)yy;
     if (mode == 0 || mode == 3 || mode == 4) { V T = set4(k15(tone), k15(tone), k15(tone), 32767); int tt = tone < 0.99999f; int16_t tmp[NP * 4];
       for (int x = x0; x < x1; x += NP) {
-        V c = vmin(sum2(avg(ld(p + x * 8), ld(q + x * 8)), avg(ld(p + x * 8 + NP * 4), ld(q + x * 8 + NP * 4))), lim); if (zero(c)) continue;
+        V c = ss == 1 ? vmin(ld(p + x * 4), lim) : vmin(sum2(avg(ld(p + x * 8), ld(q + x * 8)), avg(ld(p + x * 8 + NP * 4), ld(q + x * 8 + NP * 4))), lim); if (zero(c)) continue;
         int m = J->W - x; int16_t *D = d + x * 4; if (m < NP) { memcpy(tmp, D, m * 8); D = tmp; }
         if (mode == 4 || (mode == 0 && unita && !tt && covered(c))) st(D, c);
         else if (mode == 0) { V al = alpha(c); if (!unita) al = mul(al, Vk); V f = unit(al); V rgb = mul(c, f); if (tt) rgb = mul(rgb, T); V b0 = ld(D); st(D, add(rgb, sub(b0, mul(b0, f)))); }
         else { V b0 = ld(D); st(D, vmin(add(c, sub(b0, mul(b0, unit(alpha(c))))), lim)); }
         if (m < NP) memcpy(d + x * 4, tmp, m * 8); } }
-    else { if (x1 > J->W) x1 = J->W; edge_row(mode, a, tone, (float)o->f[0], (float)o->f[1], mode == 2 ? 0 : (const float *)o->p + (size_t)yy * J->W, p, q, d, x0, x1); }
+    else { if (x1 > J->W) x1 = J->W; edge_row(mode, a, tone, (float)o->f[0], (float)o->f[1], mode == 2 ? 0 : (const float *)o->p + (size_t)yy * J->W, p, q, d, x0, x1, ss); }
   }
   for (int i = 0; i < y1 - y0; i++) if (l->hi[i] >= 0) memset(l->ss + (size_t)i * pt + l->lo[i] * 4, 0, (size_t)(l->hi[i] - l->lo[i]) * 8); }
 
@@ -625,10 +628,14 @@ static uint64_t TK[24], NK[24]; static void tell(void) { static const char *n[] 
 #define TICK(k)
 #define TSTART
 #endif
-static void band(Job *J, int b, Local *l) {
+static void orders(Job *J, int b, Local *l, int16_t *fr, int from, int to);
+/* row y of the picture below the zoom or shift: its strip is drawn now if this thread does not have it yet. Everything stays in the cache; the whole picture need not be written to memory and read again */
+static const int16_t *below(Job *J, Local *l, int y) { const int b = y / BAND, z = b % RING; int16_t *f = l->ring + (size_t)z * BAND * J->W * 4;
+  if (l->have[z] != b) { orders(J, b, l, f, 0, J->lens); l->have[z] = b; } return f + (size_t)(y % BAND) * J->W * 4; }
+static void orders(Job *J, int b, Local *l, int16_t *fr, int from, int to) {
   TSTART;
-  int W = J->W, y0 = b * BAND, y1 = y0 + BAND < J->H ? y0 + BAND : J->H, n = (y1 - y0) * W; int16_t *fr = J->keep ? J->full + (size_t)y0 * W * 4 : l->row;
-  for (int k = 0; k < J->n; k++) { Order *o = &J->o[k];
+  int W = J->W, y0 = b * BAND, y1 = y0 + BAND < J->H ? y0 + BAND : J->H, n = (y1 - y0) * W;
+  for (int k = from; k < to; k++) { Order *o = &J->o[k];
     switch (o->op) {
     case O_BG: { const uint8_t *s = (const uint8_t *)o->p + (size_t)y0 * W * 4; int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, from8(s + x * 4)); for (; x < n; x++) for (int c = 0; c < 4; c++) fr[x * 4 + c] = s[x * 4 + c] * 64; break; }
     case O_PROG: prog_band((const Prog *)o->p, fr, W, y0, y1); break;
@@ -652,24 +659,31 @@ static void band(Job *J, int b, Local *l) {
     case O_GRAY: { float S = (float)o->f[0], fill = (float)o->f[1]; for (int x = 0; x < n; x++) { float r = fr[x * 4] / (float)ONE, g = fr[x * 4 + 1] / (float)ONE, bl = fr[x * 4 + 2] / (float)ONE, L = r * 0.3f + g * 0.6f + bl * 0.1f - 0.04f; if (L < 0) L = 0; float g0 = L + S, g2 = L - S; if (g0 > 1) g0 = 1; if (g2 < 0) g2 = 0;
         fr[x * 4] = (int16_t)((g0 * fill + r * (1 - fill)) * ONE + 0.5f); fr[x * 4 + 1] = (int16_t)((L * fill + g * (1 - fill)) * ONE + 0.5f); fr[x * 4 + 2] = (int16_t)((g2 * fill + bl * (1 - fill)) * ONE + 0.5f); } break; }
     case O_CLAMP: { V m = set(ONE), z = set(0); int x = 0; for (; x + NP <= n; x += NP) st(fr + x * 4, vmax(vmin(ld(fr + x * 4), m), z)); for (; x < n * 1; x++) for (int q = 0; q < 4; q++) if (fr[x * 4 + q] > ONE) fr[x * 4 + q] = ONE; break; }
-    case O_ZOOM: case O_SHIFT: { const int16_t *S = J->other; int zoom = o->op == O_ZOOM, H = J->H; double zk = zoom ? o->f[0] : 1.0, cx = zoom ? o->f[1] : W / 2.0 - o->f[0], cy = zoom ? o->f[2] : H / 2.0 - o->f[1], step = 1.0 / zk, sx = (0 - W / 2.0) / zk + cx;
+    case O_ZOOM: case O_SHIFT: { const int16_t *S = J->other; const int zoom = o->op == O_ZOOM, H = J->H; const double zk = zoom ? o->f[0] : 1.0, cy = zoom ? o->f[2] : H / 2.0 - o->f[1];
+      const int32_t *IX = o->bin; const int16_t *WX = (const int16_t *)o->run; const int xa = o->x0, xb = o->x1;      /* see soft_op: columns and weights, the same for every row; only the columns xa .. xb of the source are needed */
+      const int16_t *RA[BAND], *RB[BAND];      /* the two source rows of every row, or 0 */
+      for (int y = y0; y < y1; y++) { double sy = (y - H / 2.0) / zk + cy; int ya = (int)floor(sy), yb = ya + 1; if (zoom) { ya = ya < 0 ? 0 : ya >= H ? H - 1 : ya; yb = yb < 0 ? 0 : yb >= H ? H - 1 : yb; }
+        const int16_t **R[2] = {&RA[y - y0], &RB[y - y0]}; const int q[2] = {ya, yb}; for (int i = 0; i < 2; i++) *R[i] = q[i] < 0 || q[i] >= H ? 0 : k == J->lens ? below(J, l, q[i]) : S + (size_t)q[i] * W * 4; }
       int16_t *T = l->ss + 8;      /* one row, already mixed from two rows of the source, with a border point on each side; cleared again at the end */
-      for (int y = y0; y < y1; y++) { double sy = (y - H / 2.0) / zk + cy; int iy = (int)floor(sy); V fy = set(k15(sy - iy)); int ya = iy, yb = iy + 1;
-        if (zoom) { ya = ya < 0 ? 0 : ya >= H ? H - 1 : ya; yb = yb < 0 ? 0 : yb >= H ? H - 1 : yb; } int oa = ya >= 0 && ya < H, ob = yb >= 0 && yb < H;
-        const int16_t *A = S + (size_t)(oa ? ya : 0) * W * 4, *B = S + (size_t)(ob ? yb : 0) * W * 4;
-        for (int x = 0; x < W; x += NP) { V a = oa ? ld(A + x * 4) : set(0), b = ob ? ld(B + x * 4) : set(0); st(T + x * 4, add(a, mul(sub(b, a), fy))); }
+      for (int y = y0; y < y1; y++) { double sy = (y - H / 2.0) / zk + cy; int iy = (int)floor(sy); V fy = set(k15(sy - iy)); const int16_t *A = RA[y - y0], *B = RB[y - y0]; const int oa = A != 0, ob = B != 0;
+        if (oa && ob) for (int x = xa; x < xb; x += NP) { V a = ld(A + x * 4), b_ = ld(B + x * 4); st(T + x * 4, add(a, mul(sub(b_, a), fy))); }
+        else for (int x = xa; x < xb; x += NP) { V a = oa ? ld(A + x * 4) : set(0), b_ = ob ? ld(B + x * 4) : set(0); st(T + x * 4, add(a, mul(sub(b_, a), fy))); }
         if (zoom) { memcpy(T - 4, T, 8); memcpy(T + W * 4, T + (W - 1) * 4, 8); memcpy(T + W * 4 + 4, T + (W - 1) * 4, 8); } else { memset(T - 4, 0, 8); memset(T + W * 4, 0, 16); }
-        int16_t *d = fr + (size_t)(y - y0) * W * 4; int16_t last[NP * 4];
-        for (int x = 0; x < W; x += NP) { int32_t ix[NP]; int16_t w[NP * 4]; for (int k = 0; k < NP; k++) { double q = sx + (x + k) * step; int f = (int)(q + 16384.0) - 16384, g = k15(q - f); if (f < -1) { f = -1; g = 0; } if (f > W - 1) { f = W; g = 0; } ix[k] = f; for (int c = 0; c < 4; c++) w[k * 4 + c] = (int16_t)g; }
-          V L, R; pairs(T, ix, &L, &R); L = add(L, mul(sub(R, L), ld(w))); if (x + NP <= W) st(d + x * 4, L); else { st(last, L); memcpy(d + x * 4, last, (size_t)(W - x) * 8); } } }
-      memset(l->ss, 0, (size_t)(W + 8) * 8); break; }
+        int16_t *d = fr + (size_t)(y - y0) * W * 4; int x = 0; V L, R;
+        for (; x + NP <= W; x += NP) { pairs(T, IX + x, &L, &R); st(d + x * 4, add(L, mul(sub(R, L), ld(WX + x * 4)))); }
+        if (x < W) { int16_t last[NP * 4]; pairs(T, IX + x, &L, &R); st(last, add(L, mul(sub(R, L), ld(WX + x * 4)))); memcpy(d + x * 4, last, (size_t)(W - x) * 8); } }
+      memset(l->ss, 0, (size_t)(W + 8 + NP) * 8); break; }
     case O_PATCH: { int px = o->i[0], py = o->i[1], pw = o->i[2], ph = o->i[3], f = k15(o->f[0]); const int16_t *S = (const int16_t *)o->p; V F = set(f); int all = o->f[0] >= 0.99999;      /* finished premultiplied piece (text box) with opacity f */
       int xa = px < 0 ? 0 : px, xb = px + pw > W ? W : px + pw;
       for (int y = y0 > py ? y0 : py; y < y1 && y < py + ph; y++) { const int16_t *s = S + (size_t)(y - py) * pw * 4 + (size_t)(xa - px) * 4; int16_t *d = fr + (size_t)(y - y0) * W * 4 + (size_t)xa * 4; int n2 = xb - xa, x = 0; int16_t A[NP * 4], B[NP * 4];
         for (; x < n2; x += NP) { int m = n2 - x; const int16_t *sp = s + x * 4; int16_t *dp = d + x * 4; if (m < NP) { memset(A, 0, sizeof A); memcpy(A, sp, m * 8); memcpy(B, dp, m * 8); sp = A; dp = B; }
           V c = ld(sp); if (zero(c)) continue; if (!all) c = mul(c, F); V b0 = ld(dp); st(dp, add(c, sub(b0, mul(b0, unit(alpha(c)))))); if (m < NP) memcpy(d + x * 4, B, m * 8); } } break; }
     default: break; }
-    TICK(o->op); }
+    TICK(o->op); } }
+static void band(Job *J, int b, Local *l) {
+  int W = J->W, y0 = b * BAND, y1 = y0 + BAND < J->H ? y0 + BAND : J->H, n = (y1 - y0) * W; int16_t *fr = J->keep ? J->full + (size_t)y0 * W * 4 : l->row;
+  orders(J, b, l, fr, J->lens < 0 ? 0 : J->lens, J->n);
+  TSTART;
   if (J->out && J->bgr == 2) { uint8_t *d = J->out + (size_t)y0 * W * 4, *g = d + (size_t)J->H * W * 4;      /* figure page: B G R A limited to the opacity, and the light above it */
     for (int x = 0; x < n; x++) { int v[4]; for (int c = 0; c < 4; c++) { v[c] = (fr[x * 4 + c] + 32) >> 6; v[c] = v[c] < 0 ? 0 : v[c] > 255 ? 255 : v[c]; }
       for (int c = 0; c < 3; c++) { int z = v[2 - c]; d[x * 4 + c] = (uint8_t)(z < v[3] ? z : v[3]); g[x * 4 + c] = (uint8_t)(z > v[3] ? z - v[3] : 0); } d[x * 4 + 3] = (uint8_t)v[3]; g[x * 4 + 3] = 0; } }
@@ -677,7 +691,7 @@ static void band(Job *J, int b, Local *l) {
       for (; x < n; x++) { for (int c = 0; c < 3; c++) { int v = (fr[x * 4 + c] + 32) >> 6; d[x * 4 + (J->bgr ? 2 - c : c)] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); } d[x * 4 + 3] = 255; } } }
   TICK(0); }
 
-static void work(int id) { Job *J = P.job; for (;;) { int b = __atomic_fetch_add(&P.next, 1, __ATOMIC_RELAXED); if (b >= J->bands) return; band(J, b, &J->loc[id]); } }
+static void work(int id) { Job *J = P.job; for (;;) { int b = __atomic_fetch_add(&P.next, J->step, __ATOMIC_RELAXED); if (b >= J->bands) return; for (int e = b + J->step; b < e && b < J->bands; b++) band(J, b, &J->loc[id]); } }
 #if defined(_WIN32)
 static DWORD WINAPI helper(LPVOID a)
 #else
@@ -703,17 +717,19 @@ API int soft_threads(int n) {      /* once per program */
   }
   return P.threads; }
 
-API Job *soft_new(int W, int H) { Job *J = (Job *)calloc(1, sizeof(Job)); if (!J) return 0; J->W = W; J->H = H; J->bands = (H + BAND - 1) / BAND; J->full = (int16_t *)calloc((size_t)W * H + 16, 8); J->other = (int16_t *)calloc((size_t)W * H + 16, 8);
-  for (int i = 0; i < P.threads; i++) { Local *l = &J->loc[i]; l->ss = (int16_t *)calloc((size_t)(W * 2 + 16) * BAND * 2 + 16, 8); l->row = (int16_t *)calloc((size_t)W * BAND + 16, 8); l->lo = (int *)calloc(BAND * 2, 4); l->hi = (int *)calloc(BAND * 2, 4); if (!l->ss || !l->row || !l->lo || !l->hi) return 0; }
+API Job *soft_new(int W, int H) { Job *J = (Job *)calloc(1, sizeof(Job)); if (!J) return 0; J->W = W; J->H = H; J->lens = -1; J->samples = 2; J->bands = (H + BAND - 1) / BAND; J->full = (int16_t *)calloc((size_t)W * H + 16, 8); J->other = (int16_t *)calloc((size_t)W * H + 16, 8);
+  for (int i = 0; i < P.threads; i++) { Local *l = &J->loc[i]; l->ss = (int16_t *)calloc((size_t)(W * 2 + 16) * BAND * 2 + 16, 8); l->row = (int16_t *)calloc((size_t)W * BAND + 16, 8); l->ring = (int16_t *)calloc((size_t)W * BAND * RING + 16, 8); l->lo = (int *)calloc(BAND * 2, 4); l->hi = (int *)calloc(BAND * 2, 4); if (!l->ss || !l->row || !l->ring || !l->lo || !l->hi) return 0; }
   return J->full && J->other ? J : 0; }
-static void clean(Job *J) { for (int k = 0; k < J->n; k++) { Order *o = &J->o[k]; free(o->tri); free(o->run); free(o->bin); free(o->bstart); } memset(J->o, 0, sizeof(Order) * J->n); J->n = 0; }
-API void soft_free(Job *J) { if (!J) return; clean(J); for (int i = 0; i < 64; i++) { free(J->loc[i].ss); free(J->loc[i].row); free(J->loc[i].lo); free(J->loc[i].hi); } free(J->full); free(J->other); free(J); }
+static void clean(Job *J) { for (int k = 0; k < J->n; k++) { Order *o = &J->o[k]; free(o->tri); free(o->run); free(o->bin); free(o->bstart); } memset(J->o, 0, sizeof(Order) * J->n); J->n = 0; J->lens = -1; }
+API void soft_free(Job *J) { if (!J) return; clean(J); for (int i = 0; i < 64; i++) { free(J->loc[i].ss); free(J->loc[i].row); free(J->loc[i].ring); free(J->loc[i].lo); free(J->loc[i].hi); } free(J->full); free(J->other); free(J); }
 API void soft_drop(Job *J) { clean(J); }
 
 /* keep = 1: the working picture stays complete in memory (needed before zoom and shift, or to read it) */
 API void soft_run(Job *J, uint8_t *out, int bgr, int keep, const int *clip) {      /* clip: x0, y0, x1, y1 of the part that is needed, or 0 */
-  int all = J->bands; J->c0 = 0; J->c1 = J->W * 2; J->b0 = 0;
-  if (clip) { J->c0 = clip[0] < 0 ? 0 : clip[0] * 2; J->c1 = clip[2] > J->W ? J->W * 2 : clip[2] * 2; J->b0 = clip[1] < 0 ? 0 : clip[1] / BAND; if (clip[3] < J->H) J->bands = (clip[3] + BAND - 1) / BAND; }
+  int all = J->bands; J->c0 = 0; J->c1 = J->W; J->b0 = 0;
+  if (clip) { J->c0 = clip[0] < 0 ? 0 : clip[0]; J->c1 = clip[2] > J->W ? J->W : clip[2]; J->b0 = clip[1] < 0 ? 0 : clip[1] / BAND; if (clip[3] < J->H) J->bands = (clip[3] + BAND - 1) / BAND; }
+  if (J->lens >= 0) { J->c0 = J->o[J->lens].i[0]; J->c1 = J->o[J->lens].i[1]; for (int i = 0; i < P.threads; i++) for (int z = 0; z < RING; z++) J->loc[i].have[z] = -1; }
+  J->step = J->lens < 0 || P.threads == 1 ? 1 : J->bands / (P.threads * 3) + 1;      /* neighbouring strips share their source */
   J->out = out; J->bgr = bgr; J->keep = keep; P.job = J; P.next = J->b0;
   if (P.threads > 1) { m_lock(&P.m); P.running = P.threads - 1; P.gen++; c_all(&P.go); m_unlock(&P.m); }
   work(0);
@@ -721,7 +737,20 @@ API void soft_run(Job *J, uint8_t *out, int bgr, int keep, const int *clip) {   
   J->bands = all; clean(J); }
 
 API int soft_op(Job *J, int op, const void *p, const double *f, int nf) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n++]; o->op = op; o->p = p; for (int i = 0; i < nf && i < 12; i++) o->f[i] = f[i];
-  if (op == O_ZOOM || op == O_SHIFT) { int16_t *t = J->full; J->full = J->other; J->other = t; } return 0; }
+  if (op == O_ZOOM || op == O_SHIFT) { const int W = J->W, zoom = op == O_ZOOM; if (J->lens != J->n - 1) { int16_t *t = J->full; J->full = J->other; J->other = t; }
+    int32_t *ix = (int32_t *)malloc(sizeof(int32_t) * (W + NP)); int16_t *w = (int16_t *)malloc(8 * (size_t)(W + NP)); if (!ix || !w) { free(ix); free(w); J->n--; return 2; }      /* where every column comes from, and the share of its right neighbour */
+    const double zk = zoom ? o->f[0] : 1.0, cx = zoom ? o->f[1] : W / 2.0 - o->f[0], step = 1.0 / zk, sx = (0 - W / 2.0) / zk + cx; int lo = W, hi = 0;
+    for (int x = 0; x < W + NP; x++) { double q = sx + x * step; int i = (int)(q + 16384.0) - 16384, g = k15(q - i); if (i < -1) { i = -1; g = 0; } if (i > W - 1) { i = W; g = 0; }
+      ix[x] = i; for (int c = 0; c < 4; c++) w[x * 4 + c] = (int16_t)g; if (x < W) { lo = i < lo ? i : lo; hi = i + 2 > hi ? i + 2 : hi; } }
+    if (zoom && lo > W - 1) lo = W - 1;
+    lo = lo < 0 ? 0 : lo; if (zoom && hi < 1) hi = 1; hi = hi > W ? W : hi; if (zoom && hi >= W) lo = lo > W - 1 ? W - 1 : lo;
+    o->bin = ix; o->run = (Run *)w; o->x0 = lo / NP * NP; o->x1 = hi; }
+  return 0; }
+/* zoom or shift of everything collected so far, without soft_run before it: f as in soft_op, c0 .. c1 = columns of the source that are needed. 1 = not possible here (second zoom, picture read before, very small scale) */
+API int soft_lens(Job *J, int op, const double *f, int nf, int c0, int c1) { if (J->lens >= 0 || J->n >= MAXO || !J->n || (op == O_ZOOM && f[0] < 0.7)) return 1; for (int k = 0; k < J->n; k++) if (J->o[k].op == O_FULL || J->o[k].op == O_ZOOM || J->o[k].op == O_SHIFT) return 1;
+  J->lens = J->n; if (soft_op(J, op, 0, f, nf)) { J->lens = -1; return 2; } J->o[J->lens].i[0] = c0 < 0 ? 0 : c0; J->o[J->lens].i[1] = c1 > J->W ? J->W : c1; return 0; }
+/* samples per picture point and direction for the figures that follow: 2, or 1 for a processor that is too slow (a quarter of the samples; edges and fine lines are a little rougher) */
+API void soft_samples(Job *J, int n) { J->samples = n == 1 ? 1 : 2; }
 API int soft_sheet(Job *J, const float *p, const int32_t *rows) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n++]; o->op = O_OVER; o->p = p; o->q = rows; return 0; }
 API int soft_tinted(Job *J, const float *p, int x, int y, int w, int h, const double *c) { if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > J->W || y + h > J->H || J->n >= MAXO) return 1; Order *o = &J->o[J->n++]; o->op = O_TINTED; o->p = p; o->i[0] = x; o->i[1] = y; o->i[2] = w; o->i[3] = h; for (int k = 0; k < 4; k++) o->f[k] = c[k]; return 0; }
 API int soft_layer(Job *J, int n, const double *par, const uint8_t *const *tex, int light, double clear) { if (J->n >= MAXO) return 1; Order *o = &J->o[J->n]; memset(o, 0, sizeof *o); o->tri = (Tri *)malloc(sizeof(double) * 23 * n + 8); o->run = (Run *)malloc(sizeof(void *) * n + 8); if (!o->tri || !o->run) { free(o->tri); free(o->run); memset(o, 0, sizeof *o); return 2; }
@@ -736,7 +765,7 @@ API void soft_texture(const uint8_t *s, int w, int h, uint8_t *d) { size_t pt = 
   for (int y = 0; y < h; y++) { uint8_t *q = d + (y + 1) * pt; memcpy(q + 4, s + (size_t)y * w * 4, (size_t)w * 4); memcpy(q, q + 4, 4); memcpy(q + (size_t)(w + 1) * 4, q + (size_t)w * 4, 4); }
   memcpy(d, d + pt, pt); memcpy(d + (h + 1) * pt, d + h * pt, pt); }
 
-/* figure: vt = x y u v per corner, ix = triangles, runs = count, add, r g b a per group; tr = scale, x, y (picture points x 2); page = size the texture positions refer to */
+/* figure: vt = x y u v per corner, ix = triangles, runs = count, add, r g b a per group; tr = scale, x, y (picture points); page = size the texture positions refer to */
 /* Parts that lie across the texture (a third of all samples) would jump to another texture row with every sample. Their tiles are kept a second time with columns and rows exchanged, made when they are needed for the first time. */
 #define TILE 64
 static void turn(const Order *o, uint8_t *to, uint8_t *has, const double *u, const double *v) {
@@ -751,10 +780,10 @@ API int soft_sprite(Job *J, const float *vt, int nv, const uint32_t *ix, const d
   Order *o = &J->o[J->n]; memset(o, 0, sizeof *o); int nt = 0; for (int i = 0; i < nr; i++) nt += (int)runs[i * 6] / 3;
   o->tri = (Tri *)malloc(sizeof(Tri) * (nt + 1)); o->run = (Run *)malloc(sizeof(Run) * (nr + 1)); o->bstart = (int *)calloc(J->bands + 2, sizeof(int)); if (!o->tri || !o->run || !o->bstart) return 2;
   o->op = O_SPRITE; o->p = mask; o->q = tex; o->tw = w + 2; o->th = h + 2; o->i[0] = mode; o->i[1] = (int)lrint(a * 1e6); o->i[2] = (int)lrint(tone * 1e6); o->i[3] = hsv; o->i[4] = w; o->i[5] = h; for (int i = 0; i < 12; i++) o->f[i] = f ? f[i] : 0;
-  double kx = w / pw, ky = h / ph; int W2 = J->W * 2, H2 = J->H * 2, n = 0; const uint32_t *t = ix; (void)nv;
+  const int ss = o->ss = J->samples; const double tq[3] = {tr[0] * ss, tr[1] * ss, tr[2] * ss}; double kx = w / pw, ky = h / ph; int W2 = J->W * ss, H2 = J->H * ss, n = 0; const uint32_t *t = ix; (void)nv;
   for (int g = 0; g < nr; g++) { Run *r = &o->run[g]; const double *q = runs + g * 6; r->add = q[1] != 0; double cf[4] = {q[2] * q[5], q[3] * q[5], q[4] * q[5], q[5]}; r->tint = 0; for (int c = 0; c < 4; c++) { r->cf[c] = (float)cf[c]; r->c[c] = (int16_t)k15(cf[c]); if (cf[c] < 0.99999) r->tint = 1; }
     for (int m = (int)q[0] / 3; m > 0; m--, t += 3) { Tri *T = &o->tri[n]; double x[3], y[3], u[3], v[3]; int s[3] = {0, 1, 2};
-      for (int c = 0; c < 3; c++) { const float *p = vt + (size_t)t[c] * 4; x[c] = floor((p[0] * tr[0] + tr[1]) * 256.0 + 0.5) / 256.0; y[c] = floor((p[1] * tr[0] + tr[2]) * 256.0 + 0.5) / 256.0; u[c] = p[2] * kx + 0.5; v[c] = p[3] * ky + 0.5; }      /* + 1 (border) - 0.5 (middle) */
+      for (int c = 0; c < 3; c++) { const float *p = vt + (size_t)t[c] * 4; x[c] = floor((p[0] * tq[0] + tq[1]) * 256.0 + 0.5) / 256.0; y[c] = floor((p[1] * tq[0] + tq[2]) * 256.0 + 0.5) / 256.0; u[c] = p[2] * kx + 0.5; v[c] = p[3] * ky + 0.5; }      /* + 1 (border) - 0.5 (middle) */
       double D = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (D == 0) continue;
       T->ux = ((u[1] - u[0]) * (y[2] - y[0]) - (u[2] - u[0]) * (y[1] - y[0])) / D; T->uy = ((u[2] - u[0]) * (x[1] - x[0]) - (u[1] - u[0]) * (x[2] - x[0])) / D; T->u0 = u[0] - T->ux * x[0] - T->uy * y[0];
       T->vx = ((v[1] - v[0]) * (y[2] - y[0]) - (v[2] - v[0]) * (y[1] - y[0])) / D; T->vy = ((v[2] - v[0]) * (x[1] - x[0]) - (v[1] - v[0]) * (x[2] - x[0])) / D; T->v0 = v[0] - T->vx * x[0] - T->vy * y[0];
@@ -764,10 +793,10 @@ API int soft_sprite(Job *J, const float *vt, int nv, const uint32_t *ix, const d
       T->s02 = (double)(T->x[2] - T->x[0]) / (T->y[2] - T->y[0]); T->s01 = T->y[1] > T->y[0] ? (double)(T->x[1] - T->x[0]) / (T->y[1] - T->y[0]) : 0; T->s12 = T->y[2] > T->y[1] ? (double)(T->x[2] - T->x[1]) / (T->y[2] - T->y[1]) : 0;
       T->in = 1; for (int c = 0; c < 3; c++) if (!(fabs(u[c]) < 16000 && fabs(v[c]) < 16000)) T->in = 0;      /* the fast rows limit every position themselves; only the numbers have to fit */
       T->turned = 0; if (J->turned && T->in && fabs(T->vx) > fabs(T->ux)) { turn(o, J->turned, J->has, u, v); double z; T->turned = 1; z = T->ux; T->ux = T->vx; T->vx = z; z = T->uy; T->uy = T->vy; T->vy = z; z = T->u0; T->u0 = T->v0; T->v0 = z; }
-      T->run = g; for (int b = T->y0 / (BAND * 2); b <= (T->y1 - 1) / (BAND * 2); b++) o->bstart[b + 1]++; n++; } }
+      T->run = g; for (int b = T->y0 / (BAND * ss); b <= (T->y1 - 1) / (BAND * ss); b++) o->bstart[b + 1]++; n++; } }
   o->ntri = n; for (int b = 0; b < J->bands; b++) o->bstart[b + 1] += o->bstart[b];
   int *at = (int *)malloc(sizeof(int) * (J->bands + 1)); o->bin = (int *)malloc(sizeof(int) * (o->bstart[J->bands] + 1)); if (!at || !o->bin) return 2; memcpy(at, o->bstart, sizeof(int) * J->bands);
-  for (int k = 0; k < n; k++) for (int b = o->tri[k].y0 / (BAND * 2); b <= (o->tri[k].y1 - 1) / (BAND * 2); b++) o->bin[at[b]++] = k;
+  for (int k = 0; k < n; k++) for (int b = o->tri[k].y0 / (BAND * ss); b <= (o->tri[k].y1 - 1) / (BAND * ss); b++) o->bin[at[b]++] = k;
   free(at); o->q2 = J->turned; J->turned = 0; J->n++; return 0; }
 /* Particles (event_particles.py): textured parallelograms blended into a render texture. out = W points per row, 4 floats (rows b0 to b1 are written where particles lie); every row starts with the clear colour and alpha 0,
    colour and alpha are blended alike (SrcAlpha / OneMinusSrcAlpha or, add, SrcAlpha / One, limited to 1), at the end the colour is multiplied by alpha (what a RawImage adds to the picture).
@@ -893,4 +922,4 @@ API void soft_noise(int n, const double *p, const double *r, double s, double f,
   for (int i = 0; i < n; i++, p += 3, out += 3) { double X = p[0] + 100 * r[0], Y = p[1] + 100 * r[1], Z = p[2] + 100 * r[2], a[6] = {0}, sum = 0, fk = f, w = 1;
     for (int k = 0; k < (oct < 1 ? 1 : oct); k++, fk *= os, w *= om) { double q[6]; wave(T, Z, Y, X + s, fk, q, q + 1); wave(T, X + 100, Z, Y + s, fk, q + 2, q + 3); wave(T, Y, X + 100, Z + s, fk, q + 4, q + 5); sum += w; for (int c = 0; c < 6; c++) a[c] += w * q[c]; }
     out[0] = (a[4] - a[3]) / sum; out[1] = (a[0] - a[5]) / sum; out[2] = (a[2] - a[1]) / sum; } }
-API int soft_version(void) { return 6; }
+API int soft_version(void) { return 7; }
