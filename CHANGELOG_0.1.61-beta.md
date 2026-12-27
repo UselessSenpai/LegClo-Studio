@@ -10,10 +10,10 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - Tests that run without game files, also on GitHub for Windows and Linux (`tests/run.py`): drawing, poses, playback, player and the scripts of all 3234 scenes.
 
 ### Changed
-- **Without a graphics card, one processor core, 1920x1080** (invented figures, one of GitHub's Windows computers, processor way without AVX2): 0 to 2 of 900 pictures skipped with one or two figures, camera zoom, film and a large effect. The version before skipped a fifth to more than half of the pictures in a comparison on another computer (films hardly any).
+- **Without a graphics card, one processor core, 1920x1080** (invented figures, one of GitHub's Windows computers, processor way without AVX2): 1 to 10 of 900 pictures skipped with one or two figures, camera zoom, film and a large effect. The version before skipped a fifth to more than half of the pictures in a comparison on another computer (films hardly any).
   - Parts of a figure that lie behind opaque ones cost nothing any more: figures take about half the time at full quality.
   - Camera zoom and shaking hardly take extra time (1 to 2 ms instead of 9 to 14 ms).
-  - Windows: Watch goes slightly before other programs while a scene plays. With another program that keeps the same core busy, 0 of 600 pictures are skipped instead of about 490.
+  - Windows: Watch goes slightly before other programs while a scene plays. With another program that keeps the same core busy, 1 to 7 of 720 pictures are skipped; without this, five of six were.
 - Graphics cards: fewer passes over the whole picture; every picture of a film is sent once instead of twice.
 - Scenes with many characters start faster: the names of their animations no longer need a program start each (10 ms instead of 70 to 150 ms per character).
 - The picture differs by at most 1 of 255 levels at full quality.
