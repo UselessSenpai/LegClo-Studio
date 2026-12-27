@@ -2,6 +2,21 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.60-beta (27 December 2026)
+
+### Changed
+- Poses of the characters need less than half the time (large character: 0.76 ms instead of 1.92 ms per pose). Texture positions and triangles, the same in every pose, are calculated and handed over once per batch. The poses are the same to the last digit.
+
+### Fixed
+- **Hangs in the first second of a scene:** the first picture is now in the window before sound and clock start.
+- **Hang when a background or still is shown for the first time:** all of them are on the graphics card before the scene starts.
+- **Hangs during camera zooms:** the comparison of the graphics card with the processor is now always done before the scene. It was left for the playback in about one of five scenes.
+- **Hang when poses are requested in advance:** permanent helper threads instead of a new one every time. Work that has not begun yet no longer keeps the drawing waiting.
+- **Hang of 100 to 150 ms when something moves after a still picture:** the still picture is now shown again and again, so that the graphics card stays awake. This cause is an assumption from the logs and still has to be confirmed.
+
+### Known issues
+- Not yet tested on Windows. Checked on Linux with the scripts of all 3234 scenes and placeholder graphics (1.6 million pictures): no scene stops with an error.
+
 ## 0.1.59-beta (27 December 2026)
 
 ### Fixed
