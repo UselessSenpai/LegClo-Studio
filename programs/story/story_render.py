@@ -1521,6 +1521,7 @@ class Scene:
         return out
     def gpu_vorwaermen(self):
         """Echtzeit: geladene Figuren- und Effekt-Texturen schon auf die Grafikkarte legen (im Zeichenfaden aufrufen; dieselben Texturen wie beim ersten Zeichnen)."""
+        if getattr(self, '_mvex', None) is None and any(e['k'] == 'movie' for e in self.ev): self._film_thread()
         try:
             import raster_gl as RG
             RG._init()
@@ -1722,12 +1723,22 @@ class Scene:
         if m['raw'] is None: return None
         if m['last8'] is None: m['last8'] = self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
         return m['last8']
+    def _film_thread(self):
+        """The thread that reads the next film picture in advance. Made before the scene begins (gpu_vorwaermen): starting it with the first film held the picture up for 30 ms."""
+        from concurrent.futures import ThreadPoolExecutor
+        self._mvex = ThreadPoolExecutor(max_workers=1); self._mvex.submit(int)
+        switch_after(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
+    def _film_nr(self, mv, t):
+        """Number of the film picture shown at time t (None = no film)."""
+        m = self._mv_meta(mv)
+        if not m['cap'] or m['n'] <= 0: return None
+        idx = int(math.floor(max(0.0, t - mv['t']) * m['fps'] + 1e-6))      # Bildrate aus der Spieldatei; +1e-6: (k/60)*60 ergab oft 0,99999 -> ein Bild zu frueh
+        return idx % m['ng'] if mv.get('loop', 1) else min(idx, m['ng'] - 1)      # Film = die ersten ng Bilder der mp4
     def movie_frame(self, mv, t, u8=False):
         """Filmbild zur Zeit t (Schleife bei loop=1, sonst letztes Bild halten); sequentiell dekodiert (schnell). u8=True: 8-Bit-RGB statt Float (GPU-Weg); dabei wird das naechste Bild schon im Hintergrund gelesen und umgerechnet (Decoder-Thread)"""
         m = self._mv_meta(mv)
         if not m['cap'] or m['n'] <= 0: return None
-        idx = int(math.floor(max(0.0, t - mv['t']) * m['fps'] + 1e-6))      # Bildrate aus der Spieldatei; +1e-6: (k/60)*60 ergab oft 0,99999 -> ein Bild zu frueh
-        loop = mv.get('loop', 1); idx = idx % m['ng'] if loop else min(idx, m['ng'] - 1)      # Film = die ersten ng Bilder der mp4
+        idx = self._film_nr(mv, t); loop = mv.get('loop', 1)
         if u8:
             if m['c8'] is not None and m['c8'][0] == idx: return m['c8'][1]      # dasselbe Bild nochmal (Film langsamer als die Ausgabe): ohne den Decoder anzufassen
             pf = m['pf']
@@ -1740,10 +1751,7 @@ class Scene:
             m['c8'] = (idx, r)
             nx = (idx + 1) % m['ng'] if loop else min(idx + 1, m['ng'] - 1)
             if nx != idx:
-                if getattr(self, '_mvex', None) is None:
-                    from concurrent.futures import ThreadPoolExecutor
-                    self._mvex = ThreadPoolExecutor(max_workers=1)
-                    switch_after(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
+                if getattr(self, '_mvex', None) is None: self._film_thread()
                 m['pf'] = (nx, self._mvex.submit(self._mv_job, m, nx))
             return r
         if m['pf'] is not None: m['pf'][1].result(); m['pf'] = None      # Decoder erst frei, dann CPU-Weg
@@ -2442,19 +2450,23 @@ class Scene:
         return None
 
     def _ruhe_key(self, st, t, V, dk, bfk, zk, zx, zy):
-        """S1 Bild-Wiederholung: Schluessel des Bildinhalts, wenn zur Zeit t NICHTS zeitabhaengig ist (keine Figur, kein Effekt, kein Film, keine Kampfkarte,
+        """S1 Bild-Wiederholung: Schluessel des Bildinhalts, wenn zur Zeit t NICHTS zeitabhaengig ist (keine sichtbare Figur, kein Effekt, keine Kampfkarte; Film: dasselbe Filmbild,
         kein Hintergrund-Uebergang, keine laufende Blende/Kapitelkarte); sonst None. Gleicher Schluessel wie beim vorigen Bild -> dasselbe Bild (bitgleich, s. frame8)."""
-        if st['prefab'] or st['ch'] or st['bgx'] or (st['ov'] and st['ov'][0] != 'still'): return None
+        if st['prefab'] or st['bgx']: return None
+        ov = st['ov']; ov = repr(ov) if not ov or ov[0] == 'still' else ('film', ov[1]['name'], ov[1]['t'], self._film_nr(ov[1], t))      # a film shows most of its pictures twice (30 of its own per second)
         if self.kg is not None and self.kg.active(t): return None
         if self._eff_aktiv(t, True) or self._eff_aktiv(t, False): return None
         cv = st['cover']; cvk = None
         if cv is not None:
-            if cv.get('wipe') or cv.get('fv') or min(1.0, (t - cv['t']) / max(0.001, cv['dur'])) < 1.0: return None
-            cvk = (cv['t'], cv['dir'], repr(cv['col']), cv.get('mx'))
+            if cv.get('fv'): cvk = ('fv', repr(_fv_col(cv, t)), float(_fv_alpha(cv, t)))      # what is drawn, so a fade that has ended is a still picture too
+            elif cv.get('wipe') or min(1.0, (t - cv['t']) / max(0.001, cv['dur'])) < 1.0: return None
+            else: cvk = (cv['t'], cv['dir'], repr(cv['col']), cv.get('mx'))
+        for cid in st['ch']:      # a character that has gone stays in the list
+            if self._char_params(st, cid, t, False, P['W'], P['H']) is not None: return None
         for e in self.ev:
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len(): return None
             if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: return None
-        return (st['bg'], repr(st['ov']), repr(sorted(st['gray'].items())), float(dk), float(bfk), cvk, float(zk), float(zx), float(zy), V['ob'], V['of'], V['om'], P['W'], P['H'])
+        return (st['bg'], ov, repr(sorted(st['gray'].items())), float(dk), float(bfk), cvk, float(zk), float(zx), float(zy), V['ob'], V['of'], V['om'], self.schuettel_px(t, P['W'], P['H']), P['W'], P['H'])
 
     def _eff_aktiv(self, t, hinten):
         """True, wenn zur Zeit t ein Effekt der Ebene (hinten/vorn) laeuft - der laeuft auf der CPU (Hybrid, siehe frame8)"""

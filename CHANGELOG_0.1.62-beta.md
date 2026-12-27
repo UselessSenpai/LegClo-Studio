@@ -4,7 +4,11 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 
 ## 0.1.62-beta (27 December 2026)
 
+### Changed
+- **Still pictures and films are no longer drawn again and again:** after the first character or the first fade of a scene, Watch did not notice any more that nothing in the picture changed. Now a still picture is drawn once, and each picture of a film once instead of twice. Less work for the graphics card and the processor; the average time per picture in the player falls accordingly.
+
 ### Fixed
+- The first film of a scene held the picture up for about 30 ms.
 - Without a graphics card, a still picture (only a background, no figure) became a wrong, blurred one when the window changed its size or was opened again, until something in the scene changed. Found while comparing with the Rust version.
 
 ## 0.1.61-beta (27 December 2026)
