@@ -527,4 +527,4 @@ class EventPrefab:
             if l['rot']:      # rotation of the object around its pivot (counter-clockwise; the points of the pose have y downwards)
                 v = np.asarray(e['verts'], np.float64).reshape(-1, 2); co, si = math.cos(l['rot']), math.sin(l['rot']); e['verts'] = np.stack([co * v[:, 0] + si * v[:, 1], co * v[:, 1] - si * v[:, 0]], 1).reshape(-1).tolist()
             out.append(e)
-        return {**d, 'draw': out}
+        return {**{k: v for k, v in d.items() if k != '_v' or not (any(l['flip']) or l['rot'])}, 'draw': out}      # _v: corner points as the pose server sent them

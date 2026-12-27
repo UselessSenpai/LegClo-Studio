@@ -25804,7 +25804,7 @@ var require_render_multi = __commonJS({
     // 16.12.: als Funktion, damit ein dauerhafter Prozess (Modus "server") viele Anfragen rechnen kann. Je Anfrage wird wie bisher ein frisches Skeleton angelegt
     // (gleicher Aufwaermlauf, gleiche Reihenfolge); nur das Einlesen von Atlas/Skelettdaten (unveraenderlich) wird je Datei gemerkt.
     var CACHE_ = {};
-    function rm(dir, name, anim, tstr) {
+    function rm(dir, name, anim, tstr, bin) {
     var TS = tstr.split(",").map(parseFloat);
     var key_ = dir + "|" + name;
     if (!CACHE_[key_]) {
@@ -25844,9 +25844,9 @@ var require_render_multi = __commonJS({
     });
     var sb = new R.SkeletonBinary(new R.AtlasAttachmentLoader(atlas));
     var data = sb.readSkeletonData(new Uint8Array(fs.readFileSync(`${dir}/${name}.skel`)));
-    CACHE_[key_] = { pageW, pageH, reg, data };
+    CACHE_[key_] = { pageW, pageH, reg, data, fixed: new Map() };
     }
-    var { pageW, pageH, reg, data } = CACHE_[key_];
+    var { pageW, pageH, reg, data, fixed } = CACHE_[key_];      // fixed: texture positions and triangles of an attachment, the same in every pose
     var sk = new R.Skeleton(data);
     sk.setToSetupPose();
     var an = data.findAnimation(anim);
@@ -25914,12 +25914,16 @@ var require_render_multi = __commonJS({
         if (att.regionUVs) {
           verts = new Float32Array(att.worldVerticesLength);
           att.computeWorldVertices(slot, 0, att.worldVerticesLength, verts, 0, 2);
-          tris = att.triangles;
-          uvs = [];
-          for (let k = 0; k < att.regionUVs.length; k += 2) {
-            const [px, py] = mapMeshUV(rg, att.regionUVs[k], att.regionUVs[k + 1]);
-            uvs.push(px, py);
+          let fx = fixed.get(att);
+          if (!fx) {
+            uvs = [];
+            for (let k = 0; k < att.regionUVs.length; k += 2) {
+              const [px, py] = mapMeshUV(rg, att.regionUVs[k], att.regionUVs[k + 1]);
+              uvs.push(px, py);
+            }
+            fixed.set(att, fx = { uvs, tris: Array.from(att.triangles) });
           }
+          uvs = fx.uvs; tris = fx.tris;
         } else if (att.rotation !== void 0 && att.width !== void 0) {
           const w = att.width, h = att.height, sx = w / rg.ow * att.scaleX, sy = h / rg.oh * att.scaleY;
           let lx = -w / 2 * att.scaleX + rg.ox * sx, ly = -h / 2 * att.scaleY + rg.oy * sy;
@@ -25932,14 +25936,18 @@ var require_render_multi = __commonJS({
             const rx = x * cr - y * sr + att.x, ry = x * sr + y * cr + att.y;
             verts.push(rx * m.a + ry * m.c + m.tx, rx * m.b + ry * m.d + m.ty);
           }
-          tris = [0, 1, 2, 2, 3, 0];
-          uvs = [];
-          for (const [u, v] of [[0, 1], [0, 0], [1, 0], [1, 1]]) {
-            const [px, py] = mapUV(rg, u, v);
-            uvs.push(px, py);
+          let fx = fixed.get(att);
+          if (!fx) {
+            uvs = [];
+            for (const [u, v] of [[0, 1], [0, 0], [1, 0], [1, 1]]) {
+              const [px, py] = mapUV(rg, u, v);
+              uvs.push(px, py);
+            }
+            fixed.set(att, fx = { uvs, tris: [0, 1, 2, 2, 3, 0] });
           }
+          uvs = fx.uvs; tris = fx.tris;
         } else continue;
-        out.push({ slot: slot.data.name, att: att.name, blend: slot.data.blendMode, col, verts: Array.from(verts), uvs, tris: Array.from(tris) });
+        out.push({ slot: slot.data.name, att: att.name, blend: slot.data.blendMode, col, verts: bin ? verts : Array.from(verts), uvs, tris });
       }
       const bn = {};
       for (const b of sk.bones) {
@@ -25954,21 +25962,28 @@ var require_render_multi = __commonJS({
     return res;
     }
     // Binaer (16.12.): verts/uvs als Float64 (genau die Zahlen, die JSON sonst traegt), tris als Int32; alles andere bleibt JSON (Kopfzeile)
+    // uvs and tris are the same in every pose: each pair once (parts = [[length of uvs, length of tris], ...]), n = [length of verts, number of the pair]. F = verts of all poses, then the uvs; I = the tris
     function packen(res) {
       var nf = 0, ni = 0;
-      res.forEach(function (fr) { fr.draw.forEach(function (e) { nf += e.verts.length + e.uvs.length; ni += e.tris.length; }); });
+      var no = new Map(), parts = [], pairs = [];
+      res.forEach(function (fr) { fr.draw.forEach(function (e) {
+        nf += e.verts.length;
+        if (!no.has(e.uvs)) { no.set(e.uvs, pairs.length); pairs.push(e); parts.push([e.uvs.length, e.tris.length]); ni += e.tris.length; }
+      }); });
+      pairs.forEach(function (e) { nf += e.uvs.length; });
       var F = new Float64Array(nf), I = new Int32Array(ni), of = 0, oi = 0;
       var meta = res.map(function (fr) {
         var m = {}; for (var k in fr) if (k !== "draw") m[k] = fr[k];
         m.draw = fr.draw.map(function (e) {
           var d = {}; for (var k2 in e) if (k2 !== "verts" && k2 !== "uvs" && k2 !== "tris") d[k2] = e[k2];
-          d.n = [e.verts.length, e.uvs.length, e.tris.length];
-          F.set(e.verts, of); of += e.verts.length; F.set(e.uvs, of); of += e.uvs.length; I.set(e.tris, oi); oi += e.tris.length;
+          d.n = [e.verts.length, no.get(e.uvs)];
+          F.set(e.verts, of); of += e.verts.length;
           return d;
         });
         return m;
       });
-      return { meta: meta, F: Buffer.from(F.buffer), I: Buffer.from(I.buffer) };
+      pairs.forEach(function (e) { F.set(e.uvs, of); of += e.uvs.length; I.set(e.tris, oi); oi += e.tris.length; });
+      return { meta: meta, parts: parts, F: Buffer.from(F.buffer), I: Buffer.from(I.buffer) };
     }
     if (typeof mode !== "undefined" && mode === "server") {
       // Zeilenweise Anfragen {"a":[dir,name,anim,zeiten],"env":{STORY_PREV,STORY_SHOW,STORY_HIDE}}; Antwort: Kopfzeile {"ok":1,"notes":[...]} und danach die Ergebniszeile
@@ -25982,10 +25997,10 @@ var require_render_multi = __commonJS({
         try {
           var q = JSON.parse(ln);
           ["STORY_PREV", "STORY_SHOW", "STORY_HIDE"].forEach(function (k) { if (q.env && q.env[k] !== undefined) process.env[k] = q.env[k]; else delete process.env[k]; });
-          var res_ = rm(q.a[0], q.a[1], q.a[2], q.a[3]);
+          var res_ = rm(q.a[0], q.a[1], q.a[2], q.a[3], q.bin);
           if (q.bin) {
             var pk = packen(res_);
-            process.stdout.write(JSON.stringify({ ok: 1, notes: notes_, bin: [pk.F.length, pk.I.length], meta: pk.meta }) + "\n");
+            process.stdout.write(JSON.stringify({ ok: 1, notes: notes_, bin: [pk.F.length, pk.I.length], parts: pk.parts, meta: pk.meta }) + "\n");
             process.stdout.write(pk.F); process.stdout.write(pk.I);
           } else process.stdout.write(JSON.stringify({ ok: 1, notes: notes_ }) + "\n" + JSON.stringify(res_) + "\n");
         } catch (e) {

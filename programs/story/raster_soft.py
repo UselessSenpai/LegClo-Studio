@@ -1,6 +1,6 @@
 """Drawing by the processor alone (soft/soft.c): same interface and same picture as raster_gl.Compositor, for computers without a usable graphics card.
 The orders of a picture are collected and carried out at the end, in strips shared between all processor cores."""
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 import ctypes as C
 import os
 import platform
@@ -105,14 +105,17 @@ class SoftCompositor:
         if name not in _BG: _BG[name] = _rgbx((np.clip(arr, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
         return _BG[name]
 
+    def keep_bg(self, name, arr): self._bg(name, arr)      # before the scene begins, as raster_gl.Compositor.keep_bg
+    def keep_u8(self, key, u8):
+        if key not in _BG: _BG[key] = _rgbx(u8)
+
     def begin(self, name, arr): self._start(); self._op(BG, self._bg(name, arr))
     def blend_bg(self, name, arr, p): self._op(MIXBG, self._bg(name, arr), float(min(1.0, max(0.0, p))))
 
     def begin_u8(self, key, u8):
         self._start()
         if key is None: self._op(BG, _rgbx(u8)); return
-        if key not in _BG: _BG[key] = _rgbx(u8)
-        self._op(BG, _BG[key])
+        self.keep_u8(key, u8); self._op(BG, _BG[key])
 
     def begin_f(self, arr): self._start(); self._op(FLOAT, np.ascontiguousarray(arr, np.float32))
 

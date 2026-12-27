@@ -59,6 +59,7 @@ def pack(data):
     and colour joined (same triangles in the same order -> same picture), and the outer limits. Depends only on the pose, so Watch prepares it in the background."""
     d = data['draw']
     if not d: return None
+    if '_v' in data: return _pack_batch(data)
     v = np.concatenate([np.asarray(e['verts'], np.float32).reshape(-1, 2) for e in d]); uvl = [np.asarray(e['uvs'], np.float32).reshape(-1, 2) for e in d]
     tl = []; runs = []; base = first = 0
     for e, u in zip(d, uvl):
@@ -69,6 +70,20 @@ def pack(data):
             else: runs.append([key, first, n])
         first += n
     return (np.hstack([v, np.concatenate(uvl)]).tobytes(), np.concatenate(tl).tobytes(), runs, tuple(float(x) for x in v.min(0)) + tuple(float(x) for x in v.max(0)))
+def _pack_batch(data):
+    """pack() for a pose of the pose server (story_render._pose_server): only the places of the corner points are new, the rest is the same for all poses with the same parts."""
+    d = data['draw']; verts, same = data['_v']; v = verts.astype(np.float32).reshape(-1, 2)
+    if not same:
+        n = [len(e['uvs']) // 2 for e in d]; a = np.zeros((len(v), 4), np.float32); a[:, 2:] = np.concatenate([e['uvs'] for e in d]).reshape(-1, 2); base = np.cumsum([0] + n[:-1])
+        same.update(v=a, i=np.concatenate([e['tris'].astype(np.uint32) + np.uint32(b) for e, b in zip(d, base)]).tobytes(), n=[len(e['tris']) for e in d])
+    runs = []; first = 0
+    for e, n in zip(d, same['n']):
+        if n:
+            key = (e['blend'] == 1, tuple(map(float, e['col'])))
+            if runs and runs[-1][0] == key: runs[-1][2] += n
+            else: runs.append([key, first, n])
+        first += n
+    a = same['v'].copy(); a[:, :2] = v; lo, hi = v.min(0), v.max(0); return a.tobytes(), same['i'], runs, (float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1]))
 def draw(data, tex, H, W, scale, ox, oy, ss=2):
     _init()
     if soft is not None: return soft.draw(data, tex, H, W, scale, ox, oy, ss)
@@ -253,6 +268,15 @@ class Compositor:
             self.bgt[name] = t
         return self.bgt[name]
 
+    def keep_bg(self, name, arr):
+        """Real time: background (float picture) onto the graphics card before the scene begins; its first use took 20 to 50 ms in the middle of the scene."""
+        self._bgtex(name, arr)
+
+    def keep_u8(self, key, u8):
+        """The same for a still (8 bit picture)."""
+        if key in self.bgt: return
+        tx = _ctx.texture((self.W, self.H), 3, np.ascontiguousarray(u8).tobytes()); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False; self.bgt[key] = tx
+
     def begin(self, bgname, bgarr):
         _ctx.disable(moderngl.BLEND); self.out.use(); self.out.viewport = (0, 0, self.W, self.H)
         self._bgtex(bgname, bgarr).use(0); self.p_copy['tx'].value = 0
@@ -273,11 +297,7 @@ class Compositor:
             if getattr(self, '_dyn', None) is None:
                 self._dyn = _ctx.texture((self.W, self.H), 3, None); self._dyn.filter = (moderngl.NEAREST, moderngl.NEAREST); self._dyn.repeat_x = self._dyn.repeat_y = False
             self._dyn.write(memoryview(np.ascontiguousarray(u8))); tx = self._dyn
-        else:
-            if key not in self.bgt:
-                tx = _ctx.texture((self.W, self.H), 3, np.ascontiguousarray(u8).tobytes()); tx.filter = (moderngl.NEAREST, moderngl.NEAREST); tx.repeat_x = tx.repeat_y = False
-                self.bgt[key] = tx
-            tx = self.bgt[key]
+        else: self.keep_u8(key, u8); tx = self.bgt[key]
         tx.use(0); self.p_copy['tx'].value = 0
         self._quad('copy', -1, 1, 1, -1, 0, 0, 1, 1)
 

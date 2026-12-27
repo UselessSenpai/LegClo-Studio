@@ -4,7 +4,7 @@ import zlib
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent.parent))
 import utf8fix  # noqa
-import sys, json, subprocess, math, functools, re, struct, time, threading, weakref
+import sys, json, subprocess, math, functools, queue, re, struct, time, threading, weakref
 from pathlib import Path
 import numpy as np, cv2
 HERE = Path(__file__).resolve().parent
@@ -35,7 +35,7 @@ def _uv_auf_atlasseite(a):
     if (pw, ph, tw, th) not in _UVW:
         _UVW.add((pw, ph, tw, th)); print('Note: texture %dx%d differs from the atlas page %dx%d - UVs are normalised to the atlas page' % (tw, th, pw, ph), flush=True)
     fx, fy = tw / float(pw), th / float(ph)
-    d2 = {k: v for k, v in data.items() if k not in ('pw', 'ph', '_g', '_s')}      # the positions fit the real texture now: without the page size and the packed pose the processor way does not convert them a second time
+    d2 = {k: v for k, v in data.items() if k not in ('pw', 'ph', '_g', '_s', '_v')}      # the positions fit the real texture now: without the page size and the packed pose the processor way does not convert them a second time
     d2['draw'] = [dict(e, uvs=[u * (fx if i % 2 == 0 else fy) for i, u in enumerate(e['uvs'])]) for e in data['draw']]
     return (d2,) + tuple(a[1:])
 def DRAW(*a, **k):
@@ -76,8 +76,8 @@ SPINE = str(HERE / 'spine_pose.bundle.js')
 _POSE_NOTES = set()
 POSE_BYTES = 400 << 20      # calculated poses that stay in the memory (Scene.trim_poses)
 def _pose_bytes(d):
-    """Memory of one pose (numbers of its parts, and the packed form for the drawing)."""
-    return 0 if not d else sum(getattr(e.get(k), 'nbytes', 0) for e in d.get('draw') or () for k in ('verts', 'uvs', 'tris')) + (len(d['_g'][0]) + len(d['_g'][1]) if d.get('_g') else 0)
+    """Memory of one pose: its corner points and their packed form (texture positions and triangles are shared by the poses of a batch)."""
+    return 0 if not d else sum(getattr(e.get('verts'), 'nbytes', 0) for e in d.get('draw') or ()) + (len(d['_g'][0]) if d.get('_g') else 0)
 STACK = 16      # poses per request for the figures; reading an answer stops Python for its whole length, with 48 poses that was up to 25 ms
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
@@ -101,10 +101,13 @@ def _pose_server(args, env, binaer=False):
             if not h.get('ok'): return None      # Fehler: der Einzelaufruf ermittelt die genaue Meldung und Zeit
             if binaer:
                 nf, ni = h['bin']; F = np.frombuffer(p.stdout.read(nf), np.float64); I = np.frombuffer(p.stdout.read(ni), np.int32)
-                of = oi = 0; out = h['meta']
+                of = oi = 0; out = h['meta']; ou = sum(e['n'][0] for fr in out for e in fr['draw']); fixed = []; same = {}
+                for b_, c_ in h['parts']: fixed.append((F[ou:ou + b_], I[oi:oi + c_])); ou += b_; oi += c_      # texture positions and triangles: once for all poses of the batch
                 for fr in out:
+                    a0 = of; no = []
                     for e in fr['draw']:
-                        a_, b_, c_ = e.pop('n'); e['verts'] = F[of:of + a_]; of += a_; e['uvs'] = F[of:of + b_]; of += b_; e['tris'] = I[oi:oi + c_]; oi += c_
+                        a_, k_ = e.pop('n'); e['verts'] = F[of:of + a_]; of += a_; e['uvs'], e['tris'] = fixed[k_]; no.append(k_)
+                    if no: fr['_v'] = (F[a0:of], same.setdefault(tuple(no), {}))      # for raster_gl.pack: all corner points in one piece, and what poses with the same parts have in common
                 for ln in h.get('notes') or []:
                     if ln.strip() and ln not in _POSE_NOTES: _POSE_NOTES.add(ln); print(ln, flush=True)
                 return out
@@ -1373,10 +1376,33 @@ def behind_stage(name):
 
 
 class _Voraus:
-    """A job that is calculated in advance. join() works from the first moment: a Thread that is not started yet would refuse it."""
-    __slots__ = ('fertig',)
-    def __init__(self): self.fertig = threading.Event()
+    """A job that is calculated in advance by one of a few permanent threads: starting a new one held up the drawing by up to 67 ms."""
+    __slots__ = ('job', 'fertig', 'los')
+    FAEDEN = 3; queue_ = None; lock_ = threading.Lock()
+    def __init__(self, job): self.job = job; self.fertig = threading.Event(); self.los = threading.Lock()
+    def start(self):
+        c = _Voraus
+        if c.queue_ is None:
+            with c.lock_:
+                if c.queue_ is None:
+                    q = queue.SimpleQueue()
+                    for _ in range(c.FAEDEN): threading.Thread(target=c._lauf, args=(q,), daemon=True, name='legeclo-ahead').start()
+                    c.queue_ = q
+        c.queue_.put(self)
+    @staticmethod
+    def _lauf(q):
+        while True:
+            v = q.get()
+            if v.los.acquire(False):
+                try: v.job()
+                except Exception as ex: print('Note: calculation in advance failed: %s: %s' % (type(ex).__name__, ex), flush=True)      # noqa: BLE001  (the drawing thread calculates it itself and reports the error)
+                finally: v.job = None; v.fertig.set()
+            del v      # nothing keeps a finished scene alive
     def join(self, timeout=None): self.fertig.wait(timeout)
+    def holen(self):
+        """Drawing thread: wait for the result - but a job that has not begun yet is dropped, the caller calculates it at once instead of waiting for the ones before it."""
+        if self.los.acquire(False): self.job = None; self.fertig.set()
+        else: self.fertig.wait()
 
 
 class Scene:
@@ -1444,6 +1470,17 @@ class Scene:
             w_ = self.kg._weather(P['W'], P['H']) if self.kg is not None else None
             for y in (w_.sys if w_ else ()): y.at(0.0, w_.seed)
         except Exception: pass  # noqa: BLE001
+    def _kam_zeiten(self):
+        """Times at which frame8 would compare the camera zoom of the graphics card with the processor (the first zoom, then every clearly different one, at most 4). Tried before the scene, none is left for the
+        playback: one trial draws a whole picture the slow way (100 to 270 ms)."""
+        cz = [e for e in self.ev if e['k'] == 'czoom']; zk = []; out = []
+        for n, e in enumerate(cz):
+            end = cz[n + 1]['t'] if n + 1 < len(cz) else self.total
+            for i, (x, y, z) in enumerate(e['track']):
+                t = e['t'] + (i + 1) / 60.0
+                if len(zk) >= 4 or t >= end: break
+                if (abs(z - 1.0) > 1e-6 or x or y) and all(abs(z - q) > 0.05 for q in zk): zk.append(z); out.append(t + 1e-4)
+        return out
     def gpu_vorwaermen(self):
         """Echtzeit: geladene Figuren- und Effekt-Texturen schon auf die Grafikkarte legen (im Zeichenfaden aufrufen; dieselben Texturen wie beim ersten Zeichnen)."""
         try:
@@ -1453,7 +1490,15 @@ class Scene:
                 if isinstance(c, dict):
                     for k_ in ('tex_img', 'tex'):
                         if isinstance(c.get(k_), np.ndarray): RG._texture(c[k_])
-            RG.get_comp(P['W'], P['H']).vorwaermen()      # alle Zeichenprogramme einmal (Treiber uebersetzt sie sonst beim ersten Gebrauch, z. B. Grau/Maske mitten in der Szene)
+            cp_ = RG.get_comp(P['W'], P['H']); cp_.vorwaermen()      # alle Zeichenprogramme einmal (Treiber uebersetzt sie sonst beim ersten Gebrauch, z. B. Grau/Maske mitten in der Szene)
+            for n_ in dict.fromkeys([self.bg0] + [e['name'] for e in self.ev if e['k'] == 'bg' and e.get('name')]):      # backgrounds and stills too, each on its own: a missing one is reported when it is drawn, as before
+                try: cp_.keep_bg(n_, self.bg(n_))
+                except Exception: pass  # noqa: BLE001
+            for n_ in dict.fromkeys(e['name'] for e in self.ev if e['k'] == 'still' and e.get('name')):
+                try:
+                    im_ = self.still8(n_)
+                    if im_ is not None: cp_.keep_u8('still:' + n_, im_)
+                except Exception: pass  # noqa: BLE001
         except Exception: pass  # noqa: BLE001
         seen_ = set(); dt_ = 1.0 / max(1.0, float(P['SPR_FPS'])); probe_ = []      # Probebilder: je Spine-Effekt zu seinem Beginn und je erstmals auftretender Figur/Pose-Variante (Modell, Kleidung, Animation) - alles, was beim ersten Zeichnen einmalig anfaellt (Puffer, Texturen), ist dann erledigt
         for e in self.ev:
@@ -1470,7 +1515,7 @@ class Scene:
                     if (mid_, att_, an_) not in seen_: seen_.add((mid_, att_, an_)); neu_ = True
                 if neu_: probe_.append(te_)
             except Exception: pass  # noqa: BLE001
-        probe_ += [e['t'] + max(1, len(e['track']) - 1) / 60.0 for e in self.ev if e['k'] == 'czoom'][:4]      # camera zoom: trial against the CPU picture now, not during playback
+        probe_ = self._kam_zeiten() + probe_      # camera zoom: trial against the CPU picture now, not during playback
         self._probe_t = list(probe_)
         self._probe_n = len(probe_); t_p0 = time.perf_counter()
         for te_ in probe_[:200]:
@@ -1763,7 +1808,7 @@ class Scene:
         if key not in self.cache:
             b_ = (fi // STACK) * STACK if getattr(self, '_vorausladen', False) else fi      # Echtzeit: Stapel an festen Grenzen (STACK), damit Vorausrechnen und Abruf denselben Stapel meinen
             th_ = self._voraus.pop((cid, an, b_, att), None)
-            if th_ is not None: th_.join()      # genau dieser Stapel wird schon im Voraus gerechnet
+            if th_ is not None: th_.holen()      # genau dieser Stapel wird schon im Voraus gerechnet
             if key not in self.cache: self._pose_stapel(c, cid, an, att, b_, hide, show)
         if getattr(self, '_vorausladen', False): self.__dict__.setdefault('_pose_used', {})[(cid, an, att, (fi // STACK) * STACK)] = time.perf_counter()
         if getattr(self, '_vorausladen', False):      # Echtzeit (Watch): naechsten Stapel im Hintergrund rechnen, damit kein Bild auf die Posen warten muss
@@ -1826,14 +1871,12 @@ class Scene:
     def _im_voraus(self, key, job, *args):
         """Real time: run the job in the background. The entry in _voraus can be waited for from the first moment and goes away by itself when the job is done (its result is in the cache then), so
         that the same poses can be calculated in advance again after trim_poses. The entry of a failed job stays: no endless attempts; the drawing thread takes it out, calculates and reports the error."""
-        v = _Voraus()
+        def _tun():
+            job(*args)
+            if self._voraus.get(key) is v: self._voraus.pop(key, None)
+        v = _Voraus(_tun)
         if self._voraus.setdefault(key, v) is not v: return
-        def _lauf():
-            try:
-                job(*args)
-                if self._voraus.get(key) is v: self._voraus.pop(key, None)
-            finally: v.fertig.set()
-        try: threading.Thread(target=_lauf, daemon=True).start()
+        try: v.start()
         except BaseException: self._voraus.pop(key, None); v.fertig.set(); raise
     def vorausschauen(self, t):
         """Echtzeit (Watch): Posen, die zur spaeteren Zeit t gebraucht werden (Figuren, Spine-Effekte), schon jetzt im Hintergrund rechnen - gleiche Rechnung, nur frueher."""
@@ -1926,7 +1969,7 @@ class Scene:
         fi = int(tt * max(24.0, P['SPR_FPS']) + 1e-6); key = ('eff', name, fi)      # Effekte im Raster der Bildrate (mind. 24/s)
         if key not in self.cache and getattr(self, '_vorausladen', False):      # nur Echtzeit (Watch): feste 12er-Grenzen, im Voraus gerechneter Stapel wird abgewartet
             b_ = (fi // 12) * 12; th_ = self._voraus.pop(('eff', name, b_), None)
-            if th_ is not None: th_.join()
+            if th_ is not None: th_.holen()
             if key not in self.cache: self._effekt_stapel(c, name, b_)
         if key not in self.cache:
             n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
@@ -2044,7 +2087,7 @@ class Scene:
         """_bg_off8, remembered: the tables of a shake repeat themselves."""
         oc_ = self.__dict__.setdefault('_off_cache', {}) if _os_env('LEGECLO_BGOFF_CACHE', '1') != '0' else {}; ok_ = (name, float(o[0]), float(o[1]))
         th_ = self._voraus.pop(('off',) + ok_, None)
-        if th_ is not None: th_.join()      # Echtzeit: wird schon im Voraus gerechnet
+        if th_ is not None: th_.holen()      # Echtzeit: wird schon im Voraus gerechnet
         with _OFF_LOCK: u8_ = oc_.pop(ok_, None)
         if u8_ is None: u8_ = self._bg_off8(name, o)
         with _OFF_LOCK:

@@ -4,7 +4,7 @@ playing time straight into the window (window_gl.py; without a copy through the 
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 import sys, threading, time
 from pathlib import Path
 
@@ -125,6 +125,16 @@ class Renderer(QObject):
                     c.clear()
         del scenes; gc.collect()
 
+    def _first_picture(self, s, sc, comp):
+        """Drawing thread: the first picture is in the window before clock and sound start (a new window makes the driver wait up to 250 ms)."""
+        end = time.perf_counter() + 1.0
+        while not self.surface.shown and not self.halt and time.perf_counter() < end: time.sleep(0.005)
+        try:
+            for _ in range(3):
+                if self.halt or not self.surface.shown or s.Scene.frame8(sc, 0.0) is None: return
+                self.surface.show_picture(comp)
+        except Exception: pass      # noqa: BLE001  (reported when the scene draws it)
+
     def measured(self):
         """GUI thread, once per scene: what the scene has shown about the size of the pictures (live_size.result), or None."""
         if self.stats is None or getattr(self, "_measured", False): return None
@@ -192,11 +202,12 @@ class Renderer(QObject):
             if self.is_soft:
                 import numpy as np
                 full = np.empty((H, W, 4), np.uint8); self.soft.emit()
+            if self.is_direct: self._first_picture(s, sc, comp)
+            import gc
+            gc.collect(); gc.disable()      # (before the clock starts) Python's memory cleanup stops everything at once (65 to 230 ms with the poses of a scene): not during the scene, _release_scenes() makes up for it
             self.ready.emit(float(sc.total))
         except Exception as ex:  # noqa: BLE001
             self.error.emit("%s: %s" % (type(ex).__name__, ex)); return
-        import gc
-        gc.collect(); gc.disable()      # Python's memory cleanup stops everything at once (65 to 230 ms with the poses of a scene): not during the scene, _release_scenes() makes up for it
         watch = self.stats.watchdog()
         last = -1; shown = -1; queries = []; timed = []; trim = 0; failed = 0
         if self.is_direct:
@@ -233,7 +244,7 @@ class Renderer(QObject):
                     if b is None:
                         s.Scene.cpu_picture(sc, comp, tq); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
                     cpu = (time.perf_counter() - a0) * 1000
-                    if before is None or sc._ruhe[0] != before or self.surface.dirty:      # an unchanged picture is already in the window
+                    if self.surface.shown:      # an unchanged picture too: after a still picture the graphics card had gone to sleep, and the next change hung for 100 to 150 ms
                         d_ = self.surface.show_picture(comp); self.stats.window(d_); failed = failed + 1 if d_ is None and self.surface.shown else 0      # not part of the work: here the driver waits for the screen (60 pictures per second)
                     gpu = timed[0].elapsed / 1e6 if len(timed) >= len(queries) > 0 else 0.0      # result of 3 pictures ago: asking for it does not wait for the graphics card
                     self.n += 1; self.ms += max(cpu, gpu)
