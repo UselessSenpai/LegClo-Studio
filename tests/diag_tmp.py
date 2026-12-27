@@ -17,9 +17,9 @@ if sys.argv[1:2] == ["play"]:
 old = sys.argv[1]; print("mean, median, 95 %, longest ms, skipped, pictures", flush=True); all_ = {}
 for r in range(3):
     for cores in (sys.argv[2],):
-        for scene, start in (("cs_asaka_ushio_02", 0), ("sc_main3_1", 0)):
-            for prog, var in ((old, "as it is"), ("now", "as it is"), ("now", "0.5 ms"), ("now", "5 ms"), ("now", "no priority")):
-                q = subprocess.run([sys.executable, __file__, "play", prog, var, cores, scene, str(start)], capture_output=True, text=True, errors="replace"); l = next((x for x in q.stdout.splitlines() if x.startswith("RESULT")), None); k = ({"0": "all cores", "3": "2 cores", "2": "1 core"}[cores], scene, "0.1.60" if prog != "now" else "now, " + var)
+        for scene, start in (("cs_asaka_ushio_02", 100), ("cs_asaka_ushio_02", 60), ("cs_asaka_ushio_02", 0)):
+            for prog, var in ((old, "as it is"), ("now", "as it is"), ("now", "0.5 ms"), ("now", "no priority")):
+                q = subprocess.run([sys.executable, __file__, "play", prog, var, cores, scene, str(start)], capture_output=True, text=True, errors="replace"); l = next((x for x in q.stdout.splitlines() if x.startswith("RESULT")), None); k = ("from %d s" % start + " " + {"0": "all cores", "3": "2 cores", "2": "1 core"}[cores], scene, "0.1.60" if prog != "now" else "now, " + var)
                 if l is None: print("FAILED", k, q.stderr[-700:], flush=True); continue
                 all_.setdefault(k, []).append([float(v) for v in l.split()[1:]])
-for k, v in all_.items(): print("== %-9s %-18s %-17s mean %s  median %.2f  95 %% %.2f  longest %.0f  skipped %s of %d" % (*k, "/".join("%.2f" % x[0] for x in v), statistics.median(x[1] for x in v), statistics.median(x[2] for x in v), max(x[3] for x in v), "/".join("%d" % x[4] for x in v), v[0][5]), flush=True)
+for k, v in all_.items(): print("== %-20s %-18s %-17s mean %s  median %.2f  95 %% %.2f  longest %.0f  skipped %s of %d" % (*k, "/".join("%.2f" % x[0] for x in v), statistics.median(x[1] for x in v), statistics.median(x[2] for x in v), max(x[3] for x in v), "/".join("%d" % x[4] for x in v), v[0][5]), flush=True)
