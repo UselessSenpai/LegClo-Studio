@@ -10,7 +10,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - Tests that run without game files, also on GitHub for Windows and Linux (`tests/run.py`): drawing, poses, playback, player and the scripts of all 3234 scenes.
 
 ### Changed
-- **Without a graphics card, one processor core, 1920x1080** (invented figures, one of GitHub's Windows computers, processor way without AVX2): 0 to 2 of 900 pictures skipped with one or two figures, camera zoom, film and a large effect. Before this version, a comparison on another computer skipped a quarter to more than half of the pictures.
+- **Without a graphics card, one processor core, 1920x1080** (invented figures, one of GitHub's Windows computers, processor way without AVX2): 0 to 2 of 900 pictures skipped with one or two figures, camera zoom, film and a large effect. The version before skipped a fifth to more than half of the pictures in a comparison on another computer (films hardly any).
   - Parts of a figure that lie behind opaque ones cost nothing any more: figures take about half the time at full quality.
   - Camera zoom and shaking hardly take extra time (1 to 2 ms instead of 9 to 14 ms).
   - Calculating poses in advance gives way to the drawing.
@@ -22,7 +22,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - Computers without any OpenGL kept the pictures and textures of every scene played in memory until Watch was closed.
 - Playback waited forever if the program for the poses hung; it is now ended after 20 s and started again.
 - Saving videos was no longer possible until the next start after an unexpected error (for example a missing drive).
-- After a picture drawn the slow way, a still picture could show the wrong picture. Such pictures were also up to one level too dark.
+- After a picture drawn the slow way, a still scene could go on showing it (found in the code, not seen). Such pictures were also up to one level too dark.
 
 ### Known issues
 - Tested on Windows with placeholder graphics, not yet with the game's own pictures and not yet on a real graphics card.
