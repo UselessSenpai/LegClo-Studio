@@ -1443,6 +1443,7 @@ class _Voraus:
         else: self.fertig.wait()
 
 
+FILM_HEAD = 5      # first pictures of a looping film that stay in the memory: time to wind the file back (30 to 50 ms, longer on a slow disk) without holding up the drawing
 class Scene:
     def __init__(self, path, bg0='ab_997_black', pruefen=False, wahl=None):
         self.name = Path(path).stem; self.bg0 = bg0; self.wahl = wahl; self.ev, self.total = compile_script(path, wahl=wahl); self.chars = {}; self.cache = {}; self.bgc = {}; self._voraus = {}; self._stapel_ab = {}
@@ -1521,6 +1522,12 @@ class Scene:
         return out
     def gpu_vorwaermen(self):
         """Echtzeit: geladene Figuren- und Effekt-Texturen schon auf die Grafikkarte legen (im Zeichenfaden aufrufen; dieselben Texturen wie beim ersten Zeichnen)."""
+        if getattr(self, '_mvex', None) is None and any(e['k'] == 'movie' for e in self.ev):
+            self._film_thread()
+            try:      # all film files open, the beginning of the first film read
+                l_ = [self._mv_meta(e) for e in self.ev if e['k'] == 'movie']
+                if l_[0]['cap'] and l_[0]['n'] > 0: self._mvex.submit(self._film_head, l_[0], 0)
+            except Exception: pass  # noqa: BLE001  (reported when the film is drawn, as before)
         try:
             import raster_gl as RG
             RG._init()
@@ -1718,39 +1725,67 @@ class Scene:
         ok, im = m['cap'].read(); m['pos'] = idx
         if ok: m['raw'] = im; m['last'] = None; m['last8'] = None
     def _mv_job(self, m, idx):
-        self._mv_lesen(m, idx)
-        if m['raw'] is None: return None
-        if m['last8'] is None: m['last8'] = self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
-        return m['last8']
+        with m['lock']:      # the film thread may be reading the beginning of this film while the viewer jumps to it
+            self._mv_lesen(m, idx)
+            if m['raw'] is None: return None
+            if m['last8'] is None: m['last8'] = self._cover8(m['raw'], raster_gl is not None and raster_gl.soft is not None)
+            return m['last8']
+    def _film_thread(self):
+        """The thread that reads the next film picture in advance. Made before the scene begins (gpu_vorwaermen): starting it with the first film held the picture up for 30 ms."""
+        from concurrent.futures import ThreadPoolExecutor
+        self._mvex = ThreadPoolExecutor(max_workers=1); self._mvex.submit(int)
+        switch_after(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
+    def _film_head(self, m, idx):
+        """Film thread: all pictures of the beginning that are still missing, not only the next one: the drawing may skip some. Returns picture idx."""
+        if not m['cap'] or m['n'] <= 0: return None
+        for i in range(min(FILM_HEAD, m['ng'])):
+            if i not in m['head']:
+                r = self._mv_job(m, i)
+                if r is None: break
+                m['head'][i] = r
+        return m['head'].get(idx)
+    def _film_nr(self, mv, t):
+        """Number of the film picture shown at time t (None = no film)."""
+        m = self._mv_meta(mv)
+        if not m['cap'] or m['n'] <= 0: return None
+        idx = int(math.floor(max(0.0, t - mv['t']) * m['fps'] + 1e-6))      # Bildrate aus der Spieldatei; +1e-6: (k/60)*60 ergab oft 0,99999 -> ein Bild zu frueh
+        return idx % m['ng'] if mv.get('loop', 1) else min(idx, m['ng'] - 1)      # Film = die ersten ng Bilder der mp4
     def movie_frame(self, mv, t, u8=False):
         """Filmbild zur Zeit t (Schleife bei loop=1, sonst letztes Bild halten); sequentiell dekodiert (schnell). u8=True: 8-Bit-RGB statt Float (GPU-Weg); dabei wird das naechste Bild schon im Hintergrund gelesen und umgerechnet (Decoder-Thread)"""
         m = self._mv_meta(mv)
         if not m['cap'] or m['n'] <= 0: return None
-        idx = int(math.floor(max(0.0, t - mv['t']) * m['fps'] + 1e-6))      # Bildrate aus der Spieldatei; +1e-6: (k/60)*60 ergab oft 0,99999 -> ein Bild zu frueh
-        loop = mv.get('loop', 1); idx = idx % m['ng'] if loop else min(idx, m['ng'] - 1)      # Film = die ersten ng Bilder der mp4
+        idx = self._film_nr(mv, t); loop = mv.get('loop', 1)
         if u8:
             if m['c8'] is not None and m['c8'][0] == idx: return m['c8'][1]      # dasselbe Bild nochmal (Film langsamer als die Ausgabe): ohne den Decoder anzufassen
-            pf = m['pf']
-            if pf is not None and pf[0] == idx: r = pf[1].result()      # im Hintergrund schon fertig
+            if getattr(self, '_mv_now', None) is not m:      # another film: only the running one keeps pictures
+                if getattr(self, '_mv_now', None) is not None: self._mv_now['head'].clear()
+                self._mv_now = m; after = [e for e in self.ev if e['k'] == 'movie' and e['t'] > mv['t'] and e['name'] != mv['name']][:1]      # the film after this one: its beginning is read as soon as this one runs
+                try: self._mv_next = self._mv_meta(after[0]) if after else None
+                except Exception: self._mv_next = None      # noqa: BLE001  (reported when that film begins)
+            pf = m['pf']; r = m['head'].get(idx)
+            if r is not None: pass      # a loop begins anew: the thread winds the file back meanwhile
+            elif pf is not None and pf[0] == idx: r = pf[1].result()      # im Hintergrund schon fertig
             else:
                 if pf is not None: pf[1].result()      # Decoder frei machen
-                r = self._mv_job(m, idx)
-            m['pf'] = None
-            if r is None: return None
+                r = m['head'].get(idx)
+                if r is None: r = self._mv_job(m, idx)
+            if r is None: m['pf'] = None; return None
             m['c8'] = (idx, r)
+            if loop and idx < FILM_HEAD: m['head'].setdefault(idx, r)
             nx = (idx + 1) % m['ng'] if loop else min(idx + 1, m['ng'] - 1)
-            if nx != idx:
-                if getattr(self, '_mvex', None) is None:
-                    from concurrent.futures import ThreadPoolExecutor
-                    self._mvex = ThreadPoolExecutor(max_workers=1)
-                    switch_after(0.0001)      # Hauptlauf haelt in den OpenGL-Aufrufen die GIL; der Decoder-Thread soll sie nach jedem cv2-Aufruf sofort zurueckbekommen (Standard 5 ms -> kein Ueberlappen)
-                m['pf'] = (nx, self._mvex.submit(self._mv_job, m, nx))
+            while nx in m['head'] and nx != idx: nx = (nx + 1) % m['ng'] if loop else min(nx + 1, m['ng'] - 1) if nx < m['ng'] - 1 else idx      # the next one that has to be read
+            if nx != idx and (m['pf'] is None or m['pf'][0] != nx):
+                if getattr(self, '_mvex', None) is None: self._film_thread()
+                m['pf'] = (nx, self._mvex.submit(self._film_head if loop and nx < FILM_HEAD else self._mv_job, m, nx))
+            nm = getattr(self, '_mv_next', None)
+            if nm is not None and getattr(self, '_mvex', None) is not None: self._mv_next = None; self._mvex.submit(self._film_head, nm, 0)
             return r
         if m['pf'] is not None: m['pf'][1].result(); m['pf'] = None      # Decoder erst frei, dann CPU-Weg
-        self._mv_lesen(m, idx)
-        if m['raw'] is None: return None
-        if m['last'] is None: m['last'] = self._cover(m['raw'])
-        return m['last']
+        with m['lock']:
+            self._mv_lesen(m, idx)
+            if m['raw'] is None: return None
+            if m['last'] is None: m['last'] = self._cover(m['raw'])
+            return m['last']
     def hidden_slots(self, cid, pat):
         """Slots, die das Spiel fuer das Dekorationsmuster `pat` ausblendet (FacialExpressionDataAsset: enabled=0 oder leerer Attachment-Name)."""
         key = ('hid', cid, pat)
@@ -1804,7 +1839,7 @@ class Scene:
             p = self.movie_path(mv['name']); cap = cv2.VideoCapture(str(p)) if p else None
             fps_, n_ = movie_timing(mv['name']); cnt_ = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap else 0
             if cap and cnt_ < n_: raise FilmLaengeFehlt('Movie %s: mp4 has only %d frames, the game file %d - assignment without evidence, no clip is created' % (mv['name'], cnt_, n_))
-            self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None)
+            self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None, head={}, lock=threading.RLock())
         return self.bgc[key]
     def _muster_weg(self, cid):
         """True if the model has several face patterns (anim_name uses the pattern path GetAnimationNameByFacePatternAndType)."""
@@ -2442,19 +2477,23 @@ class Scene:
         return None
 
     def _ruhe_key(self, st, t, V, dk, bfk, zk, zx, zy):
-        """S1 Bild-Wiederholung: Schluessel des Bildinhalts, wenn zur Zeit t NICHTS zeitabhaengig ist (keine Figur, kein Effekt, kein Film, keine Kampfkarte,
+        """S1 Bild-Wiederholung: Schluessel des Bildinhalts, wenn zur Zeit t NICHTS zeitabhaengig ist (keine sichtbare Figur, kein Effekt, keine Kampfkarte; Film: dasselbe Filmbild,
         kein Hintergrund-Uebergang, keine laufende Blende/Kapitelkarte); sonst None. Gleicher Schluessel wie beim vorigen Bild -> dasselbe Bild (bitgleich, s. frame8)."""
-        if st['prefab'] or st['ch'] or st['bgx'] or (st['ov'] and st['ov'][0] != 'still'): return None
+        if st['prefab'] or st['bgx']: return None
+        ov = st['ov']; ov = repr(ov) if not ov or ov[0] == 'still' else ('film', ov[1]['name'], ov[1]['t'], self._film_nr(ov[1], t))      # a film shows most of its pictures twice (30 of its own per second)
         if self.kg is not None and self.kg.active(t): return None
         if self._eff_aktiv(t, True) or self._eff_aktiv(t, False): return None
         cv = st['cover']; cvk = None
         if cv is not None:
-            if cv.get('wipe') or cv.get('fv') or min(1.0, (t - cv['t']) / max(0.001, cv['dur'])) < 1.0: return None
-            cvk = (cv['t'], cv['dir'], repr(cv['col']), cv.get('mx'))
+            if cv.get('fv'): cvk = ('fv', repr(_fv_col(cv, t)), float(_fv_alpha(cv, t)))      # what is drawn, so a fade that has ended is a still picture too
+            elif cv.get('wipe') or min(1.0, (t - cv['t']) / max(0.001, cv['dur'])) < 1.0: return None
+            else: cvk = (cv['t'], cv['dir'], repr(cv['col']), cv.get('mx'))
+        for cid in st['ch']:      # a character that has gone stays in the list
+            if self._char_params(st, cid, t, False, P['W'], P['H']) is not None: return None
         for e in self.ev:
             if e['k'] == 'card' and e['t'] <= t < e['t'] + card_len(): return None
             if e['k'] == 'branch' and e['dur'] > 0 and e['t'] <= t < e['t'] + e['dur']: return None
-        return (st['bg'], repr(st['ov']), repr(sorted(st['gray'].items())), float(dk), float(bfk), cvk, float(zk), float(zx), float(zy), V['ob'], V['of'], V['om'], P['W'], P['H'])
+        return (st['bg'], ov, repr(sorted(st['gray'].items())), float(dk), float(bfk), cvk, float(zk), float(zx), float(zy), V['ob'], V['of'], V['om'], self.schuettel_px(t, P['W'], P['H']), P['W'], P['H'])
 
     def _eff_aktiv(self, t, hinten):
         """True, wenn zur Zeit t ein Effekt der Ebene (hinten/vorn) laeuft - der laeuft auf der CPU (Hybrid, siehe frame8)"""

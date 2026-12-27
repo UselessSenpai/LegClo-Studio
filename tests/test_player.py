@@ -30,5 +30,15 @@ def main(scenes=24):
     print("  %d scenes, %d pictures, memory of Python after each scene: %.0f to %.0f MB, %d threads" % (scenes, sum(n for n, _ in logs), min(memory), max(memory), threading.active_count())); assert not errors, errors[:5]
     assert sum(n for n, _ in logs) > 10 * scenes and View.n and threading.active_count() <= 8; assert memory[-1] < memory[0] + 60, memory
 
+    # a still picture has to be right again after the window has changed its size
+    import numpy as np
+    sc, p = P.scene(names[0]); sc.ev = [dict(k="bg", t=0.0, name="x", trans=0, fade=0.0)]; sc.total = 60.; sc.kg = None; s.Scene.bg = lambda o, n: np.repeat(np.repeat(np.linspace(.1, .9, P.H, dtype=np.float32)[:, None, None], P.W, 1), 3, 2); seen = []; clock = RP.Clock(); r = RP.Renderer(dict(root="", export="", resource="", W=P.W, H=P.H, fps=60, script=str(p), scene=sc, variants=[dict(choice=[], scene=sc)]), clock); ready = threading.Event()
+    class Still:
+        dirty = False; shown = True
+        def show_picture(self, comp, full): self.dirty = False; comp.picture(full); seen.append((int(full[8, :, :3].mean()), int(full[-8, :, :3].mean())))      # top and bottom of a gradient
+    r.view = v = Still(); r.error.connect(lambda m: errors.append(("still", m)), Qt.DirectConnection); r.ready.connect(lambda t: (clock.set(0., True), ready.set()), Qt.DirectConnection); r.start(); assert ready.wait(60); time.sleep(.4)
+    for _ in range(3): v.dirty = True; time.sleep(.2)
+    r.halt = True; assert r.wait(15000) and not errors, errors; print("  still picture, window changed 3 times: %s" % seen); assert len(seen) >= 4 and len(set(seen)) == 1 and seen[0][1] - seen[0][0] > 150, seen
+
 
 if __name__ == "__main__": main(*(int(a) for a in sys.argv[1:]))

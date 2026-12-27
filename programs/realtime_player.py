@@ -4,7 +4,7 @@ playing time straight into the window (window_gl.py; without a copy through the 
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 import os, sys, threading, time
 from pathlib import Path
 
@@ -245,7 +245,7 @@ class Renderer(QObject):
                 if not self.surface.shown:      # minimised or covered: nothing to draw, only the time goes on
                     self.tick.emit(fi / fps); last = -1; shown = -1; time.sleep(0.05); continue
             if self.is_soft and self.view is not None:
-                if self.view.dirty: last = -1
+                if self.view.dirty: last = -1; sc._ruhe = (None, None)      # the processor way keeps no finished picture: a still one is drawn again
                 if not self.view.shown: self.tick.emit(fi / fps); last = -1; shown = -1; time.sleep(0.05); continue
             if self._box_changed: self._box_changed = False; self._apply_box(); last = -1
             if fi == last:
@@ -279,7 +279,7 @@ class Renderer(QObject):
                 elif self.is_soft:
                     before = sc._ruhe[0]; b = s.Scene.frame8(sc, tq)
                     if b is None: s.Scene.cpu_picture(sc, comp, tq); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
-                    if self.view is not None and (before is None or sc._ruhe[0] != before or self.view.dirty): self.view.show_picture(comp, full)
+                    if self.view is not None and (before is None or sc._ruhe[0] != before): self.view.show_picture(comp, full)
                     cpu = (time.perf_counter() - a0) * 1000; self.n += 1; self.ms += cpu
                     if not same:
                         self.stats.add(tq, cpu, 0.0)
