@@ -35,16 +35,18 @@ _GL_JOBS = None      # 17.12.: one drawing thread for the whole program (see Ren
 
 
 def _go_first(on, raised=False):
-    """Windows: Watch goes slightly before other programs while a scene plays. Without it, another program that keeps a processor core busy left 10 of 60 pictures per second there; with it none was skipped.
+    """Windows: Watch and its pose program go slightly before other programs while a scene plays, and the calling (drawing) thread before both. Without it, another program that keeps a processor core busy left 10 of 60 pictures per second there.
     Returns whether the priority was raised (only from the normal one; one chosen by the user stays)."""
     if os.name != "nt" or not (on or raised): return False
     try:
         import ctypes
-        k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.GetPriorityClass.argtypes = [ctypes.c_void_p]; k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; me = k.GetCurrentProcess()
-        if on: return k.GetPriorityClass(me) == 0x20 and bool(k.SetPriorityClass(me, 0x8000))      # NORMAL_PRIORITY_CLASS -> ABOVE_NORMAL_PRIORITY_CLASS
-        k.SetPriorityClass(me, 0x20)
-    except Exception: pass  # noqa: BLE001  (then with the normal priority)
-    return False
+        k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = k.GetCurrentThread.restype = ctypes.c_void_p; k.GetPriorityClass.argtypes = [ctypes.c_void_p]; k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]; me = k.GetCurrentProcess()
+        if on and k.GetPriorityClass(me) != 0x20: return False
+        ok = bool(k.SetPriorityClass(me, 0x8000 if on else 0x20)); k.SetThreadPriority(k.GetCurrentThread(), 1 if on and ok else 0)      # ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS
+        s = sys.modules.get("story_render")
+        if s is not None: s.pose_first(on and ok)
+        return on and ok
+    except Exception: return False      # noqa: BLE001  (then with the normal priority)
 
 
 def _gl_worker(q):
@@ -95,9 +97,9 @@ class Renderer(QObject):
         self._done.clear(); _gl_queue().put(self._job)
 
     def _job(self):
-        raised = not self.halt and _go_first(True)
+        raised = False
         try:
-            if not self.halt: self.run()      # already skipped: nothing is prepared for it any more
+            if not self.halt: raised = _go_first(True); self.run()      # already skipped: nothing is prepared for it any more
         finally:
             _go_first(False, raised); self._write_log(); self._release_scenes(); window_gl.release()
             r_ = sys.modules.get("raster_gl")

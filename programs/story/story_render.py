@@ -82,6 +82,16 @@ STACK = 16      # poses per request for the figures; reading an answer stops Pyt
 _POSE_ALT = os.environ.get('LEGECLO_POSE_OLD') == '1'
 _OFF_LOCK = threading.Lock()
 _PS = [None]; _PS_LOCK = threading.Lock(); _PS_SINCE = [None]; PS_LIMIT = 20.0      # s: a request takes 5 to 50 ms, on a very slow computer not more than about one second
+_PS_FIRST = [False]
+def pose_first(on=None):
+    """Windows: the pose program goes slightly before other programs (on = True, while a scene plays) or not. Without a value: for a pose program that has just been started."""
+    if on is not None: _PS_FIRST[0] = bool(on)
+    p = _PS[0]
+    if os.name != 'nt' or p is None or (on is None and not _PS_FIRST[0]): return
+    try:
+        import ctypes
+        f = ctypes.windll.kernel32.SetPriorityClass; f.argtypes = [ctypes.c_void_p, ctypes.c_uint32]; f(int(p._handle), 0x8000 if _PS_FIRST[0] else 0x20)      # ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS
+    except Exception: pass  # noqa: BLE001
 def _ps_watch(p):
     """Ends a pose program that does not answer any more; the request then goes the way for a crashed one (new process)."""
     while p.poll() is None:
@@ -98,8 +108,8 @@ def _pose_server(args, env, binaer=False, names=False):
     with _PS_LOCK:
         try:
             if _PS[0] is None or _PS[0].poll() is not None:
-                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))      # Windows: normal priority. With a lower one the drawing waited up to 0.6 s for poses while another program was busy; below a video that is being saved it is lower by itself
-                threading.Thread(target=_ps_watch, args=(_PS[0],), daemon=True, name='legeclo-pose-watch').start()
+                _PS[0] = subprocess.Popen([NODE, SPINE, 'server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=1 << 20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))      # Windows: the priority of the program that starts it, see pose_first
+                threading.Thread(target=_ps_watch, args=(_PS[0],), daemon=True, name='legeclo-pose-watch').start(); pose_first()
                 if hasattr(os, 'setpriority'):      # preparing poses never takes time from the drawing
                     try: os.setpriority(os.PRIO_PROCESS, _PS[0].pid, 10)
                     except OSError: pass
