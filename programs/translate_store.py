@@ -604,17 +604,13 @@ def output_folder():
     return chosen_folder(QSettings("LegeClo", "Translate"), "output")
 
 
-# ---- approved translations, delivered with the program ----
-MISSING = re.compile(r"cs_(.*_gakuen|.*_teacher|kasukabe_kanon|asaka_ushio|sildra|snegurochka|littley|.*_little(_|$))", re.I)      # character stories that are left out of the approved translations
-
-
 class Approved:
     """All save files (*.json) of the folder Translate/Approved together. Only ticked entries count; for the same line the newest one. A file that cannot be read is noted and left out."""
     def __init__(self, folder, log=print):
         self.scenes = {}; self.texts = {}; self.files = []
         for p in sorted(Path(folder).glob("*.json")):
             try:
-                d = Store.read(p); new = [(self.scenes.setdefault(s.lower(), {}), l) for s, l in d["scenes"].items() if not MISSING.match(s)] + [(self.texts, d["texts"])]
+                d = Store.read(p); new = [(self.scenes.setdefault(s.lower(), {}), l) for s, l in d["scenes"].items()] + [(self.texts, d["texts"])]
                 for have, entries in new:
                     for k, e in entries.items():
                         if e.get("ok") and e["en"].strip() and better(e, have.get(k)): have[k] = e
