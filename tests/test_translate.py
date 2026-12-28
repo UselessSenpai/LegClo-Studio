@@ -49,8 +49,8 @@ def test_files_that_do_not_belong():
 
 
 def test_window_and_mark():
-    from PySide6.QtCore import QSettings
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import QObject, QSettings, Signal
+    from PySide6.QtWidgets import QApplication, QWidget
     import types
     app = QApplication.instance() or QApplication([]); import translate_pictures, translate_qt as tq      # noqa: E401
     class Pics(translate_pictures.Pictures):      # no pictures: they need the game folder
@@ -58,7 +58,17 @@ def test_window_and_mark():
         def open(self, *a): pass
         def want(self, *a, **k): return 0
         def close(self, *a): pass
-    keep = translate_pictures.Pictures, tq.script; jp, lines = scene(); d, a, b = stores(); name = "sc_test_3"; translate_pictures.Pictures = Pics; tq.script = lambda r, n: jp
+    class Voice(QObject):      # no sound: the libraries for it are not on every computer
+        failed = Signal(str); note = Signal(str)
+        def __init__(self, resource, parent=None): super().__init__(parent)
+        def toggle(self): pass
+        def play(self): pass
+        def close(self): pass
+        def set_parts(self, p): pass
+    class Bar(QWidget):
+        def __init__(self, voice, cfg): super().__init__()
+        def has_voice(self, x): pass
+    keep = translate_pictures.Pictures, tq.script, tq.Voice, tq.VoiceBar; tq.Voice = Voice; tq.VoiceBar = Bar; jp, lines = scene(); d, a, b = stores(); name = "sc_test_3"; translate_pictures.Pictures = Pics; tq.script = lambda r, n: jp
     try:
         ts.write(a.target(name), ts.with_texts(jp, {(l["rec"], l["arg"]): "Done %s" % l["key"] for l in lines})); a._version(name, a.target(name).read_bytes(), "B", ts.stamp(), own=False)
         page = types.SimpleNamespace(st=a, _lines={}, scene_file=lambda n: n, opt_res=lambda: "", _log=print); mark = lambda *n: tq_mark(page, list(n)); tq_mark = next(c for c in vars(tq).values() if isinstance(c, type) and "scene_mark" in vars(c)).scene_mark
@@ -69,7 +79,7 @@ def test_window_and_mark():
         w.keep(); assert not a.d["scenes"]      # only looking changes nothing
         w.show_line(0); w.save_line(); e = a.d["scenes"][name]; assert len(e) == 1 and e[lines[0]["key"]]["by"] == "B" and mark(name)[2]
         w.close(); app.processEvents()
-    finally: translate_pictures.Pictures, tq.script = keep
+    finally: translate_pictures.Pictures, tq.script, tq.Voice, tq.VoiceBar = keep
 
 
 def test_many_scenes_are_quick():
