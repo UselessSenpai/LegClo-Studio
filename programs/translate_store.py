@@ -11,7 +11,7 @@ names of files and effects.
 
 Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
 the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
-__version__ = "0.2.3"
+__version__ = "0.2.5"
 import calendar
 import hashlib
 import json
@@ -20,6 +20,7 @@ import re
 import struct
 import sys
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -38,9 +39,14 @@ FORMAT = 1
 VERSIONS = "Scenes.json"; IMPORTED = "texts_imported.json"
 
 
+LETTERS = re.compile(r"[\u3005-\u3007\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9d]")      # without punctuation
+
+
 def sha(b): return hashlib.sha1(b).hexdigest()[:16]
 def check(s): return hashlib.sha1(s.encode("utf-8")).hexdigest()[:12]
-def japanese(s): return bool(CJK.search(s or ""))
+def japanese(s):
+    """Japanese letters, or only signs in the Japanese form ("！？"). An English text may contain such a sign (～ is even on a button of Translate) and stays English."""
+    return bool(LETTERS.search(s or "")) or bool(CJK.search(s or "")) and not re.search("[A-Za-z]", s)
 def shown(s): return s.replace("$n", "\n")
 def stored(s): return re.sub(r"[ \t]*\r?\n[ \t]*", "$n", s.strip())
 
@@ -69,13 +75,22 @@ def lines_of(data):
     return out
 
 
+CHOICE_SIGNS = {"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2015": "-"}
+
+
+def choice_text(s):
+    """The game's font for the choices has neither curly quotation marks nor long dashes nor letters with accents: they would simply be missing in the picture (don't -> dont). The plain signs are in it."""
+    return "".join(CHOICE_SIGNS.get(c) or (unicodedata.normalize("NFD", c)[0] if "\u00c0" <= c <= "\u017f" else c) for c in s)
+
+
 def with_texts(data, new):
     """The script with other texts: new = {(number of the command, number of the argument): text}. Commands, times and names of files stay as they are."""
     head, pool0, recs = evsc._records(data); out = bytearray(data[:pool0]); pool = bytearray(); q = 44; left = dict(new)
-    for i, (_, a) in enumerate(recs):
+    for i, (op, a) in enumerate(recs):
         q += 8
         for k, (t, v) in enumerate(a):
             if t == 3:
+                if op == BRANCH_DISP and (i, k) in left: left[i, k] = choice_text(left[i, k])
                 b = left.pop((i, k), v).encode("utf-8") + b"\0"; b += b"\0" * (-len(b) % 4); struct.pack_into("<i", out, q + 4, len(pool)); pool += b
             q += 8
     if left: raise ValueError("no text in the script at %s" % sorted(left))
@@ -137,7 +152,7 @@ def better(new, old):
 
 class Store:
     def __init__(self, save, output, suggestions, log=print, user="", copies=None):
-        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}; self.ask = None; self.kept = set()      # ask(scene, there, new): replace a finished scene that somebody else made?
+        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}; self.ask = None; self.renamed = set(); self.kept = set()      # ask(scene, there, new): replace a finished scene that somebody else made?
         if self.path.is_file(): self.d = self.read(self.path)
 
     @staticmethod
@@ -269,6 +284,7 @@ class Store:
         if (en == old and ok == was) or (ok and not en.strip()): return False
         now = stamp(); self.d["texts"][check(jp)] = dict(en=en, ok=bool(ok), t=now, **self._by(self.d["texts"].get(check(jp)), en)); self.changed = True
         if en != old: self._note(now, where, old, en)
+        if ok or was: self.renamed.add(jp)
         self.write_texts(); return True
 
     def _note(self, now, where, old, new):
@@ -314,6 +330,11 @@ class Store:
             if k not in self.kept and self.ask and self.ask(scene, other, dict(by=self.authors(scene), t=self.last_change(scene))): pass
             else: self.kept.add(k); return None, "the output folder has another version of this scene, it was kept"
         write(p, new); self._version(scene, new, self.authors(scene)); return p, ""
+
+    def waits(self, scene, lines, renamed=()):
+        """Every line is ticked, but the finished scene is not there (the name of a speaker was translated only afterwards), or a name in it has changed. Scenes of somebody else are left alone."""
+        a, b = self.progress(scene, lines); there = self.target(scene).is_file()
+        return bool(b) and a == b and not self.names_missing(lines) and (not there or any(l["name"] in renamed for l in lines)) and not (there and self.foreign(scene, lines))
 
     def write_texts(self):
         """texts.json of the output: everything that is ticked."""
@@ -602,6 +623,16 @@ class Approved:
 
     def text(self, jp): return self.texts.get(check(jp), {}).get("en", "")
 
+    def last_change(self, name): return max([e.get("t") or "" for e in self.scenes.get(name.lower(), {}).values()], default="")
+
+    def why_not(self, name, original):
+        """Why there is no approved scene, for the log; "" if nobody has translated it."""
+        have = self.scenes.get(name.lower())
+        if not have: return ""
+        l = [x for x in lines_of(original) if japanese(x["text"])]; n = sum(1 for x in l if have.get(x["key"], {}).get("src") == check(x["text"]))
+        if n < len(l): return "the approved translation fits %d of %d Japanese lines of this script" % (n, len(l))
+        names = sorted({x["name"] for x in lines_of(original) if x["kind"] == "line" and japanese(x["name"]) and not self.text(x["name"])}); return "the approved translation has no English text for %d names of speakers" % len(names) if names else ""
+
     def scene(self, name, original):
         """The script with the approved text, or None: every Japanese line and every Japanese name needs an approved text that belongs to exactly this Japanese text."""
         have = self.scenes.get(name.lower())
@@ -645,10 +676,25 @@ def finished_texts(folder=None, approved_folder=None):
     a = approved(approved_folder); i = imported_texts(folder or output_folder()); return lambda jp: d.get(check(jp), "") or i.get(check(jp), "") or a.text(jp)
 
 
-def finished_scene(name, original, folder=None, approved_folder=None):
-    """Finished translation of a scene for Watch, or None: the own output folder first, then the approved translations. The own one only counts when it has the same commands as the script of the game folder."""
+def version(output, scene, data):
+    """Entry of a finished scene in Scenes.json: dict(sha, by, t, id), None without one or when the file was changed since then."""
+    try: v = json.loads((Path(output) / VERSIONS).read_text(encoding="utf-8")).get(scene.lower())
+    except (OSError, ValueError, AttributeError): return None
+    return v if isinstance(v, dict) and v.get("sha") == sha(data) else None
+
+
+def finished_scene(name, original, folder=None, approved_folder=None, log=None):
+    """Finished translation of a scene for Watch, or None (log is told why, if there is a translation that cannot be used): the own output folder first, then the approved translations. The own one only counts when it has the same commands as the script of the game folder."""
     p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc")
     if p.is_file():
         d = p.read_bytes()
-        if same_commands(d, original): return d
-    return approved(approved_folder).scene(name, original)
+        try: fits = same_commands(d, original)
+        except Exception: fits = False      # noqa: BLE001  (damaged file)
+        if fits:
+            newer = approved(approved_folder); new = newer.scene(name, original) if (v := version(p.parents[2], name, d)) and not v["id"] and v["t"] and newer.last_change(name) > v["t"] else None      # imported once, approved translation changed since then
+            if new and log: log("%s: the approved translation is newer than the imported scene and is used" % name)
+            return new or d
+        if log: log("%s: the finished translation %s is damaged or belongs to another version of the script and is not used" % (name, p))
+    a = approved(approved_folder); d = a.scene(name, original); why = "" if d or not log else a.why_not(name, original)
+    if why: log("%s: shown as in the game, %s" % (name, why))
+    return d

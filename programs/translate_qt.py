@@ -2,7 +2,7 @@
 """LegeClo Translate - translate the Japanese texts of the game, line by line. The pages are those of LegeClo Watch (Char Story, Story Theater, Reprint Events), but a scene opens in the translation window instead of
 the player: one still picture per line, the voice line with play/pause and speed, the English text to edit, back / next and Save for every line. Texts of the pages (titles, summaries, profiles, voice lines) are
 edited by a click on them. Data, save file and output: translate_store.py; pictures: translate_pictures.py. The game folder is only read."""
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -523,7 +523,7 @@ class SceneWindow(QDialog):
         self.head.setText("<b>%s</b>  -  %s" % (s, T("line %d of %d") % (self.i + 1, len(self.lines)))); done = bool(l) and self.st.line(s, l)[1]; full = b and a == b and self.st.target(s).is_file()
         other = self.st.finished_elsewhere(s, self.lines) if self.lines else None
         if other and not full: self.bar.setValue(self.bar.maximum())
-        self.state.setText(T("Scene finished and written to the output folder") if full else T("Finished scene, imported (%s)") % (other["by"] or T("unknown translator")) if other else T("Official English scene") if not b else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
+        self.state.setText(T("Scene finished and written to the output folder") if full else T("Finished scene, imported (%s)") % (other["by"] or T("unknown translator")) if other else T("All lines saved, but no English name yet for: %s") % ", ".join(self.st.names_missing(self.lines)) if b and a == b and self.st.names_missing(self.lines) else T("Official English scene") if not b else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
         by, when = self.st.who(s, l) if l else ("", ""); where = self.st.line(s, l)[2] if l else ""; self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else T(self.ORIGIN.get(where, "No English text yet")) if l else ""); self.sug.setEnabled(bool(l) and self.st.sug.line(s, l) not in ("", self.now()))
 
     def _check(self):
@@ -538,6 +538,12 @@ class SceneWindow(QDialog):
                     if not ok: out.append(T("Too long for the text box"))
                     elif size < 90: out.append(T("Long text: the game makes the letters smaller (%d %%)") % size)
                     if miss: out.append(T("Letters the game's font does not have: %s") % miss)
+                else:
+                    from choice_menu_image import check_text
+                    ok, miss = check_text(store.choice_text(t))
+                    if "$n" in t: out.append(T("A choice has only one line"))
+                    elif not ok: out.append(T("Too long for the button of the choice"))
+                    if miss.strip("$n") and "$n" not in t: out.append(T("Letters the game's font does not have: %s") % miss)
             except Exception as ex: self.log("fit: %s" % ex)      # noqa: BLE001
         self.note.setText("   ".join(out))
 
@@ -628,7 +634,7 @@ class TextWindow(QDialog):
 
 class TranslateWindow(watch_qt.WatchWindow):
     """The pages of Watch: a scene opens in SceneWindow, a click on a text opens TextWindow (buttons: right click)."""
-    changed = Signal(); LOG = "Translate_log.txt"
+    changed = Signal(); closed = Signal(); LOG = "Translate_log.txt"
 
     def __init__(self, images, data, st, tcfg):
         self.st = st; self.tcfg = tcfg; self.labels = store.Labels(lambda jp: st.text(jp)[0]); self.labels.add(list(data)); self.data3 = data; self.read_originals(); self.window = None; self._lines = {}
@@ -652,7 +658,7 @@ class TranslateWindow(watch_qt.WatchWindow):
         start = sum(1 for n in names[:part] if self.scene_file(n)); g = self.settings()
         self.window = w = SceneWindow(have, start if start < len(have) else 0, self.st, self.tcfg, watch_qt.PROJECT, g["resource"], g["player"], self._log, self); w.changed.connect(self.changed); w.setAttribute(Qt.WA_DeleteOnClose); w.finished.connect(self._scene_closed); w.show()
 
-    def _scene_closed(self, _=0): self.window = None; self.refresh()
+    def _scene_closed(self, _=0): self.window = None; self.refresh(); self.closed.emit()
 
     # ---- how far the scenes are ----
     def scene_mark(self, names):
@@ -721,7 +727,7 @@ class TranslateWindow(watch_qt.WatchWindow):
         return ("row", T("Voice line"), [(T("Name"), v, "name")] + [(T("Text"), p, "text") for p in v["parts"]]), [(v["sheet"], p["cue"]) for p in v["parts"]]
 
     def edit(self, title, fields, parts):
-        if TextWindow(title, fields, self.st, self.tcfg, self.opt_res(), parts, self, max([self.labels.count.get(x[1], 0) for x in fields], default=0)).exec(): self.refresh(); self.changed.emit()
+        if TextWindow(title, fields, self.st, self.tcfg, self.opt_res(), parts, self, max([self.labels.count.get(x[1], 0) for x in fields], default=0)).exec(): self.refresh(); self.changed.emit(); self.closed.emit()
 
     def refresh(self):
         """The new texts in all pages."""
@@ -849,6 +855,7 @@ class Main(QWidget):
             b = QPushButton(t); b.setToolTip(tip); b.clicked.connect(f); b.setFocusPolicy(Qt.NoFocus); h.addWidget(b)
         self.st.ask = self.ask_version; self.answer = None; self.st.user = cfg.value("user", "") or ""; self.user = QPushButton(); self.user.setToolTip(T("Your name is stored with every line you translate")); self.user.setFocusPolicy(Qt.NoFocus); self.user.clicked.connect(self.ask_user); h.insertWidget(0, self.user)
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(1000); self.timer.timeout.connect(self.save); self.w.changed.connect(lambda: self.timer.start()); self.labels()
+        self.first = True; self.names = set(); self.todo = []; self.w.closed.connect(self.names_done); QTimer.singleShot(3000, self.names_done)
 
     def ask_user(self):
         s, ok = QInputDialog.getText(self, "LegeClo Translate", T("Your name or nickname. It is stored with every line you translate, so that everybody can see later who translated what:"), text=self.st.user)
@@ -936,6 +943,22 @@ class Main(QWidget):
         if bad: t += "\n\n" + T("Not taken over, because they do not belong to the scripts of the game folder or cannot be read: %s") % (", ".join(sorted(bad)[:20]) + (" ..." if len(bad) > 20 else "")); self.w._log("import: refused: %s" % ", ".join(bad))
         self.w.refresh(); QMessageBox.information(self, "LegeClo Translate", t)
 
+    def names_done(self, at_once=False):
+        """Finished scenes that waited for the name of a speaker or contain a name that was changed elsewhere are written (again), a few at a time so that the window goes on answering."""
+        if self.w.window is not None and not at_once or at_once and not self.st.renamed and not self.todo: return      # when the window of the scene is closed
+        if self.st.renamed or self.first:
+            self.names |= self.st.renamed; self.st.renamed = set(); self.todo = [s for s in self.st.d["scenes"]]; self.first = False
+        end = time.monotonic() + 0.03
+        while self.todo and (at_once or time.monotonic() < end):
+            s = self.todo.pop(); name = self.w.scene_file(s)
+            if not name: continue
+            try:
+                l = self.w._lines.get(s) or store.lines_of(script(self.w.opt_res(), name)); self.w._lines[s] = l
+                if self.st.waits(s, l, self.names): self.w._log("%s: %s" % (name, self.st.finish(name, script(self.w.opt_res(), name), l)[0] or "not written"))
+            except Exception as ex: self.w._log("%s: %s" % (s, ex))      # noqa: BLE001
+        if self.todo: QTimer.singleShot(5, self.names_done)
+        else: self.names = set()
+
     def w_all(self):
         """Write every finished scene again (after joining save files or a new output folder)."""
         n = 0
@@ -964,6 +987,7 @@ class Main(QWidget):
     def closeEvent(self, e):
         if self.w.window is not None: self.w.window.close()
         if getattr(self, "local", None) is not None: self.local.stop(wait=True)
+        self.names_done(at_once=True)
         self.save(); self.w.close(); super().closeEvent(e)
 
 
