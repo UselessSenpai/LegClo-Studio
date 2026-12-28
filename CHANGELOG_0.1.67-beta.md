@@ -2,6 +2,16 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.67-beta (28 December 2026)
+
+### Fixed
+- LegeClo Translate: **a scene with all lines saved could stay unfinished without a word,** because the English name of a speaker was missing. The window of the scene now names the speaker. When the name is added or changed later, all scenes with it are written again by themselves, so that LegeClo Watch shows them.
+- **Signs in choices:** the game's font for the choices has no curly quotation marks, long dashes and accents. They were left out in the picture (don’t became dont). In translations the plain signs are written now. Dialogues keep the curly ones.
+- LegeClo Watch: a scene that was imported once hid a newer approved translation of the same scene. Now the newer one is shown, the log says so. Scenes of your own always come first.
+
+### Added
+- LegeClo Translate warns if a choice is too long for its button, has several lines or contains letters the font does not have.
+
 ## 0.1.66-beta (28 December 2026)
 
 ### Fixed

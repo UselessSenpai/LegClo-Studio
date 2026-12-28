@@ -1,5 +1,6 @@
 """LegeClo Translate: a finished scene of another translator (import) counts as finished and shows its text. Invented texts in a script of Data/Phone_Text."""
 import shutil
+import struct
 import time
 
 import common
@@ -94,6 +95,52 @@ def test_window_and_mark():
         w.show_line(0); w.save_line(); e = a.d["scenes"][name]; assert len(e) == 1 and e[lines[0]["key"]]["by"] == "B" and mark(name)[2]
         w.close(); app.processEvents()
     finally: translate_pictures.Pictures, tq.script, tq.Voice, tq.VoiceBar = keep
+
+
+def with_choice():
+    """A script with a choice and invented Japanese texts, or None."""
+    from adv_text_english import text_von_buendel
+    for p in sorted(common.SCRIPTS.glob("*.evsc.bytes"), reverse=True):
+        b = text_von_buendel(p)[3]
+        if struct.pack("<I", ts.BRANCH_DISP)[:2] not in b: continue
+        l = ts.lines_of(b)
+        if any(x["kind"] == "choice" for x in l): b = ts.with_texts(b, {(x["rec"], x["arg"]): "選択%d" % i for i, x in enumerate(l)}); return b, ts.lines_of(b)
+    raise AssertionError("no script with a choice")
+
+
+def test_signs_in_choices():
+    """The font of the choices has no curly quotation marks: LegeClo writes the plain ones; the dialogue keeps them."""
+    from choice_menu_image import check_text
+    jp, lines = with_choice(); _, a, _ = stores(); name = "sc_test_4"; t = "I don\u2019t \u201cknow\u201d \u2013 caf\u00e9"
+    for l in lines: a.set_line(name, l, t, True)
+    assert a.finish(name, jp, lines)[0]; out = ts.lines_of(ts.finished_scene(name, jp, a.output, a.output / "none")); assert {x["text"] for x in out if x["kind"] == "choice"} == {'I don\'t "know" - cafe'} and {x["text"] for x in out if x["kind"] == "line"} <= {t}
+    assert check_text(ts.choice_text(t)) == (True, "") and check_text("W" * 60)[0] is False and check_text("a\u2665")[1] == "\u2665"
+
+
+def test_name_added_later():
+    """All lines are saved, only the name of a speaker is missing: the scene is written as soon as the name is there, and again when it changes."""
+    import types
+    import translate_qt as tq
+    jp, _ = scene(); first = next(x for x in ts.lines_of(jp) if x["kind"] == "line"); jp = ts.with_texts(jp, {(first["rec"], 0): "話者名"}); lines = ts.lines_of(jp); _, a, _ = stores(); name = "sc_test_5"
+    for i, l in enumerate(lines): a.set_line(name, l, "Text %d" % i, True)
+    assert "names" in a.finish(name, jp, lines)[1] and not a.target(name).is_file(); keep = tq.script; tq.script = lambda r, n: jp
+    try:
+        app = types.SimpleNamespace(st=a, first=False, names=set(), todo=[], w=types.SimpleNamespace(window=None, _lines={}, scene_file=lambda n: n, opt_res=lambda: "", _log=print)); done = lambda: tq.Main.names_done(app, at_once=True)
+        for en in ("Speaker", "Other"): a.set_text("話者名", en, True, "Name"); done(); assert ts.lines_of(a.target(name).read_bytes())[lines.index(next(x for x in lines if x["key"] == first["key"]))]["name"] == en
+        was = a.target(name).stat().st_mtime_ns; a.set_text("別の人", "Somebody", True, "Name"); done(); assert a.target(name).stat().st_mtime_ns == was      # another name: not touched
+        ts.write(a.target(name), ts.with_texts(jp, {(l["rec"], l["arg"]): "B" for l in lines})); a._version(name, a.target(name).read_bytes(), "B", ts.stamp(), own=False); a.set_text("話者名", "Third", True, "Name"); done(); assert a.finished_elsewhere(name, lines)["by"] == "B"      # somebody else's scene stays
+    finally: tq.script = keep
+
+
+def test_newer_approved_translation():
+    """An imported scene no longer hides a newer approved one; an own scene always comes first."""
+    jp, lines = scene(); d, a, b = stores(); name = "sc_test_6"; ap = d / "Approved"; ap.mkdir(parents=True)
+    for l in lines: b.set_line(name, l, "New", True)
+    b.save(); shutil.copy(b.path, ap / "B.json"); old = ts.with_texts(jp, {(l["rec"], l["arg"]): "Old" for l in lines}); ts.write(a.target(name), old); said = []
+    first = lambda: ts.lines_of(ts.finished_scene(name, jp, a.output, ap, said.append))[0]["text"]
+    a._version(name, old, "B", "2026-01-01 00:00:00Z", own=False); assert first() == "New" and "newer" in said[0]
+    a._version(name, old, "B", "2099-01-01 00:00:00Z", own=False); assert first() == "Old"
+    a._version(name, old, "A", "2026-01-01 00:00:00Z", own=True); assert first() == "Old"
 
 
 def test_many_scenes_are_quick():

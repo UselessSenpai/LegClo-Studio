@@ -101,5 +101,12 @@ def bild(texte, W, H):
     return out
 
 
+def check_text(text):
+    """(fits on the button between its two edges, letters the font does not have) - for LegeClo Translate; the game neither breaks nor shrinks a choice."""
+    C = _daten(); F = C['font']; g = [F['zeichen'].get(str(ord(c))) for c in text]; L = C['lay']; b = L['platte']; s = L['schrift']['groesse'] / float(F['face']['m_PointSize'])
+    wide = sum(F['glyphen'][str(i)]['m']['m_HorizontalAdvance'] for i in g if i is not None) * s
+    return wide <= L['knopf'][0]['groesse'][0] - b['rand_links'] - b['rand_rechts'], ''.join(sorted({c for c, i in zip(text, g) if i is None}))
+
+
 def fehlende_zeichen():
     return sorted(_daten()['missing'])
