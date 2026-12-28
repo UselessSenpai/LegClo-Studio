@@ -11,7 +11,7 @@ names of files and effects.
 
 Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
 the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 import calendar
 import hashlib
 import json
@@ -38,9 +38,14 @@ FORMAT = 1
 VERSIONS = "Scenes.json"; IMPORTED = "texts_imported.json"
 
 
+LETTERS = re.compile(r"[\u3005-\u3007\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9d]")      # without punctuation
+
+
 def sha(b): return hashlib.sha1(b).hexdigest()[:16]
 def check(s): return hashlib.sha1(s.encode("utf-8")).hexdigest()[:12]
-def japanese(s): return bool(CJK.search(s or ""))
+def japanese(s):
+    """Japanese letters, or only signs in the Japanese form ("！？"). An English text may contain such a sign (～ is even on a button of Translate) and stays English."""
+    return bool(LETTERS.search(s or "")) or bool(CJK.search(s or "")) and not re.search("[A-Za-z]", s)
 def shown(s): return s.replace("$n", "\n")
 def stored(s): return re.sub(r"[ \t]*\r?\n[ \t]*", "$n", s.strip())
 
@@ -602,6 +607,14 @@ class Approved:
 
     def text(self, jp): return self.texts.get(check(jp), {}).get("en", "")
 
+    def why_not(self, name, original):
+        """Why there is no approved scene, for the log; "" if nobody has translated it."""
+        have = self.scenes.get(name.lower())
+        if not have: return ""
+        l = [x for x in lines_of(original) if japanese(x["text"])]; n = sum(1 for x in l if have.get(x["key"], {}).get("src") == check(x["text"]))
+        if n < len(l): return "the approved translation fits %d of %d Japanese lines of this script" % (n, len(l))
+        names = sorted({x["name"] for x in lines_of(original) if x["kind"] == "line" and japanese(x["name"]) and not self.text(x["name"])}); return "the approved translation has no English text for %d names of speakers" % len(names) if names else ""
+
     def scene(self, name, original):
         """The script with the approved text, or None: every Japanese line and every Japanese name needs an approved text that belongs to exactly this Japanese text."""
         have = self.scenes.get(name.lower())
@@ -645,10 +658,15 @@ def finished_texts(folder=None, approved_folder=None):
     a = approved(approved_folder); i = imported_texts(folder or output_folder()); return lambda jp: d.get(check(jp), "") or i.get(check(jp), "") or a.text(jp)
 
 
-def finished_scene(name, original, folder=None, approved_folder=None):
-    """Finished translation of a scene for Watch, or None: the own output folder first, then the approved translations. The own one only counts when it has the same commands as the script of the game folder."""
+def finished_scene(name, original, folder=None, approved_folder=None, log=None):
+    """Finished translation of a scene for Watch, or None (log is told why, if there is a translation that cannot be used): the own output folder first, then the approved translations. The own one only counts when it has the same commands as the script of the game folder."""
     p = Path(folder or output_folder()) / "adv" / "scenario" / (name + ".evsc")
     if p.is_file():
         d = p.read_bytes()
-        if same_commands(d, original): return d
-    return approved(approved_folder).scene(name, original)
+        try: fits = same_commands(d, original)
+        except Exception: fits = False      # noqa: BLE001  (damaged file)
+        if fits: return d
+        if log: log("%s: the finished translation %s is damaged or belongs to another version of the script and is not used" % (name, p))
+    a = approved(approved_folder); d = a.scene(name, original); why = "" if d or not log else a.why_not(name, original)
+    if why: log("%s: shown as in the game, %s" % (name, why))
+    return d

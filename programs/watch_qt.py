@@ -51,7 +51,7 @@ def scenes_in(resource):
     return sorted(p.name[:-len(".evsc.bytes")] for p in d.iterdir() if p.is_file() and p.name.lower().endswith(".evsc.bytes"))
 
 
-def provide_script(resource, work, name, translated=True):
+def provide_script(resource, work, name, translated=True, log=None):
     """Script text (TextAsset) from resource to <work>\\Export\\Text\\adv\\scenario\\<name>.evsc, written only if new or changed. Returns the path. Bundle missing: stop (no substitute).
     translated: a scene finished with LegeClo Translate is taken instead of the Japanese one."""
     from adv_text_english import text_von_buendel
@@ -62,7 +62,7 @@ def provide_script(resource, work, name, translated=True):
     if o is None:
         raise RuntimeError("%s: no TextAsset in the bundle - no clip" % name)
     if translated:
-        import translate_store; data = translate_store.finished_scene(name, data) or data
+        import translate_store; data = translate_store.finished_scene(name, data, log=log) or data
     target = Path(work) / "Export" / "Text" / "adv" / "scenario" / (name + ".evsc")
     target.parent.mkdir(parents=True, exist_ok=True)
     if not (target.is_file() and target.read_bytes() == data):
@@ -119,7 +119,7 @@ class SaveRun(QObject):
                 break
             work = Path(temp_folder.work_dir("legeclo_watch_work_"))      # per scene: converted files, scene plan - all temporary
             try:
-                evsc = provide_script(cfg["resource"], work, n)
+                evsc = provide_script(cfg["resource"], work, n, log=self.line.emit)
             except Exception as ex:      # noqa: BLE001
                 self.line.emit("%s: %s" % (n, ex)); self.done.emit(3, n, "", str(work)); continue
             if save:
@@ -185,7 +185,7 @@ class Preparation(QObject):
     def _run(self, cfg, n, low=False):
         begin = time.monotonic(); files = [0.0]; work = Path(temp_folder.work_dir("legeclo_realtime_")); result = dict(code=3, work=str(work))
         try:
-            evsc = provide_script(cfg["resource"], work, n); cfg["subs"] = "sidecar"
+            evsc = provide_script(cfg["resource"], work, n, log=self.line.emit); cfg["subs"] = "sidecar"
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"); (work / "tmp").mkdir(exist_ok=True); env["TEMP"] = env["TMP"] = str(work / "tmp")
             env["PATH"] = os.pathsep.join(paths.tool_dirs() + [env.get("PATH", "")]); env["LEGECLO_FILE_CACHE"] = temp_folder.file_cache()      # external programs only from Tools; converted game files are used again
             self.line.emit(T("== %s: preparing real-time playback ==") % n)

@@ -2,6 +2,13 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.66-beta (28 December 2026)
+
+### Fixed
+- LegeClo Translate took English texts with signs like ～ or ！ for Japanese: it warned about Japanese letters, scenes with such an official English line looked unfinished, and the text of an imported line with ～ was not shown.
+- **LegeClo Watch says why a translation is not used.** If a finished or approved translation does not fit the script of your game folder, the scene was shown in Japanese without a word. The log now names the reason (another version of the script, missing lines, missing names).
+- A damaged file in `Translate/Output` no longer keeps a scene from playing; Watch then uses the approved translation or the text of the game.
+
 ## 0.1.65-beta (28 December 2026)
 
 ### Changed

@@ -48,6 +48,20 @@ def test_files_that_do_not_belong():
     ts.write(a.target("sc_test_2"), b"broken"); time.sleep(0.6); assert a.imported("sc_test_2") is None
 
 
+def test_what_is_japanese():
+    for t in ("Hm～", "“Really？”", "Go！ ♪☆", "Tilde ～ and 「brackets」", ""): assert not ts.japanese(t), t
+    for t in ("テスト", "OKです", "！？", "……。", "A君", "々"): assert ts.japanese(t), t
+
+
+def test_watch_says_why():
+    jp, lines = scene(); d, a, _ = stores(); name = "sc_test_4"; ap = d / "Approved"; ap.mkdir(parents=True); log = []; get = lambda o=jp: ts.finished_scene(name, o, a.output, ap, log.append)
+    assert get() is None and not log      # nobody has translated it
+    for l in lines: a.set_line(name, l, "Hm～ %s" % l["key"], True)
+    a.save(); shutil.copy(a.path, ap / "a.json"); assert get() and not log
+    other = ts.with_texts(jp, {(lines[0]["rec"], lines[0]["arg"]): "ほか"}); assert get(other) is None and "%d of %d" % (len(lines) - 1, len(lines)) in log.pop()
+    ts.write(a.target(name), b"broken"); assert get() and "not used" in log.pop() and not log      # the approved one instead
+
+
 def test_window_and_mark():
     from PySide6.QtCore import QObject, QSettings, Signal
     from PySide6.QtWidgets import QApplication, QWidget
