@@ -6,12 +6,35 @@ Translate the Japanese texts of the game, line by line. Start: `Start_Translate.
 |---|---|---|
 | Input 1 | game folder (`GameData`, or the folder set in the options) | is only read |
 | Input 2 | `Translate/Suggestions` | texts made in advance (by an AI, not checked by a person); English only, no Japanese text inside |
+| Input 3, optional | `Translate/Originals` | your Japanese scripts, for **Original text** in scenes that are already in English: [where they go](#where-the-japanese-scripts-go) |
 | Output | `Translate/Output` | finished scenes (`adv/scenario/*.evsc`), `texts.json`, `Changelog.txt`, `Credits.txt` |
 | Save file | `Translate/Progress/Translation.save.json` | everything you have done, loaded again at the next start |
 
 After an update: Translate finds the safety copy of your work in `Documents/LegeClo Translate` and offers to restore it. **Save file → Restore** does the same by hand, also with the save file of an older version.
 
 Suggestions, output and save file can be changed in the bar at the bottom of the window. LegeClo Watch plays the finished scenes from the output folder.
+
+## Where the Japanese scripts go
+
+You only need this to see the Japanese text (**Original text**) in scenes that are **already in English**. Scenes that are still Japanese work without it.
+
+1. Open the folder of a **Japanese** version of the game: `...\files\resource\adv\scenario`.
+2. Copy the files in it (`<scene>.evsc.bytes`) into `Translate\Originals`, next to `page_texts.json`. Files named `<scene>.evsc` work, too. Do not rename or unpack them.
+3. Open the scene in LegeClo Translate and click **Original text** (F2).
+
+```
+LegeClo
+└─ Translate
+   └─ Originals
+      ├─ page_texts.json            (already there, leave it)
+      ├─ sc_main01_1.evsc.bytes     (your copies)
+      └─ ...
+```
+
+- `Originals\adv\scenario` works as well, if you prefer to copy the folders.
+- Instead of copying, you can click **Originals** at the bottom of the window and choose the folder that holds the files.
+- Do **not** put them into `GameData`: they would replace the English scripts of your game.
+- LegeClo does not contain these scripts. They are only read, never uploaded, and an update leaves them alone.
 
 ## A scene
 
@@ -34,7 +57,7 @@ Choose a scene as in Watch. It opens at the first line that is not saved yet.
 - `<name></name>` stands for the name of the player. Keep it.
 
 - The small buttons (♪ ☆ ♡ ...) insert special characters at the cursor. The game's font has all of them.
-- Scenes that are already in English: **Original text** needs the Japanese scripts. Copy them into `Translate/Originals` (files `<scene>.evsc` or `<scene>.evsc.bytes`) or choose another folder with the button **Originals**. LegeClo does not contain them.
+- Scenes that are already in English: **Original text** needs the Japanese scripts, see [above](#where-the-japanese-scripts-go).
 
 ## Titles, summaries, profiles, voice lines
 

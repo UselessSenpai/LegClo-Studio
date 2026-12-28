@@ -154,7 +154,7 @@ A scene that is still Japanese is not finished yet: every Japanese line and ever
 
 ## 3. LegeClo Translate
 
-With `Start_Translate.bat` you translate the Japanese scenes and page texts into English. You need the game data with the Japanese scripts in `GameData`; they are only read, never changed.
+With `Start_Translate.bat` you translate the Japanese scenes and page texts into English. You need the game data in `GameData`; it is only read, never changed. To see the Japanese text of scenes that are already in English, you also need the scripts of a Japanese version: [where they go](#where-the-japanese-scripts-go-japanese-text-in-scenes-that-are-already-english).
 At the first start, enter your name or nickname. It is stored with every line you translate, so everybody can see later who translated what.
 
 ### Translate a scene
@@ -190,9 +190,9 @@ The pages look like in Watch. Choose an episode, chapter or event the same way. 
 
 A click on the picture plays the voice.
 
-### Japanese text in scenes that are already English
+### Where the Japanese scripts go: Japanese text in scenes that are already English
 
-**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy them into `Translate\Originals`, either as `<scene>.evsc` or as `<scene>.evsc.bytes` from a Japanese game folder. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. The Japanese texts of the pages (names, titles, summaries, Legend Records, voice lines) are already part of LegeClo. For some character stories the Japanese text is missing.
+**Original text** also works there, but LegeClo does not contain the Japanese scripts. Copy the files from `...\files\resource\adv\scenario` of a Japanese game folder directly into `Translate\Originals` (`<scene>.evsc.bytes`; `<scene>.evsc` works, too). Do not put them into `GameData`. You can also choose another folder with the button **Originals** at the bottom of the window. The scripts are only read. The Japanese texts of the pages (names, titles, summaries, Legend Records, voice lines) are already part of LegeClo. For some character stories the Japanese text is missing.
 
 ### See what is already translated
 
