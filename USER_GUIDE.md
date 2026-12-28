@@ -198,11 +198,13 @@ A click on the picture plays the voice.
 
 | Mark | Meaning |
 |---|---|
-| Green tick | every line of the episode, chapter or event is saved |
+| Green tick | every line of the episode, chapter or event is saved, or its finished scenes were imported |
 | Orange number, e.g. 12/60 | begun: 12 of 60 lines are saved |
 | No mark | not begun, or already English in the game |
 
 In the list of characters, ✓ stands for a character with all episodes finished and ● for one that is begun. If the number is full but there is no tick, the name of a speaker is still missing. The marks also count the lines you took over from the save files of others.
+
+When you open an imported scene, you see its text, and at the top who made it. You can change it: a line you save goes into your own save file. The imported scene stays in use until all its lines are saved; then LegeClo Translate asks whether your version should replace it.
 
 ### Titles, summaries, profiles and voice lines
 
