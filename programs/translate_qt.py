@@ -2,7 +2,7 @@
 """LegeClo Translate - translate the Japanese texts of the game, line by line. The pages are those of LegeClo Watch (Char Story, Story Theater, Reprint Events), but a scene opens in the translation window instead of
 the player: one still picture per line, the voice line with play/pause and speed, the English text to edit, back / next and Save for every line. Texts of the pages (titles, summaries, profiles, voice lines) are
 edited by a click on them. Data, save file and output: translate_store.py; pictures: translate_pictures.py. The game folder is only read."""
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -516,12 +516,14 @@ class SceneWindow(QDialog):
         l = self.line(); t = self.st.sug.line(self.scenes[self.k], l) if l else ""
         if t: self.edit.setPlainText(store.shown(t))
 
-    ORIGIN = dict(game="Official English text of the game", suggestion="Suggestion, not checked by a person")
+    ORIGIN = dict(game="Official English text of the game", suggestion="Suggestion, not checked by a person", imported="From the imported scene")
 
     def _labels(self):
         s = self.scenes[self.k]; l = self.line(); a, b = self.st.progress(s, self.lines); self.bar.setMaximum(max(1, b)); self.bar.setValue(a); self.setWindowTitle("LegeClo Translate - %s" % s)
         self.head.setText("<b>%s</b>  -  %s" % (s, T("line %d of %d") % (self.i + 1, len(self.lines)))); done = bool(l) and self.st.line(s, l)[1]; full = b and a == b and self.st.target(s).is_file()
-        self.state.setText(T("Scene finished and written to the output folder") if full else T("Official English scene") if not b else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
+        other = self.st.finished_elsewhere(s, self.lines) if self.lines else None
+        if other and not full: self.bar.setValue(self.bar.maximum())
+        self.state.setText(T("Scene finished and written to the output folder") if full else T("Finished scene, imported (%s)") % (other["by"] or T("unknown translator")) if other else T("Official English scene") if not b else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
         by, when = self.st.who(s, l) if l else ("", ""); where = self.st.line(s, l)[2] if l else ""; self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else T(self.ORIGIN.get(where, "No English text yet")) if l else ""); self.sug.setEnabled(bool(l) and self.st.sug.line(s, l) not in ("", self.now()))
 
     def _check(self):
@@ -655,7 +657,7 @@ class TranslateWindow(watch_qt.WatchWindow):
     # ---- how far the scenes are ----
     def scene_mark(self, names):
         """(saved lines, all lines, finished) of the scenes of one entry, None if nobody has begun. Only then the scripts are read; the texts of a script stay in memory."""
-        if not any(self.st.d["scenes"].get(n.lower()) for n in names): return None
+        if not any(self.st.d["scenes"].get(n.lower()) or self.st.imported(n) for n in names): return None
         a = b = 0; done = True
         for n in names:
             f = self.scene_file(n)
@@ -663,7 +665,9 @@ class TranslateWindow(watch_qt.WatchWindow):
             if n.lower() not in self._lines:
                 try: self._lines[n.lower()] = store.lines_of(script(self.opt_res(), f))
                 except Exception as ex: self._log("%s: %s" % (n, ex)); self._lines[n.lower()] = []      # noqa: BLE001
-            l = self._lines[n.lower()]; x, y = self.st.progress(n, l); a += x; b += y
+            l = self._lines[n.lower()]; x, y = self.st.progress(n, l)
+            if self.st.finished_elsewhere(n, l): y = y or len(l); a += y; b += y; continue
+            a += x; b += y
             if x < y or y and self.st.names_missing(l): done = False
         return (a, b, done) if a else None
 

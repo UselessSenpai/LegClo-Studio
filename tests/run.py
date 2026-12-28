@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); bad = []
 def report(name, ok, t, text=""): print("%s  %-55s %6.1f s%s" % ("ok    " if ok else "FAILED", name, t, "\n" + text if text else ""), flush=True); bad.extend([] if ok else [name])
 
 
-for mod in ("test_poses", "test_playback"):      # functions
+for mod in ("test_poses", "test_playback", "test_translate"):      # functions
     try: m = importlib.import_module(mod)
     except Exception: report(mod, False, 0, traceback.format_exc()); continue
     for n in [n for n in vars(m) if n.startswith("test_")]:

@@ -2,6 +2,12 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.65-beta (28 December 2026)
+
+### Changed
+- LegeClo Translate: **imported scenes count as finished.** They get the green tick in all lists, the window of the scene says who made them, and it shows their text instead of the suggestion. Before, a scene that somebody else had already finished looked as if nobody had worked on it.
+- A line of an imported scene that you save unchanged keeps the name of its translator.
+
 ## 0.1.64-beta (27 December 2026)
 
 ### Fixed

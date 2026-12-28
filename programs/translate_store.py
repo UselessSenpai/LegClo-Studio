@@ -11,7 +11,7 @@ names of files and effects.
 
 Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
 the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 import calendar
 import hashlib
 import json
@@ -195,17 +195,20 @@ class Store:
         e = self.d["scenes"].get(scene.lower(), {}).get(l["key"]); return e if e and e["src"] == check(l["text"]) else None
 
     def line(self, scene, l):
-        """-> (English text, ticked, where it comes from: 'own', 'suggestion', 'game' (the script is already English) or '')."""
+        """-> (English text, ticked, where it comes from: 'own', 'imported' (finished scene of somebody else in the output folder), 'suggestion', 'game' (the script is already English) or '')."""
         e = self._entry(scene, l)
         if e: return e["en"], bool(e.get("ok")), "own"
+        x = self.imported(scene); t = x["lines"].get(l["key"]) if x else None
+        if t and t[0] == (l["kind"], l["sheet"], l["cue"]) and t[1] and not japanese(t[1]) and t[1] != l["text"]: return t[1], not japanese(l["text"]), "imported"
         if not japanese(l["text"]): return l["text"], True, "game"
         t = self.sug.line(scene, l); return t, False, "suggestion" if t else ""
 
     def set_line(self, scene, l, en, ok):
-        old, was, _ = self.line(scene, l)
+        old, was, where = self.line(scene, l)
         if en == old and ok == was: return False
         if ok and not en.strip(): return False
-        now = stamp(); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, **self._by(self._entry(scene, l), en)); self.changed = True
+        before = dict(en=old, by=self.imported(scene)["by"]) if where == "imported" else self._entry(scene, l)
+        now = stamp(); self.d["scenes"].setdefault(scene.lower(), {})[l["key"]] = dict(src=check(l["text"]), en=en, ok=bool(ok), t=now, **self._by(before, en)); self.changed = True
         if en != old: self._note(now, "%s, line %s" % (scene, l["key"]), old, en)
         return True
 
@@ -326,7 +329,7 @@ class Store:
         d = self.versions(); k = scene.lower()
         if data is None: d.pop(k, None)
         else: self.d.setdefault("id", uuid.uuid4().hex[:8]); d[k] = dict(sha=sha(data), by=self.user if by is None else by, t=t or stamp(), id=self.d["id"] if own else "")
-        write(self.output / VERSIONS, json.dumps(d, ensure_ascii=False, indent=1, sort_keys=True))
+        write(self.output / VERSIONS, json.dumps(d, ensure_ascii=False, indent=1, sort_keys=True)); self.forget_imported()
 
     def foreign(self, scene, lines=None):
         """The finished scene in the output folder does not come from this save file: dict(by, t), otherwise None. A scene without an entry (older LegeClo) belongs to this save file if nearly all of its lines are ticked here."""
@@ -338,6 +341,41 @@ class Store:
             a, b = self.progress(scene, lines)
             if a >= b - 1: return None
         return dict(by="", t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(p.stat().st_mtime)))
+
+    def imported(self, scene):
+        """Finished scene of somebody else in the output folder: dict(by, t, lines={key: (what it belongs to, text)}), otherwise None. The pages ask for every scene whenever they are drawn: the folder is looked at
+        not more than twice a second, and a file is read again only when it has changed."""
+        k = scene.lower(); own = [self.d.get("id")] + self.d.get("was", [])
+        if time.monotonic() - getattr(self, "_other_look", -1.0) >= 0.5 or self._other_dir != str(self.output):
+            if getattr(self, "_other_dir", None) != str(self.output): self._other = {}
+            self._other_dir = str(self.output); self._other_look = time.monotonic(); self._other_v = self.versions(); there = {}
+            try:
+                with os.scandir(self.output / "adv" / "scenario") as d:
+                    for f in d:
+                        if f.name.lower().endswith(".evsc"): i = f.stat(); there[f.name[:-5].lower()] = (f.path, i.st_mtime_ns, i.st_size)
+            except OSError: pass
+            self._other_files = there
+        f = self._other_files.get(k)
+        if not f: return None
+        c = self._other.get(k)
+        if c is None or c[0] != f:
+            try: b = Path(f[0]).read_bytes(); c = (f, sha(b), {l["key"]: ((l["kind"], l["sheet"], l["cue"]), l["text"]) for l in lines_of(b)})
+            except Exception as ex: self.log("%s cannot be read: %s" % (f[0], ex)); c = (f, "", {})      # noqa: BLE001
+            self._other[k] = c
+        if not c[2]: return None
+        v = self._other_v.get(k)
+        if v and v["sha"] == c[1]: return None if v["id"] and v["id"] in own else dict(by=v["by"], t=v["t"], lines=c[2])
+        e = self.d["scenes"].get(k, {})
+        if sum(bool(x.get("ok")) for x in e.values()) >= sum(not japanese(t) for _, t in c[2].values()) - 1: return None      # own scene of an older LegeClo, without an entry
+        return dict(by="", t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(f[1] / 1e9)), lines=c[2])
+
+    def forget_imported(self): self._other_look = -1.0
+
+    def finished_elsewhere(self, scene, lines):
+        """dict(by, t) when somebody else's finished scene is there and belongs to this script; Watch plays it, so it counts as finished although its lines are not in the save file."""
+        x = self.imported(scene)
+        if not x or len(x["lines"]) != len(lines) or any(x["lines"].get(l["key"], ("",))[0] != (l["kind"], l["sheet"], l["cue"]) for l in lines): return None
+        return dict(by=x["by"], t=x["t"])
 
     def last_change(self, scene): return max([e["t"] for e in self.d["scenes"].get(scene.lower(), {}).values()], default="")
 
