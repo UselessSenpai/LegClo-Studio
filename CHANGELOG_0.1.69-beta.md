@@ -2,6 +2,18 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.69-beta (29 December 2026)
+
+### Fixed
+- LegeClo Translate: **a finished scene could disappear from the output folder just by paging through it.** 1218 official English lines in 654 scenes have a space at the end. The text field drops it, and that counted as a change: the scene was open again. Your saved lines were not lost.
+- After **Save as**, and with a save file of an older version, your own finished scenes were shown as imported ones. They are recognised again, also those where it has already happened.
+- The list of changes got a half sentence for every short pause while typing. Now it is one entry per change.
+- The window of a scene could not be closed when the save file could not be written (disk full), and no other scene could be opened. A finished scene that cannot be written is now reported.
+- "Scene finished and written" was also shown when you had kept the version of another translator.
+- After an import, your own scenes that only waited for one of the imported names were written only at the next start.
+- After choosing another game folder or output folder, the marks of the lists still belonged to the former one.
+- Temporary folders of voices with a changed speed were left behind after a crash.
+
 ## 0.1.68-beta (29 December 2026)
 
 ### Changed
