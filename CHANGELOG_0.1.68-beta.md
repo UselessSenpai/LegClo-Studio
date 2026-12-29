@@ -13,7 +13,6 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - LegeClo Watch: a film file could stay open after its scene, then Windows did not delete the temporary folder at once.
 - LegeClo Watch: a picture of the pages that was damaged in the cache (Watch ended while writing it) was never made anew.
 - LegeClo Watch: the button of a voice line could stay on "playing" when its sound could not be written.
-- LegeClo Studio: two messages had lost their French and Japanese texts.
 
 ## 0.1.67-beta (28 December 2026)
 

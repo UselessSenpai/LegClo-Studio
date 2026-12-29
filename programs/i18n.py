@@ -1,5 +1,5 @@
 """Interface languages for LegeClo Studio (en, de, fr, ja). English is the source language of the texts in the code."""
-__version__ = "0.1.1"
+__version__ = "0.1.0"
 import re
 LANGS = [("en", "English"), ("de", "Deutsch"), ("fr", "Français"), ("ja", "日本語")]
 _lang = "en"
@@ -373,6 +373,8 @@ D = {
     "{what} to\n{d}\n{verb}?": ("{what} nach\n{d}\n{verb}?", "", ""),
     "Delete the markers for {n} selected scene(s) (also those set by hand)?\nNo files are deleted.": ("Merker für {n} gewählte Szene(n) löschen (auch von Hand gesetzte)?\nEs werden keine Dateien gelöscht.", "", ""),
     "No scene selected - delete the markers for ALL ({d} done, {f} failed), also those set by hand?\nNo files are deleted.": ("Keine Szene gewählt - Merker für ALLE ({d} fertige, {f} Fehlschläge) löschen, auch von Hand gesetzte?\nEs werden keine Dateien gelöscht.", "", ""),
+    "Not possible from the start:\n": ("Von Anfang an nicht möglich:\n", "", ""),
+    "Nothing to produce:\n": ("Nichts zu produzieren:\n", "", ""),
     "The sync cycle is running and converts missing files itself (on the first pass after the start). To convert manually stop the sync cycle first.": ("Der Rundlauf läuft und wandelt fehlende Dateien selbst um (beim ersten Durchlauf nach dem Start). Zum manuellen Umwandeln den Rundlauf erst stoppen.", "", ""),
     "Only the reward scene (engine, from the reward scene on)": ("Nur Reward-Szene (Engine, ab der Belohnungsszene)", "", ""),
     "60 frames/s (game frame rate, original)": ("60 Bilder/s (Spielbildrate, Original)", "", ""),
