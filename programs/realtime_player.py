@@ -4,7 +4,7 @@ playing time straight into the window (window_gl.py; without a copy through the 
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
 Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 import os, sys, threading, time
 from pathlib import Path
 
@@ -40,6 +40,28 @@ class Clock:
             if self.p0 is None: return
             if abs(e) > self.FAR: self.t0 = float(t); self.p0 = p; self.e = 0.0
             elif abs(e) > 0.06 or (self.e and abs(e) > 0.01): self.t0 = n; self.p0 = p; self.e = e
+
+
+class Cadence:
+    """Which picture is due. The clock and the screen never run quite equally (59.94 or 60.002 Hz): again and again a picture was shown twice and the next one left out, although there was time enough.
+    On a screen with as many pictures per second as the scene the screen leads: every refresh shows the next picture, as long as it is less than FAR away from the clock; only then one picture is left out or stays once.
+    On other screens, and when the pictures come irregularly, the clock decides as before."""
+    BEHIND = 1.6; AHEAD = -0.9; STEADY = 8      # pictures between the clock and the one that comes next; refreshes in step before the screen leads
+    def __init__(self, fps): self.ms = 1000.0 / fps; self.fps = fps; self.beat = 0.0; self.n = self.steady = 0; self.at = None; self.led = self.all = 0
+
+    def shown(self, now=None):
+        """A picture has just gone to the screen (the call came back with the refresh)."""
+        now = time.perf_counter() if now is None else now; d = None if self.at is None else (now - self.at) * 1000.0; self.at = now
+        if d is None or d > 12 * self.ms: self.steady = 0; return      # a pause
+        if d > 1.7 * self.ms: return      # one late picture: the step stays
+        self.n += 1; self.beat += (d - self.beat) * max(0.03, 1.0 / self.n); self.steady = self.steady + 1 if abs(self.beat / self.ms - 1.0) < 0.05 else 0
+
+    def due(self, t, last, limit):
+        """Number of the picture for time t. last = the one shown before (-1 = none), limit = the last one that may be shown (choice menu, end)."""
+        fi = int(t * self.fps + 1e-6); d = t * self.fps - (last + 1); lead = self.steady >= self.STEADY and last >= 0 and self.AHEAD < d < self.BEHIND
+        if lead: fi = max(last, last + 1 if last < limit else last)
+        elif self.steady >= self.STEADY and last - 2 <= fi < last: fi = last      # never back by a picture or two
+        fi = min(fi, limit); new = fi != last; self.all += new; self.led += new and lead; return fi
 
 
 _GL_JOBS = None      # 17.12.: one drawing thread for the whole program (see Renderer)
@@ -113,7 +135,7 @@ class Renderer(QObject):
 
     def __init__(self, cfg, clock, surface=None):
         super().__init__(); self.surface = surface; self.is_direct = self.is_soft = False; self.view = None; self.stats = None; self.cfg = cfg; self.clock = clock; self.halt = False; self.n = 0; self.ms = 0.0
-        self.scenes = {}; self.active = (); self.chosen = []; self._reported = None; self._done = threading.Event(); self.boxes = []; self.box_on = True; self.opacity = None; self._box_changed = False
+        self.scenes = {}; self.active = (); self.chosen = []; self._reported = None; self._done = threading.Event(); self.boxes = []; self.box_on = True; self.opacity = None; self._box_changed = False; self._menus = None
 
     def start(self):
         self._done.clear(); _gl_queue().put(self._job)
@@ -143,6 +165,7 @@ class Renderer(QObject):
         try:
             if self.stats is not None:
                 self.stats.stop()
+                if getattr(self, "step", None) is not None and self.step.all: self.stats.note("in step with the screen %.0f %% of the time (%.2f ms from one refresh to the next)" % (100 * self.step.led / max(1, self.step.all), self.step.beat))
                 if getattr(self, "detail", None) is not None and self.detail.n[0]: self.stats.note("%.0f %% of the pictures with simple figures (1 instead of 4 samples), because full ones took too long" % (100 * self.detail.share()))
                 for sc in self.scenes.values(): self.stats.steps(getattr(sc, "_hyb", None))
                 self.stats.write()
@@ -154,7 +177,7 @@ class Renderer(QObject):
         import gc
         gc.enable()
         scenes = list(self.scenes.values()) + [self.cfg.get("scene")] + [v.get("scene") for v in self.cfg.get("variants") or []]
-        self.scenes.clear(); self.boxes.clear(); self.cfg["scene"] = None
+        self.scenes.clear(); self.boxes.clear(); self._menus = None; self.cfg["scene"] = None
         for v in self.cfg.get("variants") or []:
             v["scene"] = None
         for sc in scenes:
@@ -185,8 +208,11 @@ class Renderer(QObject):
         return self._done.wait(None if ms is None else ms / 1000.0)
 
     def menus(self):
+        """Choices of the scene; asked for with every look at the clock, so the script is searched only once."""
         sc = self.scenes.get(self.active)
-        return [e for e in sc.ev if e["k"] == "branch"] if sc is not None else []
+        if sc is None: return []
+        if self._menus is None or self._menus[0] is not sc: self._menus = (sc, [e for e in sc.ev if e["k"] == "branch"])
+        return self._menus[1]
 
     def choose(self, k):
         """Choice at the open menu -> variant whose list of choices starts like this (the timeline up to the menu is the same in all). Returns the key of the variant."""
@@ -252,7 +278,7 @@ class Renderer(QObject):
             self.error.emit("%s: %s" % (type(ex).__name__, ex)); return
         watch = self.stats.watchdog(); import live_size; f_ = os.environ.get("LEGECLO_SAMPLES", ""); detail = self.detail = live_size.Detail(fps, int(f_) if f_ in ("1", "2") else None)
         if comp is not None: comp.samples(detail.samples)
-        last = -1; shown = -1; queries = []; timed = []; trim = 0; failed = 0
+        step = self.step = Cadence(fps); last = -1; shown = -1; queries = []; timed = []; trim = 0; failed = 0
         if self.is_direct:
             try: queries = [RG._ctx.query(time=True) for _ in range(4)]
             except Exception: queries = []      # noqa: BLE001  (then only the CPU time is known)
@@ -264,6 +290,7 @@ class Renderer(QObject):
                 t = m_[k_]["t"]
                 if self._reported != k_: self._reported = k_; self.menu.emit(list(m_[k_]["texte"]), float(t))
             fi = int(t * fps + 1e-6)
+            if self.is_direct: fi = step.due(t, shown, int((m_[k_]["t"] if k_ < len(m_) else sc.total - 1e-3) * fps + 1e-6))
             if self.is_direct:
                 if self.surface.dirty: last = -1
                 if not self.surface.shown:      # minimised or covered: nothing to draw, only the time goes on
@@ -273,7 +300,7 @@ class Renderer(QObject):
                 if not self.view.shown: self.tick.emit(fi / fps); last = -1; shown = -1; time.sleep(0.05); continue
             if self._box_changed: self._box_changed = False; self._apply_box(); last = -1
             if fi == last:
-                time.sleep(0.001); continue
+                d_ = (fi + 1) / fps - self.clock.now(); time.sleep(0.001 if d_ < 0.004 else min(d_ - 0.003, 0.006)); continue      # not a thousand times per second: with one or two processor cores that time is missing elsewhere
             if shown >= 0 and fi > shown + 1 and fi - shown < fps: self.stats.skipped += fi - shown - 1
             if shown >= 0 and abs(fi - shown) > fps / 2: detail.jumped()
             same = fi == shown; last = shown = fi; tq = fi / fps; a0 = time.perf_counter(); watch.begin(tq)
@@ -289,7 +316,7 @@ class Renderer(QObject):
                         s.Scene.cpu_picture(sc, comp, tq); self.stats.cpu_way(getattr(sc, "_gl_nein", None)); before = None
                     cpu = (time.perf_counter() - a0) * 1000
                     if self.surface.shown:      # an unchanged picture too: after a still picture the graphics card had gone to sleep, and the next change hung for 100 to 150 ms
-                        d_ = self.surface.show_picture(comp); self.stats.window(d_); failed = failed + 1 if d_ is None and self.surface.shown else 0      # not part of the work: here the driver waits for the screen (60 pictures per second)
+                        d_ = self.surface.show_picture(comp); step.shown(); self.stats.window(d_); failed = failed + 1 if d_ is None and self.surface.shown else 0      # not part of the work: here the driver waits for the screen (60 pictures per second)
                     gpu = timed[0].elapsed / 1e6 if len(timed) >= len(queries) > 0 else 0.0      # result of 3 pictures ago: asking for it does not wait for the graphics card
                     self.n += 1; self.ms += max(cpu, gpu)
                     if not same:

@@ -38,11 +38,17 @@ def main():
     def slow(o, m, i):
         if i < m["pos"]: back.append(threading.get_ident() == me); time.sleep(.09)
         read(o, m, i)
-    S._mv_lesen = slow; worst = 0.; begin = time.perf_counter(); f = 0
-    while f < 730:      # 60 pictures a second, more than three passes of 100 film pictures
-        time.sleep(max(0, begin + f / 60 - time.perf_counter())); a = time.perf_counter(); r = sc.movie_frame(mv, mv["t"] + f / 60, u8=True); worst = max(worst, time.perf_counter() - a); assert np.array_equal(r, right[sc._film_nr(mv, mv["t"] + f / 60)]), f
-        f += 6 if f in (198, 397, 599) else 1
-    print("  film started anew %d times, longest wait %.0f ms" % (len(back), worst * 1000)); assert len(back) >= 3 and not any(back) and worst < .06, (back, worst)
+    def play(room):
+        """Little memory: only the beginning of the loop is kept, the film thread winds the file back. Enough: after the first round nothing is read any more."""
+        nonlocal sc
+        os.environ["LEGECLO_LOOPS_MB"] = str(room); sc = scene("cs_asaka_ushio_02"); sc._film_thread(); back.clear(); reads = []; worst = 0.; begin = time.perf_counter(); f = 0; S._mv_lesen = lambda o, m, i: (reads.append(f), slow(o, m, i))
+        while f < 730:      # 60 pictures a second, more than three passes of 100 film pictures
+            time.sleep(max(0, begin + f / 60 - time.perf_counter())); a = time.perf_counter(); r = sc.movie_frame(mv, mv["t"] + f / 60, u8=True); worst = max(worst, time.perf_counter() - a); assert np.array_equal(r, right[sc._film_nr(mv, mv["t"] + f / 60)]), f
+            f += 6 if f in (198, 397, 599) else 1
+        return worst, reads
+    worst, _ = play(1); print("  film started anew %d times, longest wait %.0f ms" % (len(back), worst * 1000)); assert len(back) >= 3 and not any(back) and worst < .06, (back, worst)
+    worst, reads = play(2000); late = [x for x in reads if x > 420]; print("  whole loop in the memory: started anew %d times, longest wait %.0f ms, %d pictures read after the second round" % (len(back), worst * 1000, len(late))); assert not any(back) and worst < .06 and not late, (back, worst, late)
+    del os.environ["LEGECLO_LOOPS_MB"]
     # the first film and every change to another one (its file answers slowly at first): prepared by the film thread too
     def cold(o, m, i):
         if m["pos"] < 0: time.sleep(.09)
@@ -51,7 +57,7 @@ def main():
     for e in films:
         for f in range(12): a = time.perf_counter(); r = sc.movie_frame(e, e["t"] + f / 60, u8=True); d = time.perf_counter() - a; waits += [d] if f == 0 else []; assert np.array_equal(r, right[sc._film_nr(e, e["t"] + f / 60)]); time.sleep(max(0, 1 / 60 - d))
         time.sleep(.3)
-    kept = sum(len(m["head"]) for k, m in sc.bgc.items() if str(k).startswith("mv:")); print("  first picture of %d films after %s ms, %d pictures kept" % (len(films), "/".join("%.0f" % (x * 1000) for x in waits), kept)); assert len(films) >= 3 and max(waits) < .04 and kept <= 2 * s.FILM_HEAD, (waits, kept)
+    kept = sum(len(m["head"]) for k, m in sc.bgc.items() if str(k).startswith("mv:")); print("  first picture of %d films after %s ms, %d pictures kept" % (len(films), "/".join("%.0f" % (x * 1000) for x in waits), kept)); assert len(films) >= 3 and max(waits) < .04 and kept <= 13 + s.FILM_HEAD, (waits, kept)      # the 12 pictures seen of the film that is running (its whole loop stays), and nothing of the ones before
     # jumping about while the film thread reads
     S._mv_lesen = read; rs = np.random.RandomState(3); n = 0
     for _ in range(12):

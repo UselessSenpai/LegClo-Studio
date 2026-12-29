@@ -1444,6 +1444,13 @@ class _Voraus:
 
 
 FILM_HEAD = 5      # first pictures of a looping film that stay in the memory: time to wind the file back (30 to 50 ms, longer on a slow disk) without holding up the drawing
+FILM_LOOP = 240      # a loop of at most so many pictures stays in the memory as a whole while it is running, if there is room (_film_keep): from the second round on nothing is read or enlarged again
+def _film_keep(one, n):
+    """How many pictures of a looping film with n pictures of `one` bytes stay in the memory: all, or only the beginning. At most a sixth of the free memory, 600 MB (LEGECLO_LOOPS_MB = another limit)."""
+    try: room = int(os.environ['LEGECLO_LOOPS_MB'])
+    except (KeyError, ValueError):
+        import hardware; room = min(600, hardware.free_mb() // 6)
+    return n if n <= FILM_LOOP and one * n <= room << 20 else FILM_HEAD
 class FilmBild:
     """Film picture in its own size (B G R), which the graphics card enlarges (raster_gl.Compositor.begin_film)."""
     __slots__ = ('im',)
@@ -1782,7 +1789,8 @@ class Scene:
                 if r is None: r = self._mv_job(m, idx)
             if r is None: m['pf'] = None; return None
             m['c8'] = (idx, r)
-            if loop and idx < FILM_HEAD: m['head'].setdefault(idx, r)
+            if m['keep'] is None: m['keep'] = _film_keep(r.im.nbytes if isinstance(r, FilmBild) else r.nbytes, m['ng'])
+            if loop and idx < m['keep']: m['head'].setdefault(idx, r)
             nx = (idx + 1) % m['ng'] if loop else min(idx + 1, m['ng'] - 1)
             while nx in m['head'] and nx != idx: nx = (nx + 1) % m['ng'] if loop else min(nx + 1, m['ng'] - 1) if nx < m['ng'] - 1 else idx      # the next one that has to be read
             if nx != idx and (m['pf'] is None or m['pf'][0] != nx):
@@ -1850,7 +1858,7 @@ class Scene:
             p = self.movie_path(mv['name']); cap = cv2.VideoCapture(str(p)) if p else None
             fps_, n_ = movie_timing(mv['name']); cnt_ = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap else 0
             if cap and cnt_ < n_: raise FilmLaengeFehlt('Movie %s: mp4 has only %d frames, the game file %d - assignment without evidence, no clip is created' % (mv['name'], cnt_, n_))
-            self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None, head={}, lock=threading.RLock())
+            self.bgc[key] = dict(cap=cap, fps=fps_, n=cnt_, ng=n_, pos=-1, last=None, raw=None, last8=None, pf=None, c8=None, head={}, keep=None, lock=threading.RLock())
         return self.bgc[key]
     def _muster_weg(self, cid):
         """True if the model has several face patterns (anim_name uses the pattern path GetAnimationNameByFacePatternAndType)."""
@@ -2021,6 +2029,13 @@ class Scene:
         """Real time: the scene is over, the thread of vorausschauen_hinten ends."""
         self._vs_ende = True; ev_ = getattr(self, '_vs_ev', None)
         if ev_ is not None: ev_.set()
+        ex_ = getattr(self, '_mvex', None)
+        if ex_ is not None: ex_.shutdown(wait=True, cancel_futures=True); self._mvex = None      # at most one film picture is still being read; afterwards nothing holds the film files any more (Windows does not delete open ones)
+        for m in [getattr(self, '_mv_now', None), getattr(self, '_mv_next', None)] + [v for k, v in list(self.bgc.items()) if str(k).startswith('mv:') and isinstance(v, dict)]:
+            if m is None: continue
+            m['head'].clear(); m['raw'] = m['last'] = m['last8'] = m['c8'] = m['pf'] = None
+            if m['cap']: m['cap'].release()
+        self._mv_now = self._mv_next = None
     def _effekt_stapel(self, c, name, fi):
         n_ = 12; fps_ = max(24.0, float(P['SPR_FPS']))
         for j, d_ in enumerate(pose_daten([c['dir'], c['stem'], c['an'], ','.join('%.5f' % ((fi + j) / fps_) for j in range(n_))])): self.cache[('eff', name, fi + j)] = self._packed(d_)

@@ -6,7 +6,7 @@
 Resource textures are cached as PNG in programs/watch_cache/ (not published; rebuilt from the game files when missing).
 QImage only (thread-safe); the window turns them into QPixmap.
 """
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 import json
 import threading
 from pathlib import Path
@@ -140,10 +140,8 @@ class Images:
             if k in self.img:
                 return self.img[k]
         out = CACHE / "res" / (rel.replace("/", "__") + ".png")
-        im = None
-        if out.is_file():
-            im = QImage(str(out))
-        else:
+        im = QImage(str(out)) if out.is_file() else None
+        if im is None or im.isNull():      # not there yet, or damaged (Watch ended while it was written): made anew
             src = self.res / rel
             if src.is_file():
                 try:
@@ -153,7 +151,7 @@ class Images:
                     spr = [o for o in env.objects if o.type.name == "Sprite"]
                     obj = (spr or tex)[0] if (spr or tex) else None
                     if obj is not None:
-                        obj.read().image.save(str(out))
+                        part = out.with_name("%s.%d.part.png" % (out.stem, threading.get_ident())); obj.read().image.save(str(part)); part.replace(out)
                         im = QImage(str(out))
                 except Exception:      # noqa: BLE001  (unreadable bundle: no picture)
                     im = None
