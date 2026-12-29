@@ -1,4 +1,4 @@
-# LegeClo Studio 0.1.69-beta
+# LegeClo Studio 0.1.70-beta
 
 > **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
@@ -71,7 +71,7 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
 - **`Update.bat`** brings the folder to the newest version. Only program files are replaced; game files, exports, settings and own translations stay as they are.
-- Version: `0.1.69-beta` for Studio and Watch. It is also in the name of the changelog and in the options of Watch. All changes and known issues: [CHANGELOG_0.1.69-beta.md](CHANGELOG_0.1.69-beta.md).
+- Version: `0.1.70-beta` for Studio and Watch. It is also in the name of the changelog and in the options of Watch. All changes and known issues: [CHANGELOG_0.1.70-beta.md](CHANGELOG_0.1.70-beta.md).
 - Tests: `python tests/run.py` (no game files needed). GitHub runs them on Windows and Linux for every change of the program.
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - External programs (uv/Python, ffmpeg, vgmstream, Node.js, adb) are downloaded by the setup from their official sources and keep their own licences (see the user guide).
