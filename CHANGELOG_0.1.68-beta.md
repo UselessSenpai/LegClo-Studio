@@ -2,6 +2,18 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.68-beta (29 December 2026)
+
+### Changed
+- LegeClo Watch: **looping films need far less work.** Every loop was read from its file and enlarged again and again. Now its finished pictures stay in the memory while the loop is running (at most a sixth of the free memory, 600 MB), nothing is saved to the disk. Without a graphics card, 1280x720: 11 ms before, 0.9 ms now per picture; the pictures are exactly the same.
+- LegeClo Watch: **smoother on screens with 60 Hz.** The clock of the scene and the screen never run quite equally, so a picture was shown twice and the next one left out again and again. Now the screen sets the rhythm. The performance log says how much of the time that worked. Only where the graphics card draws straight into the window.
+- The player no longer looks at the clock up to a thousand times per second while it waits, and no longer searches the script for choices each time.
+
+### Fixed
+- LegeClo Watch: a film file could stay open after its scene, then Windows did not delete the temporary folder at once.
+- LegeClo Watch: a picture of the pages that was damaged in the cache (Watch ended while writing it) was never made anew.
+- LegeClo Watch: the button of a voice line could stay on "playing" when its sound could not be written.
+
 ## 0.1.67-beta (28 December 2026)
 
 ### Fixed

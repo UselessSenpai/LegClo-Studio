@@ -3,7 +3,7 @@ The way of drawing is chosen by what works on this computer, tried out and not a
   direct     the graphics card draws straight into the window (NVIDIA, AMD, Intel, Qualcomm - every driver with OpenGL 3.3)
   copy       the graphics card draws, the finished picture is copied through the main memory (no OpenGL in windows)
   processor  no usable graphics card: everything is drawn by all cores of the processor (raster_soft, same picture)"""
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 import os
 import platform
 import sys
@@ -67,6 +67,19 @@ def detect():
         pass
     _CACHE.update(cpu=cpu, arch=_arch(), threads=os.cpu_count() or 1, ram=ram, cards=cards)
     return _CACHE
+
+
+def free_mb():
+    """Memory of the computer that is free now, in MB (2000 if the system does not say)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class M(ctypes.Structure):
+                _fields_ = [("n", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(x, ctypes.c_ulonglong) for x in "abcdefg"]
+            m = M(); m.n = ctypes.sizeof(m); return int(m.b >> 20) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 2000
+        with open("/proc/meminfo") as f: return next(int(l.split()[1]) >> 10 for l in f if l.startswith("MemAvailable"))
+    except Exception: return 2000      # noqa: BLE001
 
 
 def report(way, renderer, version, reason=""):

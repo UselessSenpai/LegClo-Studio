@@ -133,3 +133,32 @@ def test_particles_start_at_once():
     import particles_unity as PU
     y = PU.System.__new__(PU.System); c = lambda lo, hi: (lambda x, r: lo + (hi - lo) * r); y.__dict__.update(name="t", idx=0, world=False, R=np.eye(3), T=np.zeros(3), S=np.ones(3), length=5., prewarm=True, loop0=True, maxn=5000, life=c(4., 4.), speed=c(.5, 1.5), size3=False, rot3=False, grav=c(0., 0.), maxlife=4., sz=[c(.1, .3)], ro=[c(0., 6.)], col0=lambda x, r: np.ones((len(x), 4)), colm=None, rate=50., bursts=[], shape=5, M1=np.eye(3), T1=np.zeros(3), vel=None, velrand=False, orb=0., orby=0., szm=None, rom=None, noise=None, clamp=None, rows=1)
     y.at(1 / 60, 5); y.at(0., 5); a = {k: v.copy() for k, v in y.a.items()}; n = [0]; step = y.step; y.step = lambda: (n.__setitem__(0, n[0] + 1), step()); y.at(1., 5); y.at(0., 5); assert n[0] < 80 and all((a[k] == y.a[k]).all() for k in a)
+
+
+def test_in_step_with_the_screen():
+    """The clock against screens with nearly 60 Hz, 200 s each: hardly a picture twice or left out. The way before is counted too. A screen with 144 Hz and irregular pictures are left to the clock."""
+    import realtime_player as RP
+    rnd = random.Random(1)
+    def watch(hz, led):
+        c = RP.Cadence(60); t = 0.3; last = -1; twice = out = 0; far = 0.0
+        while t < 200:
+            fi = c.due(t + rnd.uniform(-.0008, .0008), last, 10 ** 6) if led else int((t + rnd.uniform(-.0008, .0008)) * 60 + 1e-6)
+            if t > 1: twice += fi == last; out += max(0, fi - last - 1); far = max(far, abs((fi + .5) / 60 - t))
+            last = fi; t += 1 / hz; c.shown(t + rnd.uniform(-.001, .001))
+        return twice, out, c.led / max(1, c.all), far
+    for hz in (59.94, 59.95, 60.0, 60.002, 59.997, 60.05):
+        a, b = watch(hz, False), watch(hz, True); print("  %.3f Hz: before %d twice, %d left out; now %d and %d, at most %.0f ms from the clock" % (hz, a[0], a[1], b[0], b[1], b[3] * 1000)); assert b[0] + b[1] <= 200 * abs(hz - 60) + 2 and b[2] > .97 and b[3] < .045
+    assert watch(144, True)[2] == 0 and watch(30, True)[2] == 0
+    c = RP.Cadence(60); [c.shown(i / 60) for i in range(30)]; assert c.due(1.0, 59, 60) == 60 and c.due(1.0, 60, 60) == 60 and c.due(1.0, 61, 999) == 61 and c.due(30.0, 61, 9999) == 1800 and c.due(0.5, 61, 9999) == 30      # menu, pause, jumps
+
+
+def test_whole_loop_stays():
+    """How much of a looping film stays in the memory, and that nothing is left of it after the scene."""
+    import os
+    old = os.environ.pop("LEGECLO_LOOPS_MB", None)
+    try:
+        os.environ["LEGECLO_LOOPS_MB"] = "200"; assert s._film_keep(3 << 20, 60) == 60 and s._film_keep(8 << 20, 60) == s.FILM_HEAD and s._film_keep(1000, 5000) == s.FILM_HEAD
+        os.environ.pop("LEGECLO_LOOPS_MB"); import hardware; assert hardware.free_mb() > 0
+    finally: os.environ.pop("LEGECLO_LOOPS_MB", None); old and os.environ.update(LEGECLO_LOOPS_MB=old)
+    class Cap: gone = False; release = lambda o: setattr(o, "gone", True)
+    sc = scene(); sc.bgc = {}; m = dict(head={0: 1}, raw=1, last=1, last8=1, c8=(0, 1), pf=None, cap=Cap()); sc._mv_now = m; sc.bgc["mv:x"] = m; sc._film_thread(); sc.vorausschauen_ende(); assert m["cap"].gone and not m["head"] and m["raw"] is None and sc._mv_now is None and sc._mvex is None
