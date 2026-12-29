@@ -2,7 +2,7 @@
 """LegeClo Translate - translate the Japanese texts of the game, line by line. The pages are those of LegeClo Watch (Char Story, Story Theater, Reprint Events), but a scene opens in the translation window instead of
 the player: one still picture per line, the voice line with play/pause and speed, the English text to edit, back / next and Save for every line. Texts of the pages (titles, summaries, profiles, voice lines) are
 edited by a click on them. Data, save file and output: translate_store.py; pictures: translate_pictures.py. The game folder is only read."""
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 import sys as _s0, pathlib as _p0
 _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent)); _s0.path.insert(0, str(_p0.Path(__file__).resolve().parent / "story"))
 import utf8fix  # noqa
@@ -467,7 +467,7 @@ class SceneWindow(QDialog):
     def original(self, l): return self.jps.get(l["key"], "") if l else ""
 
     def move_line(self, d):
-        self.keep(); i = self.i + d
+        self.keep(); self.st.end_note(); i = self.i + d
         if 0 <= i < len(self.lines): self.show_line(i)
         elif 0 <= self.k + d < len(self.scenes): self.open_scene(self.k + d, d < 0)
 
@@ -495,13 +495,16 @@ class SceneWindow(QDialog):
         self.typing.stop(); l = self.line()
         if not l: return
         s = self.scenes[self.k]; en = self.now(); old, was, where = self.st.line(s, l); did = False
+        if en == store.typed(old): en = old      # the text field drops spaces at the end of a row: that is no change
         if l["kind"] == "line" and store.japanese(l["name"]): did = self.st.set_text(l["name"], self.name.text().strip(), bool(self.name.text().strip()) and (ok or self.st.text(l["name"])[1]), T("Name")) or did
         if ok is not None: did = self.st.set_line(s, l, en, ok) or did
         elif en != old: did = self.st.set_line(s, l, en, False) or did
         if did: self.changed.emit(); self._finish()
 
     def _finish(self):
-        p, why = self.st.finish(self.scenes[self.k], self.data, self.lines); self.why = why; self.log("%s: %s" % (self.scenes[self.k], p or why))
+        try: p, why = self.st.finish(self.scenes[self.k], self.data, self.lines)
+        except OSError as ex: p, why = None, T("The finished scene could not be written: %s") % ex; QTimer.singleShot(0, lambda: self.note.setText(why))      # disk full, folder gone: the text itself is in the save file
+        self.why = why; self.log("%s: %s" % (self.scenes[self.k], p or why))
 
     def save_line(self):
         l = self.line()
@@ -520,11 +523,11 @@ class SceneWindow(QDialog):
 
     def _labels(self):
         s = self.scenes[self.k]; l = self.line(); a, b = self.st.progress(s, self.lines); self.bar.setMaximum(max(1, b)); self.bar.setValue(a); self.setWindowTitle("LegeClo Translate - %s" % s)
-        self.head.setText("<b>%s</b>  -  %s" % (s, T("line %d of %d") % (self.i + 1, len(self.lines)))); done = bool(l) and self.st.line(s, l)[1]; full = b and a == b and self.st.target(s).is_file()
+        self.head.setText("<b>%s</b>  -  %s" % (s, T("line %d of %d") % (self.i + 1, len(self.lines)))); done = bool(l) and self.st.line(s, l)[1]; full = b and a == b and self.st.target(s).is_file() and not self.st.foreign(s, self.lines)
         other = self.st.finished_elsewhere(s, self.lines) if self.lines else None
         if other and not full: self.bar.setValue(self.bar.maximum())
         self.state.setText(T("Scene finished and written to the output folder") if full else T("Finished scene, imported (%s)") % (other["by"] or T("unknown translator")) if other else T("All lines saved, but no English name yet for: %s") % ", ".join(self.st.names_missing(self.lines)) if b and a == b and self.st.names_missing(self.lines) else T("Official English scene") if not b else T("%d of %d saved") % (a, b)); self.save.setText("✓  " + (T("Saved") if done else T("Save line"))); self.save.setProperty("done", "true" if done else "false"); self.save.style().unpolish(self.save); self.save.style().polish(self.save)
-        by, when = self.st.who(s, l) if l else ("", ""); where = self.st.line(s, l)[2] if l else ""; self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else T(self.ORIGIN.get(where, "No English text yet")) if l else ""); self.sug.setEnabled(bool(l) and self.st.sug.line(s, l) not in ("", self.now()))
+        by, when = self.st.who(s, l) if l else ("", ""); where = self.st.line(s, l)[2] if l else ""; self.by.setText(T("%s, %s") % (by or T("unknown"), when) if when else T(self.ORIGIN.get(where, "No English text yet")) if l else ""); self.sug.setEnabled(bool(l) and store.typed(self.st.sug.line(s, l)) not in ("", self.now()))
 
     def _check(self):
         """What the translator should know before saving. Nothing is forbidden, except an empty line."""
@@ -571,7 +574,10 @@ class SceneWindow(QDialog):
 
     def closeEvent(self, e): self.done(0); super().closeEvent(e)
     def done(self, r):
-        self.keep(); self.pics.close(); self.voice.close(); self.st.save(); super().done(r)
+        self.keep(); self.st.end_note(); self.pics.close(); self.voice.close()
+        try: self.st.save()
+        except OSError as ex: self.log("save file: %s" % ex); self.changed.emit()      # the main window tries again and says it; this window must close all the same, otherwise no other scene opens
+        super().done(r)
 
 
 def symbols(target):
@@ -657,6 +663,10 @@ class TranslateWindow(watch_qt.WatchWindow):
         if not have: self.page().show_status(T("No scene of this entry is in the game data")); return
         start = sum(1 for n in names[:part] if self.scene_file(n)); g = self.settings()
         self.window = w = SceneWindow(have, start if start < len(have) else 0, self.st, self.tcfg, watch_qt.PROJECT, g["resource"], g["player"], self._log, self); w.changed.connect(self.changed); w.setAttribute(Qt.WA_DeleteOnClose); w.finished.connect(self._scene_closed); w.show()
+
+    def opt_set(self, k, v):
+        if k == "res": self._lines = {}      # another game folder: the lines of its scripts are read anew
+        super().opt_set(k, v)
 
     def _scene_closed(self, _=0): self.window = None; self.refresh(); self.closed.emit()
 
@@ -873,7 +883,7 @@ class Main(QWidget):
     def open_save(self):
         f, _ = QFileDialog.getOpenFileName(self, T("Open save file"), str(self.st.path.parent), "*.json")
         if not f: return
-        self.save()
+        self.st.end_note(); self.save()
         try: self.st.d = store.Store.read(f)
         except (OSError, ValueError) as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
         self.st.path = Path(f); self.st.changed = False; self.cfg.setValue("save", f); self.st.write_texts(); self.w_all(); self.w.refresh(); self.labels()
@@ -902,7 +912,7 @@ class Main(QWidget):
 
     def save_as(self):
         f, _ = QFileDialog.getSaveFileName(self, T("Save as"), str(self.st.path), "*.json")
-        if f: self.st.path = Path(f); self.st.d.pop("id", None); self.st.changed = True; self.cfg.setValue("save", f); self.save()
+        if f: self.st.fork(f); self.cfg.setValue("save", f); self.save()
 
     def merge(self):
         f, _ = QFileDialog.getOpenFileName(self, T("Add another save file"), str(self.st.path.parent), "*.json")
@@ -941,6 +951,7 @@ class Main(QWidget):
         except OSError as ex: QMessageBox.warning(self, "LegeClo Translate", str(ex)); return
         t = T("New: %d\nReplaced: %d\nKept: %d\nAlready there: %d") % (r["new"], r["replaced"], r["kept"], r["same"]); bad += r["refused"]
         if bad: t += "\n\n" + T("Not taken over, because they do not belong to the scripts of the game folder or cannot be read: %s") % (", ".join(sorted(bad)[:20]) + (" ..." if len(bad) > 20 else "")); self.w._log("import: refused: %s" % ", ".join(bad))
+        self.first = True; self.names_done()      # own scenes that only waited for one of the imported names
         self.w.refresh(); QMessageBox.information(self, "LegeClo Translate", t)
 
     def names_done(self, at_once=False):
@@ -980,14 +991,14 @@ class Main(QWidget):
         d = QFileDialog.getExistingDirectory(self, T("Choose folder"), str(self.st.output if k == "output" else (store.originals_folders(self.cfg) or [paths.INSTALL])[0] if k == "originals" else self.st.sug.folder))
         if not d: return
         self.cfg.setValue(k, d)
-        if k == "output": self.st.output = Path(d); self.st.write_texts(); self.w_all()
+        if k == "output": self.st.end_note(); self.st.output = Path(d); self.st.write_texts(); self.w_all(); self.w.refresh()
         elif k == "originals": self.w.read_originals()
         elif k == "suggestions": self.st.sug = store.Suggestions(d, self.w._log, self.st.sug.local); self.w.refresh()
 
     def closeEvent(self, e):
         if self.w.window is not None: self.w.window.close()
         if getattr(self, "local", None) is not None: self.local.stop(wait=True)
-        self.names_done(at_once=True)
+        self.names_done(at_once=True); self.st.end_note()
         self.save(); self.w.close(); super().closeEvent(e)
 
 

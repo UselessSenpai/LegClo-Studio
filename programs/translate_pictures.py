@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LegeClo Translate - one still picture per line of a scene, drawn by the engine of Watch: stage, characters and text box as in the game, at the moment the line is complete. The text in the box is the one of the
 translator (or the Japanese one, if wanted). No animation, no sound track: one picture is only calculated when it is asked for, the next ones in advance."""
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 import os
 import subprocess
 import sys
@@ -147,6 +147,9 @@ class Pictures(QObject):
         except Exception as ex:      # noqa: BLE001
             self.line.emit(traceback.format_exc()); self.failed.emit("%s: %s" % (type(ex).__name__, ex))
         finally:
+            for sc, _, _ in locals().get("made", {}).get("times", {}).values():      # Windows does not delete the work folder while a film of it is open
+                try: sc.vorausschauen_ende()
+                except Exception: pass  # noqa: BLE001
             window_gl_release(); temp_folder.remove(str(work))
 
 

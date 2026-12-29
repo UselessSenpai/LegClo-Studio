@@ -16,7 +16,7 @@ def activate():
 
 
 # Work folders of Watch: legeclo_<kind>_<process id>_<random>, so that a later start recognises what an ended Watch has left behind
-_KINDS = ("legeclo_files_", "legeclo_translate_", "legeclo_realtime_", "legeclo_watch_work_", "legeclo_watch_")
+_KINDS = ("legeclo_files_", "legeclo_translate_", "legeclo_realtime_", "legeclo_watch_work_", "legeclo_watch_", "legeclo_voice_")
 
 
 def work_dir(kind):

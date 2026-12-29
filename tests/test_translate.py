@@ -97,6 +97,56 @@ def test_window_and_mark():
     finally: translate_pictures.Pictures, tq.script, tq.Voice, tq.VoiceBar = keep
 
 
+def test_only_looking_changes_nothing():
+    """Official English lines with a space at the end: paging through a finished scene took them for changes, opened the scene again and removed it from the output folder. What is really typed counts, as one change."""
+    from PySide6.QtCore import QObject, QSettings, Signal
+    from PySide6.QtWidgets import QApplication, QWidget
+    app = QApplication.instance() or QApplication([]); import translate_pictures, translate_qt as tq      # noqa: E401
+    class Pics(translate_pictures.Pictures):
+        def __init__(self, *a): super(keep[0], self).__init__()
+        def open(self, *a): pass
+        def want(self, *a, **k): return 0
+        def close(self, *a): pass
+    class Voice(QObject):
+        failed = Signal(str); note = Signal(str)
+        def __init__(self, resource, parent=None): super().__init__(parent)
+        def toggle(self): pass
+        def play(self): pass
+        def close(self): pass
+        def set_parts(self, p): pass
+    class Bar(QWidget):
+        def __init__(self, voice, cfg): super().__init__()
+        def has_voice(self, x): pass
+    keep = translate_pictures.Pictures, tq.script, tq.Voice, tq.VoiceBar; tq.Voice = Voice; tq.VoiceBar = Bar; translate_pictures.Pictures = Pics
+    jp, lines = scene(); en = ts.with_texts(jp, {(l["rec"], l["arg"]): t for l, t in zip(lines, ["First", "Space at the end ", "Row one $nrow two", "Hard\u00a0space", " In front"] + ["Text %d" % i for i in range(len(lines))])}); lines = ts.lines_of(en); d, a, _ = stores(); name = "sc_test_7"; tq.script = lambda r, n: en
+    try:
+        a.set_line(name, lines[0], "Better", True); assert a.finish(name, en, lines)[0]; was = a.target(name).read_bytes(); log = len(a.d["log"]); cfg = QSettings(str(d / "cfg.ini"), QSettings.IniFormat); cfg.setValue("auto_voice", "false"); w = tq.SceneWindow([name], 0, a, cfg, d, d, "Player", print)
+        for _ in lines: w.move_line(1)
+        assert a.target(name).read_bytes() == was and len(a.d["scenes"][name]) == 1 and len(a.d["log"]) == log
+        w.show_line(1)
+        for t in ("Now", "Now something", "Now something else"): w.edit.setPlainText(t); w.keep()
+        assert a.line(name, lines[1])[:2] == ("Now something else", False) and len(a.d["log"]) == log + 1 and a.d["log"][-1][2:4] == ["Space at the end ", "Now something else"] and not a.target(name).is_file()      # a real change opens the scene again
+        w.save_line(); assert a.target(name).is_file(); w.move_line(1); assert (a.output / "Changelog.txt").read_text(encoding="utf-8").count("Now something else") == 1
+        a.save = lambda: (_ for _ in ()).throw(OSError("disk full")); again = []; w.changed.connect(lambda: again.append(1)); w.close(); app.processEvents(); assert again and not w.isVisible()      # the window closes although the save file cannot be written
+    finally: translate_pictures.Pictures, tq.script, tq.Voice, tq.VoiceBar = keep
+
+
+def test_own_scenes_stay_own():
+    """After Save as, and with a save file of an older LegeClo without a number, the own finished scenes were shown as imported ones. One change = one entry of the list of changes."""
+    import json
+    jp, lines = scene(); d, a, b = stores(); name = "sc_test_8"
+    for i, l in enumerate(lines): a.set_line(name, l, "Text %d" % i, True)
+    assert a.finish(name, jp, lines)[0]; a.save(); old = a.d["id"]; a.fork(d / "other.json"); a.save(); assert a.d["id"] != old and a.imported(name) is None and a.foreign(name, lines) is None and (d / "A" / "save.json").is_file()
+    d, a, b = stores()
+    for i, l in enumerate(lines): a.set_line(name, l, "Text %d" % i, True)
+    a.save(); o = json.loads(a.path.read_text(encoding="utf-8")); del o["id"]; a.path.write_text(json.dumps(o), encoding="utf-8"); c = ts.Store(a.path, a.output, d / "none", print, "A"); assert c.finish(name, jp, lines)[0] and c.changed; c.save()
+    assert ts.Store(a.path, a.output, d / "none", print, "A").imported(name) is None
+    v = a.versions(); v[name]["id"] = "lost"; ts.write(a.output / ts.VERSIONS, json.dumps(v)); assert ts.Store(a.path, a.output, d / "none", print, "A").imported(name) is None and b.imported(name) is None      # the number was lost by an older version: every line is the own one
+    ts.write(b.target(name), a.target(name).read_bytes()); b._version(name, b.target(name).read_bytes(), "A", ts.stamp(), own=False); b.set_line(name, lines[0], "Text 0", True); assert b.finished_elsewhere(name, lines)["by"] == "A"      # one ticked line does not make it the own one
+    for t in ("T", "This is", "This is it"): b.set_line(name, lines[1], t, False)
+    assert len([x for x in b.d["log"] if x[1].endswith(lines[1]["key"])]) == 1; b.set_line(name, lines[1], "Text 1", False); assert not [x for x in b.d["log"] if x[1].endswith(lines[1]["key"])]      # as it was: no change
+
+
 def with_choice():
     """A script with a choice and invented Japanese texts, or None."""
     from adv_text_english import text_von_buendel

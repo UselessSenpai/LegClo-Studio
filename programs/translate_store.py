@@ -11,7 +11,7 @@ names of files and effects.
 
 Safety copies: every time the save file is written, a copy goes to a folder outside the program (Documents/LegeClo Translate). A new version of LegeClo is unpacked into a new folder and starts with an empty save file; it offers
 the newest copy. Every save file has its own number (id) and its own copies: Translation_<id>.json is the present state, Translation_<id>_<date>.json the last state of the former days."""
-__version__ = "0.2.5"
+__version__ = "0.2.6"
 import calendar
 import hashlib
 import json
@@ -49,6 +49,9 @@ def japanese(s):
     return bool(LETTERS.search(s or "")) or bool(CJK.search(s or "")) and not re.search("[A-Za-z]", s)
 def shown(s): return s.replace("$n", "\n")
 def stored(s): return re.sub(r"[ \t]*\r?\n[ \t]*", "$n", s.strip())
+def typed(s):
+    """What a stored text becomes in the text field: spaces at the end of a row go, hard spaces become normal ones. 1218 official English lines have such a space: looking at them must not count as a change."""
+    return stored(shown(s).replace("\u00a0", " ").replace("\u2028", "\n").replace("\u2029", "\n"))
 
 
 def stamp():
@@ -152,7 +155,7 @@ def better(new, old):
 
 class Store:
     def __init__(self, save, output, suggestions, log=print, user="", copies=None):
-        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}; self.ask = None; self.renamed = set(); self.kept = set()      # ask(scene, there, new): replace a finished scene that somebody else made?
+        self.copies = Path(copies) if copies else None; self.user = user; self.log = log; self.path = Path(save); self.output = Path(output); self.sug = Suggestions(suggestions, log, self.copies / LOCAL if self.copies else None); self.changed = False; self.d = self._empty(); self.written = {}; self.ask = None; self.renamed = set(); self.kept = set(); self.open_note = None      # ask(scene, there, new): replace a finished scene that somebody else made?
         if self.path.is_file(): self.d = self.read(self.path)
 
     @staticmethod
@@ -197,7 +200,11 @@ class Store:
 
     def restore(self, path):
         """The state of another save file becomes the state of this one. The save file here gets a new id, so the copies of the former state and of the other file stay as they are. Returns the number of entries."""
-        d = self.read(path); self.save(); d["was"] = [x for x in d.get("was", []) + [d.get("id")] if x][-20:]; d["id"] = uuid.uuid4().hex[:8]; self.d = d; self.changed = True; self.write_texts(); self.write_changelog(); return self.entries(d)
+        d = self.read(path); self.end_note(); self.save(); d["was"] = [x for x in d.get("was", []) + [d.get("id")] if x][-20:]; d["id"] = uuid.uuid4().hex[:8]; self.d = d; self.changed = True; self.write_texts(); self.write_changelog(); return self.entries(d)
+
+    def fork(self, path):
+        """Go on in a new save file (Save as): it gets a number of its own, and the finished scenes of the former one stay the own ones."""
+        self.end_note(); self.d["was"] = [x for x in self.d.get("was", []) + [self.d.get("id")] if x][-20:]; self.d.pop("id", None); self.path = Path(path); self.changed = True; self.forget_imported()
 
     def write_changelog(self):
         write(self.output / "Changelog.txt", "".join(self._change(*x) for x in self.d["log"]))
@@ -288,10 +295,21 @@ class Store:
         self.write_texts(); return True
 
     def _note(self, now, where, old, new):
-        self.d["log"].append([now, where, old, new, self.user])
+        """What is typed is kept after every short pause. All of it at the same place, one after the other, is one change: from the text before to the last one (before, every pause left a half sentence in the list)."""
+        n = self.open_note
+        if n is not None and self.d["log"] and self.d["log"][-1] is n and n[1] == where and n[3] == old and n[4] == self.user:
+            n[0] = now; n[3] = new
+            if n[2] == new: self.d["log"].pop(); self.open_note = None      # as it was
+            return
+        self.end_note(); self.open_note = [now, where, old, new, self.user]; self.d["log"].append(self.open_note)
+
+    def end_note(self):
+        """The change is complete (another line, another place, end): into Changelog.txt with it."""
+        n, self.open_note = self.open_note, None
+        if n is None or not any(n is x for x in self.d["log"][-1:]): return
         try:
             self.output.mkdir(parents=True, exist_ok=True)
-            with open(self.output / "Changelog.txt", "a", encoding="utf-8") as f: f.write(self._change(now, where, old, new, self.user))
+            with open(self.output / "Changelog.txt", "a", encoding="utf-8") as f: f.write(self._change(*n))
         except OSError as ex: self.log("Changelog.txt: %s" % ex)
 
     # ---- result ----
@@ -349,7 +367,9 @@ class Store:
     def _version(self, scene, data, by=None, t=None, own=True):
         d = self.versions(); k = scene.lower()
         if data is None: d.pop(k, None)
-        else: self.d.setdefault("id", uuid.uuid4().hex[:8]); d[k] = dict(sha=sha(data), by=self.user if by is None else by, t=t or stamp(), id=self.d["id"] if own else "")
+        else:
+            if "id" not in self.d: self.d["id"] = uuid.uuid4().hex[:8]; self.changed = True      # save file of an older LegeClo: the number has to be saved, otherwise the scene belongs to nobody at the next start
+            d[k] = dict(sha=sha(data), by=self.user if by is None else by, t=t or stamp(), id=self.d["id"] if own else "")
         write(self.output / VERSIONS, json.dumps(d, ensure_ascii=False, indent=1, sort_keys=True)); self.forget_imported()
 
     def foreign(self, scene, lines=None):
@@ -357,7 +377,11 @@ class Store:
         p = self.target(scene)
         if not p.is_file(): return None
         v = self.versions().get(scene.lower())
-        if v and v["sha"] == sha(p.read_bytes()): return None if v["id"] and v["id"] in [self.d.get("id")] + self.d.get("was", []) else dict(by=v["by"], t=v["t"])
+        if v and v["sha"] == sha(b := p.read_bytes()):
+            if v["id"] and v["id"] in [self.d.get("id")] + self.d.get("was", []): return None
+            try: own = self._mine(scene, {l["key"]: l["text"] for l in lines_of(b)})
+            except Exception: own = False      # noqa: BLE001  (damaged file)
+            return None if own else dict(by=v["by"], t=v["t"])
         if lines is not None:
             a, b = self.progress(scene, lines)
             if a >= b - 1: return None
@@ -385,10 +409,15 @@ class Store:
             self._other[k] = c
         if not c[2]: return None
         v = self._other_v.get(k)
-        if v and v["sha"] == c[1]: return None if v["id"] and v["id"] in own else dict(by=v["by"], t=v["t"], lines=c[2])
+        if v and v["sha"] == c[1]: return None if v["id"] and v["id"] in own or self._mine(scene, {q: t[1] for q, t in c[2].items()}) else dict(by=v["by"], t=v["t"], lines=c[2])
         e = self.d["scenes"].get(k, {})
         if sum(bool(x.get("ok")) for x in e.values()) >= sum(not japanese(t) for _, t in c[2].values()) - 1: return None      # own scene of an older LegeClo, without an entry
         return dict(by="", t=time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(f[1] / 1e9)), lines=c[2])
+
+    def _mine(self, scene, there):
+        """Every line of the finished scene is ticked here with exactly this text: the own work, whatever number the save file had then. there = {key: text}"""
+        e = self.d["scenes"].get(scene.lower(), {})
+        return bool(there) and all((x := e.get(k)) and x.get("ok") and t in (x["en"], choice_text(x["en"])) for k, t in there.items())
 
     def forget_imported(self): self._other_look = -1.0
 
@@ -457,7 +486,7 @@ class Store:
     # ---- several translators ----
     def merge(self, path):
         """Take over the entries of another save file: a ticked line wins against an open one, otherwise the newer one. Returns the number of entries taken over."""
-        o = self.read(path); n = 0
+        o = self.read(path); self.end_note(); n = 0
         for s, l in o["scenes"].items():
             for k, e in l.items():
                 if better(e, self.d["scenes"].get(s, {}).get(k)): self.d["scenes"].setdefault(s, {})[k] = e; n += 1
