@@ -143,12 +143,13 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
         for r in T.rows(t):
             quests[r["QuestId"]] = r
     theater = {"main1": [], "main2": [], "sub": []}
+    group = {}      # the chapters of a group (AlbumGroupId, one picture) share a summary. In the English tables Ch.5 to Ch.8 have the one of the group before; the Japanese ones have that of Ch.4
     for r in T.rows("Quest/Album.csv"):
         key = {("1", "1"): "main1", ("1", "2"): "main2"}.get((r["QuestType"], r["Part"])) if r["QuestType"] == "1" else ("sub" if r["QuestType"] == "2" else None)
         if not key:
             continue
         q = quests.get(r["QuestId"], {})
-        theater[key].append({"no": r["SctionId"], "title": r["Title"], "summary": r["Summary"], "thumb": r["ThumbnailImageId"], "screen": r["ScreenImageId"],
+        theater[key].append({"no": r["SctionId"], "title": r["Title"], "summary": group.setdefault((key, r["AlbumGroupId"]), r["Summary"]), "thumb": r["ThumbnailImageId"], "screen": r["ScreenImageId"],
                              "quest": r["QuestId"], "scenes": _quest_scenes(q, sim)})
 
     # ---- Reprint events ----

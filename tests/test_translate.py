@@ -193,6 +193,15 @@ def test_newer_approved_translation():
     a._version(name, old, "A", "2026-01-01 00:00:00Z", own=True); assert first() == "Old"
 
 
+def test_one_summary_for_each_section():
+    """Story Theater: chapters with the same picture belong together and have the same summary (Ch.5 to Ch.8 had the one of Ch.1 to Ch.3)."""
+    import json
+    d = json.loads((common.REPO / "Data/Watch_Texts/watch_theater.json").read_text(encoding="utf-8")); g = {}
+    for k, l in d.items():
+        for e in l: g.setdefault((k, e["screen"]), set()).add(e["summary"])
+    assert len(g) > 100 and all(len(v) == 1 for v in g.values()) and len({x for v in g.values() for x in v}) == len(g)
+
+
 def test_many_scenes_are_quick():
     jp, lines = scene(); d, a, _ = stores()
     for i in range(1500): ts.write(a.target("sc_many_%d" % i), jp)

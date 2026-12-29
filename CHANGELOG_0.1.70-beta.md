@@ -2,6 +2,11 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.70-beta (29 December 2026)
+
+### Fixed
+- Story Theater: chapters 5 to 8 showed the summary of chapters 1 to 3. The English version of the game has it like this; in the Japanese one they share the summary of chapter 4, now here as well. All other 120 sections were checked and are right.
+
 ## 0.1.69-beta (29 December 2026)
 
 ### Fixed
