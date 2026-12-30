@@ -90,6 +90,12 @@ class Images:
         im = self.img[k]
         return (im, self.meta.get(name)) if im is not None and not im.isNull() else (None, None)
 
+    def sharp(self, name):
+        """The same sprite with twice as many points in each direction, or None (sprites_2x, enlarged once with a network for drawings; made by tools of the Rust player)."""
+        k = "s2:" + name
+        if k not in self.img: p = ASSETS / "sprites_2x" / (name + ".png"); self.img[k] = QImage(str(p)) if p.is_file() else None
+        im = self.img[k]; one = self.sprite(name)[0]; return im if im is not None and one is not None and im.width() == one.width() * 2 and im.height() == one.height() * 2 else None
+
     # ---- resource bundles ----
     def fileinfo(self):
         if self._fi is None:

@@ -105,19 +105,22 @@ then the scene after the quest. Battles themselves are not shown.
 The **Story** button opens the list of its episodes, numbered like in the game: play all, or start at any episode. A double click on the event plays it from the beginning.
 In the Story Theater, the play button of a chapter plays all of its scenes in a row; the arrows in the player jump between them. Closing the player ends the playback.
 
-On every page, the gear at the top right opens the options.
+On every page, the gear at the top right opens the options. F11 or Alt+Enter shows the pages in full screen.
 
 ### Options
 
+Three sheets: **General** (language, import folder, your name), **Playback** (picture size, auto play) and **Saving**.
+
 | Option | Meaning |
 |---|---|
+| Your name | What the characters call you, from the next scene on. Empty: "the captain" |
 | Import folder | The game's `resource` folder. Leave empty: the folder in `GameData` is used automatically |
 | Language | Interface language (applies after a restart) |
 | Auto play | After the chosen episode, chapter or event, continue with the next one. The parts of one chapter or event always follow each other |
 | Picture size | Only for watching. If the time runs short, Watch first draws the figures a little simpler (hardly visible, and only as long as needed). **Auto**: computers that are still too slow then get a smaller picture (900 or 720 rows, scaled up in the window) instead of a stuttering one; Watch learns from every scene played, and the change counts from the next scene on. **1080p**, **900p**, **720p**: fixed. Saved videos always keep their full size |
-| Save video | **Off**: only watch. **While watching**: also save each chosen scene as a video in the export folder. **Only save**: the play button saves the episode, chapter or event without playing it |
+| Save video | **Off**: only watch. **Watching**: also save each chosen scene as a video in the export folder. **Only save**: the play button saves the episode, chapter or event without playing it |
 | Quality | small, medium, large or lossless |
-| Export folder | Where saved videos go (default `Export\` in the LegeClo folder). **Open export folder** opens it |
+| Export folder | Where saved videos go (default `Export\` in the LegeClo folder). **Open folder** opens it |
 
 ### Save videos without watching
 
@@ -125,7 +128,7 @@ Choose **Only save** in the options and click the play button of an episode, cha
 
 ### Real-time player
 
-Space = pause, Left/Right = 5 s back/forward, F or double click = fullscreen, S = text box on/off, Up/Down = volume, M = mute, P/N = previous/next part, Esc = leave fullscreen.
+Space = pause, Left/Right = 5 s back/forward, F, F11, Alt+Enter or double click = fullscreen, S = text box on/off, Up/Down = volume, M = mute, P/N = previous/next part, Esc = leave fullscreen.
 The text appears in the text box of the game. The slider next to **Text box** sets its opacity, like the slider in the game.
 In fullscreen, the controls appear when you pause or move the mouse to the lower edge of the screen. Saved videos have subtitles (.ass) instead of the text box.
 A choice menu is answered in the player, like in the game.

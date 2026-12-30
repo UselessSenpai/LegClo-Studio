@@ -3,7 +3,7 @@
 playing time straight into the window (window_gl.py; without a copy through the main memory) while the sound (scene track mixed by story_build --audio-only) plays. Same engine and same data as rendering;
 a picture that is not ready in time is skipped (sound and picture stay together, as in the game).
 The text appears in the game's own text box (story/text_window.py). Full screen: only the picture; the controls appear when the mouse moves.
-Keys: Space pause | Left/Right 5 s | F or double click full screen | S text box | Esc leave full screen."""
+Keys: Space pause | Left/Right 5 s | F, F11, Alt+Enter or double click full screen | S text box | Esc leave full screen."""
 __version__ = "0.1.10"
 import os, sys, threading, time
 from pathlib import Path
@@ -630,7 +630,7 @@ class RealtimeDialog(QDialog):
         if k == Qt.Key_Space: self.toggle()
         elif k == Qt.Key_Left: self.skip(-5)
         elif k == Qt.Key_Right: self.skip(5)
-        elif k == Qt.Key_F: self.toggle_full()
+        elif k in (Qt.Key_F, Qt.Key_F11) or k in (Qt.Key_Return, Qt.Key_Enter) and e.modifiers() & Qt.AltModifier: self.toggle_full()
         elif k == Qt.Key_Up: self.vol.setValue(self.vol.value() + 5)
         elif k == Qt.Key_Down: self.vol.setValue(self.vol.value() - 5)
         elif k == Qt.Key_M: self.b_mute.toggle()
