@@ -729,8 +729,7 @@ class TranslateWindow(watch_qt.WatchWindow):
         fields = [(l, self.labels.source(d, k), self.japanese.get((id(d), k), "")) for l, d, k in f[2]]; fields = [x for x in fields if x[1]]
         return (f[0], f[1], fields, parts) if fields else None
 
-    @staticmethod
-    def _name_fields(c): return [(T("Name"), c, "name"), (T("Version (in brackets)"), c, "version")]      # no version ("base"): the field is left out
+    def _name_fields(self, c): return [(T("Name (the same for all versions)") if self.labels.count.get(self.labels.source(c, "name"), 0) > 1 else T("Name"), c, "name"), (T("Version (in brackets)"), c, "version")]      # no version ("base"): the field is left out
 
     @staticmethod
     def _voice_fields(v):      # not "_voice": WatchWindow keeps the voice that is playing under this name
