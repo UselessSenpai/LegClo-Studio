@@ -34511,544 +34511,6 @@
 "version": "base"
 },
 {
-"base": "cs_hohenheim_origin",
-"cid": "Ch014400105",
-"name": "Hohenheim",
-"stand": "Std014400105",
-"episodes": [
-{
-"adv": "cs_hohenheim_origin_01",
-"title": "In a Vanishing World",
-"button": 1
-},
-{
-"adv": "cs_hohenheim_origin_02",
-"title": "Talking, and Then...",
-"button": 2
-},
-{
-"adv": "cs_hohenheim_origin_03",
-"title": "The Price of Creation",
-"button": 2
-}
-],
-"voices": [
-{
-"name": "First acquisition",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0001",
-"text": "I don't need to introduce myself now, do I? Go ahead, say what you want. I'll make it happen.",
-"face": "1"
-}
-]
-},
-{
-"name": "Limit Break",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0002",
-"text": "Hey, came to hear about the results of my research? Then you should sit there. Why? Well, because this time, I'll need to give a bit of a lengthy explanation...What's with that subtle expression?",
-"face": "3"
-}
-]
-},
-{
-"name": "My Page 1",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0003",
-"text": "Would you like to learn alchemy too? Hmmm...I don't think you have much talent, but if you really want to learn, I can teach you. This is a special case, okay?",
-"face": "1"
-}
-],
-"tap": []
-},
-{
-"name": "My Page 2",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0004",
-"text": "If I could meet other people, well...Being here and talking with you is enough for me. At least until the day comes when I can take responsibility for what I've done.",
-"face": "2"
-}
-],
-"tap": []
-},
-{
-"name": "My Page 3",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0005",
-"text": "Are you curious about this robe? What's inside? That's, uh, hmm? I mean, you think I'm nervous...? Hyaahh...W-what the hell, where are you touching!?",
-"face": "5"
-}
-],
-"tap": []
-},
-{
-"name": "Season (Halloween)",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0006",
-"text": "You want to dress up? I'll use alchemy to make you something special. Just tell me what you want...Hmm? You want me to join you?",
-"face": "3"
-}
-],
-"tap": [
-"10/31 00:00:00",
-"10/31 23:59:59"
-]
-},
-{
-"name": "Season (Xmas)",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0007",
-"text": "Christmas, you see, was originally...No, let's not get into the nitty-gritty of it. Let's get this food eaten before you get bored and fall asleep.",
-"face": "1"
-}
-],
-"tap": [
-"12/24 00:00:00",
-"12/25 23:59:59"
-]
-},
-{
-"name": "Season (New Year)",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0008",
-"text": "Nothing changes when the year is over, but people need closure. I wonder if I will be able to make a break in my feelings someday.",
-"face": "2"
-}
-],
-"tap": [
-"01/01 00:00:00",
-"01/03 23:59:59"
-]
-},
-{
-"name": "Season (Valentine)",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0009",
-"text": "Alchemy can make chocolate in an instant, but it would be tasteless. Right? Umm, so please forgive me if this tastes bad. I put a lot of...love into it.",
-"face": "6"
-}
-],
-"tap": [
-"02/14 00:00:00",
-"02/15 23:59:59"
-]
-},
-{
-"name": "Affection Lv1",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0010",
-"text": "I still haven't given up trying to break free from the moon's control, but that method was a mistake. I hope we can find the right way together someday.",
-"face": "5"
-}
-]
-},
-{
-"name": "Affection Lv2",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0011",
-"text": "I would say that Roland's descendants, including you, are close to Legends. So, your ancestors...for example, your father could be a Legend.",
-"face": "1"
-}
-]
-},
-{
-"name": "Affection Lv3",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0012",
-"text": "You've even subdued the Abyss, haven't you? As far as I know, no one has ever done such a thing before. Maybe someday, you'll even command the moon. Who knows?",
-"face": "3"
-}
-]
-},
-{
-"name": "Affection Lv4",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0013",
-"text": "Hey, let me ask you something. How do you really feel about me? If you hate me even a little bit...What? A precious person to you...What's with that way of saying it?",
-"face": "5"
-}
-]
-},
-{
-"name": "Affection Lv5",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0014",
-"text": "I'm willing to give anything to make you happy. I don't want to destroy the world anymore, but if there's anything I can do, please let me know.",
-"face": "3"
-}
-]
-},
-{
-"name": "Affection up 1",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0015",
-"text": "Seems useful.",
-"face": "1"
-}
-]
-},
-{
-"name": "Affection up 2",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0016",
-"text": "I'll keep it safe.",
-"face": "3"
-}
-]
-},
-{
-"name": "Affection MAX",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0017",
-"text": "My feelings for you are too complex to be expressed in simple words. That said, I'm not great with words, so...yeah.",
-"face": "6"
-}
-]
-},
-{
-"name": "Engage Voice 1",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0018",
-"text": "Marriage...Do you really understand what it means to marry someone like me...hnn, mwah...Seriously...You know how I feel, and you’re still so forceful.",
-"face": "6"
-}
-]
-},
-{
-"name": "Engage Voice 2",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0019",
-"text": "Haa, haa...hnn, mwah, chu...Hey...Shouldn’t we wake up soon? So lazy...hnn, mwah...Ugh, fine. Just a little longer, okay?",
-"face": "6"
-}
-]
-},
-{
-"name": "Engage Voice 3",
-"sheet": "chs_hohenheim_origin",
-"parts": [
-{
-"cue": "chs_hohenheim_origin_0020",
-"text": "...I said just a little, but we ended up wasting the whole day. Not that I minded, of course...Haa, I just keep getting swept up by you. I guess that’s what it means to be in love.",
-"face": "5"
-}
-]
-}
-],
-"records": [
-"It's the pinnacle of alchemy. It's the culmination of 1,000 years of prayer. The alchemist who sought to create a world was defeated by the hands of a hero. However, she awoke within the shattered remnants of that world....Was it a dream—or perhaps the lingering traces of reality?",
-"Hohenheim's alchemy was perfected before she came to this world. She created the Sage's Stone, refined homunculus, and constructed various theories. Based on these theories, she discovered the laws of this world and fought alongside the hero Roland in a battle 1,000 years ago...And she continued to remain on earth after that.",
-"For 1,000 years, Hohenheim worked incessantly on a plan to break free of the moon's domination. In fact, her first thought was not how to create a new world, but how to defeat the moon. In the end, she decided that it was too reckless for her to carry out alone and was forced to change her plan, but the basic theory still existed."
-],
-"version": "base"
-},
-{
-"base": "cs_hohenheim_racequeen",
-"cid": "Ch014401104",
-"name": "Hohenheim",
-"stand": "Std014401104",
-"episodes": [
-{
-"adv": "cs_hohenheim_racequeen_01",
-"title": "Wishing you happiness",
-"button": 1
-},
-{
-"adv": "cs_hohenheim_racequeen_02",
-"title": "Stay hydrated",
-"button": 2
-},
-{
-"adv": "cs_hohenheim_racequeen_03",
-"title": "Not So Conveniently",
-"button": 2
-}
-],
-"voices": [
-{
-"name": "First acquisition",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0001",
-"text": "I’m not thrilled about wearing something like this...But once it’s on, there’s no helping it. I’ll do my best in my own way.",
-"face": "1"
-}
-]
-},
-{
-"name": "Limit Break",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0002",
-"text": "The magic vehicle is finally in its final stages. It’s all thanks to you. Hey, want to take an early test ride? Haha, we’ll keep it a secret from everyone else.",
-"face": "11"
-}
-]
-},
-{
-"name": "My Page 1",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0003",
-"text": "Developing the magic vehicle isn’t just about theory. There are a lot of unknowns when you take it out on the road...Hm? What are you laughing at? No, that wasn’t a joke or anything.",
-"face": "6"
-}
-],
-"tap": []
-},
-{
-"name": "My Page 2",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0004",
-"text": "While I was sealed away, you went and made more friends, huh. It’s gotten really lively around here...No, I didn’t say I hate it. Actually...I find it kind of comforting now.",
-"face": "3"
-}
-],
-"tap": []
-},
-{
-"name": "My Page 3",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0005",
-"text": "I only see downsides to wearing such revealing clothes. You get cold, and you're more likely to get hurt, right? But well...if you really want me to wear it, I guess I could keep doing it.",
-"face": "5"
-}
-],
-"tap": []
-},
-{
-"name": "Season (Halloween)",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0006",
-"text": "I made some adjustments to the magic vehicle. I added a basket in the back so we can load it up with a bunch of sweets. Come on, hop in. I’ll drive you.",
-"face": "3"
-}
-],
-"tap": [
-"10/31 00:00:00",
-"10/31 23:59:59"
-]
-},
-{
-"name": "Season (Xmas)",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0007",
-"text": "As expected, sleds have the advantage on snowy terrain. There’s no need to force the magic vehicle out on a day like this. Let’s just spend time together indoors. Don’t worry, I’ve already bought cake.",
-"face": "11"
-}
-],
-"tap": [
-"12/24 00:00:00",
-"12/25 23:59:59"
-]
-},
-{
-"name": "Season (New Year)",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0008",
-"text": "Being able to see you again feels like I’ve reached a turning point in my life. And now, here we are at another one. I’d like to keep making memories like this with you.",
-"face": "11"
-}
-],
-"tap": [
-"01/01 00:00:00",
-"01/03 23:59:59"
-]
-},
-{
-"name": "Season (Valentine)",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0009",
-"text": "If you still think I’ll always be bad at cooking, you’re mistaken. I’m really confident in this chocolate. So, um...Since it’s a special occasion, would it be alright if I fed it to you?",
-"face": "6"
-}
-],
-"tap": [
-"02/14 00:00:00",
-"02/15 23:59:59"
-]
-},
-{
-"name": "Affection Lv1",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0010",
-"text": "When I planned to test drive the magic vehicle, I was surprised by how many people wanted to ride it. Aren’t they afraid? Hm? They trust me, you say?...Maybe they do.",
-"face": "7"
-}
-]
-},
-{
-"name": "Affection Lv2",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0011",
-"text": "I owe Katia a lot, not just for being my co-pilot this time. Remember how she scolded me before? That side of her...I really respect it.",
-"face": "1"
-}
-]
-},
-{
-"name": "Affection Lv3",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0012",
-"text": "I finally feel like my strength is returning. And that’s thanks to you. But...Are you really okay with this? With me in this world...No. If that’s what you say...Then I’ll stop there for now.",
-"face": "5"
-}
-]
-},
-{
-"name": "Affection Lv4",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0013",
-"text": "I want you to be happy. That hasn’t changed, not in the past and not now. So if there’s anything I can do for you, whatever it may be, just say the word.",
-"face": "2"
-}
-]
-},
-{
-"name": "Affection Lv5",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0014",
-"text": "Long ago, you told me I was someone important to you. Do you still feel that way now?...You do? I see...Yeah. I feel the same. You’re someone important to me too.",
-"face": "11"
-}
-]
-},
-{
-"name": "Affection up 1",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0015",
-"text": "I’ll have some later.",
-"face": "1"
-}
-]
-},
-{
-"name": "Affection up 2",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0016",
-"text": "Would you like to join me?",
-"face": "11"
-}
-]
-},
-{
-"name": "Affection MAX",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0017",
-"text": "W-what’s with you all of a sudden...saying you want to make me happy. That makes it sound like...huh? It’s just like what I always say to you? T-that’s...different, isn’t it!?",
-"face": "6"
-}
-]
-},
-{
-"name": "Engage Voice 1",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0018",
-"text": "When you say you want to make someone happy, this is what you meant, isn’t it? But...Are you really okay with that? You’re okay with me? I see...That makes me happy. I love you too...mwah.",
-"face": "11"
-}
-]
-},
-{
-"name": "Engage Voice 2",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0019",
-"text": "Thanks for your hard work. Can you come over here for a second? Hnn...haa...Ugh, I’m hopeless. I just want to hug you at least once a day like this...",
-"face": "10"
-}
-]
-},
-{
-"name": "Engage Voice 3",
-"sheet": "chs_hohenheim_racequeen",
-"parts": [
-{
-"cue": "chs_hohenheim_racequeen_0020",
-"text": "Hyah. H-hey, I know I’m the one who hugged you, but whispering in my ear like that is...Oh come on, saying you love me and all that...hnn...Yeah...I love you too.",
-"face": "6"
-}
-]
-}
-],
-"records": [
-"Hohenheim built a magical vehicle to compete against da Vinci and the others. That should have been all, but Takeru's group talked her into wearing a cheerleading outfit too. Though she thought it didn't suit her, the Captain said it looked good, making her cheeks relax."
-],
-"version": "base"
-},
-{
 "base": "cs_hohenheim_little",
 "cid": "Ch014402107",
 "name": "Hohenheim",
@@ -35314,7 +34776,7 @@
 "records": [
 "Having failed in an experiment to create a certain drug, Hohenheim has been transformed back into her childhood form. Fortunately, her memories remain intact, but she is inevitably affected by her childlike body. The biggest problem is that she is tongue-tied, and she stumbles over words when trying to use complex language."
 ],
-"version": "base"
+"version": "little"
 },
 {
 "base": "cs_hohenheim_old",
@@ -35582,7 +35044,545 @@
 "records": [
 "Through Nyarlathotep's sorcery, Hohenheim was forced to face her past self. That encounter made her realize once again how meeting the Captain had changed her. With the memories they have woven together—and will continue to weave—engraved in her heart, Hohenheim continues to watch over the Captain."
 ],
-"version": "base"
+"version": "old"
+},
+{
+"base": "cs_hohenheim_origin",
+"cid": "Ch014400105",
+"name": "Hohenheim",
+"stand": "Std014400105",
+"episodes": [
+{
+"adv": "cs_hohenheim_origin_01",
+"title": "In a Vanishing World",
+"button": 1
+},
+{
+"adv": "cs_hohenheim_origin_02",
+"title": "Talking, and Then...",
+"button": 2
+},
+{
+"adv": "cs_hohenheim_origin_03",
+"title": "The Price of Creation",
+"button": 2
+}
+],
+"voices": [
+{
+"name": "First acquisition",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0001",
+"text": "I don't need to introduce myself now, do I? Go ahead, say what you want. I'll make it happen.",
+"face": "1"
+}
+]
+},
+{
+"name": "Limit Break",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0002",
+"text": "Hey, came to hear about the results of my research? Then you should sit there. Why? Well, because this time, I'll need to give a bit of a lengthy explanation...What's with that subtle expression?",
+"face": "3"
+}
+]
+},
+{
+"name": "My Page 1",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0003",
+"text": "Would you like to learn alchemy too? Hmmm...I don't think you have much talent, but if you really want to learn, I can teach you. This is a special case, okay?",
+"face": "1"
+}
+],
+"tap": []
+},
+{
+"name": "My Page 2",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0004",
+"text": "If I could meet other people, well...Being here and talking with you is enough for me. At least until the day comes when I can take responsibility for what I've done.",
+"face": "2"
+}
+],
+"tap": []
+},
+{
+"name": "My Page 3",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0005",
+"text": "Are you curious about this robe? What's inside? That's, uh, hmm? I mean, you think I'm nervous...? Hyaahh...W-what the hell, where are you touching!?",
+"face": "5"
+}
+],
+"tap": []
+},
+{
+"name": "Season (Halloween)",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0006",
+"text": "You want to dress up? I'll use alchemy to make you something special. Just tell me what you want...Hmm? You want me to join you?",
+"face": "3"
+}
+],
+"tap": [
+"10/31 00:00:00",
+"10/31 23:59:59"
+]
+},
+{
+"name": "Season (Xmas)",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0007",
+"text": "Christmas, you see, was originally...No, let's not get into the nitty-gritty of it. Let's get this food eaten before you get bored and fall asleep.",
+"face": "1"
+}
+],
+"tap": [
+"12/24 00:00:00",
+"12/25 23:59:59"
+]
+},
+{
+"name": "Season (New Year)",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0008",
+"text": "Nothing changes when the year is over, but people need closure. I wonder if I will be able to make a break in my feelings someday.",
+"face": "2"
+}
+],
+"tap": [
+"01/01 00:00:00",
+"01/03 23:59:59"
+]
+},
+{
+"name": "Season (Valentine)",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0009",
+"text": "Alchemy can make chocolate in an instant, but it would be tasteless. Right? Umm, so please forgive me if this tastes bad. I put a lot of...love into it.",
+"face": "6"
+}
+],
+"tap": [
+"02/14 00:00:00",
+"02/15 23:59:59"
+]
+},
+{
+"name": "Affection Lv1",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0010",
+"text": "I still haven't given up trying to break free from the moon's control, but that method was a mistake. I hope we can find the right way together someday.",
+"face": "5"
+}
+]
+},
+{
+"name": "Affection Lv2",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0011",
+"text": "I would say that Roland's descendants, including you, are close to Legends. So, your ancestors...for example, your father could be a Legend.",
+"face": "1"
+}
+]
+},
+{
+"name": "Affection Lv3",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0012",
+"text": "You've even subdued the Abyss, haven't you? As far as I know, no one has ever done such a thing before. Maybe someday, you'll even command the moon. Who knows?",
+"face": "3"
+}
+]
+},
+{
+"name": "Affection Lv4",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0013",
+"text": "Hey, let me ask you something. How do you really feel about me? If you hate me even a little bit...What? A precious person to you...What's with that way of saying it?",
+"face": "5"
+}
+]
+},
+{
+"name": "Affection Lv5",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0014",
+"text": "I'm willing to give anything to make you happy. I don't want to destroy the world anymore, but if there's anything I can do, please let me know.",
+"face": "3"
+}
+]
+},
+{
+"name": "Affection up 1",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0015",
+"text": "Seems useful.",
+"face": "1"
+}
+]
+},
+{
+"name": "Affection up 2",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0016",
+"text": "I'll keep it safe.",
+"face": "3"
+}
+]
+},
+{
+"name": "Affection MAX",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0017",
+"text": "My feelings for you are too complex to be expressed in simple words. That said, I'm not great with words, so...yeah.",
+"face": "6"
+}
+]
+},
+{
+"name": "Engage Voice 1",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0018",
+"text": "Marriage...Do you really understand what it means to marry someone like me...hnn, mwah...Seriously...You know how I feel, and you’re still so forceful.",
+"face": "6"
+}
+]
+},
+{
+"name": "Engage Voice 2",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0019",
+"text": "Haa, haa...hnn, mwah, chu...Hey...Shouldn’t we wake up soon? So lazy...hnn, mwah...Ugh, fine. Just a little longer, okay?",
+"face": "6"
+}
+]
+},
+{
+"name": "Engage Voice 3",
+"sheet": "chs_hohenheim_origin",
+"parts": [
+{
+"cue": "chs_hohenheim_origin_0020",
+"text": "...I said just a little, but we ended up wasting the whole day. Not that I minded, of course...Haa, I just keep getting swept up by you. I guess that’s what it means to be in love.",
+"face": "5"
+}
+]
+}
+],
+"records": [
+"It's the pinnacle of alchemy. It's the culmination of 1,000 years of prayer. The alchemist who sought to create a world was defeated by the hands of a hero. However, she awoke within the shattered remnants of that world....Was it a dream—or perhaps the lingering traces of reality?",
+"Hohenheim's alchemy was perfected before she came to this world. She created the Sage's Stone, refined homunculus, and constructed various theories. Based on these theories, she discovered the laws of this world and fought alongside the hero Roland in a battle 1,000 years ago...And she continued to remain on earth after that.",
+"For 1,000 years, Hohenheim worked incessantly on a plan to break free of the moon's domination. In fact, her first thought was not how to create a new world, but how to defeat the moon. In the end, she decided that it was too reckless for her to carry out alone and was forced to change her plan, but the basic theory still existed."
+],
+"version": "origin"
+},
+{
+"base": "cs_hohenheim_racequeen",
+"cid": "Ch014401104",
+"name": "Hohenheim",
+"stand": "Std014401104",
+"episodes": [
+{
+"adv": "cs_hohenheim_racequeen_01",
+"title": "Wishing you happiness",
+"button": 1
+},
+{
+"adv": "cs_hohenheim_racequeen_02",
+"title": "Stay hydrated",
+"button": 2
+},
+{
+"adv": "cs_hohenheim_racequeen_03",
+"title": "Not So Conveniently",
+"button": 2
+}
+],
+"voices": [
+{
+"name": "First acquisition",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0001",
+"text": "I’m not thrilled about wearing something like this...But once it’s on, there’s no helping it. I’ll do my best in my own way.",
+"face": "1"
+}
+]
+},
+{
+"name": "Limit Break",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0002",
+"text": "The magic vehicle is finally in its final stages. It’s all thanks to you. Hey, want to take an early test ride? Haha, we’ll keep it a secret from everyone else.",
+"face": "11"
+}
+]
+},
+{
+"name": "My Page 1",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0003",
+"text": "Developing the magic vehicle isn’t just about theory. There are a lot of unknowns when you take it out on the road...Hm? What are you laughing at? No, that wasn’t a joke or anything.",
+"face": "6"
+}
+],
+"tap": []
+},
+{
+"name": "My Page 2",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0004",
+"text": "While I was sealed away, you went and made more friends, huh. It’s gotten really lively around here...No, I didn’t say I hate it. Actually...I find it kind of comforting now.",
+"face": "3"
+}
+],
+"tap": []
+},
+{
+"name": "My Page 3",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0005",
+"text": "I only see downsides to wearing such revealing clothes. You get cold, and you're more likely to get hurt, right? But well...if you really want me to wear it, I guess I could keep doing it.",
+"face": "5"
+}
+],
+"tap": []
+},
+{
+"name": "Season (Halloween)",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0006",
+"text": "I made some adjustments to the magic vehicle. I added a basket in the back so we can load it up with a bunch of sweets. Come on, hop in. I’ll drive you.",
+"face": "3"
+}
+],
+"tap": [
+"10/31 00:00:00",
+"10/31 23:59:59"
+]
+},
+{
+"name": "Season (Xmas)",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0007",
+"text": "As expected, sleds have the advantage on snowy terrain. There’s no need to force the magic vehicle out on a day like this. Let’s just spend time together indoors. Don’t worry, I’ve already bought cake.",
+"face": "11"
+}
+],
+"tap": [
+"12/24 00:00:00",
+"12/25 23:59:59"
+]
+},
+{
+"name": "Season (New Year)",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0008",
+"text": "Being able to see you again feels like I’ve reached a turning point in my life. And now, here we are at another one. I’d like to keep making memories like this with you.",
+"face": "11"
+}
+],
+"tap": [
+"01/01 00:00:00",
+"01/03 23:59:59"
+]
+},
+{
+"name": "Season (Valentine)",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0009",
+"text": "If you still think I’ll always be bad at cooking, you’re mistaken. I’m really confident in this chocolate. So, um...Since it’s a special occasion, would it be alright if I fed it to you?",
+"face": "6"
+}
+],
+"tap": [
+"02/14 00:00:00",
+"02/15 23:59:59"
+]
+},
+{
+"name": "Affection Lv1",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0010",
+"text": "When I planned to test drive the magic vehicle, I was surprised by how many people wanted to ride it. Aren’t they afraid? Hm? They trust me, you say?...Maybe they do.",
+"face": "7"
+}
+]
+},
+{
+"name": "Affection Lv2",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0011",
+"text": "I owe Katia a lot, not just for being my co-pilot this time. Remember how she scolded me before? That side of her...I really respect it.",
+"face": "1"
+}
+]
+},
+{
+"name": "Affection Lv3",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0012",
+"text": "I finally feel like my strength is returning. And that’s thanks to you. But...Are you really okay with this? With me in this world...No. If that’s what you say...Then I’ll stop there for now.",
+"face": "5"
+}
+]
+},
+{
+"name": "Affection Lv4",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0013",
+"text": "I want you to be happy. That hasn’t changed, not in the past and not now. So if there’s anything I can do for you, whatever it may be, just say the word.",
+"face": "2"
+}
+]
+},
+{
+"name": "Affection Lv5",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0014",
+"text": "Long ago, you told me I was someone important to you. Do you still feel that way now?...You do? I see...Yeah. I feel the same. You’re someone important to me too.",
+"face": "11"
+}
+]
+},
+{
+"name": "Affection up 1",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0015",
+"text": "I’ll have some later.",
+"face": "1"
+}
+]
+},
+{
+"name": "Affection up 2",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0016",
+"text": "Would you like to join me?",
+"face": "11"
+}
+]
+},
+{
+"name": "Affection MAX",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0017",
+"text": "W-what’s with you all of a sudden...saying you want to make me happy. That makes it sound like...huh? It’s just like what I always say to you? T-that’s...different, isn’t it!?",
+"face": "6"
+}
+]
+},
+{
+"name": "Engage Voice 1",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0018",
+"text": "When you say you want to make someone happy, this is what you meant, isn’t it? But...Are you really okay with that? You’re okay with me? I see...That makes me happy. I love you too...mwah.",
+"face": "11"
+}
+]
+},
+{
+"name": "Engage Voice 2",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0019",
+"text": "Thanks for your hard work. Can you come over here for a second? Hnn...haa...Ugh, I’m hopeless. I just want to hug you at least once a day like this...",
+"face": "10"
+}
+]
+},
+{
+"name": "Engage Voice 3",
+"sheet": "chs_hohenheim_racequeen",
+"parts": [
+{
+"cue": "chs_hohenheim_racequeen_0020",
+"text": "Hyah. H-hey, I know I’m the one who hugged you, but whispering in my ear like that is...Oh come on, saying you love me and all that...hnn...Yeah...I love you too.",
+"face": "6"
+}
+]
+}
+],
+"records": [
+"Hohenheim built a magical vehicle to compete against da Vinci and the others. That should have been all, but Takeru's group talked her into wearing a cheerleading outfit too. Though she thought it didn't suit her, the Captain said it looked good, making her cheeks relax."
+],
+"version": "racequeen"
 },
 {
 "base": "cs_idaten",
@@ -47675,6 +47675,241 @@
 "version": "base"
 },
 {
+"base": "cs_littley_dress",
+"cid": "Ch017801207",
+"name": "Littley",
+"stand": "Std017801207",
+"episodes": [
+{
+"adv": "cs_littley_dress_01",
+"title": "Starry Stage",
+"button": 1
+},
+{
+"adv": "cs_littley_dress_02",
+"title": "A Secret Request",
+"button": 2
+},
+{
+"adv": "cs_littley_dress_03",
+"title": "A Bold Return",
+"button": 2
+}
+],
+"voices": [
+{
+"name": "First acquisition",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0001",
+"text": "Ehehe♪ Wearing a dress this pretty makes me feel just like a princess! Well? Well? Does it look good on me? Come on, tell me what you think!♪",
+"face": "1"
+}
+]
+},
+{
+"name": "Limit Break",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0002",
+"text": "Don't I look cuter than usual? ...Eh? You say I'm always cute... Hearing you say that makes me so happy, it gives me even more motivation!",
+"face": "3"
+}
+]
+},
+{
+"name": "My Page 1",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0003",
+"text": "I keep looking at myself in the mirror. Because I look so beautiful. This really isn't a dream, is it? Can you poke my cheek a little?",
+"face": "3"
+}
+],
+"tap": []
+},
+{
+"name": "My Page 2",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0004",
+"text": "It's okay, you don't have to touch me so timidly. It won't wrinkle that easily. In fact, I want you to touch me more firmly. Come on, give me a big hug?",
+"face": "1"
+}
+],
+"tap": []
+},
+{
+"name": "My Page 3",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0005",
+"text": "Usually, I'm fine when I'm flying, but in this outfit, I can't help but feel self-conscious... It's not like I'm showing it off on purpose, so it's embarrassing when you peer in like that.",
+"face": "6"
+}
+],
+"tap": []
+},
+{
+"name": "Season (Halloween)",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0006",
+"text": "If I get inside this pumpkin head and fly, wouldn't I look like a real ghost? I'm going to give it a try, so I want you to make the pumpkin lighter. Can you help me?",
+"face": "1"
+}
+],
+"tap": [
+"10/31 00:00:00",
+"10/31 23:59:59"
+]
+},
+{
+"name": "Season (Xmas)",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0007",
+"text": "Dressed up like this, it is almost like I am a present. Hey, will you accept me? ...Just kidding! Huh? If you look that happy, it is going to embarrass me.",
+"face": "3"
+}
+],
+"tap": [
+"12/24 00:00:00",
+"12/25 23:59:59"
+]
+},
+{
+"name": "Season (New Year)",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0008",
+"text": "Happy New Year! Since you're the first person I've met this year, I feel like I've gotten lucky. What about you? I'd be happy if I was your first!",
+"face": "10"
+}
+],
+"tap": [
+"01/01 00:00:00",
+"01/03 23:59:59"
+]
+},
+{
+"name": "Season (Valentine)",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0009",
+"text": "I always get shy when I give you chocolates. Because it means... I like you... Ah, you're blushing too! Your face is so red. Now we're even, right?",
+"face": "6"
+}
+],
+"tap": [
+"02/14 00:00:00",
+"02/15 23:59:59"
+]
+},
+{
+"name": "Affection Lv1",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0010",
+"text": "When I'm riding on your shoulders, I can see the same view from the same eye level. Don't you think that's wonderful? This really is my special seat.",
+"face": "3"
+}
+]
+},
+{
+"name": "Affection Lv2",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0011",
+"text": "Juno put some perfume on me. Come on, take a sniff. Smells nice, doesn't it? Now I've become an elegant lady who's even more worthy of standing by your side!",
+"face": "1"
+}
+]
+},
+{
+"name": "Affection Lv3",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0012",
+"text": "My cooking skills have gotten a lot better! I want to try making more than just fried eggs—all kinds of different dishes. If there's anything you want to eat, please let me know!",
+"face": "3"
+}
+]
+},
+{
+"name": "Affection Lv4",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0013",
+"text": "You usually shrink with medicine when you're playing with me, right? I feel bad for everyone else... but having you all to myself makes me a little happy.",
+"face": "6"
+}
+]
+},
+{
+"name": "Affection Lv5",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0014",
+"text": "Parties are lively and fun, but being alone with you is just as much fun. So, make some time for me once in a while, okay?",
+"face": "3"
+}
+]
+},
+{
+"name": "Affection up 1",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0015",
+"text": "Can I have this, Captain?",
+"face": "1"
+}
+]
+},
+{
+"name": "Affection up 2",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0016",
+"text": "I'm so happy, it's almost overwhelming.",
+"face": "6"
+}
+]
+},
+{
+"name": "Affection MAX",
+"sheet": "chs_littley_dress",
+"parts": [
+{
+"cue": "chs_littley_dress_0017",
+"text": "I'm so glad I decided on my own to be with you. I will absolutely never leave you, so please look after me from now on, too.",
+"face": "3"
+}
+]
+}
+],
+"records": [
+"For Littlely, a small fairy, it is difficult to find clothes that fit perfectly. That is why she is so happy with this special dress, made specifically for her small body. Although she flies nimbly even through narrow spaces, she takes great care to keep her dress from getting damaged or dirty."
+],
+"version": "dress"
+},
+{
 "base": "cs_littley_legend",
 "cid": "Ch017800107",
 "name": "Littley",
@@ -47940,242 +48175,7 @@
 "records": [
 "The first companion Captain ever met, this fairy has shared both hardships and joys for a long time. Her cheerful personality always brightens those around her. She is always by Captain’s side, sometimes sleeping next to him or even curling up in his clothes. Of all places, Captain’s shoulder is Littley’s favorite seat."
 ],
-"version": "base"
-},
-{
-"base": "cs_littley_dress",
-"cid": "Ch017801207",
-"name": "Littley",
-"stand": "Std017801207",
-"episodes": [
-{
-"adv": "cs_littley_dress_01",
-"title": "Starry Stage",
-"button": 1
-},
-{
-"adv": "cs_littley_dress_02",
-"title": "A Secret Request",
-"button": 2
-},
-{
-"adv": "cs_littley_dress_03",
-"title": "A Bold Return",
-"button": 2
-}
-],
-"voices": [
-{
-"name": "First acquisition",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0001",
-"text": "Ehehe♪ Wearing a dress this pretty makes me feel just like a princess! Well? Well? Does it look good on me? Come on, tell me what you think!♪",
-"face": "1"
-}
-]
-},
-{
-"name": "Limit Break",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0002",
-"text": "Don't I look cuter than usual? ...Eh? You say I'm always cute... Hearing you say that makes me so happy, it gives me even more motivation!",
-"face": "3"
-}
-]
-},
-{
-"name": "My Page 1",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0003",
-"text": "I keep looking at myself in the mirror. Because I look so beautiful. This really isn't a dream, is it? Can you poke my cheek a little?",
-"face": "3"
-}
-],
-"tap": []
-},
-{
-"name": "My Page 2",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0004",
-"text": "It's okay, you don't have to touch me so timidly. It won't wrinkle that easily. In fact, I want you to touch me more firmly. Come on, give me a big hug?",
-"face": "1"
-}
-],
-"tap": []
-},
-{
-"name": "My Page 3",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0005",
-"text": "Usually, I'm fine when I'm flying, but in this outfit, I can't help but feel self-conscious... It's not like I'm showing it off on purpose, so it's embarrassing when you peer in like that.",
-"face": "6"
-}
-],
-"tap": []
-},
-{
-"name": "Season (Halloween)",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0006",
-"text": "If I get inside this pumpkin head and fly, wouldn't I look like a real ghost? I'm going to give it a try, so I want you to make the pumpkin lighter. Can you help me?",
-"face": "1"
-}
-],
-"tap": [
-"10/31 00:00:00",
-"10/31 23:59:59"
-]
-},
-{
-"name": "Season (Xmas)",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0007",
-"text": "Dressed up like this, it is almost like I am a present. Hey, will you accept me? ...Just kidding! Huh? If you look that happy, it is going to embarrass me.",
-"face": "3"
-}
-],
-"tap": [
-"12/24 00:00:00",
-"12/25 23:59:59"
-]
-},
-{
-"name": "Season (New Year)",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0008",
-"text": "Happy New Year! Since you're the first person I've met this year, I feel like I've gotten lucky. What about you? I'd be happy if I was your first!",
-"face": "10"
-}
-],
-"tap": [
-"01/01 00:00:00",
-"01/03 23:59:59"
-]
-},
-{
-"name": "Season (Valentine)",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0009",
-"text": "I always get shy when I give you chocolates. Because it means... I like you... Ah, you're blushing too! Your face is so red. Now we're even, right?",
-"face": "6"
-}
-],
-"tap": [
-"02/14 00:00:00",
-"02/15 23:59:59"
-]
-},
-{
-"name": "Affection Lv1",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0010",
-"text": "When I'm riding on your shoulders, I can see the same view from the same eye level. Don't you think that's wonderful? This really is my special seat.",
-"face": "3"
-}
-]
-},
-{
-"name": "Affection Lv2",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0011",
-"text": "Juno put some perfume on me. Come on, take a sniff. Smells nice, doesn't it? Now I've become an elegant lady who's even more worthy of standing by your side!",
-"face": "1"
-}
-]
-},
-{
-"name": "Affection Lv3",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0012",
-"text": "My cooking skills have gotten a lot better! I want to try making more than just fried eggs—all kinds of different dishes. If there's anything you want to eat, please let me know!",
-"face": "3"
-}
-]
-},
-{
-"name": "Affection Lv4",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0013",
-"text": "You usually shrink with medicine when you're playing with me, right? I feel bad for everyone else... but having you all to myself makes me a little happy.",
-"face": "6"
-}
-]
-},
-{
-"name": "Affection Lv5",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0014",
-"text": "Parties are lively and fun, but being alone with you is just as much fun. So, make some time for me once in a while, okay?",
-"face": "3"
-}
-]
-},
-{
-"name": "Affection up 1",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0015",
-"text": "Can I have this, Captain?",
-"face": "1"
-}
-]
-},
-{
-"name": "Affection up 2",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0016",
-"text": "I'm so happy, it's almost overwhelming.",
-"face": "6"
-}
-]
-},
-{
-"name": "Affection MAX",
-"sheet": "chs_littley_dress",
-"parts": [
-{
-"cue": "chs_littley_dress_0017",
-"text": "I'm so glad I decided on my own to be with you. I will absolutely never leave you, so please look after me from now on, too.",
-"face": "3"
-}
-]
-}
-],
-"records": [
-"For Littlely, a small fairy, it is difficult to find clothes that fit perfectly. That is why she is so happy with this special dress, made specifically for her small body. Although she flies nimbly even through narrow spaces, she takes great care to keep her dress from getting damaged or dirty."
-],
-"version": "base"
+"version": "legend"
 },
 {
 "base": "cs_loki",

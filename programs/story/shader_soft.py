@@ -215,7 +215,7 @@ class Program:
         for j, i in enumerate(self.uni):
             if self.nodes[i][0] == 'b': const.view(np.uint32)[j] = self.nodes[i][1][0]
         def line(q, n, size, wrap, flip):
-            p = np.broadcast_to(np.asarray(1.0 - val[q].astype(np.float64) if flip else val[q], np.float64) * size - 0.5, (n,))
+            p = np.broadcast_to(np.asarray(1.0 - val[q].astype(np.float64) if flip else val[q], np.float64) * size - 0.5, (n,)); p = np.where(np.isfinite(p), p, 0.0)      # eight battle maps divide the position by a setting that is 0: a graphics card reads some point of the texture then, here it is the first one (not a number made the ground black)
             i = np.floor(p); f = (p - i).astype(_f); i = i.astype(np.int64)
             a, b = (i % size, (i + 1) % size) if wrap == 0 else (np.clip(i, 0, size - 1), np.clip(i + 1, 0, size - 1))
             return a.astype(np.int32), b.astype(np.int32), f

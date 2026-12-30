@@ -10,7 +10,8 @@ set "UV_PYTHON_BIN_DIR=%LC_TOOLS%\python\bin"
 set "UV_TOOL_BIN_DIR=%LC_TOOLS%\uv\bin"
 set "UV_LINK_MODE=copy"
 set "UV_HTTP_TIMEOUT=60"
-set "LC_PKGS=--with UnityPy --with pillow --with numpy --with opencv-python-headless --with PySide6-Essentials --with PySide6-Addons --with moderngl --with glcontext --with cryptography"
+rem UnityPy stays at 1.25: 1.26.2 (29 Dec 2026) crashes while reading ordinary scripts of the game.
+set "LC_PKGS=--with UnityPy~=1.25.0 --with pillow --with numpy --with opencv-python-headless --with PySide6-Essentials --with PySide6-Addons --with moderngl --with glcontext --with cryptography"
 set "UV="
 for /r "%LC_TOOLS%\uv" %%F in (uv.exe) do if exist "%%F" set "UV=%%F"
 if defined UV exit /b 0

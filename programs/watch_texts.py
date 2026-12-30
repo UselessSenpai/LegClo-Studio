@@ -122,14 +122,7 @@ def extract(zpath=ZIP_DEFAULT, out=OUT_DEFAULT):
                      "episodes": [{"adv": a, "title": t, "button": b} for _, a, t, _s, b in eps],
                      "voices": [v for _, v in sorted(voices.get(cid, []), key=lambda x: x[0])],
                      "records": [t for _, t in sorted(prof.get(cid, []))] or [t for t in [c.get("Explanation", "")] if t]})      # Legend Record 1 to 3
-    byname = collections.defaultdict(list)
-    for r in main:
-        byname[r["name"]].append(r)
-    for rs in byname.values():      # version label = the part of the scene name that differs between characters of the same name (cs_jeanne_mizugi -> mizugi)
-        toks = {r["base"]: r["base"].split("_")[1:] for r in rs}
-        n = min(len(t) for t in toks.values())
-        for r in rs:
-            r["version"] = "_".join(toks[r["base"]][n:]) or "base"
+    _versions(main, main)      # version label = the part of the scene name that differs between characters of the same name (cs_jeanne_mizugi -> mizugi)
     main.sort(key=lambda r: (r["name"].lower(), r["version"]))
 
     # ---- Story Theater ----

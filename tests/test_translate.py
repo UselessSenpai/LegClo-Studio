@@ -202,6 +202,14 @@ def test_one_summary_for_each_section():
     assert len(g) > 100 and all(len(v) == 1 for v in g.values()) and len({x for v in g.values() for x in v}) == len(g)
 
 
+def test_every_version_has_its_own_name():
+    """Char Story: characters of the same name have different versions in brackets, otherwise nobody can tell them apart and Translate has no field for the version (Hohenheim: no version without an addition in the file name)."""
+    import json
+    import watch_texts
+    l = json.loads((common.REPO / "Data/Watch_Texts/watch_main.json").read_text(encoding="utf-8")); n = [(c["name"], c["version"]) for c in l]; assert len(n) > 300 and len(set(n)) == len(n)
+    l = [dict(base=b, name="A") for b in ("cs_a_origin", "cs_a_old")] + [dict(base=b, name="B") for b in ("cs_b", "cs_b_mizugi")] + [dict(base="cs_c_x", name="C")]; watch_texts._versions(l, l); assert [c["version"] for c in l] == ["origin", "old", "base", "mizugi", "base"]
+
+
 def test_many_scenes_are_quick():
     jp, lines = scene(); d, a, _ = stores()
     for i in range(1500): ts.write(a.target("sc_many_%d" % i), jp)
