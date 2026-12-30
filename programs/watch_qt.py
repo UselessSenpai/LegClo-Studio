@@ -14,7 +14,7 @@ import temp_folder; temp_folder.activate()      # temporary files in _Temp of th
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter
+from PySide6.QtGui import QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsScene, QGraphicsView, QLabel, QWidget
 from ui_lang import T, LANGS, lang, set_lang, set_own
 
@@ -255,6 +255,7 @@ class WatchWindow(QGraphicsView):
             sig.connect(self._log)
         self.save_run.done.connect(self._saved); self.save_run.progress.connect(self._save_status); self.save_run.finished.connect(self._save_end); self._save_text = ""; self._saved_n = self._save_bad = 0; self.preparation.done.connect(self._prepared)
         import video_encoder; video_encoder.start_detection(self._log)      # video encoder detection (as before)
+        for k in ("F11", "Alt+Return", "Alt+Enter"): QShortcut(QKeySequence(k), self, activated=self.toggle_full)
         self.show_page("title")
 
     # ---- layout ----
@@ -317,10 +318,18 @@ class WatchWindow(QGraphicsView):
         else:
             self.page().show_status(T("Export folder not set or missing"))
 
+    def player_name(self):
+        """What the characters call the viewer. Without the signs that are commands in scripts and subtitles."""
+        return " ".join("".join(z for z in str(self.cfg.value("name", "") or "") if z not in "<>{}\\").split()) or "the captain"
+
+    def toggle_full(self):
+        """F11 or Alt+Enter: the pages in full screen and back; a maximized window stays maximized."""
+        self.setWindowState(self.windowState() ^ Qt.WindowFullScreen)
+
     def settings(self):
         """Render settings for story_build (values of the earlier Watch window; quality from the options)."""
         g = self.cfg
-        return dict(resource=self.opt_res(), fps=int(g.value("fps", 60)), quality=g.value("qual", "large"), size=g.value("size", SIZES[0]), player=g.value("name", "the captain") or "the captain",
+        return dict(resource=self.opt_res(), fps=int(g.value("fps", 60)), quality=g.value("qual", "large"), size=g.value("size", SIZES[0]), player=self.player_name(),
                     subs=g.value("sub", "sidecar"), jobs=0, music=int(g.value("vm", 50)), voice=int(g.value("vs", 50)), effects=int(g.value("ve", 50)))
 
     # ---- size of the pictures while watching (live_size.py); saved videos keep the size of the settings ----

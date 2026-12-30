@@ -2,6 +2,20 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.72-beta (30 December 2026)
+
+Wishes from the feedback.
+
+### Added
+- LegeClo Watch: **your own name.** Options, General: what the characters call you instead of "the captain". It counts from the next scene on, also in saved videos.
+- LegeClo Watch: **full screen for the pages** with F11 or Alt+Enter. Both keys also work in the player, as F does.
+
+### Changed
+- LegeClo Watch: **new options window** with three sheets (General, Playback, Saving) and a short explanation for every option, as in the coming player. All settings are kept.
+- LegeClo Watch: **sharper buttons, plates and icons.** They had fewer points than they need on the screen and looked washed out, most of all Story Theater and Reprint Events. Now they have twice as many in each direction (enlarged once with Real-ESRGAN, nothing is calculated on your computer).
+- LegeClo Watch: the balloon of a voice line is wider to the left, so that the text keeps clear of its outline.
+- LegeClo Watch: the list of the characters and the Legend Records move evenly with the mouse wheel and no longer skip several lines.
+
 ## 0.1.71-beta (30 December 2026)
 
 ### Fixed

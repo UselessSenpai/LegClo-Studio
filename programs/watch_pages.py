@@ -36,6 +36,15 @@ class G:
         return cls._pm[name]
 
     @classmethod
+    def fine(cls, name, k):
+        """(picture, its points per point of the sprite) for drawing the sprite k times as large on the screen: with twice the points where the plain one would become soft."""
+        if k > 0.8:
+            q = "2x:" + name
+            if q not in cls._pm: im = cls.b.sharp(name) if cls.b else None; cls._pm[q] = QPixmap.fromImage(im) if im is not None else QPixmap()
+            if not cls._pm[q].isNull(): return cls._pm[q], 2
+        return cls.pm(name), 1
+
+    @classmethod
     def tinted(cls, name, c):
         """Sprite multiplied with a colour (Image.color in the game's page)."""
         k = "%s|%s" % (name, c)
@@ -69,6 +78,7 @@ def draw_sprite(p, name, r, opacity=1.0):
     pm = G.pm(name)
     if pm.isNull():
         return False
+    pm, _z = G.fine(name, QRectF(r).width() * abs(p.deviceTransform().m11()) / pm.width())
     if opacity != 1.0:
         p.save(); p.setOpacity(opacity)
     p.drawPixmap(QRectF(r), pm, QRectF(pm.rect()))
@@ -82,7 +92,7 @@ def nine_slice(p, name, r, scale=1.0, opacity=1.0, center=True):
     pm = G.pm(name)
     if pm.isNull():
         return False
-    m = G.border(name); r = QRectF(r)
+    m = G.border(name); r = QRectF(r); fine, z = G.fine(name, scale * abs(p.deviceTransform().m11()))
     sw, sh = pm.width(), pm.height()
     l, t, rr, b = m["l"], m["t"], m["r"], m["b"]
     L, T_, R, B = l * scale, t * scale, rr * scale, b * scale
@@ -101,7 +111,7 @@ def nine_slice(p, name, r, scale=1.0, opacity=1.0, center=True):
             if not center and i == 1 and j == 1:
                 continue
             if sw_ > 0 and sh_ > 0 and dw > 0 and dh > 0:
-                p.drawPixmap(QRectF(dx, dy, dw, dh), pm, QRectF(sx, sy, sw_, sh_))
+                p.drawPixmap(QRectF(dx, dy, dw, dh), fine, QRectF(sx * z, sy * z, sw_ * z, sh_ * z))
     p.restore()
     return True
 
@@ -296,44 +306,67 @@ def part_name(n):
 
 
 class OptionsWindow(Popup):
-    """Watch options as a window in front of the page, the same on every page. Values live in the main window (opt_*)."""
-    QUALITY = ("small", "medium", "large", "lossless")
+    """Options as a window in front of the page, the same on every page: three sheets, every row with a short explanation (as in the Rust player). Values live in the main window (opt_*)."""
+    QUALITY = ("small", "medium", "large", "lossless"); RIGHT = 950; TOP = 192; STEP = 80
 
     def __init__(self, page):
-        super().__init__(page, QRectF(270, 40, 740, 644)); f = self.f; self.setStyleSheet(QSS_FIELDS)
-        pill = lambda r, t, name="CommonButtonBM", px=17: Button(self, r, _pill(name, t, px), t)
-        self.heads = [(118, T("Game data")), (216, T("Playback")), (412, T("Save"))]
-        self.rows = [(158, T("Import folder")), (256, T("Language (after restart)")), (306, T("Auto play (next video)")), (356, T("Picture size")), (452, T("Save video")), (502, T("Quality")), (552, T("Export folder"))]
-        def edit(y):
-            e = QLineEdit(self); e.setGeometry(686, y + 2, 262, 40); e.setFont(font(14, False)); return e
-        self.import_edit = edit(158); self.import_edit.setText(f.opt_res()); self.import_edit.editingFinished.connect(lambda: f.opt_set("res", self.import_edit.text()))
-        pill((556, 156, 122, 46), T("Browse")).clicked.connect(lambda: f.choose_folder("res"))
+        super().__init__(page, QRectF(270, 40, 740, 644)); f = self.f; self.setStyleSheet(QSS_FIELDS); self.sheet = 0; self.tabs = []; self.groups = []; self.rows = ([], [], [])
         from ui_lang import LANGS, lang
-        self.language = {}
-        for i, (k, t) in enumerate(LANGS):
-            b = Button(self, (948 - (len(LANGS) - i) * 132, 255, 126, 46), self._choice(t, lambda k=k: f.opt_value("lang", lang()) == k), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("lang", k)); self.language[k] = b
-        self.autoplay_box = Switch(self, (852, 310, 96, 36), f.opt_bool("autoplay"), T("Auto play (next video)")); self.autoplay_box.toggled.connect(lambda v: f.opt_set("autoplay", v))
-        self.live = {}
-        for i, (k, t) in enumerate((("auto", T("Auto")), ("1080", "1080p"), ("900", "900p"), ("720", "720p"))):      # smaller pictures for weak computers; saved videos keep their size
-            b = Button(self, (546 + i * 102, 356, 98, 44), self._choice(t, lambda k=k: str(f.opt_value("live_rows", "auto")) == k, 15), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("live_rows", k)); self.live[k] = b
-        self.saving = {}
-        for i, (k, t) in enumerate((("off", T("Off")), ("watch", T("While watching")), ("only", T("Only save")))):      # only: nothing is played, the video goes straight to the export folder
-            b = Button(self, (546 + i * 136, 452, 132, 44), self._choice(t, lambda k=k: f.save_mode() == k, 15), t); b.clicked.connect(lambda _=False, k=k: f.opt_set("save_mode", k)); self.saving[k] = b
-        self.quality = {}
-        for i, q in enumerate(self.QUALITY):
-            b = Button(self, (546 + i * 102, 502, 98, 44), self._choice(q, lambda q=q: f.opt_value("qual", "large") == q, 15), q); b.clicked.connect(lambda _=False, q=q: f.opt_set("qual", q)); self.quality[q] = b
-        self.export_edit = edit(552); self.export_edit.setText(f.opt_value("export_folder", "")); self.export_edit.editingFinished.connect(lambda: f.opt_set("export_folder", self.export_edit.text()))
-        pill((556, 550, 122, 46), T("Browse")).clicked.connect(lambda: f.choose_folder("export_folder"))
-        pill((510, 612, 260, 54), T("Open export folder"), "CommonButtonAM", 18).clicked.connect(f.open_export)
-        f.option_forms.append(self)
+        pick = lambda k, d: lambda v: str(f.opt_value(k, d)) == v
+        # ---- general ----
+        y = self._row(0, "Language", "of the buttons and menus, after a restart"); self.language = self._choices(0, y, LANGS, 126, lambda v: f.opt_value("lang", lang()) == v, "lang")
+        y = self._row(0, "Import folder", "your game data; it is only read"); self.import_edit = self._edit(0, y, f.opt_res(), 218, "res"); self._pill(0, (616, y + 8, 104, 40), T("Browse"), lambda: f.choose_folder("res"))
+        y = self._row(0, "Your name", "what the characters call you, from the next scene on"); self.name_edit = self._edit(0, y, f.player_name(), 274); self.name_edit.setMaxLength(24); self.name_edit.setPlaceholderText("the captain")
+        self.name_edit.editingFinished.connect(lambda: (f.opt_set("name", " ".join(self.name_edit.text().split())), self.name_edit.setText(f.player_name())))
+        # ---- playback ----
+        y = self._row(1, "Picture size", "Auto fits it to your computer; smaller is easier for weak ones"); self.live = self._choices(1, y, (("auto", T("Auto")), ("1080", "1080p"), ("900", "900p"), ("720", "720p")), 86, pick("live_rows", "auto"), "live_rows")      # saved videos keep their size
+        y = self._row(1, "Auto play (next video)", "the next episode starts by itself"); self.autoplay_box = self._add(1, Switch(self, (self.RIGHT - 96, y + 10, 96, 36), f.opt_bool("autoplay"), T("Auto play (next video)"))); self.autoplay_box.toggled.connect(lambda v: f.opt_set("autoplay", v))
+        # ---- saving ----
+        y = self._row(2, "Save video", "nothing, while you watch, or only saving without playing"); self.saving = self._choices(2, y, (("off", T("Off")), ("watch", T("Watching")), ("only", T("Only save"))), 114, lambda v: f.save_mode() == v, "save_mode")      # only: nothing is played, the video goes straight to the export folder
+        y = self._row(2, "Quality", "larger files look better; lossless is very large"); self.quality = self._choices(2, y, [(q, T(q)) for q in self.QUALITY], 86, pick("qual", "large"), "qual")
+        y = self._row(2, "Export folder", "saved videos go there"); self.export_edit = self._edit(2, y, f.opt_value("export_folder", ""), 218, "export_folder"); self._pill(2, (616, y + 8, 104, 40), T("Browse"), lambda: f.choose_folder("export_folder")); self._pill(2, (770, y + 60, 180, 44), T("Open folder"), f.open_export)
+        for i, t in enumerate((T("General"), T("Playback"), T("Saving"))):
+            b = Button(self, (340 + i * 204, 112, 192, 38), self._tab(i, t), t); b.clicked.connect(lambda _=False, i=i: self.open_sheet(i)); self.tabs.append(b)
+        self.open_sheet(0); f.option_forms.append(self)
+
+    # ---- parts of a sheet ----
+    def _add(self, sheet, w): self.groups.append((sheet, w)); return w
+
+    def _row(self, sheet, name, why):
+        l = self.rows[sheet]; y = self.TOP + self.STEP * len(l); l.append((y, T(name), T(why))); return y
+
+    def _edit(self, sheet, y, text, wide, key=None):
+        e = self._add(sheet, QLineEdit(self)); e.setGeometry(self.RIGHT - wide, y + 10, wide, 36); e.setFont(font(13, False)); e.setText(text)
+        if key: e.editingFinished.connect(lambda: self.f.opt_set(key, e.text()))
+        return e
+
+    def _pill(self, sheet, r, t, do):
+        b = self._add(sheet, Button(self, r, _pill("CommonButtonBM", t, 15), t)); b.clicked.connect(lambda _=False: do()); return b
+
+    def _choices(self, sheet, y, l, wide, on, key):
+        o = {}
+        for i, (k, t) in enumerate(l):
+            b = o[k] = self._add(sheet, Button(self, (self.RIGHT - (len(l) - i) * (wide + 4) + 4, y + 8, wide, 40), self._choice(t, lambda k=k: on(k), 14), t)); b.clicked.connect(lambda _=False, k=k: self.f.opt_set(key, k))
+        return o
 
     @staticmethod
     def _choice(t, on, px=17):
         return lambda p, r, h, d: _pill("CommonButtonCM" if on() else "CommonButtonBM", t, px)(p, r, h, d)
 
+    def _tab(self, i, t):
+        def m(p, r, h, d):
+            on = self.sheet == i; p.setPen(Qt.NoPen); p.setBrush(QColor("#ee944a" if on else "#f3e6cb")); p.drawRoundedRect(r, 10, 10); plain_text(p, r, t, 17, QColor("#ffffff") if on else BROWN, Qt.AlignCenter)
+        return m
+
+    def open_sheet(self, i):
+        self.sheet = i; self._pic = None
+        for k, w in self.groups: w.setVisible(k == i)
+        for b in self.tabs: b.update()
+        self.update()
+
     def reload(self):
         """Another page changed a value: show it here too."""
-        for w, v in ((self.import_edit, self.f.opt_res()), (self.export_edit, self.f.opt_value("export_folder", ""))):
+        for w, v in ((self.import_edit, self.f.opt_res()), (self.name_edit, self.f.player_name()), (self.export_edit, self.f.opt_value("export_folder", ""))):
             if w.text() != v:
                 w.setText(v)
         for w, k in ((self.autoplay_box, "autoplay"),):
@@ -344,10 +377,10 @@ class OptionsWindow(Popup):
         self.setVisible(not self.isVisible()); self.raise_()
 
     def _paint(self, p):
-        outlined_text(p, QRectF(270, 60, 740, 44), T("Options"), 30)
-        for y, t in self.heads: r = QRectF(320, y, 640, 32); draw_sprite(p, "CommonPlateLabelA", r); outlined_text(p, r, t, 18)
-        for y, t in self.rows: plain_text(p, QRectF(330, y, 330, 44), t, 20)
-        plain_text(p, QRectF(780, 632, 180, 28), "Version " + STUDIO_VERSION, 14, flags=Qt.AlignRight | Qt.AlignVCenter)
+        outlined_text(p, QRectF(270, 60, 740, 44), T("Options"), 28); p.fillRect(QRectF(322, 158, 636, 2), QColor("#e6cd9e"))
+        for y, t, why in self.rows[self.sheet]:
+            plain_text(p, QRectF(330, y, 300, 24), t, 18); plain_text(p, QRectF(330, y + 25, 262, 38), why, 13, QColor("#a0825c"), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, False)
+        plain_text(p, QRectF(770, 632, 180, 28), "Version " + STUDIO_VERSION, 14, flags=Qt.AlignRight | Qt.AlignVCenter)
 
 
 def _pill(name, t, px):
@@ -454,6 +487,7 @@ class _NameList(QListWidget):
     def __init__(self, parent, cache):
         super().__init__(parent); self.setFrameShape(QFrame.NoFrame); self.setFont(font(16))
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn); self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollMode(QListWidget.ScrollPerPixel); self.verticalScrollBar().setSingleStep(16)      # one step of the wheel: about one name and not three
         self.setStyleSheet("QListWidget{background:transparent;color:#5a3a22;outline:0}"
                            "QListWidget::item{padding:9px 10px;border:2px solid transparent;border-radius:8px;margin:1px 2px}"
                            "QListWidget::item:selected{background:#ffe2cc;border:2px solid #e8724a;color:#5a3a22}"
@@ -528,7 +562,7 @@ class CharStoryPage(Page):
         self.legend.setStyleSheet("QLabel{color:#5a3a22;background:transparent}")
         self.legend_scroll = QScrollArea(self); self.legend_scroll.setWidget(self.legend); self.legend_scroll.setWidgetResizable(True); self.legend_scroll.setFrameShape(QFrame.NoFrame)
         self.legend_scroll.setStyleSheet("QScrollArea{background:transparent}" + scroll_qss(window.image_cache)); self.legend_scroll.viewport().setAutoFillBackground(False)
-        self.legend_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.legend_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.legend_scroll.verticalScrollBar().setSingleStep(8)      # two lines per step of the wheel
         self.gear = GearMenu(self); self.set_tab("episode")
         if self.data:
             start = next((i for i, c in enumerate(self.data) if c["base"] == window.opt_value("char_sel", "")), 0)
@@ -647,9 +681,9 @@ class CharStoryPage(Page):
         nine_slice(p, "CharaListPlate01_rep", QRectF(self.px0, self.py0, 496 * F, 560 * F), scale=0.6 * F)
         nine_slice(p, "ui_window_legend", self.legend_rect(), scale=0.6 * F)
         if self.figure.voice_text:
-            r = QRectF(350, 512, 500, 108)
+            r = QRectF(324, 512, 526, 108)      # wider to the left only: the text stays where it is and keeps clear of the tail and the outline
             nine_slice(p, "reprint_event_baloon", r) or p.fillRect(r, QColor(255, 255, 255, 220))
-            plain_text(p, r.adjusted(44, 8, -30, -8), self.figure.voice_text, 15, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap, False)
+            plain_text(p, r.adjusted(70, 8, -30, -8), self.figure.voice_text, 15, BROWN, Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap, False)
 
     def on_enter(self):
         if self.data:
