@@ -8,6 +8,7 @@ All changes to LegeClo Studio and LegeClo Watch, newest version first. Both prog
 - Char Story: **all four versions of Hohenheim were only called "Hohenheim"**, without the version in brackets, and LegeClo Translate had no field for it. Whoever changed the name of one of them changed all of them. They are now called *(little)*, *(old)*, *(origin)* and *(racequeen)*, and two versions of Littley *(dress)* and *(legend)*. All other names were right. If you have already changed the name: right click it, write "Hohenheim" into the name again and the name of the version into the field below.
 - LegeClo Translate: the field of a name that several versions share is now called "Name (the same for all versions)".
 - LegeClo Watch without a graphics card: **the ground was missing in 43 battle scenes** (8 maps: ruins, ruins_2, castle, underground_passage, arena_large, arena_medium_night, cerberus_field, laboratory_indoor).
+- New installations: LegeClo loads UnityPy 1.25 and no longer the newest version. UnityPy 1.26.2, published on 29 December, crashes while reading the scripts of the game. Existing installations keep the version they have.
 
 ## 0.1.70-beta (29 December 2026)
 
