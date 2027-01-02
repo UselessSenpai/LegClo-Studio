@@ -47,10 +47,10 @@ def lib():
             l.soft_texture.argtypes = [P, I, I, P]; l.soft_sprite.argtypes = [P, P, I, P, P, I, P, P, I, I, F, F, I, F, F, P, P, I]
             l.soft_turned.restype = None; l.soft_turned.argtypes = [P, P, P]
             l.soft_dots.argtypes = [P, I, P, P, I]; l.soft_noise.restype = None; l.soft_noise.argtypes = [I, P, P, F, F, I, F, F, P, P]
-            l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]
+            l.soft_patch.argtypes = [P, P, I, I, I, I, F, P]; l.soft_opaque.argtypes = [P, I, I, P]; l.soft_values.restype = None; l.soft_values.argtypes = [P, I, P, P]
             l.soft_quads.argtypes = [P, I, I, I, I, C.c_float, I, P, P]; l.soft_embers.argtypes = l.soft_embers16.argtypes = [P, P, C.c_float, C.c_float, I, I, I, I, P, P, P, C.c_float, P, P]; l.soft_embers16.restype = l.soft_sparks.restype = l.soft_between.restype = None; l.soft_sparks.argtypes = [I, P, P, P, P, I, I, C.c_float, C.c_float, P, P, P, C.c_float, P, P]; l.soft_between.argtypes = [P, I, I, P, P, P, P]
             l.soft_lens.argtypes = [P, I, P, I, I, I]; l.soft_samples.restype = None; l.soft_samples.argtypes = [P, I]
-            if l.soft_version() != 7: raise OSError('wrong version')
+            if l.soft_version() != 8: raise OSError('wrong version')
             l.threads = l.soft_threads(int(os.environ.get('LEGECLO_THREADS') or os.cpu_count() or 1)); _L = l; l.name = n; return l
         except (OSError, AttributeError) as ex: _why += '%s: %s; ' % (n, ex)
     return None
@@ -147,7 +147,7 @@ class SoftCompositor:
         z = _TURNED.get(id(d))
         if z is not None: _L.soft_turned(self.j, _p(z[0]), _p(z[1]))
         r = _L.soft_sprite(self.j, g[0], len(g[0]) // 16, g[1], _p(s), len(s), (C.c_double * 3)(scale, ox, oy), _p(d), w, h, float(pw), float(ph), mode, float(a), float(tone), _p(mask) if mask is not None else None, (C.c_double * 12)(*f), hsv)
-        self.refs.append((d, mask, z))
+        self.refs.append((d, mask, z, g, s))      # the library reads all of this when the picture is drawn
         if r: raise RuntimeError('figure could not be drawn (%d)' % r)
 
     # ---- whole picture ----

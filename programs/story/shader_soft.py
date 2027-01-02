@@ -7,6 +7,11 @@ import math
 import numpy as np
 from ui_shader import NichtUmgesetzt
 
+import raster_soft
+from shader_short import Short
+
+LONG = False      # for the tests: every step for every point
+
 OPS = {'add': 0, 'mul': 1, 'mad': 2, 'div': 3, 'min': 4, 'max': 5, 'frc': 6, 'sqrt': 7, 'rsq': 8, 'exp': 9, 'log': 10, 'abs': 11, 'sat': 12, 'lt': 13, 'ge': 14, 'eq': 15, 'ne': 16, 'and': 17, 'or': 18, 'movc': 19,
        'round_ni': 20, 'round_pi': 21, 'round_z': 22, 'round_ne': 23, 'sin': 24, 'cos': 25}
 SAMPLE, SAMPLE_XY = 40, 41
@@ -241,7 +246,9 @@ class Program:
 class _Order(C.Structure):
     _fields_ = [('code', C.c_void_p), ('n', C.c_int32), ('regs', C.c_int32), ('nconst', C.c_int32), ('ncol', C.c_int32), ('nrow', C.c_int32), ('nsep', C.c_int32), ('x0', C.c_int32), ('x1', C.c_int32), ('y0', C.c_int32), ('y1', C.c_int32),
                 ('sf', C.c_int32), ('df', C.c_int32), ('based', C.c_int32), ('out', C.c_int32 * 4), ('base', C.c_float * 3), ('consts', C.c_void_p), ('col', C.c_void_p), ('row', C.c_void_p), ('tex', C.c_void_p * 8),
-                ('tw', C.c_int32 * 8), ('th', C.c_int32 * 8), ('wrap', C.c_int32 * 8), ('sep', (C.c_void_p * 6) * 16)]
+                ('tw', C.c_int32 * 8), ('th', C.c_int32 * 8), ('wrap', C.c_int32 * 8), ('sep', (C.c_void_p * 6) * 16),
+                ('list', C.c_void_p * 8), ('first_of', C.c_int32 * 8), ('len', C.c_int32 * 8), ('less', C.c_void_p), ('nless', C.c_int32), ('row0', C.c_int32), ('colours', C.c_int32), ('outless', C.c_int32 * 4),
+                ('parts', C.c_void_p), ('nparts', C.c_int32), ('first', C.c_float), ('each', C.c_float), ('rowp', C.c_void_p)]      # the last two lines: shorter ways, shader_short.py, unused = 0, but nparts -1 and each 1
 
 
 def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0.0), clip=None):
@@ -264,12 +271,27 @@ def draw(comp, prog, tt, rect, blend, base=None, angle=0.0, st=(1.0, 1.0, 0.0, 0
     key = (W, H, tuple(rect), angle, tuple(st)); last = prog.last      # several parts of the same picture: calculated once, every part takes its columns and rows
     if last is None or last[0] != (key, tt): last = prog.last = ((key, tt), prog.order(tt, u, v, key))
     const, col, row, sep = last[1]; p = lambda a: a.ctypes.data; dx, dy = xa - fx, ya - fy; n = max(xb - xa, NB); col = np.ascontiguousarray(col[:, dx:dx + n]); row = np.ascontiguousarray(row[:, dy:dy + yb - ya]); sep = [tuple(q[dx:] for q in z[:3]) + tuple(q[dy:] for q in z[3:]) for z in sep]
-    o = _Order(code=p(prog.code), n=len(prog.code), regs=prog.regs, nconst=len(prog.uni), ncol=len(prog.col), nrow=len(prog.row), nsep=len(sep), x0=xa, x1=xb, y0=ya, y1=yb, sf=blend[0], df=blend[1], based=int(base is not None), consts=p(const), col=p(col), row=p(row))
+    o = _Order(code=p(prog.code), n=len(prog.code), regs=prog.regs, nconst=len(prog.uni), ncol=len(prog.col), nrow=len(prog.row), nsep=len(sep), x0=xa, x1=xb, y0=ya, y1=yb, sf=blend[0], df=blend[1], based=int(base is not None), consts=p(const), col=p(col), row=p(row), nparts=-1, each=1.0)
     o.out[:] = prog.oat; o.base[:] = base or (0.0, 0.0, 0.0)
     for i, r in enumerate(prog.texs): t = prog.tex[r].u8; o.tex[i] = p(t); o.tw[i] = t.shape[1]; o.th[i] = t.shape[0]; o.wrap[i] = prog.tex[r].wrapu
     for i, s in enumerate(sep):
         for k in range(6): o.sep[i][k] = p(s[k])
-    comp.program(o, (const, col, row, sep, prog))
+    comp.program(o, (const, col, row, sep, prog, _shorter(o, prog, const, col, row, blend)))
+
+
+def _shorter(o, prog, const, col, row, blend):
+    """Enter the shorter steps (shader_short) into the order, if there are any for this program and they are worth it. Returns what has to stay in the memory."""
+    lib = raster_soft.lib(); s = prog.__dict__.get('_short')
+    if s is None: s = prog._short = Short(prog)
+    if not s.useful or LONG: return None
+    lists = s.lists(_Order, lib, const, col, row, (o.x1 - o.x0) * (o.y1 - o.y0))
+    if lists is None: return None
+    o.code = s.code.ctypes.data; o.n = len(s.code); o.regs = s.regs; o.out[:] = s.out
+    for i, (v, first) in enumerate(lists): o.list[i] = v.ctypes.data; o.first_of[i] = first; o.len[i] = len(v)
+    if s.mask: o.less = s.mask[0].ctypes.data; o.nless = len(s.mask[0]); o.outless[:] = s.mask[1]; o.row0, o.colours = s.mask[2:]
+    p = s.parts(_Order, lib, const, col, row, blend)
+    if p is not None: o.parts = p[0].ctypes.data; o.nparts = len(p[0]) // 2; o.first, o.each = p[1:3]; o.rowp = p[3].ctypes.data
+    return s, lists, p
 
 
 def draw_prefab(pf, tt, comp, scale, off=(0.0, 0.0)):

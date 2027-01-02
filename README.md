@@ -1,4 +1,4 @@
-# LegeClo Studio 0.1.72-beta
+# LegeClo Studio 0.1.73-beta
 
 > **Test build.** LegeClo now installs itself (see below), but it is still a prototype. It needs **your own copy of the game data**, and a scene only plays when all of its files are in that data. Please report problems.
 
@@ -54,7 +54,7 @@ Development material (test tools, reports, change log, backups) is kept outside 
 1. **Script** (`.evsc` from `resource/adv/scenario`): commands come from the Japanese script, text from the English one (`evsc.py`). Jumps, conditions and choice menus are executed by the script VM (`script_vm.py`, evidence from the game code).
 2. **Timeline** (`story_render.compile_script`): every command waits exactly as long as in the game; voice lengths come from the ACB files.
 3. **Run plan + pre-check** (`story_plan.py`, `engine_blocker_scan.py`): everything needed must be present with file evidence, otherwise the build aborts before rendering.
-4. **Drawing**: GPU path (`Scene.frame8`, OpenGL via moderngl). Without a usable graphics card the processor draws the same picture (`raster_soft.py`, library in `soft/`, source `soft.c`, built with `soft/build.py`). `Scene.frame` is the slow reference in Python. Spine poses come from a persistent node process (`spine_pose.bundle.js`).
+4. **Drawing**: GPU path (`Scene.frame8`, OpenGL via moderngl). Without a usable graphics card the processor draws the same picture (`raster_soft.py`, library in `soft/`, source `soft.c`, built with `soft/build.py`; shorter ways for weather and maps in `shader_short.py`). `Scene.frame` is the slow reference in Python. Spine poses come from a persistent node process (`spine_pose.bundle.js`).
 5. **Audio**: voices, music (loops per ACB/HCA) and sound effects are mixed (`scene_audio.py`). Subtitles are written as `.ass`/`.srt` or burned in.
 6. **Video**: static sections go fast through ffmpeg, the rest is drawn frame by frame on the GPU. Encoding uses x264; NVENC is optional.
 
@@ -71,7 +71,7 @@ In a saved video the menu is shown as in the game (graphics and font from the ga
 
 - Your game data (the `resource` folder) is not part of this repository; copy it into `GameData`. Everything else LegeClo needs from the game (master tables, UI graphics, English scripts) is included.
 - **`Update.bat`** brings the folder to the newest version. Only program files are replaced; game files, exports, settings and own translations stay as they are.
-- Version: `0.1.72-beta` for Studio and Watch. It is also in the name of the changelog and in the options of Watch. All changes and known issues: [CHANGELOG_0.1.72-beta.md](CHANGELOG_0.1.72-beta.md).
+- Version: `0.1.73-beta` for Studio and Watch. It is also in the name of the changelog and in the options of Watch. All changes and known issues: [CHANGELOG_0.1.73-beta.md](CHANGELOG_0.1.73-beta.md).
 - Tests: `python tests/run.py` (no game files needed). GitHub runs them on Windows and Linux for every change of the program.
 - Existing file and tool names are German. New files are named in English. The Studio interface is still German; Watch is English.
 - The larger interface pictures in `programs/watch_assets/sprites_2x` were made with Real-ESRGAN (BSD 3-Clause, Xintao Wang).
