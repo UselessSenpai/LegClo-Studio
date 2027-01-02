@@ -2,6 +2,20 @@
 
 All changes to LegeClo Studio and LegeClo Watch, newest version first. Both programs share one version number.
 
+## 0.1.73-beta (2 January 2027)
+
+More speed for computers without a strong graphics card. Nothing looks different.
+
+### Changed
+- LegeClo Watch without a graphics card: **figures need about 40 % less time**, with the same picture. Points that are already covered by a part in front are left out.
+- LegeClo Watch without a graphics card: **rain and storm in battles need about a fifth of the time**, again with the same picture. What belongs to a whole drop is calculated once per drop instead of once per point, and the gaps between the drops not at all.
+- LegeClo Watch without a graphics card: battle maps with a glow only calculate it where something glows.
+- Weak computers therefore show the simple figures (rougher edges when time runs short) less often. Measured four times at 1920x1080 on one processor core with invented figures: in a scene with a camera zoom for 0 % of the pictures instead of 97 %, in one with a large effect for 50 to 84 % instead of 97 %.
+
+### Known issues
+- Not yet tested on Windows. Times measured on Linux.
+- Computers that draw with the graphics card are as fast as before.
+
 ## 0.1.72-beta (30 December 2026)
 
 Wishes from the feedback.
